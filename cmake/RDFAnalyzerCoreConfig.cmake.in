@@ -11,6 +11,12 @@ if(TARGET RDFAnalyzer::Core)
 endif()
 include(CMakeFindDependencyMacro)
 find_dependency(ROOT @ROOT_VERSION@ EXACT CONFIG COMPONENTS ROOTDataFrame ROOTVecOps Core RIO Tree Hist HistPainter MathCore Gpad Graf TMVA)
+if(NOT ROOT_CXX_STANDARD STREQUAL "@ROOT_CXX_STANDARD@" OR
+   (DEFINED CMAKE_CXX_STANDARD AND NOT CMAKE_CXX_STANDARD STREQUAL "@ROOT_CXX_STANDARD@"))
+    set(RDFAnalyzerCore_FOUND FALSE)
+    set(RDFAnalyzerCore_NOT_FOUND_MESSAGE "AnalyzerSDK and its ROOT runtime require C++@ROOT_CXX_STANDARD@")
+    return()
+endif()
 find_dependency(Boost @Boost_VERSION@ EXACT CONFIG)
 find_dependency(ZLIB)
 find_dependency(Threads)
@@ -46,7 +52,7 @@ set_target_properties(_rdf_sdk_onnx PROPERTIES
 add_library(RDFAnalyzer::Core INTERFACE IMPORTED)
 set_target_properties(RDFAnalyzer::Core PROPERTIES
     RDF_SDK_PREFIX "${_rdf_sdk_prefix}"
-    INTERFACE_COMPILE_FEATURES cxx_std_17
+    INTERFACE_COMPILE_FEATURES cxx_std_@ROOT_CXX_STANDARD@
     INTERFACE_COMPILE_DEFINITIONS "YAML_CPP_STATIC_DEFINE;@SDK_FEATURE_DEFINITIONS@"
     INTERFACE_LINK_LIBRARIES "-Wl,--start-group;_rdf_sdk_core;_rdf_sdk_plugins;_rdf_sdk_yaml;-Wl,--end-group;_rdf_sdk_onnx;ROOT::ROOTDataFrame;ROOT::ROOTVecOps;ROOT::Core;ROOT::RIO;ROOT::Tree;ROOT::Hist;ROOT::HistPainter;ROOT::MathCore;ROOT::Gpad;ROOT::Graf;ROOT::TMVA;Boost::headers;OpenSSL::Crypto;ZLIB::ZLIB;Threads::Threads;${CMAKE_DL_LIBS}"
     INTERFACE_INCLUDE_DIRECTORIES "${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer;${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer/dependencies;${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer/dependencies/onnxruntime")
