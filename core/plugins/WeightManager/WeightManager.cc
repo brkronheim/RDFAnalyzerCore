@@ -1,3 +1,4 @@
+#include <detail/BookColumns.h>
 #include <WeightManager.h>
 #include <RDFColumnPacker.h>
 #include <analyzer.h>
@@ -246,10 +247,9 @@ void WeightManager::defineWeightColumn(const std::string &outputColumn,
     // No per-event SFs: weight is constant for every event.
     // Use rdfentry_ (always present) so the lambda signature is unambiguous.
     const double w = normProduct;
-    auto newDf = df.Define(outputColumn,
+    dataManager_m->DefineColumn(outputColumn,
         [w](ULong64_t) { return w; },
         {"rdfentry_"});
-    dataManager_m->setDataFrame(newDf);
     return;
   }
 
@@ -266,34 +266,36 @@ void WeightManager::defineWeightColumn(const std::string &outputColumn,
   const bool useLegacyDefines = shouldUseLegacyWeightDefines(columnTypes, typeTokens);
 
   if (!useLegacyDefines) {
-    dataManager_m->setDataFrame(rdfcolumnpacker::defineScalarProduct(
-        df, outputColumn, sfColumns, normProduct));
+    dataManager_m->DefineFromInputs(outputColumn, sfColumns,
+        [normProduct](ROOT::RDF::RNode node, const auto &out, const auto &inputs) {
+          return rdfcolumnpacker::defineScalarProduct(node, out, inputs, normProduct);
+        });
     return;
   }
 
   // Preserve the legacy expression fallback for nonstandard input types.
 
-  // Define the first accumulator column
-  std::string prevCol = outputColumn + "_wm_acc_0_";
-  df = df.Define(prevCol, buildLegacyWeightInitExpression(sfColumns[0]));
+  rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+    // Define the first accumulator column
+    std::string prevCol = outputColumn + "_wm_acc_0_";
+    dataManager_m->DefineExpression(prevCol, buildLegacyWeightInitExpression(sfColumns[0]));
 
-  // Multiply in subsequent SF columns
-  for (std::size_t i = 1; i < sfColumns.size(); ++i) {
-    std::string nextCol = outputColumn + "_wm_acc_" + std::to_string(i) + "_";
-    const std::string sfColI = sfColumns[i];
-    const std::string pCol = prevCol;
-    df = df.Define(nextCol, buildLegacyWeightMultiplyExpression(pCol, sfColI));
-    prevCol = nextCol;
-  }
+    // Multiply in subsequent SF columns
+    for (std::size_t i = 1; i < sfColumns.size(); ++i) {
+      std::string nextCol = outputColumn + "_wm_acc_" + std::to_string(i) + "_";
+      const std::string sfColI = sfColumns[i];
+      const std::string pCol = prevCol;
+      dataManager_m->DefineExpression(nextCol, buildLegacyWeightMultiplyExpression(pCol, sfColI));
+      prevCol = nextCol;
+    }
 
-  // Final column: multiply accumulated product by normProduct
-  const std::string lastAcc = prevCol;
-  const double np = normProduct;
-  auto finalDf = df.Define(outputColumn,
-      [np](double acc) { return acc * np; },
-      {lastAcc});
-
-  dataManager_m->setDataFrame(finalDf);
+    // Final column: multiply accumulated product by normProduct
+    const std::string lastAcc = prevCol;
+    const double np = normProduct;
+    dataManager_m->DefineColumn(outputColumn,
+        [np](double acc) { return acc * np; },
+        {lastAcc});
+  });
 }
 
 void WeightManager::materializeScheduledWeights(bool shouldBookAudit) {

@@ -624,15 +624,22 @@ WPCollectionSelection TaggerWorkingPointManager::parseSelection(
 // defineWeightColumn — private helper called from execute()
 // ---------------------------------------------------------------------------
 
+static void defineTaggerPack(IDataFrameProvider &provider, const std::string &name,
+                             const std::vector<std::string> &columns) {
+  provider.DefineFromInputs(name, columns, [](ROOT::RDF::RNode node, const auto &out, const auto &inputs) {
+    return rdfcolumnpacker::definePackedVector(node, out, inputs, "Float_t",
+                                               rdfcolumnpacker::PackingLayout::AlignedRows);
+  });
+}
+
 void TaggerWorkingPointManager::defineWeightColumn(
     const std::string &perObjectSFColumn,
     const std::string &outputWeightColumn) {
-  ROOT::RDF::RNode df = dataManager_m->getDataFrame();
 
   if (!hasFractionCorrection_m) {
     // Simple product of per-object SFs over objects in the input collection.
     const std::string collectionCol = inputObjectCollectionColumn_m;
-    auto newDf = df.Define(
+    dataManager_m->DefineColumn(
         outputWeightColumn,
         [outputWeightColumn](const PhysicsObjectCollection &jets,
            const ROOT::VecOps::RVec<Float_t> &sf) -> Float_t {
@@ -644,7 +651,6 @@ void TaggerWorkingPointManager::defineWeightColumn(
           return weight;
         },
         {collectionCol, perObjectSFColumn});
-    dataManager_m->setDataFrame(newDf);
   } else {
     // Fraction-weighted: divide each per-object SF by the MC fraction for the
     // jet's WP category so the total weight reflects the generator-level
@@ -653,7 +659,7 @@ void TaggerWorkingPointManager::defineWeightColumn(
     // The fraction column was registered under fractionCorrectionName_m
     // (no string args appended since we called with empty stringArgs).
     const std::string fracCol = fractionCorrectionName_m;
-    auto newDf = df.Define(
+    dataManager_m->DefineColumn(
         outputWeightColumn,
         [outputWeightColumn, fractionContext = outputWeightColumn + " fraction"](const PhysicsObjectCollection &jets,
            const ROOT::VecOps::RVec<Float_t> &sf,
@@ -670,7 +676,6 @@ void TaggerWorkingPointManager::defineWeightColumn(
           return weight;
         },
         {collectionCol, perObjectSFColumn, fracCol});
-    dataManager_m->setDataFrame(newDf);
   }
 }
 
@@ -682,12 +687,11 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
     const std::string &packedSFCol,
     const std::string &packedEffCol,
     const std::string &outputWeightColumn) {
-  ROOT::RDF::RNode df = dataManager_m->getDataFrame();
   const std::string collectionCol = inputObjectCollectionColumn_m;
   const std::string categoryCol = wpCategoryColumn();
   const std::size_t nWorkingPoints = workingPoints_m.size();
 
-  auto newDf = df.Define(
+  dataManager_m->DefineColumn(
       outputWeightColumn,
       [nWorkingPoints, outputWeightColumn,
        categoryContext = outputWeightColumn + " category",
@@ -763,7 +767,6 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
         return weight;
       },
       {collectionCol, categoryCol, packedSFCol, packedEffCol});
-  dataManager_m->setDataFrame(newDf);
 }
 
 // ---------------------------------------------------------------------------
@@ -778,10 +781,9 @@ void TaggerWorkingPointManager::defineWPCategoryColumn() {
     // -----------------------------------------------------------------------
     // Single-score path (fast path — existing logic, no intermediate columns).
     // -----------------------------------------------------------------------
-    ROOT::RDF::RNode df = dataManager_m->getDataFrame();
     const std::string taggerCol = taggerColumns_m[0];
 
-    auto newDf = df.Define(
+    dataManager_m->DefineColumn(
         catCol,
         [wps](const ROOT::VecOps::RVec<Float_t> &score)
             -> ROOT::VecOps::RVec<Int_t> {
@@ -799,21 +801,17 @@ void TaggerWorkingPointManager::defineWPCategoryColumn() {
           return cat;
         },
         {taggerCol});
-    dataManager_m->setDataFrame(newDf);
 
   } else {
     // One aligned, object-major flat pack replaces nested vectors and the
     // per-score Redefine/copy chain. Array mismatches remain fatal.
     const std::string packedCol = "_twm_packed_" + catCol;
     const std::size_t numScores = taggerColumns_m.size();
-    dataManager_m->setDataFrame(rdfcolumnpacker::definePackedVector(
-        dataManager_m->getDataFrame(), packedCol, taggerColumns_m, "Float_t",
-        rdfcolumnpacker::PackingLayout::AlignedRows));
+    defineTaggerPack(*dataManager_m, packedCol, taggerColumns_m);
 
     // Compute the category without allocating one score vector per object.
     {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           catCol,
           [wps, numScores](
               const ROOT::VecOps::RVec<Float_t> &packed)
@@ -840,7 +838,6 @@ void TaggerWorkingPointManager::defineWPCategoryColumn() {
             return cat;
           },
           {packedCol});
-      dataManager_m->setDataFrame(newDf);
     }
   }
 }
@@ -877,9 +874,7 @@ void TaggerWorkingPointManager::execute() {
     if (columns.size() == 1) return columns.front(); // No copy for a single WP.
     const auto found = fixedWPPacks.find(columns);
     if (found != fixedWPPacks.end()) return found->second;
-    dataManager_m->setDataFrame(rdfcolumnpacker::definePackedVector(
-        dataManager_m->getDataFrame(), name, columns, "Float_t",
-        rdfcolumnpacker::PackingLayout::AlignedRows));
+    defineTaggerPack(*dataManager_m, name, columns);
     fixedWPPacks.emplace(columns, name);
     return name;
   };
@@ -899,7 +894,6 @@ void TaggerWorkingPointManager::execute() {
   // 3. Define WP-filtered PhysicsObjectCollection columns.
   // -------------------------------------------------------------------------
   for (const auto &step : wpCollectionSteps_m) {
-    ROOT::RDF::RNode df = dataManager_m->getDataFrame();
     const std::string inputCol = inputObjectCollectionColumn_m;
     const std::string outputCol = step.outputCollectionColumn;
     const WPCollectionSelection sel = step.selection;
@@ -910,7 +904,7 @@ void TaggerWorkingPointManager::execute() {
       // The mask is built over the collection's jets (using their original
       // indices to look up the category in the full-branch array).
       const std::size_t minCat = wpIndex(sel.wpNameLower) + 1;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outputCol,
           [minCat](const PhysicsObjectCollection &jets,
                    const ROOT::VecOps::RVec<Int_t> &category)
@@ -925,12 +919,11 @@ void TaggerWorkingPointManager::execute() {
             return jets.withFilter(mask);
           },
           {inputCol, catCol});
-      dataManager_m->setDataFrame(newDf);
 
     } else if (sel.type == WPCollectionSelection::Type::FailWP) {
       // Fail: category < minCat (strictly fails the named WP)
       const std::size_t minCat = wpIndex(sel.wpNameLower) + 1;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outputCol,
           [minCat](const PhysicsObjectCollection &jets,
                    const ROOT::VecOps::RVec<Int_t> &category)
@@ -945,13 +938,12 @@ void TaggerWorkingPointManager::execute() {
             return jets.withFilter(mask);
           },
           {inputCol, catCol});
-      dataManager_m->setDataFrame(newDf);
 
     } else if (sel.type == WPCollectionSelection::Type::PassRangeWP) {
       // PassRangeWP: pass lower WP, fail upper WP
       const std::size_t minCat = wpIndex(sel.wpNameLower) + 1;
       const std::size_t maxCat = wpIndex(sel.wpNameUpper); // exclusive upper bound
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outputCol,
           [minCat, maxCat](const PhysicsObjectCollection &jets,
                            const ROOT::VecOps::RVec<Int_t> &category)
@@ -968,17 +960,15 @@ void TaggerWorkingPointManager::execute() {
             return jets.withFilter(mask);
           },
           {inputCol, catCol});
-      dataManager_m->setDataFrame(newDf);
 
     } else if (sel.type == WPCollectionSelection::Type::AllObjects) {
       // AllObjects: copy input collection unchanged (no WP filter).
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outputCol,
           [](const PhysicsObjectCollection &col) -> PhysicsObjectCollection {
             return col;
           },
           {inputCol});
-      dataManager_m->setDataFrame(newDf);
     }
   }
 
@@ -1003,24 +993,20 @@ void TaggerWorkingPointManager::execute() {
 
       // Define as aliases of the nominal collection.
       {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             upCol,
             [](const PhysicsObjectCollection &col) -> PhysicsObjectCollection {
               return col;
             },
             {nomCol});
-        dataManager_m->setDataFrame(newDf);
       }
       {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             dnCol,
             [](const PhysicsObjectCollection &col) -> PhysicsObjectCollection {
               return col;
             },
             {nomCol});
-        dataManager_m->setDataFrame(newDf);
       }
 
       // Tell ISystematicManager about the explicit column names.
@@ -1037,8 +1023,7 @@ void TaggerWorkingPointManager::execute() {
     if (!mapCol.empty()) {
       // Step A: initialise the map with just the nominal collection.
       {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             mapCol,
             [](const PhysicsObjectCollection &nominalCol)
                 -> PhysicsObjectVariationMap {
@@ -1047,7 +1032,6 @@ void TaggerWorkingPointManager::execute() {
               return m;
             },
             {nomCol});
-        dataManager_m->setDataFrame(newDf);
       }
 
       // Step B: fold in each variation's up and down collections.
@@ -1056,8 +1040,7 @@ void TaggerWorkingPointManager::execute() {
         const std::string keyDn = varNames[i] + "Down";
 
         {
-          ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-          auto newDf = df.Redefine(
+          dataManager_m->Redefine(
               mapCol,
               [keyUp](PhysicsObjectVariationMap m,
                       const PhysicsObjectCollection &upCol)
@@ -1066,12 +1049,10 @@ void TaggerWorkingPointManager::execute() {
                 return m;
               },
               {mapCol, upColNames[i]});
-          dataManager_m->setDataFrame(newDf);
         }
 
         {
-          ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-          auto newDf = df.Redefine(
+          dataManager_m->Redefine(
               mapCol,
               [keyDn](PhysicsObjectVariationMap m,
                       const PhysicsObjectCollection &dnCol)
@@ -1080,7 +1061,6 @@ void TaggerWorkingPointManager::execute() {
                 return m;
               },
               {mapCol, dnColNames[i]});
-          dataManager_m->setDataFrame(newDf);
         }
       }
     }
@@ -1139,8 +1119,7 @@ void TaggerWorkingPointManager::execute() {
           const std::string flavCol     = cfg.flavourColumn;
 
           if (!hasFlavour) {
-            ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-            auto newDf = df.Define(
+            dataManager_m->DefineColumn(
                 scoreSelCol,
                 [ptLow, ptHigh, etaLow, etaHigh](
                     const PhysicsObjectCollection &jets,
@@ -1162,10 +1141,8 @@ void TaggerWorkingPointManager::execute() {
                   return scores;
                 },
                 {collectionCol, taggerCol});
-            dataManager_m->setDataFrame(newDf);
           } else {
-            ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-            auto newDf = df.Define(
+            dataManager_m->DefineColumn(
                 scoreSelCol,
                 [ptLow, ptHigh, etaLow, etaHigh, flavTarget](
                     const PhysicsObjectCollection &jets,
@@ -1195,7 +1172,6 @@ void TaggerWorkingPointManager::execute() {
                   return scores;
                 },
                 {collectionCol, taggerCol, flavCol});
-            dataManager_m->setDataFrame(newDf);
           }
 
           // Book a 1D histogram of tagger scores in [0, 1].
@@ -1217,8 +1193,7 @@ void TaggerWorkingPointManager::execute() {
             const std::string catColName = wpCategoryColumn();
 
             if (!hasFlavour) {
-              ROOT::RDF::RNode dfCat = dataManager_m->getDataFrame();
-              auto newDfCat = dfCat.Define(
+              dataManager_m->DefineColumn(
                   catSelCol,
                   [ptLow, ptHigh, etaLow, etaHigh](
                       const PhysicsObjectCollection &jets,
@@ -1241,10 +1216,8 @@ void TaggerWorkingPointManager::execute() {
                     return cats;
                   },
                   {collectionCol, catColName});
-              dataManager_m->setDataFrame(newDfCat);
             } else {
-              ROOT::RDF::RNode dfCat = dataManager_m->getDataFrame();
-              auto newDfCat = dfCat.Define(
+              dataManager_m->DefineColumn(
                   catSelCol,
                   [ptLow, ptHigh, etaLow, etaHigh, flavTarget](
                       const PhysicsObjectCollection &jets,
@@ -1277,7 +1250,6 @@ void TaggerWorkingPointManager::execute() {
                     return cats;
                   },
                   {collectionCol, catColName, flavCol});
-              dataManager_m->setDataFrame(newDfCat);
             }
 
             // N+1 bins from 0 to N+1: one bin per category (0 = fail all,
