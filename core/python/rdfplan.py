@@ -45,9 +45,18 @@ def verify_leaf(plan, raw, metadata):
         digest = hashlib.md5(records[:-2]).hexdigest()
         if not record_hash or record_hash != digest:
             raise ValueError("Plan records differ from the recorded digest")
+        evaluation_hash = keys.get("observation.evaluations_md5")
+        if evaluation_hash or "evaluations" in plan or "evaluation_unmatched" in plan:
+            prefix = b'"evaluation_unmatched":'
+            _, found, fields = before.rpartition(b',' + prefix)
+            if not found or "evaluations" not in plan or "evaluation_unmatched" not in plan:
+                raise ValueError("Expected the original native evaluation serialization")
+            if hashlib.md5(prefix + fields).hexdigest() != evaluation_hash:
+                raise ValueError("Plan evaluations differ from the recorded digest")
     matches = [leaf for leaf in load_metadata_records(str(metadata))
                if all(leaf["provenance"].get(k) == v for k, v in keys.items())
-               and leaf["provenance"].get("observation.records_md5") == record_hash]
+               and leaf["provenance"].get("observation.records_md5") == record_hash
+               and leaf["provenance"].get("observation.evaluations_md5") == keys.get("observation.evaluations_md5")]
     if len(matches) != 1:
         raise ValueError(f"Expected one matching metadata leaf, found {len(matches)}")
     return {"job": matches[0]["id"], "sample": matches[0]["sample"], "records_md5": record_hash}

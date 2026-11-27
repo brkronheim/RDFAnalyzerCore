@@ -347,6 +347,7 @@ void ProvenanceService::collectRuntimeInfo(const IConfigurationProvider& config)
     for (const char* key : {"saveFile", "metaFile", "__orig_saveFile", "__orig_metaFile",
                             "saveDirectory", "fileList", "firstEntry", "lastEntry",
                             "observationalPlan", "observationalPlanFile",
+                            "observationalPlanEvaluate", "observationalPlanEvaluationTiming",
                             "metadataJobId", "metadataAttemptId", "metadataAnalysisGitHash", "metadataAnalysisGitDirty"})
         semanticConfig.erase(key);
     provenance_m["config.semantic_hash"] = hashString(serializeConfigMap(semanticConfig));

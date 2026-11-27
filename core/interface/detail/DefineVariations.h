@@ -41,6 +41,15 @@ inline std::string checkedDefinitionContext(const std::string &name, const std::
   return "DefineChecked '" + name + "'" + (role.empty() ? "" : " (role '" + role + "')");
 }
 
+// Called immediately after a successful physical booking. A measured builder
+// returns its counter with the booked node so its observation can own both.
+inline ROOT::RDF::RNode finishDefinition(ROOT::RDF::RNode node, const IDataFrameProvider *observer,
+                                        const std::string &output, const std::vector<std::string> &inputs,
+                                        const std::string &logical, const std::string &label) {
+  if (observer) observeBooking(*observer, "define", output, inputs, logical, label);
+  return node;
+}
+
 template <typename DefineColumn, typename Prepare = NoVariationPreparation>
 ROOT::RDF::RNode defineWithVariations(
     ROOT::RDF::RNode df, const std::string &name,
@@ -49,9 +58,7 @@ ROOT::RDF::RNode defineWithVariations(
     const IDataFrameProvider *observer = nullptr) {
   const auto attach = [&](ROOT::RDF::RNode node, const std::string &output,
                           const std::vector<std::string> &inputs, const std::string &label) {
-    auto next = defineColumn(node, output, inputs);
-    if (observer) observeBooking(*observer, "define", output, inputs, name, label);
-    return next;
+    return finishDefinition(defineColumn(node, output, inputs), observer, output, inputs, name, label);
   };
   constexpr bool checked = std::is_same_v<Prepare, CheckedVariationDefinition>;
   if (df.HasColumn(name)) {

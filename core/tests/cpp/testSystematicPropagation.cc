@@ -1,5 +1,6 @@
 #include <analyzer.h>
 #include <CheckedDefine.h>
+#include <MeasuredDefine.h>
 #include <yaml-cpp/yaml.h>
 #include <TObjString.h>
 #include <DataManager.h>
@@ -902,4 +903,88 @@ TEST(ObservationPlanTest, PreconfiguredRawRootCannotAttestToSourcesOrPreviousFil
   }
   EXPECT_TRUE(import);
   EXPECT_TRUE(unknown);
+}
+
+TEST(ObservationPlanTest, MeasuredDefinesCountActualSlotCallsAndKeepSiblingIdentity) {
+  ChangeToTestSourceDir();
+  ROOT::EnableImplicitMT(2);
+  struct RestoreIMT { ~RestoreIMT() { ROOT::DisableImplicitMT(); } } restore;
+  const auto run = [](bool measure) {
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", "full");
+    cfg->set("observationalPlanFile", "evaluation_plan.json");
+    cfg->set("metaFile", "evaluation_plan.root");
+    if (measure) {
+      cfg->set("observationalPlanEvaluate", "result, result_shiftUp, unused, absent");
+      cfg->set("observationalPlanEvaluationTiming", "true");
+    }
+    Analyzer an(std::move(cfg), std::make_unique<DataManager>(10000), {},
+                std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+    auto &p = an.getDataFrameProvider();
+    an.DefineNominal("seed", [](ULong64_t entry) { return int(entry % 2); }, {"rdfentry_"});
+    an.DefineNominal("shifted", [] { return 3; });
+    an.getSystematicManager().registerVariationColumn("seed", "shiftUp", "shifted");
+    const auto root = p.captureBranch();
+    p.FilterOnBranch([](int n) { return n == 1; }, {"seed"}, "odd");
+    rdf::DefineMeasured(an, "result", [](const int &n) { return n + 10; }, {"seed"});
+    rdf::DefineMeasured(an, "unused", [] { return 7; });
+    const auto left = p.captureBranch();
+    auto sum = left.node().Sum<int>("result");
+    auto mean = left.node().Mean<int>("result");
+    auto shifted = left.node().Sum<int>("result_shiftUp");
+    p.restoreBranch(root);
+    rdf::DefineMeasured(an, "result", [] { return 2; });
+    auto other = p.getDataFrame().Sum<int>("result");
+    EXPECT_EQ(*sum, 55000);
+    EXPECT_DOUBLE_EQ(*mean, 11.);
+    EXPECT_EQ(*shifted, 65000);
+    EXPECT_EQ(*other, 20000);
+    an.run();
+    return YAML::LoadFile("evaluation_plan.json");
+  };
+  const auto control = run(false), measured = run(true);
+  EXPECT_EQ(measured["provenance"]["observation.records_md5"].as<std::string>(),
+            control["provenance"]["observation.records_md5"].as<std::string>());
+  EXPECT_FALSE(control["evaluations"]);
+  EXPECT_FALSE(control["provenance"]["observation.evaluations_md5"]);
+  EXPECT_TRUE(measured["provenance"]["observation.evaluations_md5"]);
+  EXPECT_EQ(measured["event_loops"].as<int>(), 1);
+  ASSERT_EQ(measured["evaluation_unmatched"].as<std::vector<std::string>>(),
+            std::vector<std::string>{"absent"});
+  ASSERT_EQ(measured["evaluations"].size(), 4u);
+  std::map<std::string, YAML::Node> producers;
+  for (const auto &r : measured["records"])
+    if (r["id"] && r["kind"].as<std::string>() == "define")
+      producers.emplace(r["id"].as<std::string>(), r);
+  std::set<std::string> measuredIds, resultBranches;
+  std::vector<int> resultCalls;
+  for (const auto &row : measured["evaluations"]) {
+    const auto id = row["producer_id"].as<std::string>();
+    EXPECT_TRUE(measuredIds.insert(id).second);
+    const auto &record = producers.at(id);
+    EXPECT_EQ(row["physical"].as<std::string>(), record["name"].as<std::string>());
+    EXPECT_EQ(row["label"].as<std::string>(), record["label"].as<std::string>());
+    EXPECT_EQ(row["branch_id"].as<std::string>(), record["branch_id"].as<std::string>());
+    ASSERT_EQ(row["slots"].size(), measured["slots"].as<unsigned>());
+    EXPECT_EQ(row["slots"].size(), 2u);
+    unsigned total = 0, nextSlot = 0;
+    for (const auto &slot : row["slots"]) {
+      EXPECT_EQ(slot["slot"].as<unsigned>(), nextSlot++);
+      total += slot["calls"].as<unsigned>();
+    }
+    EXPECT_EQ(row["calls"].as<unsigned>(), total);
+    if (row["physical"].as<std::string>() == "unused") EXPECT_EQ(total, 0u);
+    else {
+      EXPECT_GT(row["elapsed_ns"].as<uint64_t>(), 0u);
+      if (row["physical"].as<std::string>() == "result_shiftUp") EXPECT_EQ(total, 5000u);
+      else {
+        resultCalls.push_back(total);
+        resultBranches.insert(row["branch_id"].as<std::string>());
+      }
+    }
+  }
+  std::sort(resultCalls.begin(), resultCalls.end());
+  EXPECT_EQ(resultCalls, (std::vector<int>{5000, 10000}));
+  EXPECT_EQ(resultBranches.size(), 2u);
 }

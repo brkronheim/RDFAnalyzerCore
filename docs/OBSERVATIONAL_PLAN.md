@@ -50,3 +50,19 @@ For custom actions capture the branch once, book on `handle.node()` and pass exa
 
 The v1 sidecar is booking evidence. Its ordering and names are useful within the worker. They are insufficient as stable cross-version producer IDs or a proof that two arbitrary nodes can be merged. See the [implementation and qualification report](reviews/observational-plan-20261127/README.md).
 
+## Count calls to selected producers
+
+Use `rdf::DefineMeasured(analyzer, name, callable, inputs)` from `MeasuredDefine.h` to make a typed Define eligible. This uses the ordinary systematic expansion and declared inputs. Exact physical column selectors apply only to bookings made through this API. For example:
+
+```yaml
+observationalPlan: full
+observationalPlanFile: worker-plan.json
+observationalPlanEvaluate: "vjet_ttbar_reco,vjet_ttbar_reco_AbsoluteUp,vjet_ttbar_reco_jerUp"
+observationalPlanEvaluationTiming: "true"
+```
+
+The worker wraps each selected callable in a typed `DefineSlot`, incrementing one counter for its ROOT slot on entry. Distinct bookings with the same physical name have separate rows and structural producer IDs. The result is cumulative for the worker's completed loops. Two actions can demand the same value, and an entirely unused booked producer can have zero calls. `evaluation_unmatched` lists selectors with no eligible booking. Unselected and ineligible producers use ordinary RDF callables. With no selectors the worker omits the evaluation inventory.
+
+Read the top-level `evaluations` array on a completed full plan. Each row records physical name, logical producer, systematic label, branch ID, producer ID and per-slot and aggregate calls. With timing enabled the row includes cumulative `elapsed_ns` from a monotonic clock around the callable body. This includes time spent descheduled and two clock reads per call. It excludes upstream RDF input resolution. Summed elapsed time across slots can exceed wall time. Count-only mode omits the timer calls. In either mode there is no global entry log and no additional action demanding the selected producer. Interrupted or incomplete sidecars do not publish totals.
+
+The existing structural-record digest remains independent of the measurements. A separate `observation.evaluations_md5` binds the two execution fields to the completed worker's ROOT provenance. `rdfplan --metadata` verifies both digests for measured runs. Retain the native sidecar and matching ROOT metadata together.

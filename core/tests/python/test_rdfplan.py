@@ -114,6 +114,27 @@ class TestPlanInspection(unittest.TestCase):
             self.assertEqual([j["products"] for j in read_products("merged.root")],
                              [None, [], [{"kind": "fallback"}]])
 
+    def test_execution_counts_have_their_own_root_digest(self):
+        data = plan([])
+        data.pop("records")
+        counts = [{"producer_id": "p1", "calls": 2}]
+        fields = '"evaluation_unmatched":[],"evaluations":' + json.dumps(counts, separators=(",", ":"))
+        keys = {"job.logical_id": "a", "observation.records_md5": hashlib.md5(b"").hexdigest(),
+                "observation.evaluations_md5": hashlib.md5(fields.encode()).hexdigest()}
+        data.update(provenance=keys, evaluation_unmatched=[], evaluations=counts, records=[])
+        leaf = {"provenance": keys.copy(), "sample": "DY", "id": "1"}
+        mocks = types.SimpleNamespace(load_metadata_records=lambda path: [leaf])
+        raw = json.dumps(data, separators=(",", ":")).encode()
+        with patch.dict(sys.modules, {"metadata_io": mocks}):
+            self.assertEqual(verify_leaf(data, raw, "leaf.root")["job"], "1")
+            with self.assertRaisesRegex(ValueError, "evaluations differ"):
+                verify_leaf(data, raw.replace(b'"calls":2', b'"calls":9'), "leaf.root")
+            for key in ["evaluations", "evaluation_unmatched"]:
+                data.pop(key)
+            keys.pop("observation.evaluations_md5")
+            with self.assertRaisesRegex(ValueError, "one matching"):
+                verify_leaf(data, json.dumps(data, separators=(",", ":")).encode(), "leaf.root")
+
     def test_verify_bound_records_input_and_attempt_across_leaves(self):
         from copy import deepcopy
         data = plan([])

@@ -1,4 +1,6 @@
 #include <ObservationPlan.h>
+#include <detail/EvaluationCounter.h>
+#include <set>
 #include <DataManager.h>
 #include "ObservationPlanService.h"
 #include <ValidationReport.h>
@@ -88,6 +90,50 @@ class Plan final : public IAnalysisService {
     std::unordered_map<std::string, Inputs> parents_;
     std::unordered_map<std::string, std::string> actionBranches_;
     unsigned branchSerial_ = 0, producerSerial_ = 0, actionSerial_ = 0, laneSerial_ = 0;
+    struct Measurement {
+        std::string producer, branch, physical, logical, label;
+        std::shared_ptr<rdf::detail::EvaluationCounter> counter;
+    };
+    std::set<std::string> evaluationNames_;
+    std::vector<Measurement> measurements_;
+    bool evaluationTiming_ = false;
+
+    // These two adjacent JSON fields form the separate runtime digest. They
+    // never enter the deterministic records digest of an equivalent graph.
+    std::string evaluationFields() const {
+        auto unmatched = evaluationNames_;
+        for (const auto &m : measurements_) unmatched.erase(m.physical);
+        std::ostringstream out;
+        out << "\"evaluation_unmatched\":";
+        array(out, Inputs(unmatched.begin(), unmatched.end()));
+        out << ",\"evaluations\":[";
+        bool first = true;
+        for (const auto &m : measurements_) {
+            if (!first) out << ',';
+            first = false;
+            out << "{\"producer_id\":" << jsonString(m.producer)
+                << ",\"branch_id\":" << jsonString(m.branch)
+                << ",\"physical\":" << jsonString(m.physical)
+                << ",\"logical\":" << jsonString(m.logical)
+                << ",\"label\":" << jsonString(m.label) << ",\"slots\":[";
+            std::uint64_t calls = 0, elapsed = 0;
+            for (std::size_t i = 0; i < m.counter->slots.size(); ++i) {
+                if (i) out << ',';
+                const auto &slot = m.counter->slots[i];
+                calls += slot.calls;
+                elapsed += slot.elapsedNs;
+                out << "{\"slot\":" << i << ",\"calls\":" << slot.calls;
+                if (evaluationTiming_) out << ",\"elapsed_ns\":" << slot.elapsedNs;
+                out << '}';
+            }
+            out << "],\"calls\":" << calls;
+            if (evaluationTiming_) out << ",\"elapsed_ns\":" << elapsed;
+            out << '}';
+        }
+        out << ']';
+        return out.str();
+    }
+
     bool written_ = false;
     struct Links {
         std::string id, branch, parent, filter, producer, action;
@@ -190,6 +236,25 @@ public:
     Plan(ManagerContext &ctx, std::string mode, std::string path)
         : provider_(ctx.data), systematics_(ctx.systematics), mode_(std::move(mode)), path_(std::move(path)) {
         const auto &settings = ctx.config.getConfigMap();
+        if (const auto it = settings.find("observationalPlanEvaluate"); it != settings.end()) {
+            const auto &list = it->second;
+            std::size_t begin = 0;
+            do {
+                const auto end = list.find(',', begin);
+                const auto field = list.substr(begin, end - begin);
+                const auto left = field.find_first_not_of(" \t\n\r");
+                if (left == std::string::npos)
+                    throw std::invalid_argument("observationalPlanEvaluate requires nonempty physical column names");
+                evaluationNames_.insert(field.substr(left, field.find_last_not_of(" \t\n\r") - left + 1));
+                if (end == std::string::npos) break;
+                begin = end + 1;
+            } while (begin <= list.size());
+        }
+        if (const auto it = settings.find("observationalPlanEvaluationTiming"); it != settings.end()) {
+            if (it->second == "true" || it->second == "1") evaluationTiming_ = true;
+            else if (it->second != "false" && it->second != "0")
+                throw std::invalid_argument("observationalPlanEvaluationTiming must be true or false");
+        }
         for (auto key : {"sample", "name", "sampleName", "year", "era", "dataset", "isData", "type", "dtype", "campaign", "cmsEra"}) {
             auto it = settings.find(key);
             if (it != settings.end()) context_.emplace(*it);
@@ -212,6 +277,11 @@ public:
     void initialize(ManagerContext &) override {}
     void finalize(ROOT::RDF::RNode &) override {}
 
+    std::shared_ptr<rdf::detail::EvaluationCounter> selectEvaluation(const std::string &name, unsigned slots) const {
+        if (!evaluationNames_.count(name)) return {};
+        return std::make_shared<rdf::detail::EvaluationCounter>(slots, evaluationTiming_);
+    }
+
     bool uses(const ISystematicManager &manager) const { return &systematics_ == &manager; }
     bool full() const { return mode_ == "full"; }
     std::unordered_map<std::string, std::string> collectProvenanceEntries() const override {
@@ -223,13 +293,17 @@ public:
         }
         // Digest the exact compact JSON between the array brackets. This is a
         // booking fingerprint for matching completed native outputs, not a file checksum.
-        return {{"observation.products.v1", productArray + "]"},
-                {"observation.records_md5", ProvenanceService::hashString(records_.str())}};
+        std::unordered_map<std::string, std::string> entries{
+            {"observation.products.v1", productArray + "]"},
+            {"observation.records_md5", ProvenanceService::hashString(records_.str())}};
+        if (!evaluationNames_.empty())
+            entries.emplace("observation.evaluations_md5", ProvenanceService::hashString(evaluationFields()));
+        return entries;
     }
     void recordWrittenProvenance(const std::unordered_map<std::string, std::string> &entries) {
         for (auto key : {"job.logical_id", "job.attempt_id", "config.hash", "filelist.hash",
                          "run.bundle_id", "run.execution_id", "service.counter.sample",
-                         "observation.records_md5"}) {
+                         "observation.records_md5", "observation.evaluations_md5"}) {
             auto it = entries.find(key);
             if (it != entries.end() && !it->second.empty()) provenance_.emplace(*it);
         }
@@ -313,7 +387,8 @@ public:
     }
     void add(std::string_view kind, std::string_view name, const Inputs &inputs,
              std::string_view logical, std::string_view label, std::string_view role,
-             std::string_view detail, const Inputs &labels, const Strings &attributes) {
+             std::string_view detail, const Inputs &labels, const Strings &attributes,
+             std::shared_ptr<rdf::detail::EvaluationCounter> measurement = {}) {
         ++counts_[std::string(kind)];
         if (!full()) return;
         Links links;
@@ -351,6 +426,12 @@ public:
                 if (it != current_->bindings.end()) links.producer = it->second;
             }
         }
+        if (measurement) {
+            if (links.id.empty() || links.branch.empty())
+                throw std::logic_error("Measured Define requires a structural producer and owner branch");
+            measurements_.push_back({links.id, links.branch, std::string(name), std::string(logical),
+                                     std::string(label), std::move(measurement)});
+        }
         emit(kind,name,inputs,logical,label,role,detail,labels,attributes,links);
         if (kind == "filter") ++stage_;
     }
@@ -378,7 +459,9 @@ public:
                 out << jsonString(kind) << ':' << count;
                 first = false;
             }
-            out << "},\"records\":[" << records_.str() << "]}\n";
+            out << '}';
+            if (observed && !evaluationNames_.empty()) out << ',' << evaluationFields();
+            out << ",\"records\":[" << records_.str() << "]}\n";
             out.close();
             std::filesystem::rename(temp, path_);
             written_ = true;
@@ -411,6 +494,20 @@ void observeLane(const BranchHandle &branch, const std::string &action, const st
     if (auto *plan = findPlan(branch.provider())) plan->lane(branch.state().get(),action,label,paths,attributes);
 }
 namespace detail {
+std::shared_ptr<EvaluationCounter> selectEvaluation(const IDataFrameProvider &provider,
+                                                    const std::string &output, unsigned slots) {
+    if (auto *plan = findPlan(provider)) return plan->selectEvaluation(output, slots);
+    return {};
+}
+ROOT::RDF::RNode finishDefinition(MeasuredBooking booking, const IDataFrameProvider *provider,
+                                  const std::string &output, const std::vector<std::string> &inputs,
+                                  const std::string &logical, const std::string &label) {
+    if (provider) {
+        if (auto *plan = findPlan(*provider))
+            plan->add("define", output, inputs, logical, label, {}, {}, {}, {}, std::move(booking.counter));
+    }
+    return std::move(booking.node);
+}
 bool fullObservationPlan(const IDataFrameProvider &provider) noexcept {
     auto *plan = findPlan(provider);
     return plan && plan->full();
@@ -461,6 +558,11 @@ void observeVariationMapping(const ISystematicManager &manager, const std::strin
 std::unique_ptr<IAnalysisService> createObservationPlan(ManagerContext &context) {
     const auto &settings = context.config.getConfigMap();
     const auto mode = settings.find("observationalPlan");
+    const auto evaluate = settings.find("observationalPlanEvaluate");
+    if (evaluate != settings.end() && (mode == settings.end() || mode->second != "full"))
+        throw std::invalid_argument("observationalPlanEvaluate requires observationalPlan: full");
+    if (settings.count("observationalPlanEvaluationTiming") && evaluate == settings.end())
+        throw std::invalid_argument("observationalPlanEvaluationTiming requires observationalPlanEvaluate");
     if (mode == settings.end() || mode->second == "disabled") return {};
     if (mode->second != "full" && mode->second != "summary")
         throw std::invalid_argument("observationalPlan must be disabled, summary or full");
