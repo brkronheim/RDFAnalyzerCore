@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from production_discovery import discover_inputs
+from rdfproduction.discovery import discover_inputs
 
 
 class TestProductionDiscovery(unittest.TestCase):
@@ -26,7 +26,7 @@ class TestProductionDiscovery(unittest.TestCase):
         saved.write_text('{"sample":"selected","files":["root://eos//selected.root"]}')
         extra = directory / "extra.json"
         extra.write_text('{"sample":"extra","files":["root://eos//extra.root"]}')
-        with patch("production_discovery.load_extension_module") as load:
+        with patch("rdfproduction.discovery.load_extension_module") as load:
             result = discover_inputs(self.root, "current", "rucio", self.manifest, file_source_name="prior")
             self.assertEqual(result, directory)
             with self.assertRaisesRegex(ValueError, "named discovery.*missing dataset"):
@@ -36,7 +36,7 @@ class TestProductionDiscovery(unittest.TestCase):
 
     def test_explicit_files_require_no_catalogue_provider(self):
         self.manifest.write_text("datasets:\n  - name: local\n    files: [/tmp/local.root]\n")
-        with patch("production_discovery.load_extension_module") as load:
+        with patch("rdfproduction.discovery.load_extension_module") as load:
             directory = discover_inputs(self.root, "test", "rucio", self.manifest)
             load.assert_not_called()
         self.assertEqual(json.loads((directory / "local.json").read_text()),
@@ -44,19 +44,17 @@ class TestProductionDiscovery(unittest.TestCase):
 
     def test_rucio_queries_use_provider_and_preserve_groups_and_redirectors(self):
         self.manifest.write_text(
-            "whitelist: [first-site]\n"
             "blacklist: [second-site]\n"
             "datasets:\n"
             "  - name: sample\n"
-            "    site: preferred-site\n"
             "    das: /A/first/NANOAOD,/A/second/NANOAOD\n"
         )
         calls = {}
         url = "root://xrootd.example//store/"
         client = object()
 
-        def query(path, size, allow, block, site, used_client, **options):
-            calls[path] = (size, allow, block, site, used_client, options)
+        def query(path, size, *, blacklist, client, max_files_per_group):
+            calls[path] = (size, blacklist, client, max_files_per_group)
             groups = {0: url + "shared.root"}
             if path == "/A/second/NANOAOD":
                 groups[1] = url + "other.root"
@@ -64,19 +62,32 @@ class TestProductionDiscovery(unittest.TestCase):
                     "site_redirectors": {"/store/shared.root": ["root://preferred/"]}}
 
         provider = SimpleNamespace(get_rucio_client=lambda: client, query_rucio=query)
-        with patch("production_discovery.load_extension_module", return_value=provider) as load:
+        with patch("rdfproduction.discovery.load_extension_module", return_value=provider) as load:
             directory = discover_inputs(self.root, "test", "rucio", self.manifest, files_per_job=2,
                                         rucio_group_size_gb=1.5)
             load.assert_called_once_with("cms", "rucio_discovery", required=True)
         self.assertEqual(list(calls.values()), [
-            (1.5, ["first-site"], ["second-site"], "preferred-site", client,
-             {"max_files_per_group": 2, "raise_on_error": True}),
+            (1.5, ["second-site"], client, 2),
         ] * 2)
         self.assertEqual(json.loads((directory / "sample.json").read_text()), {
             "sample": "sample", "files": [url + "shared.root", url + "other.root"],
             "groups": [url + "shared.root", url + "other.root"],
             "site_redirectors": {"/store/shared.root": ["root://preferred/"]},
         })
+
+    def test_rucio_failure_leaves_no_partial_inventory(self):
+        self.manifest.write_text("datasets:\n  - name: sample\n    das: /A/ok/NANOAOD,/A/fail/NANOAOD\n")
+
+        def query(path, size, **options):
+            if path == "/A/fail/NANOAOD":
+                raise RuntimeError("catalogue unavailable")
+            return {"groups": {0: "root://example//store/ok.root"}, "site_redirectors": {}}
+
+        provider = SimpleNamespace(get_rucio_client=object, query_rucio=query)
+        with patch("rdfproduction.discovery.load_extension_module", return_value=provider):
+            with self.assertRaisesRegex(RuntimeError, "catalogue unavailable"):
+                discover_inputs(self.root, "test", "rucio", self.manifest)
+        self.assertFalse((self.root / "rucioFileList_test" / "sample.json").exists())
 
     def test_xrdfs_fails_without_publishing_incomplete_tree(self):
         self.manifest.write_text("datasets:\n  - name: sample\n    xrdfs_path: /dataset\n")
@@ -89,7 +100,7 @@ class TestProductionDiscovery(unittest.TestCase):
                 raise subprocess.CalledProcessError(9, command, stderr="permission denied")
             return SimpleNamespace(stdout="- /dataset/parent.root\nd /dataset/child\n")
 
-        with patch("production_discovery.subprocess.run", side_effect=list_dir):
+        with patch("rdfproduction.discovery.subprocess.run", side_effect=list_dir):
             with self.assertRaisesRegex(RuntimeError, "/dataset/child.*permission denied"):
                 discover_inputs(self.root, "test", "xrdfs", self.manifest,
                                 xrdfs_server="root://redirector.example/")

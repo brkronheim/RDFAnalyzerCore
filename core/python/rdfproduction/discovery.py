@@ -108,9 +108,8 @@ def _rucio_inventory(entry, manifest, files_per_job, group_size):
     client = provider.get_rucio_client()
 
     def find(path):
-        return provider.query_rucio(path, group_size, manifest.whitelist, manifest.blacklist,
-                                    entry.site or "", client, max_files_per_group=files_per_job,
-                                    raise_on_error=True)
+        return provider.query_rucio(path, group_size, client=client, blacklist=manifest.blacklist,
+                                    max_files_per_group=files_per_job)
 
     if len(paths) == 1:
         results = [find(paths[0])]
