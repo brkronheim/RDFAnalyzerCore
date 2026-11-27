@@ -1167,6 +1167,11 @@ triggerMgr->applyAllTriggers();
 
 **Header**: `core/plugins/NDHistogramManager/NDHistogramManager.h`
 
+Include `NDHistogramManager.h` for histogram booking and saving. The SDK retired
+the experimental `plotsNew.h` prototype, the `histHolder` class, and its
+undefined free `save` declaration. Code that uses histogram descriptors directly
+can include `plots.h`.
+
 Concrete `IPluggableManager` plugin for N-dimensional histogram management. `Analyzer::run()` automatically saves its booked histograms when it is registered under the `histogramManager` role.
 
 `saveHists()` writes the mergeable `THnSparseF` objects and their axis schema

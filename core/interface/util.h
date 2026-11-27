@@ -12,18 +12,12 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
-#include <ROOT/RDFHelpers.hxx>
-#include <ROOT/RDataFrame.hxx>
 #include <TChain.h>
 #include <TError.h>
 
 #include <api/IConfigurationProvider.h>
-
-#include <plots.h>
 
 /**
  * @brief RAII guard that temporarily suppresses ROOT non-fatal warnings.
@@ -140,10 +134,5 @@ int scan(TChain &chain, const std::string &directory,
  */
 std::vector<std::unique_ptr<TChain>>
 makeTChain(const IConfigurationProvider &configProvider);
-
-void save(std::vector<std::vector<histInfo>> &fullHistList,
-          const histHolder &hists,
-          const std::vector<std::vector<std::string>> &allRegionNames,
-          const std::string &fileName);
 
 #endif

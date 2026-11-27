@@ -28,9 +28,7 @@ in analysis adapters.
 | `core/python/stitching_plotting.py` | Independent MC ratio/pull calculations and axis-range behavior worth using as numerical references. |
 | `core/python/extract_nd_histograms.py`, `core/plugins/NDHistogramManager/NDHistogramManager.cc:1120` | Existing embedded sparse schema and legacy reconstruction semantics. |
 
-`plots.h` primarily implements histogram accumulation, including per-slot
-accumulators; `plotsNew.h` is an accumulator prototype. Neither provides the
-persistent rendering infrastructure needed here. Prior renderer work is already
+`plots.h` implements the per-slot histogram accumulators. Prior renderer work is already
 in `PlottingUtility` (including history commits `3a7ab6ea24`, `fa2f49fe46`, and
 `04334d1093`).
 

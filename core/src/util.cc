@@ -36,8 +36,6 @@
 
 #include "ConfigDocument.h"
 
-#include <functions.h>
-#include <plots.h>
 #include <util.h>
 
 namespace rdf_config_detail {

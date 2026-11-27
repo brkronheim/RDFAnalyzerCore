@@ -491,9 +491,6 @@ components:
 - path: analyses/CMakeLists.txt
   kind: component
   skill: rdfanalyzer-analysis-projects
-- path: core/interface/plotsNew.h
-  kind: component
-  skill: rdfanalyzer-histograms
 - path: analyses/ExampleAnalysis
   kind: analysis
   optional: true
