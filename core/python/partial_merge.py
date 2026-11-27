@@ -1,4 +1,4 @@
-"""Stage and atomically merge completed LAW outputs into provenance-tracked snapshots."""
+"""Stage and atomically merge completed production outputs into provenance-tracked snapshots."""
 from __future__ import annotations
 import argparse
 import fcntl

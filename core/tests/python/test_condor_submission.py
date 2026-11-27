@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from condor_submission import submit_skim_batches
+from rdfproduction.condor_submission import submit_skim_batches
 
 
 class CondorSubmissionTests(unittest.TestCase):
@@ -18,10 +18,10 @@ class CondorSubmissionTests(unittest.TestCase):
         self.receipt = self.directory / "submitted.json"
         self.journal = self.directory / "submission_journal.json"
         self.context = {"owner": "researcher", "host": "submit.example", "condor": {}}
-        context_patch = patch("condor_submission._submission_context", return_value=self.context)
+        context_patch = patch("rdfproduction.condor_submission._submission_context", return_value=self.context)
         self.context_mock = context_patch.start()
         self.addCleanup(context_patch.stop)
-        run_patch = patch("condor_submission.subprocess.run")
+        run_patch = patch("rdfproduction.condor_submission.subprocess.run")
         self.run_tool = run_patch.start()
         self.addCleanup(run_patch.stop)
         self.validate = Mock()

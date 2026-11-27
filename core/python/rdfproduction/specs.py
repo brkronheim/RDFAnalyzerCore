@@ -13,7 +13,7 @@ from run_bundle import content_digest, file_digest, find_bundle, verify_bundle
 _FILES = {"exe", "submit_config", "dataset_manifest"}
 _PATH_OPTIONS = {"root_setup", "python_env", "partition_profile", "input_metadata_cache", "x509",
                  "stitch_weights"}
-_INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_memory",
+_INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_memory", "request_cpus",
                 "max_runtime", "sizing_target_seconds", "poll_interval",
                 "sizing_pilot_target_seconds", "sizing_pilot_parallel", "sizing_pilot_prefix_entries",
                 "dask_workers", "dask_threads_per_worker"}
@@ -183,6 +183,8 @@ def inspect_spec(path):
         raise ValueError("backend must be htcondor, local, or dask")
     if backend != "htcondor" and (options["sizing_pilots"] or "output_directory" in options):
         raise ValueError(f"{backend} production uses the run's outputs directory and cannot use Condor sizing pilots")
+    if backend != "htcondor" and "request_cpus" in options:
+        raise ValueError("request_cpus applies to HTCondor jobs")
     if backend != "dask" and options.keys() & {"dask_scheduler", "dask_workers", "dask_threads_per_worker"}:
         raise ValueError("dask options require backend: dask")
     hashes = {}

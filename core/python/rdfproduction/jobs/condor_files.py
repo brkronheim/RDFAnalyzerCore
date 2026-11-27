@@ -231,6 +231,7 @@ def _submit_single_skim_job(
     config_file: Optional[str] = None,
     source_job_dir: Optional[str] = None,
     log_label: Optional[str] = None,
+    request_cpus: int = 1,
 ) -> Optional[str]:
     """Submit a single prepared skim job for monitor-driven resubmission."""
     job_dir = source_job_dir or os.path.join(submission_dir, f"job_{job_index}")
@@ -315,7 +316,7 @@ Notification = never
 transfer_input_files = {transfer_str}
 environment = "CONDOR_PROC={job_index} CONDOR_CLUSTER=$(Cluster)"
 +RequestMemory={request_memory}
-+RequestCpus=1
++RequestCpus={request_cpus}
 +RequestDisk=20000
 +MaxRuntime={max_runtime}
 max_transfer_input_mb = 10000

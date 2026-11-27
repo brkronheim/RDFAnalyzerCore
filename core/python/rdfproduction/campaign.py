@@ -293,7 +293,7 @@ def _index_status(path, log, *, verify):
     from .artifacts import verify_outputs
 
     # Both modes read the index identity. The storage fingerprints are checked
-    # separately by the explicit rdf_production verify --storage command.
+    # separately by the explicit rdfproduction verify --storage command.
     return _phase_status(products=[path], log=log, check=lambda: verify_outputs(path), verify=verify)
 
 
@@ -469,7 +469,7 @@ def preflight_campaign(campaign, *, python, log, specifications=None):
     ]
     with log.open("w") as stream:
         print(f"Validating runtimes for {', '.join(plan['eras'])}", file=stream, flush=True)
-        subprocess.run([python, "-m", "rdf_production", "preflight", *specs],
+        subprocess.run([python, "-m", "rdfproduction", "preflight", *specs],
                        check=True, env=environment, stdout=stream, stderr=subprocess.STDOUT)
     write_json(campaign["preflight_path"], {"schema": "rdf-production-campaign-ready-v1",
                                           "plan_id": plan["plan_id"], "eras": list(plan["eras"])})

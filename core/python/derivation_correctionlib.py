@@ -1,7 +1,7 @@
 """Reusable correctionlib builders for stage-1 derivations.
 
 This module currently hosts the stitching derivation helpers extracted from the
-LAW task implementation. The functions are kept deliberately small and
+production controller. The functions are kept deliberately small and
 framework-facing so later tagger and STXS builders can live beside them.
 """
 

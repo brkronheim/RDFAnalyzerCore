@@ -30,15 +30,11 @@ endfunction()
 function(rdf_install_snakemake_controller)
     set(_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
     set(_src "${_root}/core/python")
-    set(_modules _rdfjson analytic_datacards condor_submission cpp_wrapper create_datacards sample_config dataset_manifest
+    set(_modules _rdfjson analytic_datacards cpp_wrapper create_datacards sample_config dataset_manifest
         derivation_correctionlib extract_nd_histograms histogram_io io_policy job_sizing job_sizing_worker
         metadata_io native_config_io refresh_xrootd_runtime nuisance_groups opendata_discovery optional_extensions
-        output_schema partial_merge partition_utils plot_config production_artifacts
-        production_build production_campaign production_discovery production_downstream
-        production_executors production_jobs production_joint_fit production_python
-        production_stitching production_stitching_work rdf_production rdfresults rdfschema rdfworkflow
-        run_bundle run_collection stitching_plotting submission_backend verified_outputs
-        xrd_site_rankings xrootd_site_selector)
+        output_schema partial_merge rdfresults rdfschema rdfworkflow run_bundle run_collection
+        stitching_plotting submission_backend xrd_site_rankings xrootd_site_selector)
     foreach(_module IN LISTS _modules)
         install(FILES "${_src}/${_module}.py" DESTINATION python COMPONENT SnakemakeController)
     endforeach()

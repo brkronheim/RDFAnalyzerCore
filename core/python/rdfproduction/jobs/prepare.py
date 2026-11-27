@@ -170,7 +170,7 @@ class PreparationOperations(SkimPaths):
         return True
 
     def prepare(self):
-        with PerformanceRecorder("PrepareSkimJobs") as rec:
+        with PerformanceRecorder("prepare") as rec:
             self._run_impl()
         rec.save(os.path.join(self._run_dir, "prep_submission.perf.json"))
 
@@ -180,7 +180,7 @@ class PreparationOperations(SkimPaths):
         if not os.path.isfile(exe_path):
             raise RuntimeError(
                 f"Analysis executable not found: {exe_path!r}. "
-                "Build the analysis before running PrepareSkimJobs."
+                "Build the analysis before running prepare."
             )
         if self.prepare_workers < 1:
             raise ValueError("--prepare-workers must be at least 1")
@@ -271,7 +271,7 @@ class PreparationOperations(SkimPaths):
                     if count % 500 == 0 or count == len(items):
                         elapsed = time.monotonic() - start_time
                         self.publish_message(
-                            f"PrepareSkimJobs: prepared {count}/{len(items)} job "
+                            f"prepare: prepared {count}/{len(items)} job "
                             f"configs in {elapsed:.1f}s ({worker_count} thread(s))."
                         )
             return prepared
@@ -318,7 +318,7 @@ class PreparationOperations(SkimPaths):
         _job_staging._bundle_analysis_aux_dir(self.submit_config, shared_dir)
         _job_staging._build_shared_inputs_archive(shared_dir, self._shared_archive_path)
         self.publish_message(
-            "PrepareSkimJobs: shared inputs and archive ready in "
+            "prepare: shared inputs and archive ready in "
             f"{time.monotonic() - shared_inputs_start:.1f}s."
         )
 
@@ -349,7 +349,7 @@ class PreparationOperations(SkimPaths):
                 tree_name=str(template_config.get("treeList", "Events")),
             )
             self.publish_message(
-                f"PrepareSkimJobs: planned {len(planned_jobs)} job(s) in "
+                f"prepare: planned {len(planned_jobs)} job(s) in "
                 f"{time.monotonic() - planning_start:.1f}s."
             )
 
@@ -426,7 +426,7 @@ class PreparationOperations(SkimPaths):
                 runtime=identity["runtime"], options=identity["options"]))
 
         self.publish_message(
-            f"PrepareSkimJobs: {len(job_entries)} job dir(s) prepared.\n"
+            f"prepare: {len(job_entries)} job dir(s) prepared.\n"
             f"  shared_inputs/ ready at {shared_dir}"
         )
 
@@ -577,14 +577,14 @@ class PreparationOperations(SkimPaths):
             )
 
         # Keep the historic config filename for manual inspection and older
-        # tooling; RunSkimTestJob uses the explicit per-type manifest above.
+        # tooling; smoke uses the explicit per-type manifest above.
         primary_config = os.path.join(test_dir, test_jobs[0]["config"])
         shutil.copy2(primary_config, os.path.join(test_dir, "submit_config.yaml"))
         with open(self._test_jobs_manifest_path, "w", encoding="utf-8") as manifest_fh:
             json.dump({"schema_version": 1, "jobs": test_jobs}, manifest_fh, indent=2)
 
         self.publish_message(
-            f"[PrepareSkimJobs] Test jobs created in {test_dir}/ for "
+            f"[prepare] Test jobs created in {test_dir}/ for "
             f"{', '.join(test_types)}.\n"
             f"  Inputs: "
             + "; ".join(f"{job['dataset']} ({job['dtype']}): {job['input']}" for job in test_jobs)

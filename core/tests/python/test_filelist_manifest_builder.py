@@ -35,15 +35,9 @@ def test_build_manifest_from_filelist_dir(tmp_path):
         )
 
     output_manifest = tmp_path / "out.yaml"
-    repo_root = Path(__file__).resolve().parents[3]
-    commands = [("-m", "rdfproduction.filelist_manifest"),
-                (str(repo_root / "core/python/law/build_manifest_from_filelist_dir.py"),)]
-    products = []
-    for command in commands:
-        subprocess.run([sys.executable, *command, "--base-manifest", str(base_manifest),
-                        "--filelist-dir", str(filelist_dir), "--output", str(output_manifest)], check=True)
-        products.append(output_manifest.read_bytes())
-    assert products[0] == products[1]
+    subprocess.run([sys.executable, "-m", "rdfproduction.filelist_manifest",
+                    "--base-manifest", str(base_manifest), "--filelist-dir", str(filelist_dir),
+                    "--output", str(output_manifest)], check=True)
     out = DatasetManifest.load_yaml(str(output_manifest))
     entry = out.by_name("sampleA")
     assert entry is not None

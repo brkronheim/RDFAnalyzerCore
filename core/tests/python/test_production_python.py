@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from production_jobs import ProductionRun
-from production_python import inspect_python, materialize_python, stage_python_bindings
+from rdfproduction.jobs.run import ProductionRun
+from rdfproduction.python_runtime import inspect_python, materialize_python, stage_python_bindings
 from run_bundle import file_digest
 from submission_backend import generate_condor_runscript
 
@@ -136,7 +136,7 @@ class PythonWorkerTest(unittest.TestCase):
         include.mkdir(parents=True)
         for name in ("AnalysisMath.h", "ArrayValidation.h"):
             (include / name).write_text(name)
-        with patch("ingestion_utils.collect_local_shared_libs", return_value={
+        with patch("rdfproduction.transport.collect_local_shared_libs", return_value={
             "libNative.so.2": str(native),
         }) as collect:
             staged = self.root / "packages"

@@ -349,14 +349,14 @@ def test_condor_yaml_reader_runs_with_an_isolated_worker_python(tmp_path):
 @pytest.mark.parametrize(("config_name", "with_template"), [
     ("submit_config.yaml", False), ("submit_config.txt", True), ("job_config.txt", False),
 ])
-def test_public_single_job_retry_transfers_runnable_yaml(tmp_path, config_name, with_template):
+def test_condor_retry_transfers_runnable_yaml(tmp_path, config_name, with_template):
     from pathlib import Path
     import re
     import shutil
     import subprocess
     from unittest.mock import patch
     from native_config_io import read_config
-    from rdfproduction.transport import _submit_single_job
+    from rdfproduction.jobs.condor_files import _submit_single_skim_job
 
     job = tmp_path / "job_7"
     shared = tmp_path / "shared_inputs"
@@ -392,8 +392,9 @@ def test_public_single_job_retry_transfers_runnable_yaml(tmp_path, config_name, 
         (job / "site_redirectors.json").write_text("{}")
     with patch("rdfproduction.jobs.condor_files.subprocess.run",
                return_value=subprocess.CompletedProcess([], 0, "submitted to cluster 42.")) as submit:
-        assert _submit_single_job(7, str(tmp_path), "worker", None, False, 4900, 2300,
-                                  "shared_inputs", {}) == "42"
+        assert _submit_single_skim_job(7, str(tmp_path), 4900, 2300, config_file=config_name,
+                                       extra_transfer_files=[str(shared), str(job / ("weights" + suffix)),
+                                                             str(job / ("numbers" + suffix))]) == "42"
     command = submit.call_args.args[0]
     assert command[0] == "condor_submit"
     descriptor = Path(command[1]).read_text()

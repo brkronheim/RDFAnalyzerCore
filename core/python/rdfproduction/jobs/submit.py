@@ -29,7 +29,7 @@ class SubmissionOperations(SkimPaths):
         return Path(self._run_dir) / "submitted.json"
 
     def build_submission(self):
-        with PerformanceRecorder("BuildSkimSubmission") as rec:
+        with PerformanceRecorder("prepare") as rec:
             self._build_submission_impl()
         rec.save(os.path.join(self._run_dir, "build_submission.perf.json"))
 
@@ -38,7 +38,7 @@ class SubmissionOperations(SkimPaths):
         if not os.path.isfile(prep_manifest):
             raise RuntimeError(
                 f"Prepared skim manifest not found: {prep_manifest!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
 
         with open(prep_manifest) as fh:
@@ -62,7 +62,7 @@ class SubmissionOperations(SkimPaths):
         if not os.path.isdir(shared_dir):
             raise RuntimeError(
                 f"Shared inputs directory not found: {shared_dir!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
 
         _job_staging._validate_staged_skim_executable(shared_dir, self.exe)
@@ -73,7 +73,7 @@ class SubmissionOperations(SkimPaths):
             if not _job_staging._staged_copy_is_current(python_env_src, python_env_staged):
                 raise RuntimeError(
                     f"Staged Python environment is missing or out of date: {python_env_staged!r}. "
-                    "Run PrepareSkimJobs first."
+                    "Run prepare first."
                 )
 
         stitch_weights_path = str(getattr(self, "stitch_weights", "") or "").strip()
@@ -99,7 +99,7 @@ class SubmissionOperations(SkimPaths):
                 and os.path.basename(python_env_staged) not in shared_archive_file_names):
             raise RuntimeError(
                 f"Shared inputs archive is missing the Python environment: {python_env_staged!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
 
         submission_records: list[dict[str, object]] = []
@@ -155,7 +155,7 @@ class SubmissionOperations(SkimPaths):
                 x509loc=None,
                 max_runtime=str(self.max_runtime),
                 request_memory=self.request_memory,
-                request_cpus=1,
+                request_cpus=self.request_cpus,
                 request_disk=20000,
                 extra_transfer_files=submission_transfer_files,
                 include_aux=False,
@@ -196,7 +196,7 @@ class SubmissionOperations(SkimPaths):
         )
 
     def submit(self, manifest_path=None):
-        with PerformanceRecorder("SubmitSkimJobs") as rec:
+        with PerformanceRecorder("submit") as rec:
             def validate_worker():
                 _job_staging._validate_staged_skim_proxy(self._shared_dir, required=bool(self.x509))
                 _job_staging._validate_staged_skim_executable(self._shared_dir, self.exe)

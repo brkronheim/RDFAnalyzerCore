@@ -203,7 +203,7 @@ def _run_analysis_job(
 
     Performance metrics (wall time, peak RSS, throughput) are recorded to
     ``job.perf.json`` inside *job_dir* via
-    :class:`performance_recorder.PerformanceRecorder`.  The job directory is
+    :class:`rdfproduction.performance.PerformanceRecorder`.  The job directory is
     on a shared filesystem (EOS/NFS), so ``job.perf.json`` is accessible from
     both the worker node and the submit node after the job completes.
 
@@ -274,7 +274,7 @@ def _run_analysis_job(
 
     gpu_devices = [
         device.strip()
-        for device in os.environ.get("RDF_GPU_DEVICE_IDS", os.environ.get("RDF_VH_GPU_DEVICE_IDS", "")).split(",")
+        for device in os.environ.get("RDF_GPU_DEVICE_IDS", "").split(",")
         if device.strip()
     ]
     gpu_setup: list[str] = []
@@ -451,7 +451,7 @@ def _run_analysis_job(
                 + (f"\nstderr:\n{stderr_tail}" if stderr_tail else "")
             )
 
-    if os.environ.get("RDF_JOB_SUMMARY", os.environ.get("RDF_VH_JOB_SUMMARY", "")).strip().lower() in {
+    if os.environ.get("RDF_JOB_SUMMARY", "").strip().lower() in {
         "1", "true", "yes", "on",
     }:
         output = "\n".join((stdout_data or "", stderr_data or ""))

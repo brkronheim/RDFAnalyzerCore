@@ -107,7 +107,7 @@ def _atomic_json(path, value):
 
 
 def update_after_run(run_dir, *, seed=None, min_jobs=5):
-    """Learn only when the caller has verified the entire LAW production run.
+    """Learn only when the caller has verified the entire production run.
 
     Keep a bounded registry of completed runs, re-aggregate their available logs
     for exact job-level medians, and retain previous cache rows when old logs

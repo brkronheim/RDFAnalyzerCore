@@ -33,12 +33,11 @@ class TestWorkflowInputs(unittest.TestCase):
                 describe_campaign(config)
 
     def test_manifest_plot_accepts_yaml_requests(self):
-        from rdfproduction.manifest_plotting import ManifestPlotter
+        from rdfproduction.manifest_plotting import load_plot_configs
         with TemporaryDirectory() as directory:
             cfg = Path(directory) / "plots.yaml"
             cfg.write_text("- title: Example\n  logY: false\n")
-            plot = ManifestPlotter(name="plots", manifest_path="merged.yaml", output_dir=directory, plot_config=str(cfg))
-            self.assertEqual(plot._load_plot_configs(), [{"title": "Example", "logY": False}])
+            self.assertEqual(load_plot_configs(cfg), [{"title": "Example", "logY": False}])
 
     def test_fit_rejects_unrecorded_sibling_card_before_running(self):
         with TemporaryDirectory() as directory:
@@ -154,6 +153,36 @@ for product in ["main.png", "main.pdf", sys.argv[sys.argv.index("--report") + 1]
             self.run_workflow(root, config, "plots")
             self.assertTrue((root / "main.pdf").is_file())
             self.assertFalse((root / "results/era/merged").exists())
+
+    @unittest.skipUnless(find_spec("rdfanalyzer") and find_spec("uproot"), "requires native plotting and uproot")
+    def test_manifest_plots_publish_each_region_and_secondary_image(self):
+        import numpy as np
+        import uproot
+        from output_schema import HistogramSchema, OutputManifest, RegionDefinition
+        from rdfproduction.manifest_plotting import render_manifest_plots
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            with uproot.recreate(root / "hist.root") as output:
+                output["mass_signal"] = np.array([4., 8.]), np.array([0., 1., 2.])
+            manifest = root / "merged.yaml"
+            OutputManifest(histograms=HistogramSchema(output_file="hist.root"),
+                           regions=[RegionDefinition(name="signal", filter_column="pass")]).save_yaml(str(manifest))
+            request = {"outputFile": "mass.svg", "additionalOutputs": ["detail/mass.pdf"], "drawRatio": False,
+                       "processes": [{"histogramName": "mass_{region}", "legendLabel": "MC"}]}
+            cfg = root / "plots.yaml"
+            cfg.write_text(yaml.safe_dump([request]))
+            self.run_workflow(root, {"downstream": {"era": {"manifest": "merged.yaml", "plots": "plots.yaml"}}},
+                              "manifest_plots")
+            products = root / "results/era/downstream/plots"
+            receipt = verify_artifact(products.with_suffix(".json"))
+            for name in ("mass.svg", "detail/mass.pdf"):
+                self.assertIn(str(products / "signal" / name), receipt["files"])
+
+            cfg.write_text(yaml.safe_dump([{**request, "additionalOutputs": ["../outside.pdf"]}]))
+            with self.assertRaisesRegex(ValueError, "unique output inside"):
+                render_manifest_plots(manifest, cfg, root / "invalid")
+            self.assertFalse((root / "invalid").exists())
 
     @unittest.skipUnless(os.environ.get("RDF_SNAKEMAKE_TEST_NATIVE_BDT"),
                          "requires matching installed authoring bindings, BDT plugin and ROOT runtime")

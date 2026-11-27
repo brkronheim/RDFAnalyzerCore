@@ -277,13 +277,13 @@ def test_bad_versions_and_audit_counts_fail(tmp_path):
 
 
 def test_worker_validator_rejects_bad_compact_metadata(tmp_path):
-    import analysis_tasks
+    from rdfproduction.jobs.output_validation import _root_file_tree_error
     p = job(tmp_path/"job.root", 1)
-    assert analysis_tasks._root_file_tree_error(str(p), None) is None
+    assert _root_file_tree_error(str(p), None) is None
     f = ROOT.TFile.Open(str(p), "UPDATE")
     ROOT.TObjString('{"schema_version":999}').Write(JOB_KEY, ROOT.TObject.kOverwrite)
     f.Close()
-    assert "invalid compact metadata" in analysis_tasks._root_file_tree_error(str(p), None)
+    assert "invalid compact metadata" in _root_file_tree_error(str(p), None)
 
 
 def test_missing_completion_and_stale_reference_invalidate_bundle(tmp_path):
@@ -356,10 +356,9 @@ def test_sparse_schema_kept_once_and_physical_axis_conflict_rejected(tmp_path):
         merge_root_files(tmp_path/"bad.root", [first, incompatible])
 
 
-def test_law_real_merge_checks_sidecars_and_selects_physical_roles(tmp_path):
-    pytest.importorskip("law")
+def test_manifest_merge_checks_sidecars_and_selects_physical_roles(tmp_path):
     from output_schema import OutputManifest, HistogramSchema, CutflowSchema, MetadataSchema
-    from merge_tasks import MergeHistograms, MergeCutflows
+    from rdfproduction.manifest_merge import merge_manifest_outputs
     for i in (1, 2):
         directory = tmp_path/f"job{i}"
         directory.mkdir()
@@ -367,23 +366,15 @@ def test_law_real_merge_checks_sidecars_and_selects_physical_roles(tmp_path):
         OutputManifest(histograms=HistogramSchema(output_file="meta.root", histogram_names=["observable"]),
                        cutflow=CutflowSchema(output_file="meta.root"),
                        metadata=MetadataSchema(output_file="meta.root")).save_yaml(str(directory/"output_manifest.yaml"))
-    task = MergeHistograms(name="metadata_integration_hist", input_dir=str(tmp_path),
-                           output_dir=str(tmp_path/"merged"))
-    task.run()
-    assert task.complete()
-    cf = MergeCutflows(name="metadata_integration_cf", input_dir=str(tmp_path),
-                      output_dir=str(tmp_path/"cutflows"))
-    # Restrict discovery to the original jobs rather than the histogram output
-    # manifest that was deliberately written inside the temporary input tree.
-    cf.manifest_glob = "job*/output_manifest.yaml"
-    cf.run()
-    manifest = OutputManifest.load_yaml(cf.output().path)
+    outputs = merge_manifest_outputs(tmp_path, tmp_path/"merged", manifest_glob="job*/output_manifest.yaml")
+    manifest = OutputManifest.load_yaml(outputs["cutflow"])
     with uproot.open(manifest.cutflow.output_file) as f:
         assert "observable" not in f
         assert f["counter_weightSum_sample"].values().tolist() == [3.]
-    output_manifest = OutputManifest.load_yaml(task.output().path)
+    output_manifest = OutputManifest.load_yaml(outputs["histograms"])
     root = Path(output_manifest.histograms.output_file)
     with uproot.open(root) as f:
         ref = json.loads(str(f[REFERENCE_KEY]))
     (root.parent/ref["file"]).unlink()
-    assert not task.complete()
+    with pytest.raises((ValueError, FileNotFoundError)):
+        validate_metadata_bundle(root)

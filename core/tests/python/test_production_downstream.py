@@ -8,8 +8,8 @@ from contextlib import nullcontext
 import sys
 
 from dataset_manifest import DatasetManifest
-from production_downstream import bind_refill, describe_downstream, downstream_targets, run_consumer, saved_manifest_files
-from production_joint_fit import _canonical_combination, describe_joint_fit, joint_targets
+from rdfproduction.downstream import bind_refill, describe_downstream, downstream_targets, run_consumer, saved_manifest_files
+from rdfproduction.joint_fit import _canonical_combination, describe_joint_fit, joint_targets
 from output_schema import HistogramSchema, OutputManifest
 from run_bundle import BundleError, derived_artifact, seal_bundle, verify_artifact, verify_bundle, write_json
 
@@ -32,7 +32,7 @@ class TestRefill(unittest.TestCase):
                     "2": {"outputs": {"save": "/tmp/final2.root"}}}
             index = {"datasets": {"A": {"jobs": jobs}}, "index_id": "source-index"}
             verified = ({"submit_config": str(source / "submit.yaml")}, index)
-            with patch("production_downstream._verified_production", return_value=nullcontext(verified)):
+            with patch("rdfproduction.downstream._verified_production", return_value=nullcontext(verified)):
                 bind_refill(root / "upstream.json", root / "index.json", spec, root / "bound")
             sealed = verify_bundle(root / "bound/bundle")
             self.assertEqual(sealed["metadata"]["refill_index_id"], "source-index")

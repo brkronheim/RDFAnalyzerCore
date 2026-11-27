@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 from partial_merge import merge_completed_outputs, merge_verified_outputs
 from job_sizing import EntryCache
-from production_artifacts import verify_outputs
-from production_stitching import _verified_metadata
+from rdfproduction.artifacts import verify_outputs
+from rdfproduction.stitching import _verified_metadata
 from run_bundle import content_digest, execution_identity, file_digest, write_json
-from verified_outputs import load_verified_output_index, local_output_signature, write_verified_output_index
+from rdfproduction.output_index import load_verified_output_index, local_output_signature, write_verified_output_index
 
 
 class TestVerifiedOutputs(unittest.TestCase):
@@ -98,7 +98,7 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.publish()
         plan = {"task_parameters": {"name": "counters"}}
         write_json(self.run / "rdf_production.json", plan)
-        with patch("production_stitching.run_directory", return_value=self.run):
+        with patch("rdfproduction.stitching.run_directory", return_value=self.run):
             selected = _verified_metadata(plan, self.index_path)
             expected = [str(self.root / name) for name in ("meta_part0.root", "meta_part1.root")]
             self.assertEqual(selected, {"DY": expected})

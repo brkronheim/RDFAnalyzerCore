@@ -375,7 +375,7 @@ def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
     else:
         source_dir = production
     merge_manifest_outputs(
-        source_dir, destination, name="snakemake", manifest_glob="**/*.yaml",
+        source_dir, destination, manifest_glob="**/*.yaml",
         group_production_outputs=bool(production),
         metadata_manifest_glob="refill/*.yaml" if production and (source_dir / "refill").is_dir() else "",
     )
@@ -423,15 +423,9 @@ def run_consumer(stage, source, destination, options, *, receipt=None, source_re
     settings = dict(options)
     common = {"name": "snakemake", "output_dir": str(destination)}
     if stage == "plots":
-        from .manifest_plotting import ManifestPlotter
+        from .manifest_plotting import render_manifest_plots
 
-        task = ManifestPlotter(**common, manifest_path=str(manifest_path), plot_config=settings["config"])
-        task.run()
-        report = json.loads((destination / "provenance.json").read_text())
-        plots = [Path(path) for path in report["plots_created"]]
-        if any(path.name.endswith(".stub.json") for path in plots):
-            raise RuntimeError("manifest plot stage produced stubs")
-        _check_products(plots, "plot")
+        render_manifest_plots(manifest_path, settings["config"], destination)
     elif stage == "datacards":
         from statistical_inference.manifest_fits import ManifestDatacards
 

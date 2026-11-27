@@ -60,7 +60,7 @@ rule prepare_stitch_source:
         str(source_root / "{era}" / "logs" / "prepare.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_campaign prepare {input.spec:q} --receipt {output:q} "
+        "{params.python:q} -m rdfproduction.campaign prepare {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
 rule smoke_stitch_source:
@@ -76,7 +76,7 @@ rule smoke_stitch_source:
         str(source_root / "{era}" / "logs" / "smoke.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_campaign smoke {input.spec:q} --receipt {output:q} "
+        "{params.python:q} -m rdfproduction.campaign smoke {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
 rule execute_stitch_source:
@@ -97,7 +97,7 @@ rule execute_stitch_source:
         str(source_root / "{era}" / "logs" / "production.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m rdf_production execute {input.spec:q} --output-index {output:q} "
+        "{params.python:q} -m rdfproduction execute {input.spec:q} --output-index {output:q} "
         "--local-workers {threads} {params.completion:q} 2>&1 | tee {log:q}"
 
 rule derive_stitch_weights:
@@ -116,7 +116,7 @@ rule derive_stitch_weights:
         str(output_root / "{era}" / "logs" / "stitch-derive.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_stitching derive {input.spec:q} {input.config:q} "
+        "{params.python:q} -m rdfproduction.stitching derive {input.spec:q} {input.config:q} "
         "{input.index:q} {params.destination:q} 2>&1 | tee {log:q}"
 
 rule bind_stitch_application:
@@ -131,7 +131,7 @@ rule bind_stitch_application:
         core=workflow_root
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_stitching bind {input.spec:q} {input.weights:q} {output:q} "
+        "{params.python:q} -m rdfproduction.stitching bind {input.spec:q} {input.weights:q} {output:q} "
         "--counter-index {input.counts:q}"
 
 rule validate_stitch_application:
@@ -152,6 +152,6 @@ rule validate_stitch_application:
         str(output_root / "{era}" / "logs" / "stitch-validate.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_stitching validate {input.spec:q} {input.config:q} "
+        "{params.python:q} -m rdfproduction.stitching validate {input.spec:q} {input.config:q} "
         "{input.index:q} {params.destination:q} --weights {input.weights:q} "
         "--cross-sections {input.cross_sections:q} {params.options:q} 2>&1 | tee {log:q}"

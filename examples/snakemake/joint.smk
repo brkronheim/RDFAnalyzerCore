@@ -26,7 +26,7 @@ rule combine_joint_datacards:
         str(Path(joint_outputs["logs"]) / "datacards.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_joint_fit --options {params.options:q} --destination {output.cards:q} "
+        "{params.python:q} -m rdfproduction.joint_fit --options {params.options:q} --destination {output.cards:q} "
         "--receipt {output.receipt:q} 2>&1 | tee {log:q}"
 
 rule run_joint_fit:
@@ -44,7 +44,7 @@ rule run_joint_fit:
         str(Path(joint_outputs["logs"]) / "fit.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_downstream fit --input {input.cards:q} --source-receipt {input.receipt:q} "
+        "{params.python:q} -m rdfproduction.downstream fit --input {input.cards:q} --source-receipt {input.receipt:q} "
         "--options {params.options:q} --destination {output.results:q} --receipt {output.receipt:q} 2>&1 | tee {log:q}"
 
 if "fit_diagnostics" in joint:
@@ -65,6 +65,6 @@ if "fit_diagnostics" in joint:
             str(Path(joint_outputs["logs"]) / "fit_diagnostics.log")
         shell:
             "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-            "{params.python:q} -m production_downstream fit_diagnostics --input {input.results:q} "
+            "{params.python:q} -m rdfproduction.downstream fit_diagnostics --input {input.results:q} "
             "--source-receipt {input.receipt:q} --options {params.options:q} "
             "--destination {output.products:q} --receipt {output.receipt:q} 2>&1 | tee {log:q}"

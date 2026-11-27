@@ -285,29 +285,30 @@ class TestDatasetManifestQuery:
 
 
     def test_job_config_receives_explicit_full_generator_weight_mode(self, tmp_path):
-        import production_jobs as analysis_tasks
+        from rdfproduction.jobs.job_config import _dataset_job_metadata, _write_job_config
+        from submission_backend import read_config
         dataset = DatasetEntry(name="full_sample", generator_weight_mode="full")
-        metadata = analysis_tasks._dataset_job_metadata(dataset)
+        metadata = _dataset_job_metadata(dataset)
         assert metadata["genWeightMode"] == "full"
 
         template = tmp_path / "submit_config.txt"
         template.write_text("enableCounters=true\n")
         job_dir = tmp_path / "job"
         output_dir = tmp_path / "output"
-        analysis_tasks._write_job_config(
+        _write_job_config(
             str(job_dir), str(template), dataset, str(output_dir)
         )
-        written_config = analysis_tasks.read_config(
+        written_config = read_config(
             str(job_dir / "submit_config.yaml")
         )
         assert written_config["genWeightMode"] == "full"
 
         data_dataset = DatasetEntry(name="data_sample", dtype="data")
         data_job_dir = tmp_path / "data_job"
-        analysis_tasks._write_job_config(
+        _write_job_config(
             str(data_job_dir), str(template), data_dataset, str(output_dir)
         )
-        data_config = analysis_tasks.read_config(
+        data_config = read_config(
             str(data_job_dir / "submit_config.yaml")
         )
         assert "genWeightMode" not in data_config

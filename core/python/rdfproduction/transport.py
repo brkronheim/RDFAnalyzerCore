@@ -1,15 +1,7 @@
-"""
-Shared utility functions for dataset ingestion tasks.
-
-This module consolidates helpers that were previously duplicated across
-``rucio_tasks.py``, ``opendata_tasks.py``, and ``analysis_tasks.py``.
-All ingestion task modules should import from here instead of defining
-their own copies.
-"""
+"""File staging, XRootD checks and HTCondor status queries for production."""
 
 from __future__ import annotations
 
-from native_config_io import job_config_path, read_config
 import glob
 import json
 import os
@@ -519,64 +511,3 @@ def read_failed_job_error(
         except Exception:
             continue
     return ""
-
-
-def submit_single_job(
-    job_index: int,
-    main_dir: str,
-    exe_relpath: str,
-    x509loc: str | None,
-    stage_inputs: bool,
-    max_runtime: int,
-    request_memory: int,
-    shared_dir_name: str,
-    config_dict: dict,
-    include_aux: bool = False,
-    shared_lib_names: list[str] | None = None,
-) -> str | None:
-    """Create a per-job condor submit file for resubmission and run condor_submit.
-
-    Returns the new cluster ID string on success, or ``None`` on failure.
-
-    The generated submit file transfers the job configuration and constants with the
-    whole ``shared_inputs/`` directory so that the worker node has access to
-    the executable and all supporting files without requiring a shared
-    filesystem.
-    """
-    from .jobs.condor_files import _submit_single_skim_job
-
-    job_dir = Path(main_dir) / f"job_{job_index}"
-    source = job_config_path(job_dir, include_manager=True)
-    if not source.is_file():
-        raise FileNotFoundError(f"Missing prepared worker config in {job_dir}")
-
-    if not any((Path(main_dir) / name).is_file() for name in ("condor_submit.sub", "condor_runscript.sh")):
-        raise FileNotFoundError(f"Missing prepared Condor submit file and worker launcher in {main_dir}")
-    cfg = read_config(source)
-    extra = [str(Path(main_dir) / shared_dir_name)] if shared_dir_name else []
-    for key, default in (("floatConfig", "floats.yaml"), ("intConfig", "ints.yaml")):
-        value = cfg.get(key, default)
-        if value and (job_dir / value).is_file():
-            extra.append(str(job_dir / value))
-    return _submit_single_skim_job(job_index, main_dir, max_runtime, request_memory,
-                                   extra_transfer_files=extra, config_file=source.name)
-
-
-# ---------------------------------------------------------------------------
-# Backward-compatible private-name aliases (used by existing callers)
-# ---------------------------------------------------------------------------
-
-_collect_local_shared_libs = collect_local_shared_libs
-_copy_file = copy_file
-_copy_dir = copy_dir
-_append_unique_lines = append_unique_lines
-_normalize_config_paths = normalize_config_paths
-_rechunk_urls = rechunk_urls
-_eos_file_exists = eos_file_exists
-_eos_files_exist_batch = eos_files_exist_batch
-_condor_q_ads = condor_q_ads
-_condor_q_cluster = condor_q_cluster
-_condor_rm_job = condor_rm_job
-_condor_history_exit = condor_history_exit
-_read_failed_job_error = read_failed_job_error
-_submit_single_job = submit_single_job

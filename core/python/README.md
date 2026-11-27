@@ -7,7 +7,6 @@
 | Running an existing analysis campaign | [rdfproduction/](rdfproduction/) and the [Snakemake guide](../../examples/snakemake/README.md) |
 | Statistical inference | [statistical_inference/](statistical_inference/), [create_datacards.py](create_datacards.py), and the [Combine integration guide](../../docs/COMBINE_INTEGRATION.md) |
 | Shared inputs and outputs | [dataset_manifest.py](dataset_manifest.py), [output_schema.py](output_schema.py), [metadata_io.py](metadata_io.py), and [run_bundle.py](run_bundle.py) |
-| Existing LAW and production-manager entry points | [law/](law/), [production_manager.py](production_manager.py), and [production_monitor.py](production_monitor.py) |
 
 ## Production package
 
@@ -29,7 +28,3 @@ and [monitor.py](rdfproduction/jobs/monitor.py) manage Condor execution.
 and [provenance.py](rdfproduction/jobs/provenance.py) builds output manifests.
 [output_index.py](rdfproduction/output_index.py) publishes the verified
 partition inventory consumed by downstream rules.
-
-The previous flat imports and CLI names, including `python -m rdf_production`,
-forward to the package. Snakemake uses the shared services directly. LAW
-tasks wrap the same operations in their scheduler-specific interfaces.

@@ -356,10 +356,3 @@ def status(run_dir):
 def _output_signatures(paths):
     from rdfproduction.jobs.output_validation import _output_file_info_batch
     return _output_file_info_batch(paths)
-
-
-def main(argv=None):
-    """Preserve the original rdf_production.main Python entry point."""
-    from .cli import main as command_main
-
-    return command_main(argv)

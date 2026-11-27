@@ -139,9 +139,9 @@ class SmokeOperations(SkimPaths):
             if self.file_source:
                 raise RuntimeError(
                     f"Preflight job manifest is missing: {self._test_jobs_manifest_path}. "
-                    "PrepareSkimJobs must create one test per available data/MC type."
+                    "prepare must create one test per available data/MC type."
                 )
-            # Standard manifest mode has no PrepareSkimJobs dependency, so
+            # Standard manifest mode has no prepare dependency, so
             # create the local preflight configs directly from its manifest.
             self._prepare_standard_test_job(test_dir)
 
@@ -180,7 +180,7 @@ class SmokeOperations(SkimPaths):
         if not os.path.isfile(exe_in_test):
             raise RuntimeError(
                 f"Executable not found for test job: {exe_in_test!r}. "
-                "Build the analysis before running RunSkimTestJob."
+                "Build the analysis before running smoke."
             )
 
         local_libs, library_signature = _job_staging._local_shared_libs_with_signature(
@@ -192,13 +192,13 @@ class SmokeOperations(SkimPaths):
                 shutil.copy2(lib_src, lib_dst)
 
         self.publish_message(
-            f"[RunSkimTestJob] Running {len(test_jobs)} sample-type preflight job(s) "
+            f"[smoke] Running {len(test_jobs)} sample-type preflight job(s) "
             f"in {test_dir} …"
         )
 
         python_env = self._python_env_path()
         python_env_sha256 = file_digest(python_env) if python_env else ""
-        with PerformanceRecorder("RunSkimTestJob") as rec, ExitStack() as cleanup:
+        with PerformanceRecorder("smoke") as rec, ExitStack() as cleanup:
             root_setup = self._root_setup_content
             if python_env:
                 env_dir = cleanup.enter_context(
@@ -228,7 +228,7 @@ class SmokeOperations(SkimPaths):
                 dtype = str(test_job.get("dtype", "unknown")).lower()
                 sample = str(test_job.get("dataset", "unknown"))
                 self.publish_message(
-                    f"[RunSkimTestJob] Testing {dtype} sample {sample} …"
+                    f"[smoke] Testing {dtype} sample {sample} …"
                 )
                 result = _executors._run_analysis_job(
                     exe_path=exe_in_test,
@@ -245,7 +245,7 @@ class SmokeOperations(SkimPaths):
         rec.save(os.path.join(test_dir, "test_job.perf.json"))
 
         self.publish_message(
-            f"[RunSkimTestJob] Preflight passed for {', '.join(tested_types)}: "
+            f"[smoke] Preflight passed for {', '.join(tested_types)}: "
             f"{'; '.join(results)}"
         )
 
@@ -275,7 +275,7 @@ class SmokeOperations(SkimPaths):
         if not os.path.isfile(exe_path):
             raise RuntimeError(
                 f"Analysis executable not found: {exe_path!r}. "
-                "Build the analysis before running RunSkimTestJob."
+                "Build the analysis before running smoke."
             )
 
         manifest = DatasetManifest.load(self.dataset_manifest)
@@ -383,7 +383,7 @@ class SmokeOperations(SkimPaths):
             json.dump({"schema_version": 1, "jobs": test_jobs}, manifest_fh, indent=2)
 
         self.publish_message(
-            f"[RunSkimTestJob] Test jobs prepared in {test_dir}/ for "
+            f"[smoke] Test jobs prepared in {test_dir}/ for "
             f"{', '.join(test_types)}.\n"
             f"  Inputs: "
             + "; ".join(

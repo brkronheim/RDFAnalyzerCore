@@ -318,7 +318,7 @@ class MonitorOperations(SubmissionOperations):
             if not job_info:
                 raise RuntimeError(
                     f"No job_N directories found in {submission_dir}. "
-                    "Run BuildSkimSubmission first."
+                    "Run prepare first."
                 )
 
             dataset_job_info[dataset_name] = job_info
@@ -736,6 +736,7 @@ class MonitorOperations(SubmissionOperations):
                 config_file=job_config_path(part_info.get("dir") or source_job_dir).name,
                 source_job_dir=part_info.get("dir") or source_job_dir,
                 log_label=log_label,
+                request_cpus=self.request_cpus,
             )
             if new_cluster:
                 submitted_parts.append((part_info, new_cluster))

@@ -35,7 +35,7 @@ rule merge_era:
         str(output_root / "{era}" / "logs" / "merge.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m rdf_production merge --output-index {input.index:q} "
+        "{params.python:q} -m rdfproduction merge --output-index {input.index:q} "
         "--destination {params.destination:q} --receipt {output:q} "
         "--data-merge-threads {threads} --hadd-jobs {params.hadd_jobs} --xrdcp-jobs {params.xrdcp_jobs} "
         "{params.options:q} 2>&1 | tee {log:q}"

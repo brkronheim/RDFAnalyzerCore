@@ -1,9 +1,9 @@
 """
-Fine-grained partitioning utilities for RDFAnalyzerCore law tasks.
+Fine-grained partitioning utilities for RDFAnalyzerCore production.
 
 Provides :func:`_make_partitions` (split a file list into job partitions) and
 :func:`_query_tree_entries` (query TTree entry counts via ``uproot``) used by
-both :mod:`rucio_tasks` and :mod:`opendata_tasks`.
+job preparation.
 
 Partition modes
 ---------------
@@ -31,8 +31,7 @@ Partition modes
 Determinism and reproducibility
 --------------------------------
 All modes sort the input URL list before partitioning, so the same
-input always produces the same partition layout.  Failed partitions can be
-rerun by specifying the corresponding law branch number.
+input always produces the same partition layout.
 """
 
 from __future__ import annotations

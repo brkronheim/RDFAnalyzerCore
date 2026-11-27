@@ -261,14 +261,15 @@ assert any(p.name == 'env.sh' for p in environment_scripts())
 
 def test_core_imports_without_extensions(tmp_path):
     env = dict(os.environ, RDF_BUILD_EXTENSIONS="OFF", RDF_EXTENSION_PATHS="",
-               PYTHONPATH=os.pathsep.join([str(ROOT / "core/python"), str(ROOT / "core/python/law"), os.environ.get("PYTHONPATH", "")]))
+               PYTHONPATH=os.pathsep.join([str(ROOT / "core/python"), os.environ.get("PYTHONPATH", "")]))
     result = run(sys.executable, "-c", '''
 import io_policy, submission_backend, validate_config
 assert io_policy.GENERIC_REDIRECTOR_HOSTS == set()
 assert io_policy.SITE_DOMAINS == {}
 assert 'GoldenJsonManager' not in validate_config._KNOWN_PLUGINS
 try:
-    from rucio_discovery import query_rucio
+    from optional_extensions import load_extension_module
+    load_extension_module("cms", "rucio_discovery", required=True)
 except ImportError as error:
     assert 'disabled' in str(error)
 else:

@@ -31,7 +31,7 @@ from .. import REPOSITORY_ROOT
 
 def _stream_analysis_output() -> bool:
     """Return whether local analysis subprocess logs should be shown live."""
-    return os.environ.get("RDF_VERBOSE", os.environ.get("RDF_VH_VERBOSE", "")).strip().lower() in {
+    return os.environ.get("RDF_VERBOSE", "").strip().lower() in {
         "1", "true", "yes", "on",
     }
 
@@ -421,7 +421,7 @@ def _validate_staged_skim_executable(shared_dir: str, exe_path: str) -> None:
     archive_path = os.path.join(os.path.dirname(shared_dir), _shared_inputs_archive_name())
     staged_path = os.path.join(shared_dir, exe_name)
     remedy = (
-        "Rerun PrepareSkimJobs to restage the executable and rebuild "
+        "Rerun prepare to restage the executable and rebuild "
         "shared_inputs.tar.gz before submitting; use a new run name if the "
         "sealed bundle's execution identity has changed."
     )
@@ -465,7 +465,7 @@ def _validate_x509_proxy(proxy_path: str, *, label: Optional[str] = None) -> Non
     description = label or proxy_path
     remedy = (
         "Renew the proxy (for CMS: voms-proxy-init -voms cms -rfc --valid 168:0) "
-        "and rerun PrepareSkimJobs to restage it and rebuild shared_inputs.tar.gz "
+        "and rerun prepare to restage it and rebuild shared_inputs.tar.gz "
         "before submitting."
     )
     try:
@@ -505,7 +505,7 @@ def _validate_staged_skim_proxy(shared_dir: str, *, required: bool = False) -> N
                 if required or os.path.lexists(proxy_path):
                     raise RuntimeError(
                         f"Staged X509 proxy is missing from {archive_path!r}. "
-                        "Rerun PrepareSkimJobs with --x509 to rebuild the archive "
+                        "Rerun prepare with options.x509 to rebuild the archive "
                         "with a proxy valid for at least 48 hours."
                     )
                 return
@@ -697,7 +697,7 @@ def _copy_job_submission_files(
 ) -> None:
     """Copy per-job payloads without expanding shared configuration overlays.
 
-    ``PrepareSkimJobs`` keeps a local ``cfg/`` overlay so local execution can
+    ``prepare`` keeps a local ``cfg/`` overlay so local execution can
     use the same prepared job directory.  Remote skim jobs receive the
     equivalent payload through ``shared_inputs.tar.gz`` instead, so copying
     that overlay into every concrete Condor job would duplicate potentially

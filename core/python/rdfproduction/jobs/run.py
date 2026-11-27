@@ -54,6 +54,7 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     dask_workers: int = 1
     max_runtime: int = 7200
     request_memory: int = 2000
+    request_cpus: int = 1
     max_retries: int = 50
     poll_interval: int = 120
 

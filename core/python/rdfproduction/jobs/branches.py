@@ -90,7 +90,7 @@ class BranchOperations(SkimPaths):
         ]
 
     def _prepared_branch_entries(self) -> list[dict[str, str]]:
-        """Return branch metadata from PrepareSkimJobs, or a deterministic fallback."""
+        """Return branch metadata from prepare, or a deterministic fallback."""
         prep_json = os.path.join(self._run_dir, "prep_submission.json")
         if os.path.isfile(prep_json):
             with open(prep_json) as fh:
@@ -162,7 +162,7 @@ class BranchOperations(SkimPaths):
             if os.path.exists(done_path):
                 os.remove(done_path)
             self.publish_message(
-                f"[SkimTask] Outputs for '{dataset_name}' are incomplete: "
+                f"[skim] Outputs for '{dataset_name}' are incomplete: "
                 + "; ".join(output_errors)
             )
             return False
@@ -187,7 +187,7 @@ class BranchOperations(SkimPaths):
         if os.path.exists(done_path):
             os.remove(done_path)
         self.publish_message(
-            f"[SkimTask] Cache invalidated for '{dataset_name}' "
+            f"[skim] Cache invalidated for '{dataset_name}' "
             f"(status={status.value}): the .done marker has been removed "
             "and the artifact will be regenerated."
         )
@@ -202,7 +202,7 @@ class BranchOperations(SkimPaths):
             if not os.path.isfile(exe_path):
                 raise RuntimeError(
                     f"Analysis executable not found: {exe_path!r}. "
-                    "Build the analysis before running SkimTask."
+                    "Build the analysis before running skim."
                 )
             if not dataset.files and not dataset.das:
                 raise RuntimeError(
@@ -222,7 +222,7 @@ class BranchOperations(SkimPaths):
                 extra_overrides=_job_config._stitch_job_overrides(self),
             )
 
-            task_label = f"SkimTask[{dataset.name}]"
+            task_label = f"skim[{dataset.name}]"
             with PerformanceRecorder(task_label) as rec:
                 result = _executors._run_analysis_job(
                     exe_path=exe_path,
@@ -245,7 +245,7 @@ class BranchOperations(SkimPaths):
                 )
                 write_cache_sidecar(skim_file, mf)
                 self.publish_message(
-                    f"[SkimTask] Cache sidecar written for '{dataset.name}': "
+                    f"[skim] Cache sidecar written for '{dataset.name}': "
                     f"{skim_file}"
                 )
 
@@ -263,12 +263,12 @@ class BranchOperations(SkimPaths):
             if not os.path.isdir(self._shared_dir):
                 raise RuntimeError(
                     f"Shared inputs directory not found: {self._shared_dir!r}.\n"
-                    "Ensure PrepareSkimJobs has completed successfully."
+                    "Ensure prepare has completed successfully."
                 )
             if not os.path.isdir(job_dir):
                 raise RuntimeError(
                     f"Job directory not found: {job_dir!r}.\n"
-                    "Ensure PrepareSkimJobs has completed successfully."
+                    "Ensure prepare has completed successfully."
                 )
 
             if not self.file_source:
@@ -279,7 +279,7 @@ class BranchOperations(SkimPaths):
                         "in the dataset manifest."
                     )
 
-            task_label = f"SkimTask[{dataset_name}/b{self.branch}]"
+            task_label = f"skim[{dataset_name}/b{self.branch}]"
             with PerformanceRecorder(task_label) as rec:
                 result = _job_staging._run_prepared_skim_job(
                     shared_dir=self._shared_dir,
@@ -310,7 +310,7 @@ class BranchOperations(SkimPaths):
                     )
                     write_cache_sidecar(skim_file, mf)
                     self.publish_message(
-                        f"[SkimTask] Cache sidecar written for '{dataset_name}': "
+                        f"[skim] Cache sidecar written for '{dataset_name}': "
                         f"{skim_file}"
                     )
 
