@@ -1,5 +1,6 @@
 """Qualify the separately released FastForest candidate-row replay inside the campaign sandbox."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -32,7 +33,7 @@ def main():
     config = json.loads((MODEL/"worker.json").read_text())
     (out/"worker.txt").write_text("".join(f"{k}={v}\n" for k, v in config.items()))
     with (out/"worker.log").open("w") as log:
-        subprocess.run([MODEL/"bin/worker", out/"worker.txt"], cwd=MODEL/"bundle",
+        subprocess.run([os.environ.get("RDF_RELEASE_MODEL_WORKER", MODEL/"bin/worker"), out/"worker.txt"], cwd=MODEL/"bundle",
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     new = load_plan(out/"plan.json", out/"metadata.root")
     old = load_plan(MODEL/"reference/plan.json.gz", MODEL/"reference/metadata.root")

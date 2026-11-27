@@ -11,6 +11,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+import zipfile
+
+import run_bundle
 
 from run_bundle import atomic_directory, content_digest, file_digest, write_json
 
@@ -71,6 +74,17 @@ def _object(root, digest):
     return root / "objects" / digest[:2] / digest
 
 
+def _write_bootstrap(target):
+    """A relocated release can verify and materialize itself using system Python."""
+    with zipfile.ZipFile(target, "w") as archive:
+        files = {"__main__.py": b"from campaign_closure import main\nmain()\n",
+                 "campaign_closure.py": __loader__.get_data(__file__),
+                 "run_bundle.py": run_bundle.__loader__.get_data(run_bundle.__file__)}
+        for name, data in files.items():
+            archive.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED)
+    return file_digest(target)
+
+
 def seal(tree, description, destination):
     tree, destination = Path(tree).resolve(), Path(destination).resolve()
     if tree == destination or tree in destination.parents:
@@ -92,7 +106,8 @@ def seal(tree, description, destination):
                 if file_digest(obj) != digest:
                     raise ValueError(f"Source changed during publication: {name}")
             inventory[name] = dict(sha256=digest, bytes=obj.stat().st_size, executable=bool(mode & 0o111))
-        doc = dict(schema=SCHEMA, release=description, files=inventory)
+        doc = dict(schema=SCHEMA, release=description, files=inventory,
+                   bootstrap_sha256=_write_bootstrap(temp / "campaign.pyz"))
         doc["campaign_id"] = content_digest(doc)
         _validate(doc)
         write_json(temp / "manifest.json", doc)
@@ -102,6 +117,9 @@ def seal(tree, description, destination):
 def verify(directory, expected=None):
     directory = Path(directory).resolve()
     doc = _validate(json.loads((directory / "manifest.json").read_text()))
+    bootstrap = directory / "campaign.pyz"
+    if not bootstrap.is_file() or bootstrap.resolve() != bootstrap or file_digest(bootstrap) != doc.get("bootstrap_sha256"):
+        raise ValueError("Missing or changed campaign.pyz bootstrap")
     if expected is not None and expected != doc["campaign_id"]:
         raise ValueError("Release does not match the expected campaign ID")
     checked = {}
@@ -119,10 +137,12 @@ def verify(directory, expected=None):
     return doc
 
 
-def restore(directory, destination, *, expected=None, run=None):
+def restore(directory, destination, *, expected=None, run=None, rebuild=False):
     directory, destination = Path(directory).resolve(), Path(destination).resolve()
     if directory == destination or directory in destination.parents:
         raise ValueError("Materialize outside the sealed campaign")
+    if rebuild and run is None:
+        raise ValueError("A rebuild requires --run with a new work directory")
     doc = verify(directory, expected)
     release = doc["release"]
     if run is not None and any(d["class"] == "unresolved" for d in release["external_requirements"]):
@@ -143,7 +163,7 @@ def restore(directory, destination, *, expected=None, run=None):
         # Running a publisher's program is explicit. A digest is not a signature.
         with tempfile.TemporaryDirectory() as home:
             subprocess.run([sys.executable, "-I", str(destination / release["restore_driver"]),
-                            str(destination), str(output)], check=True, cwd=output,
+                            str(destination), str(output), *(["--rebuild"] if rebuild else [])], check=True, cwd=output,
                            env={"HOME": home, "PATH": "/usr/bin:/bin", "LANG": "C",
                                 "RDF_CAMPAIGN_ID": doc["campaign_id"]})
     return doc
@@ -162,6 +182,7 @@ def main(argv=None):
         p.add_argument("--expect", help="Previously obtained release ID")
         if mode == "restore":
             p.add_argument("destination", type=Path)
+            p.add_argument("--rebuild", action="store_true", help="Ask the release driver to rebuild from source")
             p.add_argument("--run", type=Path, metavar="NEW_WORK_DIR",
                            help="Execute the verified publisher's restore driver; requires a trusted release")
     a = parser.parse_args(argv)
@@ -171,7 +192,7 @@ def main(argv=None):
         elif a.op == "verify":
             d = verify(a.campaign, a.expect)
         else:
-            d = restore(a.campaign, a.destination, expected=a.expect, run=a.run)
+            d = restore(a.campaign, a.destination, expected=a.expect, run=a.run, rebuild=a.rebuild)
     except (KeyError, ValueError, OSError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"campaign {a.op}: {exc}\n")
     print(f"{a.op} completed for {d['campaign_id']} ({len(d['files'])} file references)")
