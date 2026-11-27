@@ -1,5 +1,7 @@
 # W50 second-site qualification
 
+**For a retry after the lxplus999 linker preflight failure, use the [corrected release and small transfer](LINKER-RETRY.md).** The commands below describe the original release.
+
 ## LXPLUS TRANSFER MANIFEST
 
 Transfer one mandatory file. The source path is `/home/bkronhei/rdf-campaign-releases/multisite-20261127/rdf-vjets-lxplus-2022preEE.tar.gz`. Filename `rdf-vjets-lxplus-2022preEE.tar.gz`, 262,794,724 bytes, SHA-256 `42800514e0307bbb1f10d1eb89d030e332a773c7f2c471dbfde4cad37414c32c`. The archive contains the bootstrap, manifest and content store, the 66 merged banks and historical authorities, projection sources, compiled writer, original statistical reference, Python analysis libraries and the return verifier. There are no optional transfer files. The hashed CVMFS dependencies are listed in the report and in the manifest.
