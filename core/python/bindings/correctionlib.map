@@ -1,0 +1,6 @@
+{
+    local:
+        /* Itanium ABI namespace component for correction::, including RTTI
+           and template instantiations involving its private types. */
+        *10correction*;
+};

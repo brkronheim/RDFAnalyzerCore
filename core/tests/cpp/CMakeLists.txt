@@ -308,6 +308,15 @@ add_test(NAME PythonCorrectionBatchTest
 set_tests_properties(PythonCorrectionBatchTest PROPERTIES
     ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/python:$ENV{PYTHONPATH}"
     TIMEOUT 120)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    foreach(_first IN ITEMS rdfanalyzer correctionlib)
+        add_test(NAME PythonCorrectionCoexistence_${_first}
+            COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_correction_coexistence.py ${_first})
+        set_tests_properties(PythonCorrectionCoexistence_${_first} PROPERTIES
+            ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/python:$ENV{PYTHONPATH}"
+            SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endforeach()
+endif()
 add_test(NAME PythonNDHistogramTest
          COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_python_nd_histograms.py)
 set_tests_properties(PythonNDHistogramTest PROPERTIES
