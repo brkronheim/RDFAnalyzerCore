@@ -39,7 +39,7 @@ CREATE TABLE checkpoint(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 """
 ACCEPTED = """SELECT p.partition_id,p.sample,p.file_id,p.start,p.stop,a.attempt_id,a.artifact_digest,
  a.artifact_uri,a.events,a.sumw,a.sumw2 FROM partitions p JOIN accepted a USING(partition_id)
- WHERE p.status='accepted' AND p.status!='split' ORDER BY p.sample,p.file_id,p.start"""
+ WHERE p.status!='split' ORDER BY p.sample,p.file_id,p.start"""
 FIELDS = ("partition_id", "sample", "file_id", "start", "stop", "events", "sumw", "sumw2")
 
 
