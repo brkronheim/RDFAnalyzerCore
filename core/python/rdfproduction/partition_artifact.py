@@ -1,0 +1,13 @@
+"""Portable single-bin product used by the deterministic controller qualification."""
+import json
+import math
+
+
+def artifact_bytes(partition_id, sample, file_id, start, stop, events, sumw, sumw2):
+    if (type(events) is not int or events < 0 or
+            not math.isfinite(sumw) or not math.isfinite(sumw2) or sumw2 < 0):
+        raise ValueError("Invalid worker count or signed moment")
+    record = {"schema": "rdf-partition-moments-v1", "partition_id": partition_id,
+              "sample": sample, "file_id": file_id, "start": start, "stop": stop,
+              "events": events, "sumw": float(sumw), "sumw2": float(sumw2)}
+    return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()

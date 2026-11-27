@@ -1,0 +1,113 @@
+"""Scientific checks on the portable interval index and signed-moment reducer."""
+import hashlib
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from rdfproduction.partition_artifact import artifact_bytes
+from rdfproduction.partition_publication import coverage_summary, publish_index, verify_publication
+from rdfproduction.partition_store import PartitionStore
+
+
+class PublicationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.store = PartitionStore.create(self.root/"state", "execution-hash")
+        self.addCleanup(self.store.close)
+        self.store.plan(dict(sample="signed", file_id="sample-file-Events", start=i, stop=i+2)
+                        for i in range(0,14,2))
+        self.store.seal_plan()
+        self.payloads = {}
+
+    def finish(self, split=True, missing=False):
+        while True:
+            batch = self.store.reserve()
+            if not batch:
+                break
+            for p in batch:
+                aid = p["attempt_id"]
+                self.store.submitting(aid)
+                self.store.ack(aid, aid)
+                if split and p["start"]==0 and p["stop"]==2:
+                    self.store.fail(aid,"straggler",retry=False)
+                    self.store.split(p["partition_id"],[(0,1),(1,2)])
+                    continue
+                if missing and p["start"]==2:
+                    self.store.fail(aid,"lost",retry=False)
+                    continue
+                w = sum((-1.)**i for i in range(p["start"],p["stop"]))
+                n = p["stop"]-p["start"]
+                raw = artifact_bytes(*(p[k] for k in ("partition_id","sample","file_id","start","stop")),n,w,float(n))
+                digest = hashlib.sha256(raw).hexdigest()
+                self.payloads[digest] = raw
+                self.store.accept(dict(p,artifact_digest=digest,artifact_uri=digest,events=n,sumw=w,sumw2=float(n)))
+
+    def publish(self, dest="release", **kwargs):
+        return publish_index(self.store,self.root/dest,lambda row:self.payloads[row["artifact_digest"]],
+                             fan_in=2,**kwargs)
+
+    def test_index_reduce_restart_and_relocate(self):
+        self.finish()
+        def fail(point):
+            if point == self.crash:
+                raise RuntimeError(point)
+        for self.crash in ("index_generation","reduction_planning"):
+            with self.assertRaisesRegex(RuntimeError,self.crash):
+                self.publish(crash=fail)
+            self.assertFalse((self.root/"release/manifest.json").exists())
+        report = self.publish()
+        result = report["reduction"]
+        self.assertEqual((result["events"],result["sumw"],result["sumw2"],result["levels"]), (14,0,14,3))
+        self.assertEqual(report["coverage"]["split"],1)
+        (self.root/"release").rename(self.root/"moved")
+        self.assertEqual(verify_publication(self.root/"moved",report["index_id"]),report)
+
+    def test_approval_binds_exact_omission(self):
+        self.finish(missing=True)
+        with self.assertRaisesRegex(ValueError,"approval"):
+            self.publish()
+        with self.assertRaisesRegex(ValueError,"approval"):
+            self.publish(approval={"missing_id":"a"*64,"reason":"incorrect"})
+        cov = coverage_summary(self.store)
+        approved = self.publish(approval={"missing_id":cov["missing_id"], "reason":"deliberate fixture omission"})
+        self.assertEqual(approved["status"],"partial-approved")
+        self.assertEqual(approved["coverage"]["failed"],1)
+        self.assertEqual(approved["reduction"]["events"],12)
+
+    def test_corrupt_worker_or_intermediate_rejected(self):
+        self.finish()
+        key = next(iter(self.payloads))
+        data = self.payloads[key]
+        self.payloads[key] = data+b" "
+        with self.assertRaisesRegex(ValueError,"product bytes"):
+            self.publish()
+        self.payloads[key] = data
+        self.publish()
+        db = sqlite3.connect(self.root/"release/index.sqlite")
+        try:
+            db.execute("UPDATE nodes SET sumw=123 WHERE level=0 AND ordinal=0")
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(ValueError,"reduction node"):
+            verify_publication(self.root/"release")
+
+    def test_gap_hidden_by_terminal_status_rejected(self):
+        self.finish()
+        with self.store.transaction():
+            self.store.db.execute("DELETE FROM accepted WHERE partition_id IN (SELECT partition_id FROM partitions WHERE stop=1)")
+            self.store.db.execute("DELETE FROM attempts WHERE partition_id IN (SELECT partition_id FROM partitions WHERE stop=1)")
+            self.store.db.execute("DELETE FROM partitions WHERE stop=1")
+        with self.assertRaisesRegex(ValueError,"child coverage"):
+            self.publish()
+
+    def test_pending_is_distinct_from_approved_missing(self):
+        with self.assertRaisesRegex(ValueError,"Unresolved"):
+            self.publish(approval={"missing_id":coverage_summary(self.store)["missing_id"],"reason":"premature"})
+
+
+if __name__=="__main__":
+    unittest.main()

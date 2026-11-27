@@ -9,6 +9,12 @@ from .output_index import input_coverage, load_verified_output_index, verify_out
 
 def verify_outputs(output_index, merge_receipt=None, *, check_signatures=None):
     """Verify local receipt contents and, when requested, fresh storage metadata."""
+    path = Path(output_index)
+    if path.is_dir() or (path.name == "manifest.json" and (path.parent / "index.sqlite").is_file()):
+        from .partition_publication import verify_publication
+        if merge_receipt is not None or check_signatures is not None:
+            raise ValueError("An indexed moment publication contains its own product bytes and reduction DAG")
+        return verify_publication(path if path.is_dir() else path.parent)
     index = load_verified_output_index(output_index)
     inventory = index["datasets"]
     result = {
