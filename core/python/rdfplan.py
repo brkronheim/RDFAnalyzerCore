@@ -3,6 +3,8 @@
 import argparse
 from bisect import bisect_left
 from collections import defaultdict
+import gzip
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,14 +16,44 @@ PRODUCT_STATES = {
 }
 
 
-def load_plan(path):
-    with Path(path).open() as stream:
-        plan = json.load(stream)
+def load_plan(path, metadata=None):
+    raw = Path(path).read_bytes()
+    if raw.startswith(b"\x1f\x8b"):
+        raw = gzip.decompress(raw)
+    plan = json.loads(raw)
     if not isinstance(plan, dict) or plan.get("schema") != "rdf-observational-plan-v1":
         raise ValueError("Expected an rdf-observational-plan-v1 worker observation")
     if plan.get("mode") not in {"summary", "full"} or not isinstance(plan.get("records"), list):
         raise ValueError("Malformed worker observation")
+    if metadata is not None:
+        plan["matched_leaf"] = verify_leaf(plan, raw, metadata)
     return plan
+
+
+def verify_leaf(plan, raw, metadata):
+    """Bind native plan bytes to one verified worker or merged ROOT leaf."""
+    from metadata_io import load_metadata_records
+
+    keys = plan.get("provenance", {})
+    if plan["status"] != "completed" or not (keys.get("job.logical_id") or keys.get("config.hash")):
+        raise ValueError("Plan has no completed worker identity to match")
+    record_hash = keys.get("observation.records_md5")
+    if plan["mode"] == "full":
+        # v1 writes its records array last. Its digest covers the exact
+        # serialized bytes inside the brackets, including any JSON escapes.
+        marker = b',"records":['
+        before, found, records = raw.rstrip().partition(marker)
+        if not found or not before or not records.endswith(b"]}"):
+            raise ValueError("Expected the original native plan serialization to verify records")
+        digest = hashlib.md5(records[:-2]).hexdigest()
+        if not record_hash or record_hash != digest:
+            raise ValueError("Plan records differ from the recorded digest")
+    matches = [leaf for leaf in load_metadata_records(str(metadata))
+               if all(leaf["provenance"].get(k) == v for k, v in keys.items())
+               and leaf["provenance"].get("observation.records_md5") == record_hash]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one matching metadata leaf, found {len(matches)}")
+    return {"job": matches[0]["id"], "sample": matches[0]["sample"], "records_md5": record_hash}
 
 
 def inspect(plan, *, output=None, column=None, label=None):
@@ -126,6 +158,7 @@ def inspect(plan, *, output=None, column=None, label=None):
         "schema": "rdf-plan-inspection-v1", "status": plan["status"],
         "context": plan["context"], "event_loops": plan["event_loops"], "slots": plan["slots"],
         "scope": plan["stage_semantics"],
+        **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {}),
         "matches": targets, "action_states": action_states,
         "records": [dict(records[i], booking=i, depth=depths[i]) for i in sorted(selected)],
         "product_candidates": [dict(records[i], booking=i) for i in sorted(product_candidates)],
@@ -142,7 +175,10 @@ def booking_stats(plan):
         raise ValueError("Booking statistics require a full worker observation")
     by_axis = defaultdict(lambda: {"logical_bindings": 0, "physical_names": 0})
     labels = set()
+    registrations = set()
     for record in plan["records"]:
+        if record["kind"] == "mapping":
+            registrations.add((record["logical"], record["label"], record["name"]))
         if record["kind"] != "action_input":
             continue
         if len(record["labels"]) != len(record["inputs"]):
@@ -151,7 +187,10 @@ def booking_stats(plan):
         axis = by_axis[record["logical"]]
         axis["logical_bindings"] += len(record["labels"])
         axis["physical_names"] += len(set(filter(None, record["inputs"])))
-    return {"observed_action_labels": sorted(labels), "observed_axis_totals": dict(by_axis),
+    return {"registered_labels": sorted({label for _, label, _ in registrations}),
+            "registered_logical_label_name_tuples": len(registrations),
+            "registered_logical_physical_name_pairs": len({(logical, name) for logical, _, name in registrations}),
+            "observed_action_labels": sorted(labels), "observed_axis_totals": dict(by_axis),
             "bookings": plan["counts"], "event_loops": plan["event_loops"], "slots": plan["slots"],
             "scope": "Physical names counted separately per action and axis. Event evaluations unknown."}
 
@@ -166,6 +205,9 @@ def format_plan(report, limit=20):
     context = report.get("context", {})
     if context:
         rows.append("  ".join(f"{key}={value}" for key, value in context.items()))
+    if "matched_leaf" in report:
+        leaf = report["matched_leaf"]
+        rows.append(f'Matched ROOT leaf  {leaf["sample"]}  {leaf["job"]}')
     if "counts" in report:
         rows.append("Observed bookings  " + ", ".join(f"{k}={v}" for k, v in report["counts"].items()))
         rows.append("Scope  " + report["stage_semantics"])
@@ -228,6 +270,7 @@ def main(argv=None):
     selection.add_argument("--output", help="Exact recorded action name or persisted output key")
     selection.add_argument("--column", help="Logical or physical producer name")
     parser.add_argument("--label", help="Select a recorded systematic label")
+    parser.add_argument("--metadata", type=Path, help="Match original plan to a worker or merged ROOT leaf")
     parser.add_argument("--stats", action="store_true", help="Summarize observed histogram lane bindings")
     parser.add_argument("--products", action="store_true",
                         help="Read per-job CMS product inventories from worker or merged ROOT metadata")
@@ -238,7 +281,7 @@ def main(argv=None):
         parser.error("--limit must be nonnegative")
     try:
         if args.products:
-            if args.output or args.column or args.label or args.stats:
+            if args.output or args.column or args.label or args.stats or args.metadata:
                 parser.error("--products reads per-job inventories and takes no graph selection")
             jobs = read_products(args.plan)
             if args.json:
@@ -257,17 +300,21 @@ def main(argv=None):
         if args.stats:
             if args.output or args.column or args.label:
                 parser.error("--stats summarizes the whole worker")
-            stats = booking_stats(load_plan(args.plan))
+            plan = load_plan(args.plan, args.metadata)
+            stats = booking_stats(plan)
+            if "matched_leaf" in plan:
+                stats["matched_leaf"] = plan["matched_leaf"]
             if args.json:
                 print(json.dumps(stats, indent=2))
             else:
-                print(f'{len(stats["observed_action_labels"])} observed action labels')
+                print(f'{len(stats["registered_labels"])} explicitly registered variation labels')
+                print(f'{len(stats["observed_action_labels"])} labels in observed action-axis mappings')
                 for axis, counts in stats["observed_axis_totals"].items():
                     print(f'  {axis}  {counts["logical_bindings"]} bindings, {counts["physical_names"]} physical names')
                 print(stats["scope"])
             return
-        report = inspect(load_plan(args.plan), output=args.output, column=args.column, label=args.label)
-    except (ImportError, OSError, KeyError, TypeError, ValueError) as error:
+        report = inspect(load_plan(args.plan, args.metadata), output=args.output, column=args.column, label=args.label)
+    except (ImportError, OSError, KeyError, RuntimeError, TypeError, ValueError) as error:
         parser.exit(2, f"rdfplan: {error}\n")
     print(json.dumps(report, indent=2) if args.json else format_plan(report, args.limit))
 

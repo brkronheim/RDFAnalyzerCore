@@ -1,5 +1,7 @@
 """Physical lane and opacity semantics of the public plan inspection command."""
 
+import gzip
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -9,7 +11,7 @@ import unittest
 from unittest.mock import patch
 import types
 
-from rdfplan import booking_stats, format_plan, inspect, load_plan, read_products
+from rdfplan import booking_stats, format_plan, inspect, load_plan, read_products, verify_leaf
 
 
 def row(kind, name, inputs=(), logical="", label="", labels=()):
@@ -112,6 +114,32 @@ class TestPlanInspection(unittest.TestCase):
             self.assertEqual([j["products"] for j in read_products("merged.root")],
                              [None, [], [{"kind": "fallback"}]])
 
+    def test_verify_bound_records_input_and_attempt_across_leaves(self):
+        from copy import deepcopy
+        data = plan([])
+        data.pop("records")
+        records = [row("opaque", "raw", ["jets"])]
+        inner = json.dumps(records, separators=(",", ":"))[1:-1].encode()
+        keys = {"job.logical_id": "a", "filelist.hash": "f", "job.attempt_id": "1",
+                "observation.records_md5": hashlib.md5(inner).hexdigest()}
+        data.update(provenance=keys, records=records)
+        raw = json.dumps(data, separators=(",", ":")).encode()
+        one = {"provenance": keys.copy(), "sample": "DY", "id": "1"}
+        other = deepcopy(one)
+        other["provenance"]["filelist.hash"] = "other"
+        mocks = types.SimpleNamespace(load_metadata_records=lambda path: [other, one])
+        with patch.dict(sys.modules, {"metadata_io": mocks}):
+            self.assertEqual(verify_leaf(data, raw, "merged.root")["job"], "1")
+            with self.assertRaisesRegex(ValueError, "digest"):
+                verify_leaf(data, raw.replace(b'"jets"', b'"muons"'), "merged.root")
+            other["provenance"] = keys.copy()
+            with self.assertRaisesRegex(ValueError, "found 2"):
+                verify_leaf(data, raw, "merged.root")
+            for leaf in (one, other):
+                leaf["provenance"]["job.attempt_id"] = "2"
+            with self.assertRaisesRegex(ValueError, "found 0"):
+                verify_leaf(data, raw, "merged.root")
+
     def test_summary_cli_and_invalid_schema(self):
         data = plan([])
         data["mode"] = "summary"
@@ -121,6 +149,9 @@ class TestPlanInspection(unittest.TestCase):
             proc = subprocess.run([sys.executable, "-m", "rdfplan", str(path), "--json"],
                                   text=True, check=True, capture_output=True)
             self.assertEqual(json.loads(proc.stdout), data)
+            packed = Path(tmp) / "plan.json.gz"
+            packed.write_bytes(gzip.compress(path.read_bytes()))
+            self.assertEqual(load_plan(packed), data)
             with self.assertRaisesRegex(ValueError, "full"):
                 inspect(load_plan(path), column="p")
             path.write_text("{}")
