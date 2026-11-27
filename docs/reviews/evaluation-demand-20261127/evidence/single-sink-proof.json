@@ -1,0 +1,58 @@
+{
+  "actions": [
+    {
+      "kind": "action",
+      "name": "vjet_joint",
+      "inputs": [
+        "joint_hist_component",
+        "joint_hist_rows",
+        "bkg_packet_row",
+        "bkg_packet_origin",
+        "bkg_packet_event_weight",
+        "bkg_packet_weight",
+        "bkg_packet_zero_weight"
+      ],
+      "logical": "",
+      "label": "",
+      "role": "custom",
+      "detail": "custom RDF action",
+      "stage": 10,
+      "labels": [],
+      "attributes": {
+        "output.count": "vjet_joint_count",
+        "output.sumw": "vjet_joint_sumw"
+      },
+      "id": "a1",
+      "branch_id": "b64",
+      "input_ids": [
+        "p15984",
+        "p15982",
+        "p15938",
+        "p15940",
+        "p15945",
+        "p15939",
+        "p15954"
+      ]
+    }
+  ],
+  "packed_lanes": 129,
+  "event_loops": 1,
+  "main_fit_calls": {
+    "vjet_ttbar_reco_AbsoluteUp": 60846,
+    "vjet_ttbar_reco_jerUp": 60846,
+    "vjet_ttbar_reco": 60846,
+    "bkg_top_reco_AbsoluteUp": 0,
+    "bkg_top_reco_jerUp": 0,
+    "bkg_top_reco": 0,
+    "bkg_zero_top_reco_AbsoluteUp": 0,
+    "bkg_zero_top_reco_jerUp": 0,
+    "bkg_zero_top_reco": 0
+  },
+  "keys_compared": [
+    "vjet_joint_sumw",
+    "vjet_joint_count",
+    "__vjet_joint_schema_v1"
+  ],
+  "axes_flow_contents_and_variance_equal": true,
+  "executable": "75809b550550b0ee483f62c218f02044c164dd92424b85a67c0f6144214c747b"
+}

@@ -1,0 +1,2 @@
+{"slots":1,"shared_first_loop":40000,"copy_first_loop":30000,"shape_first_loop":20000,"shared_extra_second_loop":30000,"slots_with_work":1}
+{"slots":4,"shared_first_loop":40000,"copy_first_loop":30000,"shape_first_loop":20000,"shared_extra_second_loop":30000,"slots_with_work":3}

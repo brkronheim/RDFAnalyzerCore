@@ -1,0 +1,8 @@
+Internal ctest changing into directory: /tmp/rdf-plan-build
+Test project /tmp/rdf-plan-build
+    Start 136: SystematicPropagationTest
+1/1 Test #136: SystematicPropagationTest ........   Passed    2.07 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   2.08 sec

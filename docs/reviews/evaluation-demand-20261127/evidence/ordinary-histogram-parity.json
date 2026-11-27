@@ -1,0 +1,142 @@
+{
+  "scope_counts": {
+    "eligible_entries": 60846,
+    "even_entries": 30485,
+    "union_entries": 24727
+  },
+  "histogram_entries": {
+    "eligible_vjet_ttbar_reco_mean_pt": 60846,
+    "eligible_vjet_ttbar_reco_mean_pt_AbsoluteUp": 60846,
+    "eligible_vjet_ttbar_reco_mean_pt_jerUp": 60846,
+    "even_vjet_ttbar_reco_mean_pt": 30485,
+    "even_vjet_ttbar_reco_mean_pt_AbsoluteUp": 30485,
+    "even_vjet_ttbar_reco_mean_pt_jerUp": 30485,
+    "union_vjet_ttbar_reco_mean_pt": 24727,
+    "union_vjet_ttbar_reco_mean_pt_AbsoluteUp": 24727,
+    "union_vjet_ttbar_reco_mean_pt_jerUp": 24727
+  },
+  "all_cells_axes_and_errors_exact": true,
+  "actions": [
+    {
+      "name": "vjet_tnp",
+      "id": "a1",
+      "input_ids": [
+        "p1216"
+      ],
+      "branch_id": "b39"
+    },
+    {
+      "name": "eligible_entries",
+      "id": "a2",
+      "input_ids": [],
+      "branch_id": "b63"
+    },
+    {
+      "name": "eligible_vjet_ttbar_reco_mean_pt",
+      "id": "a3",
+      "input_ids": [
+        "p5703"
+      ],
+      "branch_id": "b63"
+    },
+    {
+      "name": "eligible_vjet_ttbar_reco_mean_pt_AbsoluteUp",
+      "id": "a4",
+      "input_ids": [
+        "p5609"
+      ],
+      "branch_id": "b63"
+    },
+    {
+      "name": "eligible_vjet_ttbar_reco_mean_pt_jerUp",
+      "id": "a5",
+      "input_ids": [
+        "p5701"
+      ],
+      "branch_id": "b63"
+    },
+    {
+      "name": "even_entries",
+      "id": "a6",
+      "input_ids": [],
+      "branch_id": "b64"
+    },
+    {
+      "name": "even_vjet_ttbar_reco_mean_pt",
+      "id": "a7",
+      "input_ids": [
+        "p5703"
+      ],
+      "branch_id": "b64"
+    },
+    {
+      "name": "even_vjet_ttbar_reco_mean_pt_AbsoluteUp",
+      "id": "a8",
+      "input_ids": [
+        "p5609"
+      ],
+      "branch_id": "b64"
+    },
+    {
+      "name": "even_vjet_ttbar_reco_mean_pt_jerUp",
+      "id": "a9",
+      "input_ids": [
+        "p5701"
+      ],
+      "branch_id": "b64"
+    },
+    {
+      "name": "union_entries",
+      "id": "a10",
+      "input_ids": [],
+      "branch_id": "b65"
+    },
+    {
+      "name": "union_vjet_ttbar_reco_mean_pt",
+      "id": "a11",
+      "input_ids": [
+        "p5703"
+      ],
+      "branch_id": "b65"
+    },
+    {
+      "name": "union_vjet_ttbar_reco_mean_pt_AbsoluteUp",
+      "id": "a12",
+      "input_ids": [
+        "p5609"
+      ],
+      "branch_id": "b65"
+    },
+    {
+      "name": "union_vjet_ttbar_reco_mean_pt_jerUp",
+      "id": "a13",
+      "input_ids": [
+        "p5701"
+      ],
+      "branch_id": "b65"
+    },
+    {
+      "name": "vjet_joint",
+      "id": "a14",
+      "input_ids": [
+        "p15986",
+        "p15982",
+        "p15938",
+        "p15940",
+        "p15945",
+        "p15939",
+        "p15954"
+      ],
+      "branch_id": "b65"
+    },
+    {
+      "name": "vjet_validation",
+      "id": "a15",
+      "input_ids": [
+        "p15989"
+      ],
+      "branch_id": "b65"
+    }
+  ],
+  "sumw2_storage_exact": true
+}
