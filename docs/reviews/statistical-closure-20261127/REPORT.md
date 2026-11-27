@@ -1,10 +1,10 @@
 # Statistical restoration of the V+jets W50 two-channel model
 
-**Local qualification passed in binary replay and clean source rebuild. The second-site test is prepared. CERN execution and the return receipt are outstanding.** [Transfer and return commands](LXPLUS.md)
+**Second-site qualification passed for the corrected release. CERN ran binary replay and clean source rebuild on lxplus999. Rubin independently reopened and verified both returned fit inputs.** [Second-site receipt](SECOND-SITE.md) [Transfer and return commands](LXPLUS.md)
 
 | Identity | SHA-256 |
 |---|---|
-| Sealed statistical release (104 file references) | `38a439209206cecc5e7f6ff3e8381826762914f124518bc5c5695574306289bf` |
+| Original locally qualified release (104 file references) | `38a439209206cecc5e7f6ff3e8381826762914f124518bc5c5695574306289bf` |
 | Resolved model, including memberships and scientific interpretation | `8260de9ad8c94267501539463981e75f7020b681655ee08cffad29ce70518ae1` |
 | Card | `82e8bb1ffc3509dca5fcf59cc879f919a25fc15146d3a09a311c584a464d4e90` |
 | Reproducible ROOT shapes | `d70f23893557de98bcabcd326932c548c031056ff71ee5db4238bf6201f00d33` |
@@ -72,4 +72,4 @@ The primary Core checkout stayed at `53d56227a3a683829608a16789f7e083eebaee1a` w
 
 The local binary and rebuild arms were run with the LXPLUS.md command using `--site local` on a clean extraction, followed by `verify-results --site local`. The independent inspector also forced Apptainer for the full science command. The negative test driver was `python3 /campaign/model/adversarial_model.py /campaign /work/model /work/adversarial.json` inside the pinned environment, and the original-array authority was reprojected by `model/check_anchor.py`. The local replay projection took 3.21 s, native write 0.29 s, anchor check 0.39 s and physics verification 2.03 s after preflight. Rebuild took 1.29 s for native compilation, 2.94 s for projection and 2.16 s for verification. Source compilation reproduced the shipped writer digest. These measurements describe this local run only.
 
-**Release decision.** Retain this as a bounded statistical closure candidate for the next release. Promote the second-site qualification after the CERN return passes independent verification. A broader physics release would additionally need sample-by-sample upstream NanoAOD closure or archived evidence of full discovery coverage if it claims complete catalogue coverage.
+**Release decision.** Promote the corrected release as a second-site-qualified closure for the merged-bank to Combine-input boundary. A broader physics release would additionally need sample-by-sample upstream NanoAOD closure or archived evidence of full discovery coverage if it claims complete catalogue coverage.
