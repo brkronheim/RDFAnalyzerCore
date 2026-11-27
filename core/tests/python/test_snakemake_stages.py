@@ -91,6 +91,17 @@ class TestWorkflowInstallation(unittest.TestCase):
                 self.assertEqual(script.read_bytes(), installed.read_bytes(), installed)
         requirements = "requirements-snakemake.txt"
         self.assertEqual((REPO / requirements).read_bytes(), (WORKFLOWS.parent / requirements).read_bytes())
+        if (MODULES / "rdfanalyzer_cms").is_dir():
+            code = """from optional_extensions import load_extension_service
+assert load_extension_service("rucio_discovery").query_rucio
+assert load_extension_service("io_policy").SITE_RANKING_FILE.is_file()
+assert load_extension_service("config_schemas").settings_specs()
+"""
+            with TemporaryDirectory() as directory:
+                subprocess.run([sys.executable, "-c", code], cwd=directory, check=True,
+                               env={**os.environ, "RDF_BUILD_EXTENSIONS": "ON",
+                                    "RDF_ENABLE_CMS": "ON", "RDF_EXTENSION_PATHS": "",
+                                    "PYTHONPATH": str(MODULES)})
         for script in sorted(MODULES.rglob("*.py")):
             for node in ast.walk(ast.parse(script.read_text())):
                 names = []

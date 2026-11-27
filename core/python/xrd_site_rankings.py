@@ -1,7 +1,7 @@
 """Build origin-specific XrdAdaptor ranking snapshots from returned job logs.
 
 Usage: python3 core/python/xrd_site_rankings.py RUN_DIRECTORY --output sites.tsv
-       --base extensions/cms/data/xrd_site_rankings.tsv
+       --base extensions/cms/python/rdfanalyzer_cms/data/xrd_site_rankings.tsv
 
 Only observed measurements are aggregated; loaded priors and process blacklists
 are never converted to outage evidence. No network requests are performed.

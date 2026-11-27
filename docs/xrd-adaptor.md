@@ -178,7 +178,7 @@ those counters. These records are accepted alongside older text tables by:
 
 ```sh
 python3 core/python/xrd_site_rankings.py /path/to/returned/run \
-  --base extensions/cms/data/xrd_site_rankings.tsv \
+  --base extensions/cms/python/rdfanalyzer_cms/data/xrd_site_rankings.tsv \
   --output /path/to/new_site_rankings.tsv
 ```
 
