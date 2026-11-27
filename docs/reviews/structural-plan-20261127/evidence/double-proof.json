@@ -1,0 +1,485 @@
+{
+  "leaf": {
+    "job": "cda8c20ecfc143f59329c1f193e822d6755d1bdfacf741cee3a579d1497283ed",
+    "sample": "unknown",
+    "records_md5": "3c0514ad785fd01dcdfc0ea504d701f4"
+  },
+  "stats": {
+    "branches": 5,
+    "actions": 10,
+    "lanes": 0,
+    "unscoped_actions": 0,
+    "opaque_hook_records": 3,
+    "producers_including_input_boundaries": 68,
+    "source_inputs": 16,
+    "opaque_inputs": 0,
+    "opaque_branches": 0,
+    "opaque_expressions": 0
+  },
+  "event_loops": 1,
+  "slots": 1,
+  "actions": [
+    {
+      "kind": "action",
+      "name": "DimuonMass_",
+      "inputs": [
+        "DimuonMass_RVec_DimuonMass_",
+        "eventWeight_RVec_DimuonMass_",
+        "SystematicCounter_nominal_systVector",
+        "__rdf_filter_mask_systVector_9760520226460042197",
+        "zero___RVec_DimuonMass_",
+        "zero___RVec_DimuonMass_",
+        "zero___RVec_DimuonMass_",
+        "SystematicCounter_nFills_constant_1"
+      ],
+      "logical": "DimuonMass",
+      "label": "",
+      "role": "histogramManager",
+      "detail": "fixed ND histogram",
+      "stage": 4,
+      "labels": [
+        "Nominal"
+      ],
+      "attributes": {
+        "channel": "zero__",
+        "control_region": "zero__",
+        "observable": "DimuonMass",
+        "output.histogram": "nd_histograms_v1/DimuonMass_",
+        "sample_category": "zero__",
+        "weight": "eventWeight"
+      },
+      "id": "a1",
+      "branch_id": "b5",
+      "action_id": "a1",
+      "input_ids": [
+        "p53",
+        "p54",
+        "p55",
+        "p57",
+        "p58",
+        "p58",
+        "p58",
+        "p59"
+      ]
+    }
+  ],
+  "axis_requests": [
+    {
+      "action_id": "a1",
+      "axis": "observable",
+      "label": "Nominal",
+      "physical": "DimuonMass",
+      "candidate_producer_id": "p29",
+      "binding": "pretransport_request"
+    },
+    {
+      "action_id": "a1",
+      "axis": "weight",
+      "label": "Nominal",
+      "physical": "eventWeight",
+      "candidate_producer_id": "p50",
+      "binding": "pretransport_request"
+    },
+    {
+      "action_id": "a1",
+      "axis": "sample_category",
+      "label": "Nominal",
+      "physical": "zero__",
+      "candidate_producer_id": "p52",
+      "binding": "pretransport_request"
+    },
+    {
+      "action_id": "a1",
+      "axis": "control_region",
+      "label": "Nominal",
+      "physical": "zero__",
+      "candidate_producer_id": "p52",
+      "binding": "pretransport_request"
+    },
+    {
+      "action_id": "a1",
+      "axis": "channel",
+      "label": "Nominal",
+      "physical": "zero__",
+      "candidate_producer_id": "p52",
+      "binding": "pretransport_request"
+    },
+    {
+      "action_id": "a1",
+      "axis": "selection_mask",
+      "label": "Nominal",
+      "physical": "__rdf_filter_mask_default_true",
+      "candidate_producer_id": "p56",
+      "binding": "pretransport_request"
+    }
+  ],
+  "row_filters": [
+    {
+      "kind": "filter",
+      "name": "",
+      "inputs": [
+        "pass_double_muon"
+      ],
+      "logical": "",
+      "label": "",
+      "role": "",
+      "detail": "nominal provider filter",
+      "stage": 0,
+      "labels": [],
+      "attributes": {},
+      "id": "p18",
+      "branch_id": "b2",
+      "input_ids": [
+        "p17"
+      ]
+    },
+    {
+      "kind": "filter",
+      "name": "",
+      "inputs": [
+        "inMassWindow"
+      ],
+      "logical": "",
+      "label": "",
+      "role": "",
+      "detail": "nominal provider filter",
+      "stage": 3,
+      "labels": [],
+      "attributes": {},
+      "id": "p33",
+      "branch_id": "b5",
+      "input_ids": [
+        "p30"
+      ]
+    },
+    {
+      "kind": "filter",
+      "name": "",
+      "inputs": [
+        "hasOppositeSign"
+      ],
+      "logical": "",
+      "label": "",
+      "role": "",
+      "detail": "nominal provider filter",
+      "stage": 2,
+      "labels": [],
+      "attributes": {},
+      "id": "p32",
+      "branch_id": "b4",
+      "input_ids": [
+        "p28"
+      ]
+    },
+    {
+      "kind": "filter",
+      "name": "",
+      "inputs": [
+        "hasTwoMuons"
+      ],
+      "logical": "",
+      "label": "",
+      "role": "",
+      "detail": "nominal provider filter",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p31",
+      "branch_id": "b3",
+      "input_ids": [
+        "p26"
+      ]
+    }
+  ],
+  "producers": [
+    {
+      "kind": "define",
+      "name": "DimuonMass_RVec_DimuonMass_",
+      "inputs": [
+        "DimuonMass"
+      ],
+      "logical": "DimuonMass_RVec_DimuonMass_",
+      "label": "Nominal",
+      "role": "",
+      "detail": "vector pack",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p53",
+      "branch_id": "b5",
+      "input_ids": [
+        "p29"
+      ]
+    },
+    {
+      "kind": "define",
+      "name": "eventWeight_RVec_DimuonMass_",
+      "inputs": [
+        "eventWeight"
+      ],
+      "logical": "eventWeight_RVec_DimuonMass_",
+      "label": "Nominal",
+      "role": "",
+      "detail": "vector pack",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p54",
+      "branch_id": "b5",
+      "input_ids": [
+        "p50"
+      ]
+    },
+    {
+      "kind": "define",
+      "name": "SystematicCounter_nominal_systVector",
+      "inputs": [],
+      "logical": "SystematicCounter_nominal_systVector",
+      "label": "",
+      "role": "",
+      "detail": "",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p55",
+      "branch_id": "b5",
+      "input_ids": []
+    },
+    {
+      "kind": "define",
+      "name": "__rdf_filter_mask_systVector_9760520226460042197",
+      "inputs": [
+        "__rdf_filter_mask_default_true"
+      ],
+      "logical": "__rdf_filter_mask_systVector_9760520226460042197",
+      "label": "Nominal",
+      "role": "",
+      "detail": "vector pack",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p57",
+      "branch_id": "b5",
+      "input_ids": [
+        "p56"
+      ]
+    },
+    {
+      "kind": "define",
+      "name": "zero___RVec_DimuonMass_",
+      "inputs": [
+        "zero__"
+      ],
+      "logical": "zero___RVec_DimuonMass_",
+      "label": "Nominal",
+      "role": "",
+      "detail": "vector pack",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p58",
+      "branch_id": "b5",
+      "input_ids": [
+        "p52"
+      ]
+    },
+    {
+      "kind": "per_sample",
+      "name": "SystematicCounter_nFills_constant_1",
+      "inputs": [],
+      "logical": "SystematicCounter_nFills_constant_1",
+      "label": "",
+      "role": "",
+      "detail": "",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p59",
+      "branch_id": "b5",
+      "input_ids": []
+    },
+    {
+      "kind": "define",
+      "name": "DimuonMass",
+      "inputs": [
+        "goodMuons"
+      ],
+      "logical": "DimuonMass",
+      "label": "Nominal",
+      "role": "",
+      "detail": "",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p29",
+      "branch_id": "b2",
+      "input_ids": [
+        "p25"
+      ]
+    },
+    {
+      "kind": "define",
+      "name": "eventWeight",
+      "inputs": [],
+      "logical": "eventWeight",
+      "label": "Nominal",
+      "role": "",
+      "detail": "",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p50",
+      "branch_id": "b5",
+      "input_ids": []
+    },
+    {
+      "kind": "define",
+      "name": "__rdf_filter_mask_default_true",
+      "inputs": [],
+      "logical": "__rdf_filter_mask_default_true",
+      "label": "",
+      "role": "",
+      "detail": "",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p56",
+      "branch_id": "b5",
+      "input_ids": []
+    },
+    {
+      "kind": "define",
+      "name": "zero__",
+      "inputs": [],
+      "logical": "zero__",
+      "label": "Nominal",
+      "role": "",
+      "detail": "",
+      "stage": 4,
+      "labels": [],
+      "attributes": {},
+      "id": "p52",
+      "branch_id": "b5",
+      "input_ids": []
+    },
+    {
+      "kind": "define",
+      "name": "goodMuons",
+      "inputs": [
+        "Muon_pt",
+        "Muon_eta",
+        "Muon_phi",
+        "Muon_mass",
+        "Muon_tightId",
+        "Muon_pfRelIso04_all"
+      ],
+      "logical": "goodMuons",
+      "label": "Nominal",
+      "role": "",
+      "detail": "",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p25",
+      "branch_id": "b2",
+      "input_ids": [
+        "p19",
+        "p20",
+        "p21",
+        "p22",
+        "p23",
+        "p24"
+      ]
+    },
+    {
+      "kind": "source",
+      "name": "Muon_pt",
+      "inputs": [],
+      "logical": "Muon_pt",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p19",
+      "branch_id": "b1",
+      "input_ids": []
+    },
+    {
+      "kind": "source",
+      "name": "Muon_eta",
+      "inputs": [],
+      "logical": "Muon_eta",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p20",
+      "branch_id": "b1",
+      "input_ids": []
+    },
+    {
+      "kind": "source",
+      "name": "Muon_phi",
+      "inputs": [],
+      "logical": "Muon_phi",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p21",
+      "branch_id": "b1",
+      "input_ids": []
+    },
+    {
+      "kind": "source",
+      "name": "Muon_mass",
+      "inputs": [],
+      "logical": "Muon_mass",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p22",
+      "branch_id": "b1",
+      "input_ids": []
+    },
+    {
+      "kind": "source",
+      "name": "Muon_tightId",
+      "inputs": [],
+      "logical": "Muon_tightId",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p23",
+      "branch_id": "b1",
+      "input_ids": []
+    },
+    {
+      "kind": "source",
+      "name": "Muon_pfRelIso04_all",
+      "inputs": [],
+      "logical": "Muon_pfRelIso04_all",
+      "label": "",
+      "role": "",
+      "detail": "input schema",
+      "stage": 1,
+      "labels": [],
+      "attributes": {},
+      "id": "p24",
+      "branch_id": "b1",
+      "input_ids": []
+    }
+  ]
+}

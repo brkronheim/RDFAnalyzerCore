@@ -278,4 +278,3 @@ def format_graph(report, limit=20):
             if limit and len(values) > limit:
                 rows.append(f"  … {len(values) - limit} more")
     return "\n".join(rows)
-

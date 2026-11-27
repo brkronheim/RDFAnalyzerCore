@@ -110,4 +110,3 @@ class TestStructuralQueries(unittest.TestCase):
         plan["schema"] = "rdf-observational-plan-v1"
         with self.assertRaisesRegex(ValueError, "require a v2"):
             inspect(plan, branch="b1")
-

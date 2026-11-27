@@ -1,0 +1,50 @@
+{
+  "probe": {
+    "labels": 129,
+    "event_loops": 1,
+    "bins_equal": true,
+    "action_id": "a2",
+    "individually_checked_endpoint_ids": 2580,
+    "rows": {
+      "entries": 484,
+      "compared_primitive_values": {
+        "joint_probe_entry": 484,
+        "joint_hist_cuts": 2420,
+        "joint_hist_rows": 124872,
+        "bkg_packet_channel": 62436,
+        "bkg_packet_fitbin": 62436,
+        "bkg_packet_njet": 62436,
+        "bkg_packet_btags": 62436,
+        "bkg_packet_row": 62436,
+        "bkg_packet_zero_gate": 62436,
+        "bkg_packet_met": 62436,
+        "bkg_packet_mht": 62436,
+        "bkg_packet_lead_jet_pt": 62436,
+        "bkg_packet_sublead_jet_pt": 62436,
+        "bkg_packet_dijet_dphi": 62436,
+        "bkg_packet_min_dphi": 62436
+      }
+    },
+    "nominal_JESUp_cell_changes": 3,
+    "nominal_JESUp_acceptance_migrations": 2,
+    "weights": {
+      "entries": 181,
+      "compared_primitive_values": {
+        "joint_probe_entry": 181,
+        "joint_hist_component": 362,
+        "joint_hist_fills": 87796,
+        "bkg_packet_origin": 23349,
+        "bkg_packet_event_weight": 23349,
+        "bkg_packet_weight": 23349,
+        "bkg_packet_zero_weight": 23349
+      }
+    }
+  },
+  "compact": {
+    "labels": 129,
+    "event_loops": 1,
+    "bins_equal": true,
+    "action_id": "a2",
+    "individually_checked_endpoint_ids": 2451
+  }
+}

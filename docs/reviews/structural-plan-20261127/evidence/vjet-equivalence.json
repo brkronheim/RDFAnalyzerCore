@@ -1,0 +1,38 @@
+{
+  "compact": {
+    "labels": 129,
+    "checked_endpoints": 2451,
+    "event_loops": 1
+  },
+  "dense": {
+    "labels": 129,
+    "checked_endpoints": 2580,
+    "event_loops": 1,
+    "weights_entries": 181,
+    "rows_entries": 484,
+    "acceptance_migrations": {
+      "AbsoluteUp": 2,
+      "jerUp": 1
+    }
+  },
+  "winners": {
+    "entries": 484,
+    "positive_weights": 318,
+    "negative_weights": 166,
+    "valid_top_winners": {
+      "vjet_ttbar_reco": 1,
+      "vjet_ttbar_reco_AbsoluteUp": 1,
+      "vjet_ttbar_reco_jerUp": 1,
+      "bkg_top_reco": 10,
+      "bkg_top_reco_AbsoluteUp": 11,
+      "bkg_top_reco_jerUp": 10,
+      "bkg_zero_top_reco": 0,
+      "bkg_zero_top_reco_AbsoluteUp": 0,
+      "bkg_zero_top_reco_jerUp": 0
+    }
+  },
+  "collision": {
+    "events": 500,
+    "opaque_lanes": 129
+  }
+}
