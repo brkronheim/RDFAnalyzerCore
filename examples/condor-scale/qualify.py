@@ -222,8 +222,25 @@ def audit_return(archive, prepared):
                     raise ValueError("Extra lineage record")
             counts=dict(db.execute("SELECT status,COUNT(*) FROM attempts GROUP BY status"))
             invalid=db.execute("SELECT 1 FROM attempts WHERE scheduler_id IS NULL AND status='accepted' LIMIT 1").fetchone()
-            if invalid or counts!=result["state"]["attempts"] or counts.get("failed",0)<1:
-                raise ValueError("Successful scheduler bindings or controlled failures missing")
+            state=result["state"]
+            repeats=db.execute("SELECT COALESCE(SUM(attempts-1),0) FROM partitions WHERE attempts>1").fetchone()[0]
+            late=db.execute("SELECT count(*) FROM late_outputs").fetchone()[0]
+            authoritative=dict(attempts=counts, partitions={"accepted":expected["roots"]},
+                               retries=repeats,late_outputs=late,root_count=expected["roots"],
+                               campaign_id=expected["campaign_id"],plan_digest=expected["plan_digest"],
+                               window=expected["window"],batch=expected["batch"])
+            if invalid or counts.get("failed",0)<1 or any(state[k]!=v for k,v in authoritative.items()):
+                raise ValueError("Scheduler state summary differs from immutable lineage and prepared limits")
+        with (root/"dispatch.jsonl").open() as records:
+            samples=0
+            for line in records:
+                metrics=json.loads(line)
+                if not (0<=metrics["peak_active"]<=expected["window"] and
+                        0<=metrics["submitted_jobs"]<=expected["total_attempt_ceiling"]):
+                    raise ValueError("Reported peak or submissions violate the prepared limits")
+                samples+=1
+            if not samples:
+                raise ValueError("Missing controller observations")
         pre=json.loads((root/"preflight.json").read_text())
         if pre["status"]!="READY" or any(pre[k]!=expected[k] for k in ("owner","schedd","pool")):
             raise ValueError("Returned execution site differs from prepared site")
