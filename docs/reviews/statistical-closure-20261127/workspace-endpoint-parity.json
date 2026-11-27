@@ -1,0 +1,13 @@
+{
+  "bins_per_channel": 13, 
+  "digest_encoding": "sorted nuisance/sign/channel/process/one-based-bin ASCII key, NUL, big-endian float64", 
+  "endpoint_count": 1014, 
+  "exact_matches": 1014, 
+  "max_absolute_delta": 0.0, 
+  "nominal_and_single_nuisance_points": 13, 
+  "observed_channels": 2, 
+  "processes": 3, 
+  "rebuild_sha256": "89a37bfd97fe4f3bd0265dfa55d0820a71f832e886f3af2d42acb7ac1e6231e6", 
+  "replay_sha256": "89a37bfd97fe4f3bd0265dfa55d0820a71f832e886f3af2d42acb7ac1e6231e6", 
+  "schema": "combine-workspace-endpoint-parity-v1"
+}
