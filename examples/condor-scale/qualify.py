@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import tempfile
 import uuid
 import zipapp
 
@@ -23,6 +24,17 @@ from rdfproduction.control_fixture import moments
 from rdfproduction.partition_store import PartitionStore
 
 SIZES = {"cohort": (3,3,3), "large": (10000,64,16)}
+
+
+def source_revision():
+    manifest=REPO/"SOURCE.json"
+    if manifest.is_file():
+        release=json.loads(manifest.read_text())
+        for name,expected in release["sha256"].items():
+            if hashlib.sha256((REPO/name).read_bytes()).hexdigest()!=expected:
+                raise ValueError(f"Packaged source changed: {name}")
+        return release["revision"]
+    return command(["git","-C",str(REPO),"rev-parse","HEAD"])
 
 
 def save(path, data):
@@ -54,7 +66,7 @@ def prepare(root, args):
                batch=batch,total_attempt_ceiling=2*n,owner=getpass.getuser(),pool=args.pool,
                schedd=args.schedd,created=int(time.time()),instance=uuid.uuid4().hex,
                worker_sha256=hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest(),
-               core_revision=command(["git","-C",str(REPO),"rev-parse","HEAD"]),
+               core_revision=source_revision(),
                plan_digest=plan,campaign_id=campaign_id)
     with store.transaction():
         store.db.execute("INSERT INTO meta VALUES(?,?)",("condor_qualification",configuration_digest(cfg)))
@@ -69,11 +81,14 @@ def preflight(root,cfg):
     if hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest()!=cfg["worker_sha256"]:
         raise ValueError("Worker transfer bytes changed")
     disk = shutil.disk_usage(root)
-    if disk.free < 512*1024**2 or os.statvfs(root).f_favail < 4*cfg["roots"]:
-        raise ValueError("Need 512 MiB free and four usable inodes per logical partition")
+    needed=(512 if cfg["name"]=="large" else 16)*1024**2
+    if disk.free < needed or os.statvfs(root).f_favail < 4*cfg["roots"]:
+        raise ValueError(f"Need {needed} available bytes and four usable inodes per logical partition")
     fs=command(["stat","-f","-c","%T",str(root)])
     if fs not in {"ext2/ext3","xfs","btrfs","zfs","tmpfs","overlayfs"}:
         raise ValueError(f"Use an explicitly supported local SQLite filesystem, found {fs}")
+    with tempfile.TemporaryFile(dir=root) as quota_probe:
+        os.posix_fallocate(quota_probe.fileno(),0,needed)
     result=command([str(root/"worker.pyz"),"attempt","test","test","test","0","1","0"])
     if json.loads(result)["sumw"]!=2:
         raise ValueError("Executable scratch/Python test failed")
@@ -87,7 +102,7 @@ def preflight(root,cfg):
         raise ValueError("No compatible advertised slots at preflight")
     version=command(["condor_version"])
     report=dict(status="READY",permission=auth,owner=cfg["owner"],version=version,pool=cfg["pool"],
-                schedd=seen,slot=slots,filesystem=fs,available_bytes=disk.free,
+                schedd=seen,slot=slots,filesystem=fs,available_bytes=disk.free,quota_allocation_test_bytes=needed,
                 transfer="worker executable and stdout/stderr via schedd",cvmfs_required=False)
     save(root/"preflight.json",report)
     return report
@@ -106,7 +121,11 @@ def launch(root,cfg,args):
         raise ValueError("Prepared state differs from qualification scope/limits")
     d=QualificationDispatcher(root,cfg,store)
     with d.locked() as guard:
-        d._drain_abort(guard.fileno())
+        if store.db.execute("SELECT 1 FROM meta WHERE key='condor_abort'").fetchone():
+            d.reconcile(store.active())
+            state = d._drain_abort(guard.fileno())
+            if state.startswith("ABORT_PENDING"):
+                raise ValueError(state + "; repeat abort or resume after scheduler reconciliation")
         store.pause(False)
     start=time.monotonic()
     def sample(label):
@@ -156,14 +175,15 @@ def verify(root,cfg,store):
     save(root/"qualification.json",dict(status="REAL_CONDOR_FIXTURE_VERIFIED",state=state,
                                       publication=checked,instance=cfg["instance"]))
     with tarfile.open(root/"return.tar.gz","w:gz") as archive:
-        for name in ("config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl"):
+        for name in ("config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl",
+                     "publication/manifest.json","publication/index.sqlite"):
             archive.add(root/name,arcname=name)
     print("REAL_CONDOR_FIXTURE_VERIFIED",cfg["roots"],report["index_id"],root/"return.tar.gz")
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("operation",choices=["prepare","show-plan","preflight","launch","resume","status","stop","abort","resolve-missing","verify"])
+    p.add_argument("operation",choices=["prepare","show-plan","preflight","dry-run","launch","resume","status","stop","abort","resolve-missing","verify"])
     p.add_argument("run",type=Path)
     p.add_argument("--size",choices=list(SIZES),default="cohort")
     p.add_argument("--pool",default="")
@@ -179,6 +199,8 @@ def main():
     if args.operation=="prepare":
         return prepare(root,args)
     cfg=json.loads((root/"config.json").read_text())
+    if (REPO/"SOURCE.json").is_file() and source_revision()!=cfg["core_revision"]:
+        raise ValueError("Packaged controller revision differs from prepared run")
     store=PartitionStore(root/"state.sqlite")
     try:
         sealed=store.db.execute("SELECT value FROM meta WHERE key='condor_qualification'").fetchone()
@@ -190,6 +212,23 @@ def main():
         return print(json.dumps(cfg,indent=2))
     if args.operation=="preflight":
         return print(json.dumps(preflight(root,cfg),indent=2))
+    if args.operation=="dry-run":
+        store=PartitionStore(root/"state.sqlite")
+        try:
+            from rdfproduction.partition_store import attempt_id
+            rows=[]
+            for row in store.db.execute("SELECT * FROM partitions ORDER BY rowid LIMIT ?",(store.batch,)):
+                item=dict(row,number=1)
+                item["attempt_id"]=attempt_id(item["partition_id"],1)
+                rows.append(item)
+            dispatcher=QualificationDispatcher(root,cfg,store)
+            output=root/"sample-dry-run.ads"
+            command(["condor_submit","-dry-run",str(output),"-single-cluster","-maxjobs",str(len(rows)),"-"],
+                    data=dispatcher._submit_text(rows))
+            print("DRY_RUN_NO_SUBMISSION",len(rows),output)
+        finally:
+            store.close()
+        return
     if args.operation in {"launch","resume"}:
         if not 5<=args.interval<=300:
             raise ValueError("Use a poll interval between 5 and 300 seconds")

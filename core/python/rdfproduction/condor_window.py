@@ -57,7 +57,7 @@ class QualificationDispatcher:
         tokens = ",".join(json.dumps(aid) for aid in sorted(wanted))
         constraint = f"{self.scope} && member(RDFAttempt, {{{tokens}}})"
         fields = "RDFScaleRun,RDFAttempt,RDFPartition,Owner,ClusterId,ProcId,GlobalJobId,JobStatus,ExitCode,ExitBySignal,HoldReason"
-        opts = (["-since", f'CompletionDate > 0 && CompletionDate < {self.config["created"]-86400}']
+        opts = (["-scanlimit","4096","-since", f'CompletionDate > 0 && CompletionDate < {self.config["created"]-86400}']
                 if tool == "condor_history" else [])
         # Request one extra row so duplicate attempts cannot be hidden by the result cap.
         args = [tool, *self.target, "-constraint", constraint, "-attributes", fields,
@@ -178,10 +178,10 @@ queue aid,pid,sample,fileid,first,end,inject from (
 
     def tick(self, *, interrupt=False):
         with self.locked() as guard:
-            self._drain_abort(guard.fileno())
             active = self.store.active()
             self.metrics["peak_active"] = max(self.metrics["peak_active"],len(active))
             self.reconcile(active)
+            self._drain_abort(guard.fileno())
             failed = self.store.db.execute("SELECT 1 FROM partitions WHERE status='failed' LIMIT 1").fetchone()
             if failed:
                 self.store.pause()
@@ -213,10 +213,15 @@ queue aid,pid,sample,fileid,first,end,inject from (
     def _drain_abort(self, lock_fd):
         if not self.store.db.execute("SELECT 1 FROM meta WHERE key='condor_abort'").fetchone():
             return
-        job = command(["condor_q", *self.target, "-constraint", self.scope, "-limit","1","-af","ClusterId"])
+        live_scope = self.scope + " && JobStatus != 3 && JobStatus != 4"
+        job = command(["condor_q", *self.target, "-constraint", live_scope, "-limit","1","-af","ClusterId"])
         if job:
-            command(["condor_rm", *self.target, "-constraint", self.scope],lock_fd=lock_fd)
+            command(["condor_rm", *self.target, "-constraint", live_scope],lock_fd=lock_fd)
+            return "ABORT_PENDING: scoped removal requested; awaiting terminal reconciliation"
+        if any(a["status"]!="reserved" for a in self.store.active()):
+            return "ABORT_PENDING: awaiting terminal evidence for every sent attempt"
         self.store.db.execute("DELETE FROM meta WHERE key='condor_abort'")
+        return "ABORT_RECONCILED: no in-flight sent attempts or visible scoped jobs"
 
     def stop(self, abort=False):
         # Persist the operator's decision even if a controller is inside condor_submit.
@@ -231,5 +236,5 @@ queue aid,pid,sample,fileid,first,end,inject from (
         except BlockingIOError:
             return "ABORT_PENDING: dispatch paused; next controller tick or repeat abort drains the request"
         with guard:
-            self._drain_abort(guard.fileno())
-        return "ABORT_SENT: paused; reconcile the scoped removal before retrying"
+            self.reconcile(self.store.active())
+            return self._drain_abort(guard.fileno())

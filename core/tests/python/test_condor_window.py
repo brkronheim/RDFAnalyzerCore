@@ -61,6 +61,23 @@ class CondorWindow(TestCase):
             with self.assertRaisesRegex(ValueError,"prepared binding"):
                 QualificationDispatcher(self.root,dict(self.cfg,**change),self.store)
 
+    def test_abort_persists_across_transient_absence(self):
+        a,=self.store.reserve()
+        self.store.submitting(a["attempt_id"])
+        with patch("rdfproduction.condor_window.command",
+                   side_effect=lambda argv,**kw: "[]" if "-json" in argv else ""):
+            self.assertIn("ABORT_PENDING", self.dispatch.stop(abort=True))
+        ad=dict(RDFScaleRun="cohort",RDFAttempt=a["attempt_id"],RDFPartition=a["partition_id"],
+                Owner="user",ClusterId=123,ProcId=0,GlobalJobId="submit#123.0#17",JobStatus=2)
+        calls=[]
+        def cmd(argv,**kw):
+            calls.append(argv)
+            return json.dumps([ad]) if "-json" in argv else "123"
+        with patch("rdfproduction.condor_window.command",cmd):
+            self.dispatch.tick()
+        self.assertTrue(any(c[0]=="condor_rm" for c in calls))
+        self.assertTrue(self.store.summary()["paused"])
+
     def test_terminal_failure_stops_refill(self):
         a,=self.store.reserve()
         self.store.fail(a["attempt_id"],"permanent",retry=False)
