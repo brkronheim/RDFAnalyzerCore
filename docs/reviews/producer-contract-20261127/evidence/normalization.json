@@ -1,0 +1,276 @@
+{
+  "post_job_worker_and_banks": {
+    "input": "/tmp/rdf-contract/bench-wide/1-typed-full/meta.root",
+    "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+    "bundle": "e8489db3aaaff68ba904a26e91ac62485c07b25d1e5b8f71a720c6a68075d525",
+    "checks": {
+      "vjet_joint": {
+        "cells": 267971,
+        "fills": 2982609,
+        "cols": [
+          "coordinates",
+          "count",
+          "sumw",
+          "sumw2"
+        ]
+      },
+      "vjet_tnp": {
+        "cells": 11265,
+        "fills": 90513,
+        "cols": [
+          "coordinates",
+          "count",
+          "sumw",
+          "sumw2"
+        ]
+      },
+      "vjet_validation": {
+        "cells": 24429,
+        "fills": 92468,
+        "cols": [
+          "coordinates",
+          "count",
+          "sumw",
+          "sumw2"
+        ]
+      }
+    },
+    "plan_records_digest": "9fa8785522aca71cc19e1a49d1c17f75",
+    "matched_leaf": {
+      "job": "dcdf3395c355dc6dbbd27901a4ea736b749d9c5906f6080ebf74b37910d10a0c",
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "records_md5": "9fa8785522aca71cc19e1a49d1c17f75"
+    },
+    "normalization": {
+      "state": "verified_normalized_product",
+      "id": "fd8cfa2e1a62b6c28a5684b5a1f8c3da44d40975c5964e7d8399508335b6731e",
+      "source_key": "vjet_joint_sumw",
+      "product": {
+        "file": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_joint.npz",
+        "filled_moments": {
+          "count": 2982609.0,
+          "sumw": 32213437.95938129,
+          "sumw2": 4029963296.4838953
+        },
+        "scope": "all persisted cells, including all lanes; count is fills",
+        "sha256": "b1e5ae2c672081950d22c1829099f5e3e1bd769e7572c5d312a57b0286c31d63",
+        "source_keys": {
+          "vjet_joint_count": {
+            "count": 0
+          },
+          "vjet_joint_sumw": {
+            "sumw": 1,
+            "sumw2": 2
+          }
+        }
+      },
+      "fields": {
+        "sumw": 1,
+        "sumw2": 2
+      },
+      "bundle_id": "e8489db3aaaff68ba904a26e91ac62485c07b25d1e5b8f71a720c6a68075d525",
+      "coverage": {
+        "scope": "prepared partitions",
+        "source": null,
+        "status": "unknown"
+      },
+      "denominator": 758371776.0,
+      "denominator_name": "sum_weights",
+      "denominator_source": {
+        "branch": "genWeight",
+        "generator_branch_confirmed_leaves": 1,
+        "kind": "inclusive_worker_ROOT_counter",
+        "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "scope": "before_analysis_filters",
+        "total_leaves": 1,
+        "validation": "all_leaves"
+      },
+      "era": "2022_preEE",
+      "factor_sources": {
+        "extra_scale": "manifest",
+        "filter_efficiency": "manifest",
+        "kfac": "manifest",
+        "xsec": "manifest"
+      },
+      "factors": {
+        "extra_scale": 1.0,
+        "filter_efficiency": 1.0,
+        "kfac": 1.0,
+        "xsec": 368.0
+      },
+      "generator_weight_mode": "full",
+      "inclusive": {
+        "event_count": 281121,
+        "sum_sign_weights": {
+          "reporting_leaves": 1,
+          "root_key": "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "total_leaves": 1,
+          "value": 85369.0
+        },
+        "sum_weights": {
+          "reporting_leaves": 1,
+          "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "total_leaves": 1,
+          "value": 758371776.0
+        }
+      },
+      "inputs": [
+        "/tmp/rdf-major-norm/qualified/input/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_partial.root"
+      ],
+      "lumi_fb": 7.99,
+      "luminosity_source": "lumi",
+      "observed_generator_modes": [
+        "full"
+      ],
+      "policy": "use_observed_inclusive_sum",
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "scale": 0.003877148508227184,
+      "source_sha256": "bdc60e0c18225d3629d70a6577ccced720ac6854867052a2900a7285e5971927",
+      "stitching": {
+        "denominator_adjustment": "none_in_this_calculation",
+        "upstream_event_weight": "inspect_worker_weight_ancestry"
+      },
+      "units": {
+        "lumi_fb": "fb^-1",
+        "xsec": "pb"
+      },
+      "worker_stages": [
+        "deferred_post_job"
+      ],
+      "year": 2022
+    }
+  },
+  "portable_merge": {
+    "normalization": {
+      "scale": 0.4839010158182205,
+      "denominator": 6076284.0,
+      "generator_weight_mode": "full",
+      "denominator_name": "sum_weights",
+      "lumi_fb": 7.99,
+      "factors": {
+        "xsec": 368.0,
+        "filter_efficiency": 1.0,
+        "kfac": 1.0,
+        "extra_scale": 1.0
+      },
+      "inputs": [
+        "/tmp/rdf-major-norm/merged/merged.root"
+      ],
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "era": "2022_preEE",
+      "year": 2022,
+      "bundle_id": "e8489db3aaaff68ba904a26e91ac62485c07b25d1e5b8f71a720c6a68075d525",
+      "source_sha256": "ca7b6de306fe72b766af6e17aecc0729cc4d75a4092288638f287ada5ef3a2c5",
+      "inclusive": {
+        "sum_weights": {
+          "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "value": 6076284.0,
+          "reporting_leaves": 2,
+          "total_leaves": 2
+        },
+        "sum_sign_weights": {
+          "root_key": "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "value": 684.0,
+          "reporting_leaves": 2,
+          "total_leaves": 2
+        },
+        "event_count": 2400
+      },
+      "denominator_source": {
+        "kind": "inclusive_worker_ROOT_counter",
+        "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "branch": "genWeight",
+        "scope": "before_analysis_filters",
+        "validation": "all_leaves",
+        "generator_branch_confirmed_leaves": 2,
+        "total_leaves": 2
+      },
+      "factor_sources": {
+        "xsec": "manifest",
+        "filter_efficiency": "manifest",
+        "kfac": "manifest",
+        "extra_scale": "manifest"
+      },
+      "luminosity_source": "lumi",
+      "observed_generator_modes": [
+        "full"
+      ],
+      "units": {
+        "xsec": "pb",
+        "lumi_fb": "fb^-1"
+      },
+      "worker_stages": [
+        "deferred_post_job"
+      ],
+      "coverage": {
+        "status": "unknown",
+        "scope": "prepared partitions",
+        "source": null
+      },
+      "policy": "use_observed_inclusive_sum",
+      "stitching": {
+        "denominator_adjustment": "none_in_this_calculation",
+        "upstream_event_weight": "inspect_worker_weight_ancestry"
+      }
+    },
+    "leaves": [
+      {
+        "id": "1e286ec0e233d92bab5721dba7d0302575b5255ed54a2eb0d5e550e6bc62d287",
+        "inclusive_events": "1200",
+        "raw": "2984841.25",
+        "sign": "336"
+      },
+      {
+        "id": "88c421a97907a316a3e6e743b6e4faa978343f27e8182f2d73fde648c1aaed6a",
+        "inclusive_events": "1200",
+        "raw": "3091442.75",
+        "sign": "348"
+      }
+    ]
+  },
+  "alternate_runs_tree_worker": {
+    "source": "/home/bkronhei/RDFAnalyzerCore/DYto2L-2Jets_MLL-50_2J_2022pre_large.root",
+    "scope": "first 2400 data entries, full Runs tree",
+    "worker": {
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "source_key": "vjet_joint_sumw",
+      "state": "worker_metadata_only",
+      "worker": {
+        "denominator": "758371789.41160011",
+        "filter_efficiency": "1",
+        "k_factor": "1",
+        "lumi_fb": "7.9900000000000002",
+        "runs_branch_files.genEventSumw": "1",
+        "runs_entries": "1",
+        "runs_files": "1",
+        "scale": "0.0038771484978497028",
+        "stage": "worker_runs_tree",
+        "xsec_pb": "368"
+      },
+      "inclusive": {
+        "sum_weights": {
+          "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "value": 6076284.0
+        },
+        "sum_sign_weights": {
+          "root_key": "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "value": 684.0
+        },
+        "event_count": 2400
+      },
+      "coverage": {
+        "status": "unknown"
+      },
+      "scope": "Inclusive counters describe this ROOT file; worker stage describes the matched leaf"
+    },
+    "independent_uproot": {
+      "tree": "Runs",
+      "key": "genEventSumw",
+      "entries": 1,
+      "sum": 758371789.4116001,
+      "scale": 0.003877148497849703
+    },
+    "legacy_products_exact": true,
+    "records_md5": "9fa8785522aca71cc19e1a49d1c17f75"
+  }
+}
