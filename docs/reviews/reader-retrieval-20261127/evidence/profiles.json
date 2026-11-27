@@ -1,0 +1,899 @@
+{
+  "current-matched": {
+    "profile_command": [
+      "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+      "record",
+      "-o",
+      "/tmp/rdf-reader-study/profile/current-matched/perf.data",
+      "--clockid",
+      "mono",
+      "-e",
+      "cycles:upp",
+      "-F",
+      "211",
+      "--call-graph",
+      "dwarf,8192",
+      "--",
+      "env",
+      "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+      "/tmp/rdf-reader-study/ab/wide-current",
+      "/tmp/rdf-reader-study/profile/current-matched/worker.yaml"
+    ],
+    "binary_sha256": "561a1b8c700db40bd08d7b21d896cd5cb7c63a854cfa08b0539bedaebfd06809",
+    "input_products_exact": true,
+    "loop_markers": [
+      [
+        "13742080.119802980",
+        "9.635276000"
+      ],
+      [
+        "13742132.599263089",
+        "61.741535000"
+      ]
+    ],
+    "event": "cycles:upp",
+    "samples": 11049,
+    "period": 170903124828,
+    "self_period": {
+      "define": {
+        "period": 5308851223,
+        "loop_pct": 3.1064
+      },
+      "zero": {
+        "period": 9754226512,
+        "loop_pct": 5.7075
+      }
+    },
+    "inclusive_period": {
+      "zero": {
+        "period": 125808692577,
+        "loop_pct": 73.614
+      },
+      "union": {
+        "period": 130049852637,
+        "loop_pct": 76.0957
+      },
+      "define": {
+        "period": 56389750936,
+        "loop_pct": 32.9952
+      }
+    },
+    "self_samples": {
+      "define": 343,
+      "zero": 630
+    },
+    "define": {
+      "self_offsets": [
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x3f",
+          "percent_of_self": 32.94
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x43",
+          "percent_of_self": 15.73
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x4e",
+          "percent_of_self": 9.33
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x1f",
+          "percent_of_self": 6.7
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x31",
+          "percent_of_self": 6.13
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x46",
+          "percent_of_self": 5.54
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x7",
+          "percent_of_self": 5.25
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x5f",
+          "percent_of_self": 4.67
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x48",
+          "percent_of_self": 3.79
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0xc",
+          "percent_of_self": 3.79
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x59",
+          "percent_of_self": 2.05
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x0",
+          "percent_of_self": 2.04
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x3b",
+          "percent_of_self": 0.58
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x51",
+          "percent_of_self": 0.58
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x5a",
+          "percent_of_self": 0.29
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x4b",
+          "percent_of_self": 0.29
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x17",
+          "percent_of_self": 0.29
+        }
+      ],
+      "sampled_immediate_callers": [
+        {
+          "symbol": "[unwound caller unavailable]",
+          "percent_of_self": 21.59
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIiEERKT_m",
+          "percent_of_self": 12.27
+        },
+        {
+          "symbol": "[unknown]",
+          "percent_of_self": 10.49
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIbEERKT_m",
+          "percent_of_self": 5.54
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUliRKNS_6VecOps4RVecIiEES7_iiRKNS4_IfEESA_SA_SA_SA_SA_SA_SA_E66_NS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS5_S5_iiS8_S8_S8_S8_S8_S8_S8_S8_EJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESD_.constprop.0",
+          "percent_of_self": 5.53
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN4vjet24defineRecoilCorrectedMetER8AnalyzerbRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESD_bbEUlRKSt5arrayIdLm17EEE6_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 4.37
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIN4ROOT6VecOps4RVecIfEEEERKT_m",
+          "percent_of_self": 3.5
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffE69_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 3.49
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZN12_GLOBAL__N_127defineWmunuMuonScaleFactorsER8AnalyzerRK22IConfigurationProviderRKN3cms15CmsYearSettingsEEUliE_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.33
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFbiiRKNS_6VecOps4RVecIiEEENS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.04
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZN4vjet24defineBackgroundResponseER8AnalyzerEUliiE5_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.04
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlbbffE76_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.03
+        }
+      ]
+    },
+    "zero": {
+      "self_offsets": [
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x17",
+          "percent_of_self": 38.41
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x1b",
+          "percent_of_self": 21.75
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x7",
+          "percent_of_self": 10.15
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x2e",
+          "percent_of_self": 9.99
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x1f",
+          "percent_of_self": 7.32
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x0",
+          "percent_of_self": 4.28
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x2b",
+          "percent_of_self": 4.13
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x22",
+          "percent_of_self": 1.91
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x26",
+          "percent_of_self": 1.27
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x10",
+          "percent_of_self": 0.32
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0x2a",
+          "percent_of_self": 0.32
+        },
+        {
+          "dso": "/tmp/rdf-reader-study/ab/wide-current",
+          "offset": "0xb",
+          "percent_of_self": 0.16
+        }
+      ],
+      "sampled_immediate_callers": [
+        {
+          "symbol": "[unwound caller unavailable]",
+          "percent_of_self": 25.71
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZZZN17CorrectionManager27applyConditionalCorrectionsERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISC_IS9_SaIS9_EESaISE_EERKSE_SB_SK_RKSC_IbSaIbEESt8functionIFvRNS_6VecOps4RVecIdEEEEENKUlRKT_E0_clISt10shared_ptrIKN10correction10CorrectionEEEEDaSY_ENKUlSW_E0_clIfEEDaSW_EUljRKSS_bE0_NS1_18ExtraArgsForDefine4SlotEE15GetValueCheckedISS_EERSW_jmx",
+          "percent_of_self": 6.5
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN15rdfcolumnpacker12_GLOBAL__N_118defineFloatScalarsIJLm0ELm1EEEENS_3RDF10RInterfaceINS1_9RNodeBaseEEES9_RKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISF_SaISF_EESt16integer_sequenceImJXspT_EEEEUlRKfSQ_E_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 3.82
+        },
+        {
+          "symbol": "[unknown]",
+          "percent_of_self": 3.02
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFNS_6VecOps4RVecIfEEiRKNS4_IbEERKS5_SA_SA_SA_SA_ffSA_RKNS4_IiEEENS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS6_S5_S5_S5_S5_S5_ffS5_SB_EJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESH_",
+          "percent_of_self": 2.69
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN3cms23defineCmsTriggerRecipesER8AnalyzerRKNS3_19TriggerRecipeConfigEEUlRKNS_6VecOps4RVecIfEEE2_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.54
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN12_GLOBAL__N_122defineScalarVectorInitIffEENS_3RDF10RInterfaceINS1_9RNodeBaseEEES8_RKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESG_EUlfE_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.38
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUliRKNS_6VecOps4RVecIiEES7_iiRKNS4_IfEESA_SA_SA_SA_SA_SA_SA_E66_NS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS5_S5_iiS8_S8_S8_S8_S8_S8_S8_S8_EJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESD_.constprop.0",
+          "percent_of_self": 2.38
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFfffENS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.07
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIfEERKT_m",
+          "percent_of_self": 2.06
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFNS_6VecOps4RVecIfEEiRKNS4_IiEES8_RKS5_SA_SA_SA_SA_SA_SA_SA_iiffENS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS6_S6_S5_S5_S5_S5_S5_S5_S5_S5_iiffEJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12ELm13ELm14EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESE_",
+          "percent_of_self": 1.9
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffE98_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 1.74
+        }
+      ]
+    },
+    "receipt": {
+      "command": [
+        "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+        "record",
+        "-o",
+        "/tmp/rdf-reader-study/profile/current-matched/perf.data",
+        "--clockid",
+        "mono",
+        "-e",
+        "cycles:upp",
+        "-F",
+        "211",
+        "--call-graph",
+        "dwarf,8192",
+        "--",
+        "env",
+        "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+        "/tmp/rdf-reader-study/ab/wide-current",
+        "/tmp/rdf-reader-study/profile/current-matched/worker.yaml"
+      ],
+      "binary_sha256": "561a1b8c700db40bd08d7b21d896cd5cb7c63a854cfa08b0539bedaebfd06809",
+      "affinity": [
+        25
+      ],
+      "markers": [
+        [
+          "13742080.119802980",
+          "9.635276000"
+        ],
+        [
+          "13742132.599263089",
+          "61.741535000"
+        ]
+      ],
+      "elapsed": 63.02365324087441,
+      "physics_parity": true
+    },
+    "raw_profile_sha256": "1af5d1331c56bdd7331bd0560eb6e3216c070d326df4ff6990297a70051b0975"
+  },
+  "stock": {
+    "profile_command": [
+      "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+      "record",
+      "-o",
+      "/tmp/rdf-reader-study/profile/stock/perf.data",
+      "--clockid",
+      "mono",
+      "-e",
+      "cycles:upp",
+      "-F",
+      "211",
+      "--call-graph",
+      "dwarf,8192",
+      "--",
+      "env",
+      "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+      "/tmp/rdf-reader-study/ab/wide-stock",
+      "/tmp/rdf-reader-study/profile/stock/worker.yaml"
+    ],
+    "binary_sha256": "95f387102291f983cde32b2c549d26b85d1963e25f30cfdc72bef14b3577d6e9",
+    "input_products_exact": true,
+    "loop_markers": [
+      [
+        "13742003.901910577",
+        "9.611129000"
+      ],
+      [
+        "13742065.873959551",
+        "71.148216000"
+      ]
+    ],
+    "event": "cycles:upp",
+    "samples": 13053,
+    "period": 201896620718,
+    "self_period": {
+      "define": {
+        "period": 33880731725,
+        "loop_pct": 16.7812
+      }
+    },
+    "inclusive_period": {
+      "define": {
+        "period": 155867581836,
+        "loop_pct": 77.2017
+      },
+      "union": {
+        "period": 155867581836,
+        "loop_pct": 77.2017
+      }
+    },
+    "self_samples": {
+      "define": 2189
+    },
+    "define": {
+      "self_offsets": [
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0xe",
+          "percent_of_self": 64.19
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0x11",
+          "percent_of_self": 22.29
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0x8",
+          "percent_of_self": 3.47
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0x0",
+          "percent_of_self": 3.43
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0x19",
+          "percent_of_self": 3.24
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0xb",
+          "percent_of_self": 2.14
+        },
+        {
+          "dso": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib/libROOTDataFrame.so",
+          "offset": "0x14",
+          "percent_of_self": 1.23
+        }
+      ],
+      "sampled_immediate_callers": [
+        {
+          "symbol": "[unwound caller unavailable]",
+          "percent_of_self": 34.99
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZZZN17CorrectionManager27applyConditionalCorrectionsERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISC_IS9_SaIS9_EESaISE_EERKSE_SB_SK_RKSC_IbSaIbEESt8functionIFvRNS_6VecOps4RVecIdEEEEENKUlRKT_E0_clISt10shared_ptrIKN10correction10CorrectionEEEEDaSY_ENKUlSW_E0_clIfEEDaSW_EUljRKSS_bE0_NS1_18ExtraArgsForDefine4SlotEE15GetValueCheckedISS_EERSW_jmx",
+          "percent_of_self": 5.62
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN15rdfcolumnpacker12_GLOBAL__N_118defineFloatScalarsIJLm0ELm1EEEENS_3RDF10RInterfaceINS1_9RNodeBaseEEES9_RKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISF_SaISF_EESt16integer_sequenceImJXspT_EEEEUlRKfSQ_E_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 3.65
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffE98_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 3.38
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIfEERKT_m",
+          "percent_of_self": 3.06
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN3cms23defineCmsTriggerRecipesER8AnalyzerRKNS3_19TriggerRecipeConfigEEUlRKNS_6VecOps4RVecIfEEE2_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.61
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffffE120_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.51
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlbbffE76_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.42
+        },
+        {
+          "symbol": "[unknown]",
+          "percent_of_self": 2.37
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIiEERKT_m",
+          "percent_of_self": 1.96
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFiiiRKNS_6VecOps4RVecIfEEfENS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 1.74
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIbEERKT_m",
+          "percent_of_self": 1.65
+        }
+      ]
+    },
+    "receipt": {
+      "command": [
+        "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+        "record",
+        "-o",
+        "/tmp/rdf-reader-study/profile/stock/perf.data",
+        "--clockid",
+        "mono",
+        "-e",
+        "cycles:upp",
+        "-F",
+        "211",
+        "--call-graph",
+        "dwarf,8192",
+        "--",
+        "env",
+        "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+        "/tmp/rdf-reader-study/ab/wide-stock",
+        "/tmp/rdf-reader-study/profile/stock/worker.yaml"
+      ],
+      "binary_sha256": "95f387102291f983cde32b2c549d26b85d1963e25f30cfdc72bef14b3577d6e9",
+      "affinity": [
+        25
+      ],
+      "markers": [
+        [
+          "13742003.901910577",
+          "9.611129000"
+        ],
+        [
+          "13742065.873959551",
+          "71.148216000"
+        ]
+      ],
+      "elapsed": 72.61156622879207,
+      "physics_parity": true
+    },
+    "raw_profile_sha256": "ddb5bf9a509bb1a7e9891f4837e9160e074a59498cc6deb7de6c1ff682aa1ff6"
+  },
+  "current": {
+    "profile_command": [
+      "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+      "record",
+      "-o",
+      "/tmp/rdf-reader-study/profile/current/perf.data",
+      "--clockid",
+      "mono",
+      "-e",
+      "cycles:upp",
+      "-F",
+      "211",
+      "--call-graph",
+      "dwarf,8192",
+      "--",
+      "env",
+      "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+      "/tmp/rdf-demand-study/worker",
+      "/tmp/rdf-reader-study/profile/current/worker.yaml"
+    ],
+    "binary_sha256": "7de3665c3ead36960633ecabc0e237b93ee1544fcdbdf0190a2c22ba39a0cc9b",
+    "input_products_exact": true,
+    "loop_markers": [
+      [
+        "13741937.748212170",
+        "9.561932000"
+      ],
+      [
+        "13741989.665062942",
+        "61.086649000"
+      ]
+    ],
+    "event": "cycles:upp",
+    "samples": 10937,
+    "period": 169022724093,
+    "self_period": {
+      "define": {
+        "period": 6016832615,
+        "loop_pct": 3.5598
+      },
+      "zero": {
+        "period": 10544900677,
+        "loop_pct": 6.2387
+      }
+    },
+    "inclusive_period": {
+      "zero": {
+        "period": 124673559379,
+        "loop_pct": 73.7614
+      },
+      "union": {
+        "period": 128971899181,
+        "loop_pct": 76.3045
+      },
+      "define": {
+        "period": 56944707044,
+        "loop_pct": 33.6906
+      }
+    },
+    "self_samples": {
+      "define": 389,
+      "zero": 682
+    },
+    "define": {
+      "self_offsets": [
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x3f",
+          "percent_of_self": 40.36
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x43",
+          "percent_of_self": 15.95
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x4e",
+          "percent_of_self": 6.94
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x46",
+          "percent_of_self": 5.12
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x5f",
+          "percent_of_self": 4.88
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x48",
+          "percent_of_self": 4.87
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x31",
+          "percent_of_self": 4.64
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x7",
+          "percent_of_self": 4.12
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0xc",
+          "percent_of_self": 4.11
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x1f",
+          "percent_of_self": 2.3
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x5a",
+          "percent_of_self": 1.8
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x0",
+          "percent_of_self": 1.8
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x59",
+          "percent_of_self": 1.29
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x51",
+          "percent_of_self": 0.77
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x17",
+          "percent_of_self": 0.51
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x5b",
+          "percent_of_self": 0.27
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x10",
+          "percent_of_self": 0.26
+        }
+      ],
+      "sampled_immediate_callers": [
+        {
+          "symbol": "[unwound caller unavailable]",
+          "percent_of_self": 18.51
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIiEERKT_m",
+          "percent_of_self": 16.19
+        },
+        {
+          "symbol": "[unknown]",
+          "percent_of_self": 8.74
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUliRKNS_6VecOps4RVecIiEES7_iiRKNS4_IfEESA_SA_SA_SA_SA_SA_SA_E66_NS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS5_S5_iiS8_S8_S8_S8_S8_S8_S8_S8_EJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESD_.constprop.0",
+          "percent_of_self": 6.72
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIbEERKT_m",
+          "percent_of_self": 6.16
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZN12_GLOBAL__N_127defineWmunuMuonScaleFactorsER8AnalyzerRK22IConfigurationProviderRKN3cms15CmsYearSettingsEEUliE_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 5.13
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN4vjet24defineRecoilCorrectedMetER8AnalyzerbRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESD_bbEUlRKSt5arrayIdLm17EEE6_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 3.6
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFbiiRKNS_6VecOps4RVecIiEEENS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.57
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffE69_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.31
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZN4vjet21defineBackgroundStudyER8AnalyzerbRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESD_SD_bEUlRKSt5arrayIdLm17EEE5_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.06
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN4vjet19defineTagProbeStudyER8AnalyzerbRKN3cms15CmsYearSettingsEEUlRKNS_6VecOps4RVecIfEESE_SE_SE_SE_RKNSB_IiEESH_biiffE1_NS1_18ExtraArgsForDefine4NoneEE15GetValueCheckedISC_EERT_jmx",
+          "percent_of_self": 2.05
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN3cms23defineCmsTriggerRecipesER8AnalyzerRKNS3_19TriggerRecipeConfigEEUliE0_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.05
+        }
+      ]
+    },
+    "zero": {
+      "self_offsets": [
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x17",
+          "percent_of_self": 42.65
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x1b",
+          "percent_of_self": 18.34
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x7",
+          "percent_of_self": 11.29
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x2e",
+          "percent_of_self": 9.68
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x1f",
+          "percent_of_self": 6.89
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x2b",
+          "percent_of_self": 3.67
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x0",
+          "percent_of_self": 3.52
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x26",
+          "percent_of_self": 1.32
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x22",
+          "percent_of_self": 1.03
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x1d",
+          "percent_of_self": 0.73
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x2a",
+          "percent_of_self": 0.44
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0x10",
+          "percent_of_self": 0.29
+        },
+        {
+          "dso": "/tmp/rdf-demand-study/worker",
+          "offset": "0xb",
+          "percent_of_self": 0.15
+        }
+      ],
+      "sampled_immediate_callers": [
+        {
+          "symbol": "[unwound caller unavailable]",
+          "percent_of_self": 25.66
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZZZN17CorrectionManager27applyConditionalCorrectionsERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISC_IS9_SaIS9_EESaISE_EERKSE_SB_SK_RKSC_IbSaIbEESt8functionIFvRNS_6VecOps4RVecIdEEEEENKUlRKT_E0_clISt10shared_ptrIKN10correction10CorrectionEEEEDaSY_ENKUlSW_E0_clIfEEDaSW_EUljRKSS_bE0_NS1_18ExtraArgsForDefine4SlotEE15GetValueCheckedISS_EERSW_jmx",
+          "percent_of_self": 4.98
+        },
+        {
+          "symbol": "[unknown]",
+          "percent_of_self": 2.78
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFNS_6VecOps4RVecIfEEiRKNS4_IiEES8_iiRKS5_SA_SA_SA_SA_SA_SA_SA_SA_SA_SA_SA_ffffffENS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS6_S6_iiS5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_S5_ffffffEJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12ELm13ELm14ELm15ELm16ELm17ELm18ELm19ELm20ELm21ELm22EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESE_",
+          "percent_of_self": 2.64
+        },
+        {
+          "symbol": "_ZNK3rdf12experimental14DeferredInputs3getIfEERKT_m",
+          "percent_of_self": 2.64
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN15rdfcolumnpacker12_GLOBAL__N_118defineFloatScalarsIJLm0ELm1EEEENS_3RDF10RInterfaceINS1_9RNodeBaseEEES9_RKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKSt6vectorISF_SaISF_EESt16integer_sequenceImJXspT_EEEEUlRKfSQ_E_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.63
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUliRKNS_6VecOps4RVecIiEES7_iiRKNS4_IfEESA_SA_SA_SA_SA_SA_SA_E66_NS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS5_S5_iiS8_S8_S8_S8_S8_S8_S8_S8_EJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESD_.constprop.0",
+          "percent_of_self": 2.5
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN3cms23defineCmsTriggerRecipesER8AnalyzerRKNS3_19TriggerRecipeConfigEEUlRKNS_6VecOps4RVecIfEEE2_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.35
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFSt5tupleIJffEERKNS_6VecOps4RVecIbEERKNS6_IfEEfENS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.35
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIPFNS_6VecOps4RVecIfEEiRKNS4_IiEES8_RKS5_SA_SA_SA_SA_SA_SA_SA_iiffENS1_18ExtraArgsForDefine4NoneEE12UpdateHelperIJiS6_S6_S5_S5_S5_S5_S5_S5_S5_S5_iiffEJLm0ELm1ELm2ELm3ELm4ELm5ELm6ELm7ELm8ELm9ELm10ELm11ELm12ELm13ELm14EEEEvjxNS_10TypeTraits8TypeListIJDpT_EEESt16integer_sequenceImJXspT0_EEESE_",
+          "percent_of_self": 2.2
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF17InlineInputDefineIZ4mainEUlifffE98_NS1_18ExtraArgsForDefine4NoneEE6UpdateEjx",
+          "percent_of_self": 2.05
+        },
+        {
+          "symbol": "_ZN4ROOT6Detail3RDF7RDefineIZN21JetEnergyScaleManager7executeEvEUlRKNS_6VecOps4RVecIfEES8_E3_NS1_18ExtraArgsForDefine4NoneEE15GetValueCheckedIS6_EERT_jmx",
+          "percent_of_self": 1.91
+        }
+      ]
+    },
+    "receipt": {
+      "command": [
+        "/cvmfs/sft.cern.ch/lcg/releases/perf/20250408-3f8c9/x86_64-el9-gcc14fp-opt/bin/perf",
+        "record",
+        "-o",
+        "/tmp/rdf-reader-study/profile/current/perf.data",
+        "--clockid",
+        "mono",
+        "-e",
+        "cycles:upp",
+        "-F",
+        "211",
+        "--call-graph",
+        "dwarf,8192",
+        "--",
+        "env",
+        "LD_PRELOAD=/tmp/rdf-plan-perf.Q5256R/libbenchmarkWorkerPhases-v2.so",
+        "/tmp/rdf-demand-study/worker",
+        "/tmp/rdf-reader-study/profile/current/worker.yaml"
+      ],
+      "binary_sha256": "7de3665c3ead36960633ecabc0e237b93ee1544fcdbdf0190a2c22ba39a0cc9b",
+      "affinity": [
+        25
+      ],
+      "markers": [
+        [
+          "13741937.748212170",
+          "9.561932000"
+        ],
+        [
+          "13741989.665062942",
+          "61.086649000"
+        ]
+      ],
+      "elapsed": 64.25313075259328,
+      "physics_parity": true
+    },
+    "raw_profile_sha256": "967b1943be907a59da607484d84f4db20f4d4240d700fe2184cdb1f2e24d5991"
+  }
+}
