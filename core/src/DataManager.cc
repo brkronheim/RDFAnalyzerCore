@@ -432,7 +432,10 @@ ROOT::RDF::RNode DataManager::getDataFrame() { return df_m; }
  * @brief Set the current RDataFrame node
  * @param node The RNode to set
  */
-void DataManager::setDataFrame(const ROOT::RDF::RNode &node) { df_m = node; }
+void DataManager::setDataFrame(const ROOT::RDF::RNode &node) {
+  installDataFrame(node);
+  rdf::detail::observeRawAssignment(*this);
+}
 
 void DataManager::markInputDependenciesIncomplete(const std::string &reason) {
   for (auto &chain : chain_vec_m)
@@ -534,6 +537,7 @@ void DataManager::defineVectorImpl(std::string name,
       df_m = rdfcolumnpacker::definePackedVector(df_m, outputName, inputColumns,
           type, allScalar ? rdfcolumnpacker::PackingLayout::Scalars
                           : rdfcolumnpacker::PackingLayout::Concatenate);
+      pristineInputScope_ = false;
       rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
       return;
     }
@@ -587,6 +591,7 @@ void DataManager::defineVectorImpl(std::string name,
       throw std::runtime_error(
           "DefineVector: unsupported target type in compiled path.");
     }
+    pristineInputScope_ = false;
     rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
   };
 
@@ -696,6 +701,8 @@ void DataManager::registerAliases(const IConfigurationProvider &configProvider, 
     }
     std::cout << "Aliasing " << existing << " to " << alias << std::endl;
     df_m = df_m.Alias(alias, existing);
+    pristineInputScope_ = false;
+    rdf::detail::observeBooking(*this, "alias", alias, {existing}, alias);
   }
 }
 
@@ -726,9 +733,13 @@ void DataManager::registerOptionalBranches(
       if (exists) {
 #ifdef HAS_DEFAULT_VALUE_FOR
         df_m = df_m.DefaultValueFor<decltype(fallback)>(name, fallback);
+        pristineInputScope_ = false;
+        rdf::detail::observeBooking(*this, "redefine", name, {name}, name, {}, {}, "optional branch default");
 #endif
       } else {
         df_m = saveVar(std::move(fallback), name, df_m);
+        pristineInputScope_ = false;
+        rdf::detail::observeBooking(*this, "define", name, {}, name, {}, {}, "absent optional branch default");
       }
     };
     // Each vector default is a one-element RVec, as in historical recipes.

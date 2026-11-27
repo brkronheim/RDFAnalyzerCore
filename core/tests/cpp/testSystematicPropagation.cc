@@ -794,3 +794,112 @@ TEST(ObservationPlanTest, PublishesInterruptedRunWhileAnalyzerIsStillAlive) {
   EXPECT_GE(outcome["counts"]["define"].as<int>(), 1);
   EXPECT_TRUE(outcome["event_loops"].IsNull());
 }
+
+TEST(ObservationPlanTest, SavedBranchesShadowIndependentlyAndRawImportStopsAncestry) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan","full");
+  cfg->set("observationalPlanFile","identity_branches.json");
+  cfg->set("metaFile","identity_branches.root");
+  Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(3), {},
+                    std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                    std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+  auto &provider = analyzer.getDataFrameProvider();
+  provider.DefineColumn("seed", [](ULong64_t n){ return int(n); }, {"rdfentry_"});
+  const auto base = provider.captureBranch();
+  provider.DefineColumn("dup", [](int x){ return x + 1; }, {"seed"});
+  provider.FilterOnBranch([](int x){return x > 1;}, {"dup"}, "left selection");
+  const auto left = provider.captureBranch();
+  auto leftSum = left.node().Sum<int>("dup");
+  const auto leftAction = rdf::observeAction(left, "left", {"dup"}, {{"output.sumw","left_sum"}});
+  rdf::observeLane(left,leftAction,"nominal",{{"value",{0}},{"seed",{0,0}}});
+  provider.restoreBranch(base);
+  provider.DefineColumn("dup", [](int x){ return 2*x; }, {"seed"});
+  const auto right = provider.captureBranch();
+  auto rightSum = right.node().Sum<int>("dup");
+  const auto rightAction = rdf::observeAction(right, "right", {"dup"}, {});
+  provider.DefineAlias("alias1","dup");
+  provider.DefineAlias("alias2","alias1");
+  const auto before = provider.captureBranch();
+  auto beforeSum = before.node().Sum<int>("alias2");
+  auto beforeAction = rdf::observeAction(before, "original_alias", {"alias2"}, {});
+  provider.Redefine("dup", [](int x){return x+10;}, {"dup"});
+  const auto after = provider.captureBranch();
+  auto afterSum = after.node().Sum<int>("alias2");
+  auto afterAction = rdf::observeAction(after, "redefined_alias", {"alias2"}, {});
+  provider.setDataFrame(base.node().Define("dup", [] { return 20; }));
+  provider.DefineColumn("after_import", [](int x){ return x; }, {"dup"});
+  const auto imported = provider.captureBranch();
+  auto rawSum = imported.node().Sum<int>("after_import");
+  rdf::observeAction(imported,"raw", {"after_import"}, {});
+  // This API accepts no bound node and therefore cannot prove action ownership.
+  rdf::observeAction(provider,"compatibility",{"dup"},{});
+  analyzer.run();
+  EXPECT_EQ(*leftSum,5);
+  EXPECT_EQ(*rightSum,6);
+  EXPECT_EQ(*beforeSum,6);
+  EXPECT_EQ(*afterSum,36);
+  EXPECT_EQ(*rawSum,60);
+  auto data = YAML::LoadFile("identity_branches.json");
+  EXPECT_EQ(data["schema"].as<std::string>(),"rdf-observational-plan-v2");
+  std::map<std::string,YAML::Node> ids;
+  std::set<std::string> seen;
+  std::string importedId, laneId;
+  for (const auto &row : data["records"]) {
+    if (row["id"]) {
+      auto id = row["id"].as<std::string>();
+      EXPECT_TRUE(seen.insert(id).second);
+      ids.emplace(id,row);
+      if (row["kind"].as<std::string>() == "lane") laneId=id;
+      if (row["name"].as<std::string>() == "after_import") importedId=id;
+    }
+    if (row["name"].as<std::string>() == "compatibility") EXPECT_FALSE(row["branch_id"]);
+  }
+  auto parent = [](const YAML::Node &n) { return n["input_ids"][0].as<std::string>(); };
+  auto branch = [](const YAML::Node &n) { return n["branch_id"].as<std::string>(); };
+  ASSERT_NE(leftAction,rightAction);
+  const auto leftDup = parent(ids.at(leftAction)), rightDup = parent(ids.at(rightAction));
+  EXPECT_NE(leftDup,rightDup);
+  EXPECT_EQ(parent(ids.at(beforeAction)),rightDup);
+  const auto &redefined = ids.at(parent(ids.at(afterAction)));
+  EXPECT_EQ(redefined["kind"].as<std::string>(),"redefine");
+  EXPECT_EQ(parent(redefined),rightDup);
+  EXPECT_EQ(parent(ids.at(leftDup)),parent(ids.at(rightDup)));
+  EXPECT_EQ(ids.at(laneId)["action_id"].as<std::string>(),leftAction);
+  EXPECT_EQ(ids.at(laneId)["roles"]["seed"].as<std::string>(),parent(ids.at(leftDup)));
+  EXPECT_EQ(ids.at(branch(ids.at(leftAction)))["parent_branch_id"].as<std::string>(),branch(ids.at(leftDup)));
+  EXPECT_EQ(ids.at(branch(ids.at(leftAction)))["detail"].as<std::string>(),"filter");
+  EXPECT_EQ(ids.at(branch(ids.at(rightDup)))["detail"].as<std::string>(),"fork");
+  const auto &opaque = ids.at(parent(ids.at(importedId)));
+  EXPECT_EQ(opaque["kind"].as<std::string>(),"opaque_input");
+  EXPECT_EQ(ids.at(branch(opaque))["detail"].as<std::string>(),"opaque");
+  EXPECT_FALSE(ids.at(branch(opaque))["parent_branch_id"]);
+}
+
+TEST(ObservationPlanTest, PreconfiguredRawRootCannotAttestToSourcesOrPreviousFilters) {
+  ChangeToTestSourceDir();
+  auto data = std::make_unique<DataManager>(2);
+  data->setDataFrame(data->getDataFrame().Define("x",[]{return 1;}).Alias("ax","x")
+                         .Filter([](int x){return x==1;},{"ax"}));
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan","full");
+  cfg->set("observationalPlanFile","opaque_input.json");
+  Analyzer analyzer(std::move(cfg), std::move(data), {}, std::make_unique<SystematicManager>(),
+                    std::make_unique<DefaultLogger>(), std::make_unique<NullOutputSink>(),
+                    std::make_unique<NullOutputSink>());
+  analyzer.DefineNominal("output",[](int value){return value;},{"ax"});
+  auto sum = analyzer.getDataFrameProvider().getDataFrame().Sum<int>("output");
+  analyzer.run();
+  EXPECT_EQ(*sum,2);
+  auto plan = YAML::LoadFile("opaque_input.json");
+  bool import = false, unknown = false;
+  for (const auto &row : plan["records"]) {
+    const auto kind = row["kind"].as<std::string>();
+    if (kind == "branch" && row["detail"].as<std::string>() == "opaque") import = true;
+    if (row["name"].as<std::string>() == "ax" && kind == "opaque_input") unknown = true;
+    EXPECT_NE(kind,"source");
+  }
+  EXPECT_TRUE(import);
+  EXPECT_TRUE(unknown);
+}

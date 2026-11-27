@@ -48,6 +48,14 @@ public:
    */
   ROOT::RDF::RNode getDataFrame() override;
   void setDataFrame(const ROOT::RDF::RNode &node) override;
+  bool hasPristineInputScope() const { return pristineInputScope_; }
+  bool tracksBranchAssignments() const override { return true; }
+protected:
+  void installDataFrame(const ROOT::RDF::RNode &node) override {
+    df_m = node;
+    pristineInputScope_ = false;
+  }
+public:
   void markInputDependenciesIncomplete(const std::string &reason) override;
 
   /**
@@ -106,6 +114,8 @@ public:
       name, [value](unsigned int, const ROOT::RDF::RSampleInfo) -> T {
         return value;
       });
+      pristineInputScope_ = false;
+      rdf::detail::observeBooking(*this, "per_sample", name, {}, name, {}, {}, "configuration constant");
   }
 
   /**
@@ -161,6 +171,7 @@ private:
   std::vector<std::unique_ptr<TChain>> friend_chains_m;
   std::vector<std::unique_ptr<TChain>> chain_vec_m;
   ROOT::RDF::RNode df_m;
+  bool pristineInputScope_ = true;
 };
 
 #endif // DATAMANAGER_H_INCLUDED

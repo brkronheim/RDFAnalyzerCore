@@ -555,7 +555,7 @@ std::pair<std::vector<std::string>, std::array<bool, 5>> buildPerSlotInputs(
     ROOT::RDF::RNode& df, ColumnCache& cache,
     std::unordered_map<std::string, std::string>& packed,
     ISystematicManager* systematics, const std::array<std::string, 5>& axes,
-    const std::vector<std::string>& labels, const std::string& tag, ObservedHistogramAxes *observed) {
+    const std::vector<std::string>& labels, const std::string& tag, ObservedHistogramAxes *observed, IDataFrameProvider &provider) {
   std::array<std::vector<std::string>, 5> columns;
   std::array<bool, 5> collections{};
   std::vector<std::string> sizeColumns;
@@ -585,6 +585,7 @@ std::pair<std::vector<std::string>, std::array<bool, 5>> buildPerSlotInputs(
     if (existing != packed.end()) return existing->second;
     const auto name = "__nd_slot_" + tag + "_" + kind + "_" + std::to_string(packed.size());
     df = rdfcolumnpacker::definePackedVector(df, name, inputs, target, layout);
+    rdf::detail::observeBooking(provider, "define", name, inputs, name, {}, {}, "per-slot transport");
     cache.Added(name);
     packed.emplace(signature, name);
     return name;
@@ -600,10 +601,12 @@ std::pair<std::vector<std::string>, std::array<bool, 5>> buildPerSlotInputs(
           const auto token = rdfcolumnpacker::tokenizeInputType(
               rdfcolumnpacker::extractRVecElementType(cache.GetType(column)));
           df = defineCollectionSize(df, name, column, token);
+          rdf::detail::observeBooking(provider, "define", name, {column}, name);
         } else {
           df = df.DefinePerSample(name, [](unsigned int, const ROOT::RDF::RSampleInfo&) {
             return ULong64_t{1};
           });
+          rdf::detail::observeBooking(provider, "per_sample", name, {}, name);
         }
         cache.Added(name);
         existing = packed.emplace(signature, name).first;
@@ -673,7 +676,8 @@ static void HandleAxisVarVector(
           df = dispatchBroadcastFloatVector(df, expandedName, refVector, refToken,
                                             column, colToken);
         }
-        dataManager_m->setDataFrame(df);
+        rdf::detail::commitObservedFrame(*dataManager_m, df);
+        rdf::detail::observeBooking(*dataManager_m, "define", expandedName, {refVector,column}, expandedName, {}, {}, "ND broadcast");
         cache.Added(expandedName);
       }
       if (shareCollectionTransport) packedColumns.emplace(signature, expandedName);
@@ -722,7 +726,8 @@ static void HandleAxisVarVector(
                     df, expandedName, refVector, columnName, scalarToken,
                     allSystematics.size());
               }
-              dataManager_m->setDataFrame(df);
+              rdf::detail::commitObservedFrame(*dataManager_m, df);
+              rdf::detail::observeBooking(*dataManager_m, "define", expandedName, {refVector,columnName}, expandedName, {}, {}, "ND broadcast");
               cache.Added(expandedName);
             }
             if (shareCollectionTransport) packedColumns.emplace(signature, expandedName);
@@ -835,7 +840,8 @@ static std::string buildSystematicVector(
     ROOT::VecOps::RVec<Float_t> indices(systList.size());
     for (std::size_t i = 0; i < indices.size(); ++i) indices[i] = i;
     df = df.Define(systVectorName, [indices]() { return indices; });
-    dataManager_m->setDataFrame(df);
+    rdf::detail::commitObservedFrame(*dataManager_m, df);
+    rdf::detail::observeBooking(*dataManager_m, "define", systVectorName, {}, systVectorName);
     cache.Added(systVectorName);
   }
   return systVectorName;
@@ -850,7 +856,8 @@ static std::string buildSelectionMaskVector(
   const std::string defaultMaskName = "__rdf_filter_mask_default_true";
   if (!cache.Has(defaultMaskName)) {
     df = df.Define(defaultMaskName, []() -> Bool_t { return true; });
-    dataManager_m->setDataFrame(df);
+    rdf::detail::commitObservedFrame(*dataManager_m, df);
+    rdf::detail::observeBooking(*dataManager_m, "define", defaultMaskName, {}, defaultMaskName);
     cache.Added(defaultMaskName);
   }
 
@@ -990,7 +997,7 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
     std::string suffix,
     const std::vector<std::string> &systList,
     const std::string &baseRefVector,
-    NDHistogramColumnCacheState *columnCache) {
+    NDHistogramColumnCacheState *columnCache) try {
 
   // get the dataframe
   if(dataManager_m == nullptr) {
@@ -1199,10 +1206,10 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
     if (baseAxisHasMultiFill) {
       auto inputs = buildPerSlotInputs(df, cache, axisPackCache_m, systematicManager_m,
           {info.variable(), info.weight(), sampleCategoryInfo.variable(),
-           controlRegionInfo.variable(), channelInfo.variable()}, usedSystematics, uniqueTag, observed ? &*observed : nullptr);
+           controlRegionInfo.variable(), channelInfo.variable()}, usedSystematics, uniqueTag, observed ? &*observed : nullptr, *dataManager_m);
       if (!inputs.second[0])
         throw std::invalid_argument("NDHistogramManager per-slot: observable must remain a collection in every slot");
-      dataManager_m->setDataFrame(df);
+      rdf::detail::commitObservedFrame(*dataManager_m, df);
       const auto systematic = buildSystematicVector(df, dataManager_m, systematicManager_m, systList, cache);
       const auto mask = buildSelectionMaskVector(df, dataManager_m, systematicManager_m, systList, cache, axisTrace(5));
       const auto& columns = inputs.first;
@@ -1292,7 +1299,8 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
       const ROOT::VecOps::RVec<Int_t> fills(systList.size(), 1);
       df = df.DefinePerSample(nFillsName,
           [fills](unsigned int, const ROOT::RDF::RSampleInfo&) { return fills; });
-      dataManager_m->setDataFrame(df);
+      rdf::detail::commitObservedFrame(*dataManager_m, df);
+      rdf::detail::observeBooking(*dataManager_m, "per_sample", nFillsName, {}, nFillsName);
     } else {
       dataManager_m->DefineNominal(
         nFillsName,
@@ -1372,6 +1380,9 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
                                sampleCategoryInfo.regions(), systList});
   histNodes_m.push_back(df);
   observeAction(varVector, "fixed ND histogram");
+} catch (...) {
+  if (dataManager_m) rdf::detail::observeRawAssignment(*dataManager_m);
+  throw;
 }
 
 void NDHistogramManager::bookND(std::vector<histInfo> &infos,
@@ -1972,7 +1983,8 @@ std::string NDHistogramManager::ensureRegionMembershipColumn() {
     } else {
       df = rdfcolumnpacker::defineScalarAll(df, boolCol, chain);
     }
-    dataManager_m->setDataFrame(df);
+    rdf::detail::commitObservedFrame(*dataManager_m, df);
+    rdf::detail::observeBooking(*dataManager_m, "define", boolCol, chain, boolCol);
   }
 
   // Step 2: For each region, define a float-index column:
@@ -1996,7 +2008,8 @@ std::string NDHistogramManager::ensureRegionMembershipColumn() {
           return inRegion ? regionIndex : 0.0f;
         },
         {boolColNames[i]});
-    dataManager_m->setDataFrame(df);
+    rdf::detail::commitObservedFrame(*dataManager_m, df);
+    rdf::detail::observeBooking(*dataManager_m, "define", idxCol, {boolColNames[i]}, idxCol);
   }
 
   // Step 3: Use DefineVector to pack the per-region float indices into a

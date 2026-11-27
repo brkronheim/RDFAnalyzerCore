@@ -145,7 +145,7 @@ public:
    */
   template <typename F>
   Analyzer *Filter(std::string name, F f,
-                  const std::vector<std::string> &columns = {}) {
+                  const std::vector<std::string> &columns = {}) try {
     bookPreFilterActions();
 
     const std::string filterLabel = name;
@@ -195,7 +195,7 @@ public:
       definedExplicitVariation = true;
     }
     if (definedExplicitVariation) {
-      dataFrameProvider_m->setDataFrame(df);
+      rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
     }
 
     auto variationLabels = systematics.getVariationLabels();
@@ -280,9 +280,12 @@ public:
     df = rdf::detail::filterAnyMask(df, uniqueMasks, filterLabel);
     rdf::detail::observeBooking(*dataFrameProvider_m, "filter", filterLabel, uniqueMasks,
                                 filterLabel, {}, {}, "any cumulative mask");
-    dataFrameProvider_m->setDataFrame(df);
+    rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
     ++filterCount_m;
     return this;
+  } catch (...) {
+    rdf::detail::observeRawAssignment(*dataFrameProvider_m);
+    throw;
   }
 
   /**

@@ -166,6 +166,7 @@ Analyzer::Analyzer(std::string configFile,
 
 void Analyzer::initialize() {
     auto observation = rdf::detail::createObservationPlan(managerContext_m);
+    rdf::detail::observeInputSchema(*dataFrameProvider_m);
     configureSystematics(*configProvider_m, *systematicManager_m);
     if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
         dataManager->finalizeSetup(*configProvider_m);
