@@ -59,6 +59,7 @@ public:
         auto df = getDataFrame();
         if (df.HasColumn(name)) return;
         setDataFrame(df.Define(name, std::move(f), columns));
+        rdf::detail::observeBooking(*this, "define", name, columns, name, "Nominal");
     }
 
     /**
@@ -73,7 +74,7 @@ public:
             [&f](ROOT::RDF::RNode df, const std::string &output,
                  const std::vector<std::string> &inputs) {
                 return df.Define(output, f, inputs);
-            }));
+            }, rdf::detail::NoVariationPreparation{}, this));
     }
     
     /**
@@ -116,6 +117,7 @@ public:
         auto df = getDataFrame();
         df = df.Filter(f, columns);
         setDataFrame(df);
+        rdf::detail::observeBooking(*this, "filter", "", columns, {}, {}, {}, "nominal provider filter");
     }
     
     /**
@@ -131,6 +133,7 @@ public:
         }
         df = df.DefinePerSample(name, f);
         setDataFrame(df);
+        rdf::detail::observeBooking(*this, "per_sample", name, {}, name, "Nominal");
     }
     
     /**
@@ -144,6 +147,7 @@ public:
         auto df = getDataFrame();
         df = df.Redefine(name, f, columns);
         setDataFrame(df);
+        rdf::detail::observeBooking(*this, "redefine", name, columns, name, "Nominal");
     }
 };
 

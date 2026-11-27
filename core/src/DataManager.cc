@@ -483,7 +483,8 @@ void DataManager::defineVectorImpl(std::string name,
   // path.  Keeping this in one helper ensures systematic columns preserve all
   // existing type checks and scalar/RVec conversion behavior.
   auto defineVectorColumn = [&](const std::string &outputName,
-                                const std::vector<std::string> &inputColumns) {
+                                const std::vector<std::string> &inputColumns,
+                                const std::string &label) {
     if (df_m.HasColumn(outputName)) {
       return;
     }
@@ -533,6 +534,7 @@ void DataManager::defineVectorImpl(std::string name,
       df_m = rdfcolumnpacker::definePackedVector(df_m, outputName, inputColumns,
           type, allScalar ? rdfcolumnpacker::PackingLayout::Scalars
                           : rdfcolumnpacker::PackingLayout::Concatenate);
+      rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
       return;
     }
 
@@ -585,9 +587,10 @@ void DataManager::defineVectorImpl(std::string name,
       throw std::runtime_error(
           "DefineVector: unsupported target type in compiled path.");
     }
+    rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
   };
 
-  defineVectorColumn(name, columns);
+  defineVectorColumn(name, columns, "Nominal");
   if (!propagateSystematics) {
     return;
   }
@@ -624,8 +627,8 @@ void DataManager::defineVectorImpl(std::string name,
                                      ? name + "_" + systematic + "Down"
                                      : mappedDownName;
 
-    defineVectorColumn(upName, upColumns);
-    defineVectorColumn(downName, downColumns);
+    defineVectorColumn(upName, upColumns, systematic + "Up");
+    defineVectorColumn(downName, downColumns, systematic + "Down");
     systematicManager.registerVariationColumns(name, systematic, upName,
                                                downName);
   }
@@ -639,7 +642,7 @@ void DataManager::defineVectorImpl(std::string name,
     if (inputs == columns) continue;
     const auto mapped = systematicManager.getVariationColumnName(name, label);
     const auto output = mapped == name ? name + "_" + label : mapped;
-    defineVectorColumn(output, inputs);
+    defineVectorColumn(output, inputs, label);
     systematicManager.registerVariationColumn(name, label, output);
   }
 

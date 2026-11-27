@@ -344,6 +344,7 @@ void ProvenanceService::collectRuntimeInfo(const IConfigurationProvider& config)
     auto semanticConfig = configMap;
     for (const char* key : {"saveFile", "metaFile", "__orig_saveFile", "__orig_metaFile",
                             "saveDirectory", "fileList", "firstEntry", "lastEntry",
+                            "observationalPlan", "observationalPlanFile",
                             "metadataJobId", "metadataAttemptId", "metadataAnalysisGitHash", "metadataAnalysisGitDirty"})
         semanticConfig.erase(key);
     provenance_m["config.semantic_hash"] = hashString(serializeConfigMap(semanticConfig));
@@ -361,8 +362,8 @@ void ProvenanceService::collectRuntimeInfo(const IConfigurationProvider& config)
     // (model files, correction files, etc.)
     // Skip well-known output or already-handled keys.
     // -----------------------------------------------------------------------
-    static const std::array<const char*, 4> kSkipKeys = {
-        "saveFile", "metaFile", "fileList", "saveConfig"};
+    static const std::array<const char*, 5> kSkipKeys = {
+        "saveFile", "metaFile", "fileList", "saveConfig", "observationalPlanFile"};
     for (const auto& [key, value] : configMap) {
         bool skip = false;
         for (const char* sk : kSkipKeys) {

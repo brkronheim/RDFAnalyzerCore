@@ -1,5 +1,6 @@
 #include "ConfigBoolean.h"
 #include "PreFilterRegistration.h"
+#include "ObservationPlanService.h"
 #include <analyzer.h>
 #include <ManagerFactory.h>
 #include <ConfigurationManager.h>
@@ -164,11 +165,13 @@ Analyzer::Analyzer(std::string configFile,
 }
 
 void Analyzer::initialize() {
+    auto observation = rdf::detail::createObservationPlan(managerContext_m);
     configureSystematics(*configProvider_m, *systematicManager_m);
     if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
         dataManager->finalizeSetup(*configProvider_m);
     }
     initializeServices(managerContext_m);
+    if (observation) services_m.emplace_back(std::move(observation));
     wirePluginManagers();
     registerPluginProvenance(provenanceService_m.get(), plugins);
 }
@@ -181,6 +184,9 @@ void Analyzer::wirePluginManagers() {
     for (const auto& role : order) {
         auto& plugin = plugins.at(role);
         if (!plugin) continue;
+        if (rdf::observationPlanEnabled(*dataFrameProvider_m))
+            rdf::detail::observeBooking(*dataFrameProvider_m, "opaque", plugin->type(), {},
+                                        {}, {}, role, "plugin hooks may book unobserved native work");
         plugin->setContext(managerContext_m);
         plugin->setupFromConfigFile();
     }
@@ -258,6 +264,9 @@ Analyzer *Analyzer::addPlugin(const std::string &role, std::shared_ptr<IPluggabl
 
         // Lifecycle hooks for the new plugin only.
         auto& inserted = plugins.at(role);
+        if (rdf::observationPlanEnabled(*dataFrameProvider_m))
+            rdf::detail::observeBooking(*dataFrameProvider_m, "opaque", inserted->type(), {},
+                                        {}, {}, role, "plugin hooks may book unobserved native work");
         inserted->setContext(managerContext_m);
         inserted->setupFromConfigFile();
         inserted->initialize();
@@ -475,6 +484,8 @@ Analyzer *Analyzer::run() {
         const auto skimFilter = cfgMap.find("skimFilter");
         if (skimFilter != cfgMap.end() && !skimFilter->second.empty())
             df = df.Filter(skimFilter->second, "ConfiguredSkimFilter");
+        rdf::detail::observeBooking(*dataFrameProvider_m, "action", "skim", {}, {}, {}, "skimSink",
+                                    "requested snapshot; branch selection is sink-owned");
         skimSink_m->writeDataFrame(df, *configProvider_m, systematicManager_m.get(), OutputChannel::Skim);
     }
 
@@ -508,6 +519,8 @@ Analyzer *Analyzer::run() {
     // Collect structured provenance contributions from plugins and services,
     // then finalize ProvenanceService so it writes all collected entries.
     collectAndRegisterProvenance(df);
+    if (rdf::observationPlanEnabled(*dataFrameProvider_m))
+        rdf::detail::finishObservationPlan(*dataFrameProvider_m, df.GetNRuns(), df.GetNSlots());
 
     return this;
 }
@@ -534,6 +547,8 @@ std::string Analyzer::FirstAvailableColumn(const std::vector<std::string>& candi
 }
 
 ROOT::RDF::RNode Analyzer::getDataFrameUnsafe() {
+    rdf::detail::observeBooking(*dataFrameProvider_m, "opaque", "getDataFrameUnsafe", {},
+                                {}, {}, {}, "raw node exposed; downstream work unobserved");
     std::cerr << "WARNING [Analyzer::getDataFrameUnsafe()]: Returning raw RNode. "
               << "This bypasses systematic expansion, provenance tracking, and "
               << "the standard lifecycle. Only use this for advanced operations "

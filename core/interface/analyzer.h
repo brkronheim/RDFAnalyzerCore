@@ -248,6 +248,13 @@ public:
       }
       cumulativeMasks.push_back(cumulative);
       systematics.registerSelectionMaskColumn(label, cumulative);
+      if (rdf::observationPlanEnabled(*dataFrameProvider_m)) {
+        std::vector<std::string> maskInputs;
+        if (!previous.empty()) maskInputs.push_back(previous);
+        maskInputs.push_back(passColumn);
+        rdf::detail::observeBooking(*dataFrameProvider_m, "mask", cumulative, maskInputs,
+                                    filterLabel, label);
+      }
       if (systematics.getSelectionMaskColumn(label) != cumulative) {
         throw std::logic_error(
             "Analyzer::Filter requires the systematic manager to store "
@@ -266,6 +273,8 @@ public:
       uniqueMasks.push_back(mask);
     }
     df = rdf::detail::filterAnyMask(df, uniqueMasks, filterLabel);
+    rdf::detail::observeBooking(*dataFrameProvider_m, "filter", filterLabel, uniqueMasks,
+                                filterLabel, {}, {}, "any cumulative mask");
     dataFrameProvider_m->setDataFrame(df);
     ++filterCount_m;
     return this;

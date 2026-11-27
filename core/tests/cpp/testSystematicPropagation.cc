@@ -1,5 +1,7 @@
 #include <analyzer.h>
 #include <CheckedDefine.h>
+#include <yaml-cpp/yaml.h>
+#include <TObjString.h>
 #include <DataManager.h>
 #include <SystematicManager.h>
 #include <test_util.h>
@@ -18,6 +20,7 @@
 #include <api/IPluggableManager.h>
 #include <DefaultLogger.h>
 #include <NullOutputSink.h>
+#include <RootOutputSink.h>
 #include <THnSparse.h>
 #include <map>
 /**
@@ -620,4 +623,119 @@ TEST_F(SystematicPropagationTest, CheckedDefinitionRejectsSharedRequestedOutput)
                                   {"checked_base"}), std::invalid_argument);
   EXPECT_FALSE(analyzer->getDataFrameProvider().getDataFrame().HasColumn("checked_score"));
   EXPECT_FALSE(analyzer->getDataFrameProvider().getDataFrame().HasColumn("shared_physical_score"));
+}
+
+TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMoments) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  std::map<std::string, std::size_t> summary;
+  std::string previousFull;
+  for (const std::string mode : {"disabled", "summary", "full", "full"}) {
+    const auto metaFile = mode + "_plan_meta.root";
+    const auto sidecar = mode + "_plan.json";
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", mode);
+    cfg->set("observationalPlanFile", sidecar);
+    cfg->set("metaFile", metaFile);
+    cfg->set("enableCounters", "true");
+    Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(3), {},
+                      std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                      std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+    auto &provider = analyzer.getDataFrameProvider();
+    auto &systs = analyzer.getSystematicManager();
+    analyzer.DefineNominal("jet_pt", [](ULong64_t i) { return i == 2 ? 5.f : 15.f; }, {"rdfentry_"});
+    analyzer.DefineNominal("jets_shifted", []() { return 20.f; });
+    analyzer.DefineNominal("weight", [](ULong64_t i) { return i == 0 ? -1.f : 1.f; }, {"rdfentry_"});
+    analyzer.DefineNominal("weight_alt", []() { return 2.f; });
+    systs.registerVariationColumn("jet_pt", "JESUp", "jets_shifted");
+    systs.registerVariationColumn("weight", "weightUp", "weight_alt");
+    analyzer.Filter("threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
+    rdf::observeProduct(provider, "jet_pt", "toy", "applied", "test calibration", {{"era","2022"}});
+    auto manager = NDHistogramManager::create(analyzer);
+    histInfo histogram("pt", "jet_pt", "jet pt", "weight", 1, 0.f, 30.f);
+    manager->BookSingleHistogram(histogram);
+    auto selected = provider.getDataFrame().Count();
+    analyzer.run();
+    EXPECT_EQ(*selected, 3u);
+    auto *result = manager->GetHistos().front().GetPtr();
+    const auto labels = systs.getVariationLabels();
+    std::map<std::string, std::pair<double, double>> moments;
+    std::vector<int> coordinate(result->GetNdimensions());
+    for (Long64_t bin = 0; bin < result->GetNbins(); ++bin) {
+      const auto value = result->GetBinContent(bin, coordinate.data());
+      moments[labels.at(coordinate[3] - 1)] = {value, result->GetBinError2(bin)};
+    }
+    EXPECT_EQ(moments["Nominal"], std::make_pair(0., 2.));
+    EXPECT_EQ(moments["JESUp"], std::make_pair(1., 3.));
+    EXPECT_EQ(moments["weightUp"], std::make_pair(4., 8.));
+    if (mode == "disabled") {
+      EXPECT_FALSE(std::filesystem::exists(sidecar));
+      continue;
+    }
+    auto plan = YAML::LoadFile(sidecar);
+    EXPECT_EQ(plan["event_loops"].as<int>(), 1);
+    EXPECT_EQ(plan["slots"].as<int>(), 1);
+    EXPECT_EQ(plan["counts"]["action_input"].as<int>(), 6);
+    auto counts = plan["counts"].as<decltype(summary)>();
+    if (mode == "summary") {
+      summary = counts;
+      EXPECT_EQ(plan["records"].size(), 0u);
+      continue;
+    }
+    EXPECT_EQ(counts, summary);
+    std::ifstream stream(sidecar);
+    const std::string serialized{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    if (!previousFull.empty()) EXPECT_EQ(serialized, previousFull);
+    previousFull = serialized;
+    std::map<std::string, std::vector<std::string>> axes;
+    for (const auto &row : plan["records"]) {
+      if (row["kind"].as<std::string>() == "action_input") {
+        EXPECT_EQ(row["labels"].as<std::vector<std::string>>(), labels);
+        axes[row["logical"].as<std::string>()] = row["inputs"].as<std::vector<std::string>>();
+      }
+    }
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+      EXPECT_EQ(axes.at("observable").at(i), labels[i] == "JESUp" ? "jets_shifted" : "jet_pt");
+      EXPECT_EQ(axes.at("weight").at(i), labels[i] == "weightUp" ? "weight_alt" : "weight");
+      EXPECT_EQ(axes.at("selection_mask").at(i), systs.getSelectionMaskColumn(labels[i]));
+    }
+    TFile metadata(metaFile.c_str(), "READ");
+    auto *stored = metadata.Get<TObjString>("__rdf_job_metadata_v1");
+    ASSERT_NE(stored, nullptr);
+    auto record = YAML::Load(stored->GetString().Data());
+    auto products = YAML::Load(record["provenance"]["observation.products.v1"].as<std::string>());
+    ASSERT_EQ(products.size(), 1u);
+    EXPECT_EQ(products[0]["name"].as<std::string>(), "jet_pt");
+    EXPECT_EQ(products[0]["attributes"]["era"].as<std::string>(), "2022");
+  }
+}
+
+TEST(ObservationPlanTest, RejectsUnrelatedFilesAndPreservesConstructionFailure) {
+  ChangeToTestSourceDir();
+  const std::string path = "observation_failure.json";
+  auto make = [&](const std::string &mode) {
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", mode);
+    cfg->set("observationalPlanFile", path);
+    return std::make_unique<Analyzer>(std::move(cfg), std::make_unique<DataManager>(1),
+        std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>{},
+        std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+        std::make_unique<NullOutputSink>(), std::make_unique<NullOutputSink>());
+  };
+  EXPECT_THROW(make("typo"), std::invalid_argument);
+  { std::ofstream(path) << "original"; }
+  EXPECT_THROW(make("full"), std::invalid_argument);
+  std::string original;
+  std::ifstream(path) >> original;
+  EXPECT_EQ(original, "original");
+  std::filesystem::remove(path);  // process-private test fixture
+  EXPECT_THROW({
+    auto analyzer = make("full");
+    rdf::observeProduct(analyzer->getDataFrameProvider(), "weight", "toy", "missing_required", "absent");
+    throw std::logic_error("missing payload");
+  }, std::logic_error);
+  auto plan = YAML::LoadFile(path);
+  EXPECT_EQ(plan["status"].as<std::string>(), "interrupted");
+  EXPECT_TRUE(plan["event_loops"].IsNull());
+  EXPECT_EQ(plan["counts"]["missing_required"].as<int>(), 1);
 }

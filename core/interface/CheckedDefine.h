@@ -19,7 +19,7 @@ Analyzer *DefineChecked(Analyzer &analyzer, const std::string &name, F function,
       [&function](ROOT::RDF::RNode node, const std::string &output,
                   const std::vector<std::string> &inputs) {
         return node.Define(output, function, inputs);
-      }, detail::CheckedVariationDefinition{role}));
+      }, detail::CheckedVariationDefinition{role}, &provider));
   return &analyzer;
 }
 
