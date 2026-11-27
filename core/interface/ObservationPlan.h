@@ -10,7 +10,12 @@
 class IDataFrameProvider;
 
 namespace rdf {
-namespace detail { struct BranchState; }
+class BranchHandle;
+namespace detail {
+struct BranchState;
+std::shared_ptr<const BranchState> observedChildFilter(const BranchHandle &,
+    const std::vector<std::string> &, const std::string &);
+}
 
 // A snapshot pairs the actual RDF value with its lexical column namespace.
 // There is no conversion from arbitrary RNode to a proven branch.
@@ -23,6 +28,17 @@ class BranchHandle {
                  std::shared_ptr<const detail::BranchState> state)
         : provider_(&provider), node_(std::move(node)), state_(std::move(state)) {}
 public:
+    // A physical row filter on this branch alone. Analyzer::Filter supplies the
+    // separate variation-union selection policy when that is the desired cut.
+    template<class F>
+    BranchHandle Filter(F predicate, const std::vector<std::string> &inputs, const std::string &label = {}) const {
+        using Args = typename ROOT::TypeTraits::CallableTraits<F>::arg_types_nodecay;
+        if (inputs.size() != Args::list_size)
+            throw std::invalid_argument("Branch filter requires exactly one named operand per predicate parameter");
+        auto parent = node_;
+        auto child = parent.Filter(std::move(predicate), inputs, label);
+        return {*provider_, std::move(child), detail::observedChildFilter(*this, inputs, label)};
+    }
     ROOT::RDF::RNode node() const { return node_; }
     const IDataFrameProvider &provider() const { return *provider_; }
     const std::shared_ptr<const detail::BranchState> &state() const { return state_; }

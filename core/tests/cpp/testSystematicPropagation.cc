@@ -1,5 +1,6 @@
 #include <analyzer.h>
 #include <CheckedDefine.h>
+#include <Producer.h>
 #include <MeasuredDefine.h>
 #include <yaml-cpp/yaml.h>
 #include <TObjString.h>
@@ -843,7 +844,7 @@ TEST(ObservationPlanTest, SavedBranchesShadowIndependentlyAndRawImportStopsAnces
   EXPECT_EQ(*afterSum,36);
   EXPECT_EQ(*rawSum,60);
   auto data = YAML::LoadFile("identity_branches.json");
-  EXPECT_EQ(data["schema"].as<std::string>(),"rdf-observational-plan-v2");
+  EXPECT_EQ(data["schema"].as<std::string>(),"rdf-observational-plan-v3");
   std::map<std::string,YAML::Node> ids;
   std::set<std::string> seen;
   std::string importedId, laneId;
@@ -987,4 +988,56 @@ TEST(ObservationPlanTest, MeasuredDefinesCountActualSlotCallsAndKeepSiblingIdent
   std::sort(resultCalls.begin(), resultCalls.end());
   EXPECT_EQ(resultCalls, (std::vector<int>{5000, 10000}));
   EXPECT_EQ(resultBranches.size(), 2u);
+}
+
+TEST(ProducerContractTest, TypedBookingsUseResolvedInputsAndOwnOnlyNewProducts) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan", "full");
+  cfg->set("observationalPlanFile", "typed_plan.json");
+  cfg->set("metaFile", "typed_plan.root");
+  Analyzer an(std::move(cfg), std::make_unique<DataManager>(4), {},
+              std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+              std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+  auto &provider = an.getDataFrameProvider();
+  EXPECT_THROW(rdf::DefineColumnProducer(provider, "implicit", [](int v) { return v; }), std::invalid_argument);
+  EXPECT_FALSE(provider.getDataFrame().HasColumn("implicit"));
+  rdf::DefineColumnProducer(provider, "nom", [](ULong64_t e) { return int(e); }, {"rdfentry_"});
+  rdf::DefineColumnProducer(provider, "shift", [] { return -1; });
+  an.getSystematicManager().registerVariationColumn("nom", "shapeUp", "shift");
+  const rdf::ProductDecision applied{rdf::ProductState::Applied, "unit test", "computed", {}};
+  rdf::DefineProduct(an, "v", [](int x) { return double(x + 1); }, {"nom"}, applied);
+  // A new decision cannot claim an already-owned column on the compatibility path.
+  const rdf::ProductDecision disabled{rdf::ProductState::Disabled, "unit test", "skipped", {}};
+  rdf::DefineProduct(an, "v", [] { return 1.; }, {}, disabled);
+  auto base = provider.captureBranch();
+  auto left = base.Filter([](double x) { return x > 2; }, {"v"}, "cut");
+  auto leftSum = left.node().Sum<double>("v");
+  auto inclusive = base.node().Sum<double>("v");
+  auto allShift = base.node().Sum<double>("v_shapeUp");
+  an.run();
+  EXPECT_EQ(*leftSum, 7.);
+  EXPECT_EQ(*inclusive, 10.);
+  EXPECT_EQ(*allShift, 0.);
+  const auto plan = YAML::LoadFile("typed_plan.json");
+  EXPECT_EQ(plan["schema"].as<std::string>(), "rdf-observational-plan-v3");
+  std::map<std::string, YAML::Node> byName;
+  std::set<std::string> attached;
+  for (const auto &r : plan["records"]) {
+    const auto kind = r["kind"].as<std::string>();
+    if (kind == "define") byName.emplace(r["name"].as<std::string>(), r);
+    if (kind == "applied") attached.insert(r["producer_id"].as<std::string>());
+    EXPECT_NE(kind, "disabled");
+  }
+  for (const auto &[output, input] : std::map<std::string,std::string>{{"v", "nom"}, {"v_shapeUp", "shift"}}) {
+    const auto row = byName.at(output);
+    const auto attrs = row["attributes"];
+    EXPECT_EQ(attrs["producer.operation"].as<std::string>(), "define");
+    EXPECT_EQ(attrs["producer.input_type.0"].as<std::string>(), "int");
+    EXPECT_EQ(attrs["producer.output_type"].as<std::string>(), "double");
+    EXPECT_EQ(row["input_ids"][0].as<std::string>(), byName.at(input)["id"].as<std::string>());
+    EXPECT_EQ(attached.count(row["id"].as<std::string>()), 1u);
+  }
+  EXPECT_EQ(attached.size(), 2u);
 }

@@ -1,5 +1,8 @@
 #include <ObservationPlan.h>
-#include <detail/EvaluationCounter.h>
+#include <detail/ProducerBooking.h>
+#include <ProductDecision.h>
+#include <TClassEdit.h>
+#include <cstdlib>
 #include <set>
 #include <DataManager.h>
 #include "ObservationPlanService.h"
@@ -330,6 +333,19 @@ public:
         // The next write always forks when there are other handles.
         current_ = std::const_pointer_cast<Scope>(saved.state());
     }
+    std::shared_ptr<const Scope> childFilter(const rdf::BranchHandle &saved,
+                                             const Inputs &columns, const std::string &label) {
+        // The lexical cursor is only borrowed while emitting this filter. Sibling
+        // consumers of the provider must keep their original branch, even on error.
+        struct Restore {
+            std::shared_ptr<Scope> &cursor;
+            std::shared_ptr<Scope> saved;
+            ~Restore() { cursor = std::move(saved); }
+        } guard{current_, current_};
+        restore(saved);
+        add("filter", label, columns, {}, {}, {}, "row filter", {}, {});
+        return capture();
+    }
     void raw() { if (current_) branch("opaque", false); }
     void seed(IDataFrameProvider &provider) {
         if (!full() || !provider.tracksBranchAssignments()) return;
@@ -444,7 +460,7 @@ public:
             std::ofstream out;
             out.exceptions(std::ios::failbit | std::ios::badbit);
             out.open(temp);
-            out << "{\"schema\":\"rdf-observational-plan-v2\",\"mode\":" << jsonString(mode_)
+            out << "{\"schema\":\"rdf-observational-plan-v3\",\"mode\":" << jsonString(mode_)
                 << ",\"coverage\":\"partial\",\"stage_semantics\":\"booking order; use structural IDs when present\""
                 << ",\"status\":" << jsonString(status) << ",\"event_loops\":"
                 << (observed ? std::to_string(loops) : "null") << ",\"slots\":"
@@ -508,6 +524,33 @@ ROOT::RDF::RNode finishDefinition(MeasuredBooking booking, const IDataFrameProvi
     }
     return std::move(booking.node);
 }
+ProducerAttributes producerAttributes(std::string_view implementation, std::string_view module,
+                                      const ProducerAttributes &resources) {
+    ProducerAttributes attrs = resources;
+    for (const auto &[key, value] : resources)
+        if (key.compare(0, 9, "producer.") == 0)
+            throw std::invalid_argument("Reserved producer contract attribute: " + key);
+    attrs.emplace("producer.operation", "define");
+    attrs.emplace("producer.implementation", implementation);
+    if (!module.empty()) attrs.emplace("producer.module", module);
+    return attrs;
+}
+std::string producerTypeName(const std::type_info &type) {
+    int code = 0;
+    std::unique_ptr<char, decltype(&std::free)> spelling(TClassEdit::DemangleTypeIdName(type, code), &std::free);
+    return code == 0 && spelling ? spelling.get() : type.name();
+}
+ROOT::RDF::RNode finishDefinition(ProducerBooking booking, const IDataFrameProvider *provider,
+                                  const std::string &output, const std::vector<std::string> &inputs,
+                                  const std::string &logical, const std::string &label) {
+    if (provider) {
+        if (auto *plan = findPlan(*provider)) {
+            plan->add("define", output, inputs, logical, label, {}, {}, {}, booking.attributes, std::move(booking.counter));
+            if (booking.decision) booking.decision->record(*provider, output);
+        }
+    }
+    return std::move(booking.node);
+}
 bool fullObservationPlan(const IDataFrameProvider &provider) noexcept {
     auto *plan = findPlan(provider);
     return plan && plan->full();
@@ -521,6 +564,12 @@ void observeBooking(const IDataFrameProvider &provider, std::string_view kind, s
 }
 std::shared_ptr<const BranchState> captureBranchState(const IDataFrameProvider &provider) {
     if (auto *plan = findPlan(provider)) return plan->capture();
+    return {};
+}
+std::shared_ptr<const BranchState> observedChildFilter(const BranchHandle &parent,
+                                                       const std::vector<std::string> &columns,
+                                                       const std::string &label) {
+    if (auto *plan = findPlan(parent.provider())) return plan->childFilter(parent, columns, label);
     return {};
 }
 void restoreBranchState(const BranchHandle &saved) {
@@ -582,7 +631,7 @@ std::unique_ptr<IAnalysisService> createObservationPlan(ManagerContext &context)
         constexpr std::string_view prefix = "{\"schema\":\"rdf-observational-plan-v1\",";
         std::ifstream input(path->second);
         std::string header(prefix.size(), ' ');
-        if (!input.read(header.data(), header.size()) || (header != prefix && header != "{\"schema\":\"rdf-observational-plan-v2\","))
+        if (!input.read(header.data(), header.size()) || (header != prefix && header != "{\"schema\":\"rdf-observational-plan-v2\"," && header != "{\"schema\":\"rdf-observational-plan-v3\","))
             throw std::invalid_argument("observationalPlanFile would replace an unrelated file: " + path->second);
     }
     return std::make_unique<Plan>(context, mode->second, path->second);
