@@ -1,0 +1,1149 @@
+{
+  "full": {
+    "scratch_directory": "/tmp/rdf-reader-study/count/full",
+    "raw_tsv_sha256": {
+      "nodes": "973dc4f21449479f29086aa9857b5b6f2ccab773174cd3b8dc563a1a60133d0f",
+      "edges": "59b1a288089bec0bce7f6c05b8d0bceecc8a31b99a3952875256f6ec6f8e3705"
+    },
+    "reader_implementations": {
+      "ZeroReader": {
+        "calls": 1015685216,
+        "stamp_hits": 646089144,
+        "same_edge_entry": 31903717
+      },
+      "RDefineReader": {
+        "calls": 236670611,
+        "stamp_hits": 90139361,
+        "same_edge_entry": 0
+      }
+    },
+    "slots": {
+      "0": {
+        "calls": 1252355827,
+        "stamp_hits": 736228505,
+        "same_edge_entry": 31903717
+      }
+    },
+    "totals": {
+      "calls": 1252355827,
+      "stamp_hits": 736228505,
+      "same_edge_entry": 31903717
+    },
+    "actual_update_dispatches": 516127322,
+    "plan_records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+    "loops": 1,
+    "instrumented_worker_resources": {
+      "binary_sha256": "9d9790c6cc21c7da6c1a7c650fd8538596a3728897a061fd125039f2d2829367",
+      "command": [
+        "/tmp/rdf-reader-study/count/worker",
+        "/tmp/rdf-reader-study/count/full/worker.yaml"
+      ],
+      "cores": [
+        23
+      ],
+      "cpu_s": 148.721577,
+      "wall_s": 149.29219773225486,
+      "peak_rss_mib": 914.71875,
+      "loop_cpu_s": 138.454599,
+      "loop_wall_s": 138.9060892406851,
+      "before_loop_cpu_s": 9.820501,
+      "after_loop_cpu_s": 0.44647699999998736
+    },
+    "observed_native_producers": 10663,
+    "edges_aggregated_over_slots": 34705,
+    "by_booking_kind": {
+      "define": {
+        "calls": 1151188726,
+        "stamp_hits": 735692517,
+        "same_edge_entry": 31903717
+      },
+      "per_sample": {
+        "calls": 99532883,
+        "stamp_hits": 0,
+        "same_edge_entry": 0
+      },
+      "mask": {
+        "calls": 1353097,
+        "stamp_hits": 535988,
+        "same_edge_entry": 0
+      },
+      "unmatched": {
+        "calls": 281121,
+        "stamp_hits": 0,
+        "same_edge_entry": 0
+      }
+    },
+    "implementations_by_booking_kind": {
+      "define": {
+        "ZeroReader": 1014050998,
+        "RDefineReader": 137137728
+      },
+      "per_sample": {
+        "RDefineReader": 99532883
+      },
+      "mask": {
+        "ZeroReader": 1353097
+      },
+      "unmatched": {
+        "ZeroReader": 281121
+      }
+    },
+    "ranked_native_producers": [
+      {
+        "native": 936,
+        "column": "vjet_single_electron_index",
+        "value_type": "int",
+        "plan_physical_name_match": "p1024",
+        "booking_kind": "define",
+        "calls": 37233656,
+        "stamp_hits": 37172810,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 37233656
+        },
+        "parent_contexts": 1132,
+        "first_three_parents": [
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3344,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteDown",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3345,
+            "column": "vjet_ttbar_reco_leptons_Absolute_2022Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 945,
+        "column": "vjet_single_muon_index",
+        "value_type": "int",
+        "plan_physical_name_match": "p1033",
+        "booking_kind": "define",
+        "calls": 31933409,
+        "stamp_hits": 31872563,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 31933409
+        },
+        "parent_contexts": 1045,
+        "first_three_parents": [
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3344,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteDown",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3345,
+            "column": "vjet_ttbar_reco_leptons_Absolute_2022Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 178,
+        "column": "Electron_pt_corr_nominal",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p206",
+        "booking_kind": "define",
+        "calls": 31775387,
+        "stamp_hits": 31643816,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 31775387
+        },
+        "parent_contexts": 1183,
+        "first_three_parents": [
+          {
+            "native": 528,
+            "column": "vjet_good_electron_mask",
+            "calls": 131558,
+            "stamp_hits": 98313,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 184,
+            "column": "Electron_pt_scale_up",
+            "calls": 124102,
+            "stamp_hits": 124102,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 186,
+            "column": "Electron_pt_scale_down",
+            "calls": 124101,
+            "stamp_hits": 124101,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 188,
+        "column": "Muon_pt_corr_nominal",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p222",
+        "booking_kind": "define",
+        "calls": 29957940,
+        "stamp_hits": 29826369,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 29957940
+        },
+        "parent_contexts": 1094,
+        "first_three_parents": [
+          {
+            "native": 518,
+            "column": "vjet_good_muon_mask",
+            "calls": 131557,
+            "stamp_hits": 98312,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 883,
+            "column": "vjet_muon_mass_values",
+            "calls": 114942,
+            "stamp_hits": 114942,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 975,
+            "column": "tnp_mu_denominator",
+            "calls": 98326,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 908,
+        "column": "vjet_muon_z_pair",
+        "value_type": "ROOT::VecOps::RVec<int>",
+        "plan_physical_name_match": "p995",
+        "booking_kind": "define",
+        "calls": 28425883,
+        "stamp_hits": 28339666,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 28425883
+        },
+        "parent_contexts": 917,
+        "first_three_parents": [
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3344,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteDown",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3345,
+            "column": "vjet_ttbar_reco_leptons_Absolute_2022Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 903,
+        "column": "vjet_electron_z_pair",
+        "value_type": "ROOT::VecOps::RVec<int>",
+        "plan_physical_name_match": "p990",
+        "booking_kind": "define",
+        "calls": 27741245,
+        "stamp_hits": 27666310,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 27741245
+        },
+        "parent_contexts": 917,
+        "first_three_parents": [
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3344,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteDown",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3345,
+            "column": "vjet_ttbar_reco_leptons_Absolute_2022Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 518,
+        "column": "vjet_good_muon_mask",
+        "value_type": "ROOT::VecOps::RVec<bool>",
+        "plan_physical_name_match": "p595",
+        "booking_kind": "define",
+        "calls": 13003514,
+        "stamp_hits": 12871957,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 13003514
+        },
+        "parent_contexts": 240,
+        "first_three_parents": [
+          {
+            "native": 1135,
+            "column": "vjet_joint_possible_lepton_channel",
+            "calls": 131557,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1140,
+            "column": "vjet_good_ak4_jets_AbsoluteUp",
+            "calls": 109996,
+            "stamp_hits": 109996,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1141,
+            "column": "vjet_good_ak4_jets_AbsoluteDown",
+            "calls": 109996,
+            "stamp_hits": 109996,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 528,
+        "column": "vjet_good_electron_mask",
+        "value_type": "ROOT::VecOps::RVec<bool>",
+        "plan_physical_name_match": "p607",
+        "booking_kind": "define",
+        "calls": 12782634,
+        "stamp_hits": 12651076,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 12782634
+        },
+        "parent_contexts": 216,
+        "first_three_parents": [
+          {
+            "native": 1135,
+            "column": "vjet_joint_possible_lepton_channel",
+            "calls": 131557,
+            "stamp_hits": 30170,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1140,
+            "column": "vjet_good_ak4_jets_AbsoluteUp",
+            "calls": 109996,
+            "stamp_hits": 109996,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1141,
+            "column": "vjet_good_ak4_jets_AbsoluteDown",
+            "calls": 109996,
+            "stamp_hits": 109996,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 203,
+        "column": "Jet_pt_corr_nominal",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p239",
+        "booking_kind": "define",
+        "calls": 11772214,
+        "stamp_hits": 11491093,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 11772214
+        },
+        "parent_contexts": 159,
+        "first_three_parents": [
+          {
+            "native": 507,
+            "column": "jet_veto_pass",
+            "calls": 281121,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 218,
+            "column": "input_vec_cms_jes_FlavorQCD",
+            "calls": 117453,
+            "stamp_hits": 117453,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 220,
+            "column": "Jet_pt_jes_FlavorQCD_up",
+            "calls": 117453,
+            "stamp_hits": 117453,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 883,
+        "column": "vjet_muon_mass_values",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p969",
+        "booking_kind": "define",
+        "calls": 11288686,
+        "stamp_hits": 11173744,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 11288686
+        },
+        "parent_contexts": 185,
+        "first_three_parents": [
+          {
+            "native": 983,
+            "column": "tnp_mu_pair",
+            "calls": 98326,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 898,
+            "column": "vjet_muon_z_peak_pair",
+            "calls": 86217,
+            "stamp_hits": 85115,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 888,
+        "column": "vjet_electron_mass_values",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p974",
+        "booking_kind": "define",
+        "calls": 11277404,
+        "stamp_hits": 11162588,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 11277404
+        },
+        "parent_contexts": 185,
+        "first_three_parents": [
+          {
+            "native": 979,
+            "column": "tnp_e_pair",
+            "calls": 98326,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 893,
+            "column": "vjet_electron_z_peak_pair",
+            "calls": 74935,
+            "stamp_hits": 73997,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3343,
+            "column": "vjet_ttbar_reco_leptons_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 74,
+        "column": "vjet_tight_btag_threshold",
+        "value_type": "float",
+        "plan_physical_name_match": "p70",
+        "booking_kind": "per_sample",
+        "calls": 8639494,
+        "stamp_hits": 0,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "RDefineReader": 8639494
+        },
+        "parent_contexts": 163,
+        "first_three_parents": [
+          {
+            "native": 3213,
+            "column": "vjet_tight_btag_count_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3214,
+            "column": "vjet_tight_btag_count_AbsoluteDown",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 3215,
+            "column": "vjet_tight_btag_count_Absolute_2022Up",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          }
+        ]
+      },
+      {
+        "native": 840,
+        "column": "electron_reco_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p921",
+        "booking_kind": "define",
+        "calls": 7354807,
+        "stamp_hits": 7310435,
+        "same_edge_entry": 4500314,
+        "by_reader": {
+          "ZeroReader": 7354807
+        },
+        "parent_contexts": 115,
+        "first_three_parents": [
+          {
+            "native": 11413,
+            "column": "vjet_selected_lepton_weight_components_nominal_AbsoluteUp",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          },
+          {
+            "native": 11414,
+            "column": "vjet_selected_lepton_weight_components_nominal_AbsoluteDown",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          },
+          {
+            "native": 11415,
+            "column": "vjet_selected_lepton_weight_components_nominal_Absolute_2022Up",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          }
+        ]
+      },
+      {
+        "native": 860,
+        "column": "electron_id_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p941",
+        "booking_kind": "define",
+        "calls": 7354807,
+        "stamp_hits": 7310435,
+        "same_edge_entry": 4500314,
+        "by_reader": {
+          "ZeroReader": 7354807
+        },
+        "parent_contexts": 115,
+        "first_three_parents": [
+          {
+            "native": 11413,
+            "column": "vjet_selected_lepton_weight_components_nominal_AbsoluteUp",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          },
+          {
+            "native": 11414,
+            "column": "vjet_selected_lepton_weight_components_nominal_AbsoluteDown",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          },
+          {
+            "native": 11415,
+            "column": "vjet_selected_lepton_weight_components_nominal_Absolute_2022Up",
+            "calls": 74181,
+            "stamp_hits": 74181,
+            "same_edge_entry": 49454
+          }
+        ]
+      },
+      {
+        "native": 159,
+        "column": "vjet_empty_int_vector",
+        "value_type": "ROOT::VecOps::RVec<int>",
+        "plan_physical_name_match": "p171",
+        "booking_kind": "define",
+        "calls": 7320078,
+        "stamp_hits": 7204321,
+        "same_edge_entry": 3660039,
+        "by_reader": {
+          "ZeroReader": 7320078
+        },
+        "parent_contexts": 34,
+        "first_three_parents": [
+          {
+            "native": 1140,
+            "column": "vjet_good_ak4_jets_AbsoluteUp",
+            "calls": 219992,
+            "stamp_hits": 219992,
+            "same_edge_entry": 109996
+          },
+          {
+            "native": 1141,
+            "column": "vjet_good_ak4_jets_AbsoluteDown",
+            "calls": 219992,
+            "stamp_hits": 219992,
+            "same_edge_entry": 109996
+          },
+          {
+            "native": 1142,
+            "column": "vjet_good_ak4_jets_Absolute_2022Up",
+            "calls": 219992,
+            "stamp_hits": 219992,
+            "same_edge_entry": 109996
+          }
+        ]
+      },
+      {
+        "native": 1391,
+        "column": "vjet_recoil_met_calibrated_bundle",
+        "value_type": "vector<array<float,3> >",
+        "plan_physical_name_match": "p1500",
+        "booking_kind": "define",
+        "calls": 7301520,
+        "stamp_hits": 7240674,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 7301520
+        },
+        "parent_contexts": 120,
+        "first_three_parents": [
+          {
+            "native": 1393,
+            "column": "vjet_met_pt_RecoilStatNJ2ParallelEig0Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1394,
+            "column": "vjet_met_phi_RecoilStatNJ2ParallelEig0Up",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 1396,
+            "column": "vjet_met_pt_RecoilStatNJ2ParallelEig0Down",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          }
+        ]
+      }
+    ],
+    "cumulative_calls_top_n": {
+      "1": 37233656,
+      "10": 235914568,
+      "100": 535450837,
+      "1000": 829583792
+    },
+    "top_same_edge_entry": [
+      {
+        "native": 795,
+        "column": "muon_id_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p876",
+        "booking_kind": "define",
+        "calls": 6775198,
+        "stamp_hits": 6750471,
+        "same_edge_entry": 4500314
+      },
+      {
+        "native": 815,
+        "column": "muon_iso_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p896",
+        "booking_kind": "define",
+        "calls": 6775198,
+        "stamp_hits": 6750471,
+        "same_edge_entry": 4500314
+      },
+      {
+        "native": 840,
+        "column": "electron_reco_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p921",
+        "booking_kind": "define",
+        "calls": 7354807,
+        "stamp_hits": 7310435,
+        "same_edge_entry": 4500314
+      },
+      {
+        "native": 860,
+        "column": "electron_id_sf_nominal_vec",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p941",
+        "booking_kind": "define",
+        "calls": 7354807,
+        "stamp_hits": 7310435,
+        "same_edge_entry": 4500314
+      },
+      {
+        "native": 159,
+        "column": "vjet_empty_int_vector",
+        "value_type": "ROOT::VecOps::RVec<int>",
+        "plan_physical_name_match": "p171",
+        "booking_kind": "define",
+        "calls": 7320078,
+        "stamp_hits": 7204321,
+        "same_edge_entry": 3660039
+      },
+      {
+        "native": 791,
+        "column": "muon_id_sf_nominal_vec_MuonScaleUp",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p872",
+        "booking_kind": "define",
+        "calls": 74181,
+        "stamp_hits": 49454,
+        "same_edge_entry": 49454
+      }
+    ],
+    "counted_fits": [
+      {
+        "native": 3438,
+        "column": "vjet_ttbar_reco_AbsoluteUp",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p3547",
+        "booking_kind": "define",
+        "calls": 182538,
+        "stamp_hits": 121692,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 182538
+        },
+        "parent_contexts": 3,
+        "first_three_parents": [
+          {
+            "native": 3628,
+            "column": "vjet_reco_fit_channel_pretag_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5025,
+            "column": "vjet_ttbar_reco_mass_proxy_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5500,
+            "column": "vjet_ttbar_reco_mean_pt_AbsoluteUp",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          }
+        ],
+        "evaluations": 60846,
+        "structural_producer": "p3547",
+        "branch": "b50"
+      },
+      {
+        "native": 3530,
+        "column": "vjet_ttbar_reco_jerUp",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p3639",
+        "booking_kind": "define",
+        "calls": 182538,
+        "stamp_hits": 121692,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 182538
+        },
+        "parent_contexts": 3,
+        "first_three_parents": [
+          {
+            "native": 3720,
+            "column": "vjet_reco_fit_channel_pretag_jerUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5117,
+            "column": "vjet_ttbar_reco_mass_proxy_jerUp",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5592,
+            "column": "vjet_ttbar_reco_mean_pt_jerUp",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          }
+        ],
+        "evaluations": 60846,
+        "structural_producer": "p3639",
+        "branch": "b50"
+      },
+      {
+        "native": 3532,
+        "column": "vjet_ttbar_reco",
+        "value_type": "ROOT::VecOps::RVec<float>",
+        "plan_physical_name_match": "p3641",
+        "booking_kind": "define",
+        "calls": 182538,
+        "stamp_hits": 121692,
+        "same_edge_entry": 0,
+        "by_reader": {
+          "ZeroReader": 182538
+        },
+        "parent_contexts": 3,
+        "first_three_parents": [
+          {
+            "native": 3722,
+            "column": "vjet_reco_fit_channel_pretag",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5119,
+            "column": "vjet_ttbar_reco_mass_proxy",
+            "calls": 60846,
+            "stamp_hits": 60846,
+            "same_edge_entry": 0
+          },
+          {
+            "native": 5594,
+            "column": "vjet_ttbar_reco_mean_pt",
+            "calls": 60846,
+            "stamp_hits": 0,
+            "same_edge_entry": 0
+          }
+        ],
+        "evaluations": 60846,
+        "structural_producer": "p3641",
+        "branch": "b50"
+      }
+    ],
+    "zero_call_fits": [
+      "bkg_top_reco_AbsoluteUp",
+      "bkg_top_reco_jerUp",
+      "bkg_top_reco",
+      "bkg_zero_top_reco_AbsoluteUp",
+      "bkg_zero_top_reco_jerUp",
+      "bkg_zero_top_reco"
+    ],
+    "outside_observed_update": 3366710
+  },
+  "stock": {
+    "scratch_directory": "/tmp/rdf-reader-study/count/stock",
+    "raw_tsv_sha256": {
+      "nodes": "973dc4f21449479f29086aa9857b5b6f2ccab773174cd3b8dc563a1a60133d0f",
+      "edges": "0105ccfbdfdfb005ac80544d76c382193d989bb54738552c0b7a01a62ae87418"
+    },
+    "reader_implementations": {
+      "RDefineReader": {
+        "calls": 1252355827,
+        "stamp_hits": 736228505,
+        "same_edge_entry": 31903717
+      }
+    },
+    "slots": {
+      "0": {
+        "calls": 1252355827,
+        "stamp_hits": 736228505,
+        "same_edge_entry": 31903717
+      }
+    },
+    "totals": {
+      "calls": 1252355827,
+      "stamp_hits": 736228505,
+      "same_edge_entry": 31903717
+    },
+    "actual_update_dispatches": 1252355827,
+    "plan_records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+    "loops": 1,
+    "instrumented_worker_resources": {
+      "binary_sha256": "52f5fe68439d302772d9649082f024ad45635cc2367f6d3151a7b57aed9e93ac",
+      "command": [
+        "/tmp/rdf-reader-study/count/stock-worker",
+        "/tmp/rdf-reader-study/count/stock/worker.yaml"
+      ],
+      "cores": [
+        23
+      ],
+      "cpu_s": 174.23928700000002,
+      "wall_s": 174.8970012087375,
+      "peak_rss_mib": 915.31640625,
+      "loop_cpu_s": 163.77705500000002,
+      "loop_wall_s": 164.314835363999,
+      "before_loop_cpu_s": 9.984571,
+      "after_loop_cpu_s": 0.4776610000000119
+    },
+    "observed_native_producers": 10663,
+    "edges_aggregated_over_slots": 34705
+  },
+  "imt-fullfile-measured": {
+    "scratch_directory": "/tmp/rdf-reader-study/count/imt-fullfile-measured",
+    "raw_tsv_sha256": {
+      "nodes": "973dc4f21449479f29086aa9857b5b6f2ccab773174cd3b8dc563a1a60133d0f",
+      "edges": "b0ce65e720bd2efb23e4abaf8ac7981953306ede6f0ae8b0ce164c09a9f44947"
+    },
+    "reader_implementations": {
+      "RDefineReader": {
+        "calls": 921535407,
+        "stamp_hits": 525789246,
+        "same_edge_entry": 21543544
+      },
+      "ZeroReader": {
+        "calls": 330820420,
+        "stamp_hits": 210439259,
+        "same_edge_entry": 10360173
+      }
+    },
+    "slots": {
+      "1": {
+        "calls": 246168295,
+        "stamp_hits": 144719029,
+        "same_edge_entry": 6293955
+      },
+      "0": {
+        "calls": 407976360,
+        "stamp_hits": 239768263,
+        "same_edge_entry": 10360173
+      },
+      "2": {
+        "calls": 370219364,
+        "stamp_hits": 217706210,
+        "same_edge_entry": 9452606
+      },
+      "3": {
+        "calls": 227991808,
+        "stamp_hits": 134035003,
+        "same_edge_entry": 5796983
+      }
+    },
+    "totals": {
+      "calls": 1252355827,
+      "stamp_hits": 736228505,
+      "same_edge_entry": 31903717
+    },
+    "actual_update_dispatches": 516127322,
+    "plan_records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+    "loops": 1,
+    "instrumented_worker_resources": {
+      "cpu_s": 221.663911,
+      "elapsed_s": 65.13556722924113,
+      "maxrss_mib": 991.2734375,
+      "loop_cpu_s": 211.251672,
+      "loop_wall_s": 54.63969054073095,
+      "before_loop_cpu_s": 9.852905,
+      "after_loop_cpu_s": 0.5593340000000069
+    },
+    "observed_native_producers": 10663,
+    "edges_aggregated_over_slots": 34705
+  },
+  "edge_equality": "All observed native producer and enclosing-update pairs agree exactly in calls, equal-entry stamps and consecutive same-edge entry across runs.",
+  "multislot_physics": {
+    "all_axes_and_occupied_coordinates_exact": true,
+    "exact_job_and_schema_objects": [
+      "__vjet_joint_schema_v1",
+      "__vjet_tnp_schema_v1",
+      "__vjet_validation_schema_v1",
+      "__rdf_job_metadata_v1"
+    ],
+    "hist": {
+      "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+        "cells": 3,
+        "entries": 1.0,
+        "changed_sumw_sumw2": [
+          0,
+          0
+        ],
+        "max_abs_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_rel_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_delta_sumw_over_ref_sigma": 0.0,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+        "cells": 3,
+        "entries": 1.0,
+        "changed_sumw_sumw2": [
+          0,
+          0
+        ],
+        "max_abs_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_rel_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_delta_sumw_over_ref_sigma": 0.0,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_joint_sumw": {
+        "cells": 267971,
+        "entries": 2982609.0,
+        "changed_sumw_sumw2": [
+          16859,
+          17935
+        ],
+        "max_abs_sumw_sumw2": [
+          9.313225746154785e-10,
+          0.00146484375
+        ],
+        "max_rel_sumw_sumw2": [
+          1.3310448923827325e-13,
+          1.8952791171364437e-15
+        ],
+        "max_delta_sumw_over_ref_sigma": 3.15975317721966e-15,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_joint_count": {
+        "cells": 267971,
+        "entries": 2982609.0,
+        "changed_sumw_sumw2": [
+          0,
+          0
+        ],
+        "max_abs_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_rel_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_delta_sumw_over_ref_sigma": 0.0,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_tnp_sumw": {
+        "cells": 11265,
+        "entries": 90513.0,
+        "changed_sumw_sumw2": [
+          940,
+          1074
+        ],
+        "max_abs_sumw_sumw2": [
+          4.656612873077393e-10,
+          3.0517578125e-05
+        ],
+        "max_rel_sumw_sumw2": [
+          4.2176247889028927e-14,
+          4.247146197017115e-16
+        ],
+        "max_delta_sumw_over_ref_sigma": 3.0285386066043648e-15,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_tnp_count": {
+        "cells": 11265,
+        "entries": 90513.0,
+        "changed_sumw_sumw2": [
+          0,
+          0
+        ],
+        "max_abs_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_rel_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_delta_sumw_over_ref_sigma": 0.0,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_validation_sumw": {
+        "cells": 24429,
+        "entries": 92468.0,
+        "changed_sumw_sumw2": [
+          674,
+          759
+        ],
+        "max_abs_sumw_sumw2": [
+          3.4924596548080444e-10,
+          3.0517578125e-05
+        ],
+        "max_rel_sumw_sumw2": [
+          2.0163952647945084e-12,
+          4.320942478091895e-16
+        ],
+        "max_delta_sumw_over_ref_sigma": 1.7578885001318223e-15,
+        "aggregate_stats_max_abs_delta": 0.0
+      },
+      "vjet_validation_count": {
+        "cells": 24429,
+        "entries": 92468.0,
+        "changed_sumw_sumw2": [
+          0,
+          0
+        ],
+        "max_abs_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_rel_sumw_sumw2": [
+          0.0,
+          0.0
+        ],
+        "max_delta_sumw_over_ref_sigma": 0.0,
+        "aggregate_stats_max_abs_delta": 0.0
+      }
+    }
+  }
+}
