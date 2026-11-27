@@ -650,6 +650,9 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     systs.registerVariationColumn("jet_pt", "JESUp", "jets_shifted");
     systs.registerVariationColumn("weight", "weightUp", "weight_alt");
     systs.registerVariationColumn("weight", "weightShared", "weight_alt");
+    // Exercise legacy reuse of an existing nominal predicate. Filter still
+    // has to book the independently shifted predicate on its direct RDF path.
+    analyzer.DefineNominal("pass_threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
     analyzer.Filter("threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
     rdf::observeProduct(provider, "jet_pt", "toy", "applied", "test calibration", {{"era","2022"}});
     auto manager = NDHistogramManager::create(analyzer);
@@ -691,7 +694,15 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     previousFull = serialized;
     std::map<std::string, std::vector<std::string>> axes;
     std::set<std::string> weightLabels;
+    std::vector<std::string> shiftedPredicateInputs;
+    std::map<std::string, std::size_t> bookedMasks;
+    std::map<std::string, std::string> mappedMasks;
     for (const auto &row : plan["records"]) {
+      const auto kind = row["kind"].as<std::string>();
+      if (kind == "define" && row["name"].as<std::string>() == "pass_threshold_JESUp")
+        shiftedPredicateInputs = row["inputs"].as<std::vector<std::string>>();
+      if (kind == "mask") ++bookedMasks[row["name"].as<std::string>()];
+      if (kind == "mask_mapping") mappedMasks[row["label"].as<std::string>()] = row["name"].as<std::string>();
       if (row["kind"].as<std::string>() == "mapping" && row["name"].as<std::string>() == "weight_alt")
         weightLabels.insert(row["label"].as<std::string>());
       if (row["kind"].as<std::string>() == "action_input") {
@@ -700,6 +711,12 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
       }
     }
     EXPECT_EQ(weightLabels, (std::set<std::string>{"weightUp", "weightShared"}));
+    EXPECT_EQ(shiftedPredicateInputs, (std::vector<std::string>{"jets_shifted"}));
+    EXPECT_EQ(bookedMasks.size(), 2u);
+    EXPECT_EQ(bookedMasks.at(systs.getSelectionMaskColumn("Nominal")), 1u);
+    EXPECT_EQ(bookedMasks.at(systs.getSelectionMaskColumn("JESUp")), 1u);
+    for (const auto &weight : weightLabels)
+      EXPECT_EQ(mappedMasks.at(weight), systs.getSelectionMaskColumn("Nominal"));
     for (std::size_t i = 0; i < labels.size(); ++i) {
       EXPECT_EQ(axes.at("observable").at(i), labels[i] == "JESUp" ? "jets_shifted" : "jet_pt");
       EXPECT_EQ(axes.at("weight").at(i), weightLabels.count(labels[i]) ? "weight_alt" : "weight");

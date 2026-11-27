@@ -188,6 +188,8 @@ public:
       if (std::find(availableColumns.begin(), availableColumns.end(),
                     variedName) == availableColumns.end()) {
         df = df.Define(variedName, f, variedColumns);
+        rdf::detail::observeBooking(*dataFrameProvider_m, "define", variedName, variedColumns,
+                                    name, label);
       }
       systematics.registerVariationColumn(name, label, variedName);
       definedExplicitVariation = true;
@@ -226,9 +228,10 @@ public:
       const auto &previous = previousMasks[index];
       const std::string key = std::to_string(previous.size()) + ":" +
                               previous + passColumn;
-      auto cachedMask = maskByInputs.find(key);
+      const auto cachedMask = maskByInputs.find(key);
+      const bool sharedMask = cachedMask != maskByInputs.end();
       std::string cumulative;
-      if (cachedMask != maskByInputs.end()) {
+      if (sharedMask) {
         cumulative = cachedMask->second;
       } else {
         cumulative = "__rdf_filter_mask_" + std::to_string(filterCount_m) +
@@ -252,8 +255,10 @@ public:
         std::vector<std::string> maskInputs;
         if (!previous.empty()) maskInputs.push_back(previous);
         maskInputs.push_back(passColumn);
-        rdf::detail::observeBooking(*dataFrameProvider_m, "mask", cumulative, maskInputs,
-                                    filterLabel, label);
+        // Several labels can share one physical cumulative mask. Only an
+        // actual Define is a producer; later labels refer to that booking.
+        rdf::detail::observeBooking(*dataFrameProvider_m, sharedMask ? "mask_mapping" : "mask",
+                                    cumulative, maskInputs, filterLabel, label);
       }
       if (systematics.getSelectionMaskColumn(label) != cumulative) {
         throw std::logic_error(
