@@ -1,0 +1,25 @@
+{
+  "pid_namespace": "pid:[4026533534]",
+  "network_namespace": "net:[4026533536]",
+  "sentinel": null,
+  "HOME": "/home/runner",
+  "HOME_contents": [],
+  "cwd": "/work",
+  "tmp_files": [],
+  "denied_originals": {
+    "/home/bkronhei": true,
+    "/tmp/rdf-contract": true,
+    "/tmp/rdf-plan-core": true,
+    "/cvmfs/cms-griddata.cern.ch": true,
+    "/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration": true
+  },
+  "python": "/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt/bin/python3",
+  "network_interfaces": [
+    [
+      1,
+      "lo"
+    ]
+  ],
+  "host_pid_namespace": "pid:[4026531836]",
+  "host_network_namespace": "net:[4026531840]"
+}

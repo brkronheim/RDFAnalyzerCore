@@ -1,0 +1,1503 @@
+{
+  "bootstrap_sha256": "cba5f11142f50bd54e0ec2bf5da1df03a408f7c9b5bcc8beb1783b117d51c065",
+  "campaign_id": "be1c9889e3298cdcdc6eb2b5e34a707a1e56b3add196104cf7f22fc7c946ab0e",
+  "files": {
+    "config/dataset.json": {
+      "bytes": 1285,
+      "executable": false,
+      "sha256": "cc7644734a559439eb6b67cc3d48cd47a4504a53edb6eef8ca40a930184c9a93"
+    },
+    "config/fit/bin_map.json": {
+      "bytes": 266936,
+      "executable": false,
+      "sha256": "5ccc18bb17b2a46444732fa57dd44f7f868d5d8c4cc2d30be942238c6ded7783"
+    },
+    "config/fit/bundle_manifest.json": {
+      "bytes": 578,
+      "executable": false,
+      "sha256": "3c730dc210475eab1c3659ae99198e63dada0f8b6cc2a7f5deeb16aed994ce8c"
+    },
+    "config/fit/dataset_manifest.yaml": {
+      "bytes": 1196,
+      "executable": false,
+      "sha256": "36be9805e4afd82c6c59a04ff62fdabb76ef9ca3c229435e15e8f9a558a01c9e"
+    },
+    "config/payloads.json": {
+      "bytes": 9910,
+      "executable": false,
+      "sha256": "ec76d57067715bdfbaa4a5bc65dcb01561d74169b0e408bd9c007a87178842c5"
+    },
+    "config/worker.json": {
+      "bytes": 6240,
+      "executable": false,
+      "sha256": "56364b348c5c60654aa6fb62f8e488090d5378682aa28e5df886416a296c6078"
+    },
+    "controller/campaign_closure.py": {
+      "bytes": 9702,
+      "executable": false,
+      "sha256": "28c8642aa8d1149f4c2981d6b6fc1a06ba90b62aafb379cd5c1bc9ffbe766226"
+    },
+    "controller/compare_worker_products.py": {
+      "bytes": 5180,
+      "executable": false,
+      "sha256": "c82ad359c296f0fff13e82ea90602ae78d98425d4f0e748a85f1454640e1bc02"
+    },
+    "controller/metadata_io.py": {
+      "bytes": 34241,
+      "executable": false,
+      "sha256": "4b17ada11844b258b014a91694c32336fe23637fd825faf2980c4b6d2c8f743d"
+    },
+    "controller/rdfplan.py": {
+      "bytes": 20877,
+      "executable": false,
+      "sha256": "5f7758535b8aec3955ce1c7710d345d26f14015b31f5b6a547e050fb8303ad9e"
+    },
+    "controller/rdfplan_physics.py": {
+      "bytes": 8881,
+      "executable": false,
+      "sha256": "07598ff3bdb58a9f06b1778354c2381448cf9c310f4d1a182b567587fb71ab07"
+    },
+    "controller/rdfplan_resources.py": {
+      "bytes": 975,
+      "executable": false,
+      "sha256": "784bb2231a1cd5fc5c606e3066a8dce8cdce235cd23fa9450167664ae74ecff4"
+    },
+    "controller/rdfplan_structural.py": {
+      "bytes": 22248,
+      "executable": false,
+      "sha256": "ca3a21e0c1d3642c7e4a3e079cd3219f8c276d4845a7cf7e234179cd4d4108f0"
+    },
+    "controller/run_bundle.py": {
+      "bytes": 16833,
+      "executable": false,
+      "sha256": "3dfbcd5eab1b4bcd848ba072356b3fce15b1b3d5b4be8d437e946a93c14ed5d9"
+    },
+    "data/DY.root": {
+      "bytes": 506177171,
+      "executable": false,
+      "sha256": "07976e27b0bb2d4c5a6af468c83cafbb712e423354057bd4c276a7e42b67a0c1"
+    },
+    "environment/controller-site.json": {
+      "bytes": 379317,
+      "executable": false,
+      "sha256": "a67a38705d1dd0825badfc5374c25bdd81582afeb17699aa7f1e14a5b8fc865c"
+    },
+    "environment/controller-site.tar.gz": {
+      "bytes": 51634377,
+      "executable": false,
+      "sha256": "bd8672a4b522ade46fbeeef32e5502b37228280b3f697a1c26ee886249fb1ab4"
+    },
+    "environment/external.json": {
+      "bytes": 5160,
+      "executable": false,
+      "sha256": "1e26d0e049cbdf4d3cc0e4b4c1f8ceb570dd879ddd70459c5721d5684d2091a5"
+    },
+    "environment/isolate.py": {
+      "bytes": 2630,
+      "executable": false,
+      "sha256": "a4783eac1a7d24ce782fc5b0ff677b48affcd64d59de11ec88e3ce193ac37aaf"
+    },
+    "environment/lib/libRDFXrdAdaptor.so": {
+      "bytes": 613560,
+      "executable": true,
+      "sha256": "7271c2a390be2f36f98aa9f183520c2ab5ea2cc922177211b08f85ab2f830a2b"
+    },
+    "environment/onnx/GIT_COMMIT_ID": {
+      "bytes": 41,
+      "executable": false,
+      "sha256": "18bf049d441bf49639fa8abcc7d4b5487ee6a9c911d2b05d1382d14ee875e446"
+    },
+    "environment/onnx/LICENSE": {
+      "bytes": 1073,
+      "executable": false,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+    },
+    "environment/onnx/Privacy.md": {
+      "bytes": 2469,
+      "executable": false,
+      "sha256": "9a15f9fd9d4c7b6dfc35f237f461863f84f8f73cf6189e330818a674d3828871"
+    },
+    "environment/onnx/README.md": {
+      "bytes": 2971,
+      "executable": false,
+      "sha256": "87f0387d38c0a5e3e448ab3ae3debc38024663ed8e4b2f55c625958764b01e4f"
+    },
+    "environment/onnx/ThirdPartyNotices.txt": {
+      "bytes": 325054,
+      "executable": false,
+      "sha256": "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"
+    },
+    "environment/onnx/VERSION_NUMBER": {
+      "bytes": 7,
+      "executable": false,
+      "sha256": "6cf1af66b4136eb686b1cb8f306977cf4c4105497a114b5f197f5980ac57f4fc"
+    },
+    "environment/onnx/include/core/providers/custom_op_context.h": {
+      "bytes": 296,
+      "executable": false,
+      "sha256": "c1f2a96c0de1978b0f2fbf60bf1b2d50c6412d487c1f5d68ac5ffa8e01b46ee4"
+    },
+    "environment/onnx/include/core/providers/resource.h": {
+      "bytes": 365,
+      "executable": false,
+      "sha256": "65480b7886a180f09f40999aaead120e41cb872b2efa187938d610bfe1977473"
+    },
+    "environment/onnx/include/cpu_provider_factory.h": {
+      "bytes": 397,
+      "executable": false,
+      "sha256": "0de52d129c718c07ee71a16b4953d8d483df019746a11caad77a0650a2f4ed47"
+    },
+    "environment/onnx/include/onnxruntime_c_api.h": {
+      "bytes": 373908,
+      "executable": false,
+      "sha256": "9ed0d7054a4e74249467365b25b415d36f51a44a6349e2a994a1812e4723d1e2"
+    },
+    "environment/onnx/include/onnxruntime_cxx_api.h": {
+      "bytes": 156761,
+      "executable": false,
+      "sha256": "5eb8809db561261210ffcafcf9823873f0603fd799542797b6b728bb3f75e5f6"
+    },
+    "environment/onnx/include/onnxruntime_cxx_inline.h": {
+      "bytes": 144392,
+      "executable": false,
+      "sha256": "022f4559009a35b157bc05a1aae9a59a2603a17e535d9410a49d0f9187f18039"
+    },
+    "environment/onnx/include/onnxruntime_env_config_keys.h": {
+      "bytes": 1315,
+      "executable": false,
+      "sha256": "2d531fef7dd4ffd22f35d219e1a795dbaa1c94a4a7fd29397c0982232e4ca332"
+    },
+    "environment/onnx/include/onnxruntime_ep_c_api.h": {
+      "bytes": 102494,
+      "executable": false,
+      "sha256": "e94ac3490697bdb107844fa9d403952ee7136134132a057eae5c1207b57ce352"
+    },
+    "environment/onnx/include/onnxruntime_ep_device_ep_metadata_keys.h": {
+      "bytes": 1460,
+      "executable": false,
+      "sha256": "825b5e3010771fccdf9f6297530a1b1697f3da6837ee47872c82b9c644468c22"
+    },
+    "environment/onnx/include/onnxruntime_float16.h": {
+      "bytes": 17991,
+      "executable": false,
+      "sha256": "88b242845d25981633a0bbd1c148e273cf8bfb016ea3f57c4af41a06530f72b0"
+    },
+    "environment/onnx/include/onnxruntime_lite_custom_op.h": {
+      "bytes": 61254,
+      "executable": false,
+      "sha256": "f8c42f24286a94c003fdc76563f9e692f39d560c138bdf23063b1482a201d613"
+    },
+    "environment/onnx/include/onnxruntime_run_options_config_keys.h": {
+      "bytes": 2952,
+      "executable": false,
+      "sha256": "973037c14b0f1af0854ae25cd676776f79dbcfd2a6791f6ee17a5374c2a62550"
+    },
+    "environment/onnx/include/onnxruntime_session_options_config_keys.h": {
+      "bytes": 27448,
+      "executable": false,
+      "sha256": "bfeb053c31072c33b76d3fb7afd8396b9cd29e4938c496b14bc7464201801d71"
+    },
+    "environment/onnx/include/provider_options.h": {
+      "bytes": 480,
+      "executable": false,
+      "sha256": "cb7206ffd06ba31b9f7e5f6089a6206f0c720c10c3adcc61db7f829c86691cfc"
+    },
+    "environment/onnx/lib/cmake/onnxruntime/onnxruntimeConfig.cmake": {
+      "bytes": 939,
+      "executable": false,
+      "sha256": "880b8c3ceae1ac013b7442b852ae4f7674a439803a2f8dcb875f5043913e62bc"
+    },
+    "environment/onnx/lib/cmake/onnxruntime/onnxruntimeConfigVersion.cmake": {
+      "bytes": 2765,
+      "executable": false,
+      "sha256": "9294d2d7a21e60a1cb5f065e1736586b685f282e060f5f622d0b40ca4dd1ae00"
+    },
+    "environment/onnx/lib/cmake/onnxruntime/onnxruntimeTargets-release.cmake": {
+      "bytes": 921,
+      "executable": false,
+      "sha256": "d81b3ac2ac8a38e62b98777dca46e031931098d245aa5d262f9fbc6f467110a6"
+    },
+    "environment/onnx/lib/cmake/onnxruntime/onnxruntimeTargets.cmake": {
+      "bytes": 4173,
+      "executable": false,
+      "sha256": "0b84a062f97cfdb408a8eb17e5a2cc72df2bb171521785ff2f67aae39310da2a"
+    },
+    "environment/onnx/lib/libonnxruntime.so": {
+      "bytes": 22044576,
+      "executable": true,
+      "sha256": "e5a7e3646718d8f1f8f52c8fcb770fe229ab44305caf3ea702d558e6e426c9aa"
+    },
+    "environment/onnx/lib/libonnxruntime.so.1": {
+      "bytes": 22044576,
+      "executable": true,
+      "sha256": "e5a7e3646718d8f1f8f52c8fcb770fe229ab44305caf3ea702d558e6e426c9aa"
+    },
+    "environment/onnx/lib/libonnxruntime.so.1.24.1": {
+      "bytes": 22044576,
+      "executable": true,
+      "sha256": "e5a7e3646718d8f1f8f52c8fcb770fe229ab44305caf3ea702d558e6e426c9aa"
+    },
+    "environment/onnx/lib/libonnxruntime_providers_shared.so": {
+      "bytes": 14632,
+      "executable": true,
+      "sha256": "086ec1d5388f64153d9c63470d126693db9a182c8ce236d3a1119068471b8a0d"
+    },
+    "environment/onnx/lib/pkgconfig/libonnxruntime.pc": {
+      "bytes": 332,
+      "executable": false,
+      "sha256": "9d029979872e46d944add62a334227750b213316d4444987e366f05fe74f94f8"
+    },
+    "environment/rebuild.sh": {
+      "bytes": 734,
+      "executable": false,
+      "sha256": "e406d13391eff8edf4cc771a6b758502b4b3c9030681f97dc1471060077b8b2f"
+    },
+    "environment/runtime.json": {
+      "bytes": 3414,
+      "executable": false,
+      "sha256": "afad2ca635a8942b232b3c8b540fdbe300c8cc83dadae4ddd47e1d30ef09456d"
+    },
+    "environment/sources.py": {
+      "bytes": 6346,
+      "executable": false,
+      "sha256": "0c11fcd970f542231aac198e1aee8a57cd56cc6a90dce86110b94d1dae414370"
+    },
+    "environment/unpack_controller.py": {
+      "bytes": 4853,
+      "executable": false,
+      "sha256": "c220152b53af94b32802a462edf7091b9131d2b23cbff89f5d435e16b23e122b"
+    },
+    "environment/verify.py": {
+      "bytes": 3246,
+      "executable": false,
+      "sha256": "6cc99a310dc077ce75a48e12c0179c4aa87dc616eaec587f339f64c06768a08b"
+    },
+    "model/bin/worker": {
+      "bytes": 10167080,
+      "executable": true,
+      "sha256": "7fd36399f17a3450cecb184ee949a8d489e441dfdc89cb27236626f63d9ef2d4"
+    },
+    "model/bundle/bundle_manifest.json": {
+      "bytes": 456,
+      "executable": false,
+      "sha256": "595cebb5a711bb3aea5f199a6963a6afe41047951c2f3425a3d706889c590733"
+    },
+    "model/bundle/model_even.txt": {
+      "bytes": 1165031,
+      "executable": false,
+      "sha256": "f640a2d214c78b8b3ea6e91a9260a6be1ada81b1e91fa6650b6ec266fdea2fe8"
+    },
+    "model/bundle/model_odd.txt": {
+      "bytes": 1192609,
+      "executable": false,
+      "sha256": "06c15c1adeea4278bf63799bf1794f888ca02363aa24fda70067f1b1abffe577"
+    },
+    "model/bundle/models.txt": {
+      "bytes": 283,
+      "executable": false,
+      "sha256": "ee87f65c6349d46897d8feb622615d28120b3ac4348c9d3448f70358856d2579"
+    },
+    "model/data/rows.root": {
+      "bytes": 956172,
+      "executable": false,
+      "sha256": "6d6272d6c96912bd6584300bee3837845a4d9154b34ac3defd04d797d9f3f4f1"
+    },
+    "model/reference/metadata.root": {
+      "bytes": 7622,
+      "executable": false,
+      "sha256": "a31bfc6432c9b1b456b3bbe3bbe97f1c08a0daf2bc70c20e394ce6ebedb09194"
+    },
+    "model/reference/plan.json.gz": {
+      "bytes": 2377,
+      "executable": false,
+      "sha256": "3e16689bae8952adfd087b28d69c7a0f0a69b52254f33777f24b3d1bf71bbb46"
+    },
+    "model/reference/skim.root": {
+      "bytes": 537204,
+      "executable": false,
+      "sha256": "bd21dcad73253e9c176f7792d90c000e5b084780ea371ceba893d1e7b57e064d"
+    },
+    "model/saved.txt": {
+      "bytes": 47,
+      "executable": false,
+      "sha256": "0f4d7a1b648971f831c32f5f5fa11e246e24935750992e2efaca00ab5ff76301"
+    },
+    "model/source/CMakeLists.txt": {
+      "bytes": 160,
+      "executable": false,
+      "sha256": "c1f2fda08f28bcc31a7eab8fca25eb567dd365db50fab15d29975f5e912f408f"
+    },
+    "model/source/model_worker.cc": {
+      "bytes": 947,
+      "executable": false,
+      "sha256": "6a5856382200a8c065af2e4919ade3f1b3a3142e2c404dda651ffd2a9f3bdb36"
+    },
+    "model/worker.json": {
+      "bytes": 465,
+      "executable": false,
+      "sha256": "27cd200d2307fa8f738b70f24d71a8aafabf0322ec2c3743f1279312efb1757d"
+    },
+    "reference/dy-qualification.json": {
+      "bytes": 3549,
+      "executable": false,
+      "sha256": "fbc48e2f860e22a46a8ba5ba1cd6eab24ff1f11ff5dc0441de502474065e2482"
+    },
+    "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE.normalization.json": {
+      "bytes": 4270,
+      "executable": false,
+      "sha256": "eed036b183b7950eb3c80f726fd0b1118169c453a7440fe78094ed4b3bb09d22"
+    },
+    "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_joint.npz": {
+      "bytes": 1682118,
+      "executable": false,
+      "sha256": "832cd4e2871471901a6c31482b99b5d5fa3561e71127dc50a0373075fd988e91"
+    },
+    "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_tnp.npz": {
+      "bytes": 179945,
+      "executable": false,
+      "sha256": "118c0f2b45401b622f7a96aff78bcec7423b5a5cbefab807418cff7a70b4a589"
+    },
+    "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_validation.npz": {
+      "bytes": 329260,
+      "executable": false,
+      "sha256": "28b722685a71bdbacb797e05e59ef3363aaa769fc568852ce54789fd5a4eecce"
+    },
+    "reference/fit/reduction_progress.json": {
+      "bytes": 11647,
+      "executable": false,
+      "sha256": "5f82ec8a5aff608806792a679a0b0357564c69efdbfb3b79e2fedde0ef709d34"
+    },
+    "reference/fit/response_inventory.json": {
+      "bytes": 12215,
+      "executable": false,
+      "sha256": "06a59d0ec101052972a8ec6f849bc8e23049245ae3067534e0499a18c174b4a7"
+    },
+    "reference/merge/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_partial.root": {
+      "bytes": 3283176,
+      "executable": false,
+      "sha256": "c8c90368e0d63b6287438838e8e0f5fdef6100044c28e1cfcc06068598e3482d"
+    },
+    "reference/merge/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_partial.root.merge.json": {
+      "bytes": 337,
+      "executable": false,
+      "sha256": "5ed1e9d61b733ab80e7626e929498ffddc2b90e6d30d45239daf4fbc877a863b"
+    },
+    "reference/merge/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_partial.root.metadata.f00403ba3a1a5c32ef0f0cdd2e81857522bd22774f538829821aa39f8f1c4eff.json.gz": {
+      "bytes": 4357,
+      "executable": false,
+      "sha256": "f00403ba3a1a5c32ef0f0cdd2e81857522bd22774f538829821aa39f8f1c4eff"
+    },
+    "reference/merge/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_partial.snapshot.json": {
+      "bytes": 767,
+      "executable": false,
+      "sha256": "ff1b5ce1ece840267050987154b64c5e450a557a73051734d442b6fccd07e303"
+    },
+    "reference/migration/joint-rows.root": {
+      "bytes": 569537,
+      "executable": false,
+      "sha256": "3bb1e67230bcd480d98739820ae5dd8577b1be1f3d74f64ff90748c2a2f0b41c"
+    },
+    "reference/migration/joint-weights.root": {
+      "bytes": 221260,
+      "executable": false,
+      "sha256": "77e40056105c6420151c8fbf0bbc32375f9f8a8543df5d0c06f05131611b943c"
+    },
+    "reference/migration/skim.root": {
+      "bytes": 22317,
+      "executable": false,
+      "sha256": "f6a2a069180a1ffd89051b10bbb6e6730a31304d5fb0296781b89701e51a5939"
+    },
+    "reference/migration/winner-columns.yaml": {
+      "bytes": 254,
+      "executable": false,
+      "sha256": "65b3e0b5d241e8af96b22a727577eab7515ca6dae34fbf4dc93fa78de2cd8dae"
+    },
+    "reference/verified.json": {
+      "bytes": 1748,
+      "executable": false,
+      "sha256": "01f2a3978047007b52c522a8795fd59a62f3b5d6c54dea6a4f834d2e48f2a834"
+    },
+    "reference/workers/0/meta.root": {
+      "bytes": 2205604,
+      "executable": false,
+      "sha256": "baf6774a02d885b655e4566b750eede9383e95cf6971db71f8a71da2f0a91618"
+    },
+    "reference/workers/0/plan.json": {
+      "bytes": 7759754,
+      "executable": false,
+      "sha256": "7e046034d8e3ab43f532f151b235f9f7a6a7e8a8f9c4c6849c258cf158823837"
+    },
+    "reference/workers/0/worker.log": {
+      "bytes": 35996,
+      "executable": false,
+      "sha256": "fb1e3912ca989b2686436a675ad9b32dc3f1eb2577f18a42e717313d9fc8ebcb"
+    },
+    "reference/workers/0/worker.yaml": {
+      "bytes": 6422,
+      "executable": false,
+      "sha256": "455bc6542501cf7a4b666090162a9060c4447d9b8e845063027f4dac7848567e"
+    },
+    "reference/workers/1/meta.root": {
+      "bytes": 2186415,
+      "executable": false,
+      "sha256": "e7105d443411d3e353d0c1c46ff8bea1745083fc66575ab76505b65cf243b07e"
+    },
+    "reference/workers/1/plan.json": {
+      "bytes": 7759754,
+      "executable": false,
+      "sha256": "547f4860579057aeded6151a872b2c3c9fc288b860f1604b292b8e1b235e466a"
+    },
+    "reference/workers/1/worker.log": {
+      "bytes": 36010,
+      "executable": false,
+      "sha256": "d4c06a04d342c93c695d9e69e407db3c82c4ebfe84fc4ac0dde3a86ed00a781b"
+    },
+    "reference/workers/1/worker.yaml": {
+      "bytes": 6427,
+      "executable": false,
+      "sha256": "3bd22557c885f459688e2387bdc120f054623a40d2d9e4555b1286f1a13b567a"
+    },
+    "resources/bundle/assets/08563b789702731bc576f6a404b1d6ac0fe4aadcbdeb3dc270777daeae2de5ab_met_trigger_sf.json": {
+      "bytes": 60119,
+      "executable": false,
+      "sha256": "08563b789702731bc576f6a404b1d6ac0fe4aadcbdeb3dc270777daeae2de5ab"
+    },
+    "resources/bundle/assets/0dd7a8a737a901f9abf8f38c2556959b0f3c1e9ca4459c1464b706b576e51df6_NUM_IsoMu24_DEN_TightId_and_TightMiniIso_22_schemaV2.json": {
+      "bytes": 165595,
+      "executable": false,
+      "sha256": "0dd7a8a737a901f9abf8f38c2556959b0f3c1e9ca4459c1464b706b576e51df6"
+    },
+    "resources/bundle/assets/4914bf8690978afbeace7e3a8892a57f17025151aa49efb436d59ae90871061b_electron30_trigger_sf_2022preEE.json": {
+      "bytes": 51608,
+      "executable": false,
+      "sha256": "4914bf8690978afbeace7e3a8892a57f17025151aa49efb436d59ae90871061b"
+    },
+    "resources/bundle/assets/5ba5dd4908cd68cf4872c4ab3c9dd744125ba33445693d0d3ae8f5992656eb9a_pnet_reco_tight_efficiencies.json": {
+      "bytes": 32241,
+      "executable": false,
+      "sha256": "5ba5dd4908cd68cf4872c4ab3c9dd744125ba33445693d0d3ae8f5992656eb9a"
+    },
+    "resources/bundle/assets/91b2f92a1b24d7d032fc76d62d12b9c49220957e7d8c2bbb9ec61d7addf5d799_NUM_Mu8leg_DEN_MediumId_and_LooseMiniIso_22_schemaV2.json": {
+      "bytes": 191575,
+      "executable": false,
+      "sha256": "91b2f92a1b24d7d032fc76d62d12b9c49220957e7d8c2bbb9ec61d7addf5d799"
+    },
+    "resources/bundle/assets/b8256d3ea30b2f9ac88da4e59883cf76f4195e6c233d2658f570aea2093db159_electron12_trigger_sf_2022preEE.json": {
+      "bytes": 65357,
+      "executable": false,
+      "sha256": "b8256d3ea30b2f9ac88da4e59883cf76f4195e6c233d2658f570aea2093db159"
+    },
+    "resources/bundle/assets/ba4feb79a5b39a15a73ca0279b1bf9be4966ec816e5263f92fdee086662f73a9_Cert_Collisions2022_355100_362760_Golden.json": {
+      "bytes": 32161,
+      "executable": false,
+      "sha256": "ba4feb79a5b39a15a73ca0279b1bf9be4966ec816e5263f92fdee086662f73a9"
+    },
+    "resources/bundle/assets/bba8505d09baf292300922c350b4020031e71770bf1e7e0ff5c2212c5cf083a3_2022_preEE.yaml": {
+      "bytes": 48310,
+      "executable": false,
+      "sha256": "bba8505d09baf292300922c350b4020031e71770bf1e7e0ff5c2212c5cf083a3"
+    },
+    "resources/bundle/assets/bd8c349d4a76f1ca83c22690d135368e4e57cf251f68f3d4e8141f02b9e74fef_NUM_Mu17leg_DEN_MediumId_and_LooseMiniIso_22_schemaV2.json": {
+      "bytes": 191518,
+      "executable": false,
+      "sha256": "bd8c349d4a76f1ca83c22690d135368e4e57cf251f68f3d4e8141f02b9e74fef"
+    },
+    "resources/bundle/assets/c44b3141cd8f4514cac756534eb231f6ef6acd824036ce7e5ddebd05c67684e3_electron23_trigger_sf_2022preEE.json": {
+      "bytes": 37850,
+      "executable": false,
+      "sha256": "c44b3141cd8f4514cac756534eb231f6ef6acd824036ce7e5ddebd05c67684e3"
+    },
+    "resources/bundle/assets/c4f3d8b5cf8312cf29eceb1b01b01062174fc66119af07861e1abc15f03dee55_electron_miniISO_0p05_sf_2022preEE.json": {
+      "bytes": 72209,
+      "executable": false,
+      "sha256": "c4f3d8b5cf8312cf29eceb1b01b01062174fc66119af07861e1abc15f03dee55"
+    },
+    "resources/bundle/assets/e5b01812f11f625a3a672b87927877e18ff49c356a46ca6c9ec02294cb214c25_NUM_TightMiniIso_DEN_TightID_22_schemaV2.json": {
+      "bytes": 218541,
+      "executable": false,
+      "sha256": "e5b01812f11f625a3a672b87927877e18ff49c356a46ca6c9ec02294cb214c25"
+    },
+    "resources/bundle/background_branches.yaml": {
+      "bytes": 347,
+      "executable": false,
+      "sha256": "c4433484c3bcd32c62a2765ad7c9e9be140d9e609d34ed418ecc561b58060d62"
+    },
+    "resources/bundle/background_histograms.yaml": {
+      "bytes": 3,
+      "executable": false,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "resources/bundle/bin_map.json": {
+      "bytes": 266936,
+      "executable": false,
+      "sha256": "5ccc18bb17b2a46444732fa57dd44f7f868d5d8c4cc2d30be942238c6ded7783"
+    },
+    "resources/bundle/bundle_manifest.json": {
+      "bytes": 15281,
+      "executable": false,
+      "sha256": "a337ddc71d9a2eda5bd7877ba2d98104ec0a505698bb8f07b43fc9854ca355ab"
+    },
+    "resources/bundle/configs/DATA_DoubleMuon_2022_preEE.yaml": {
+      "bytes": 4996,
+      "executable": false,
+      "sha256": "ddc2c940004531d1b462f1c436f23621534f91cd1811b86ad3c5c6dec91dd464"
+    },
+    "resources/bundle/configs/DATA_EGamma_2022_preEE.yaml": {
+      "bytes": 4976,
+      "executable": false,
+      "sha256": "40f074cc4c03fc94b1476ad3739373369d8e5d60ce4c06dba6c8570529850e2b"
+    },
+    "resources/bundle/configs/DATA_JetMET_2022_preEE.yaml": {
+      "bytes": 4976,
+      "executable": false,
+      "sha256": "4b33da484028dfefd6d733fc9e4592f37330761c67bffbdb46407938f3dc77c0"
+    },
+    "resources/bundle/configs/DATA_Muon_2022_preEE.yaml": {
+      "bytes": 4966,
+      "executable": false,
+      "sha256": "6aab6ff5134387756703508528cdeddce5ede0e80553da5002fc754332c1b8e5"
+    },
+    "resources/bundle/configs/DATA_SingleMuon_2022_preEE.yaml": {
+      "bytes": 4996,
+      "executable": false,
+      "sha256": "486a87587f4f849d34cca4237558be3ca83679bb6f9c3e634fa9d78883cfe8fe"
+    },
+    "resources/bundle/configs/DYto2L-2Jets_MLL-50_0J_FxFx_2022_preEE.yaml": {
+      "bytes": 5060,
+      "executable": false,
+      "sha256": "b845a6dcaf5df52d3cdbbd4770c710dcb33240b9a5e02f60cb2aeb2f20586f18"
+    },
+    "resources/bundle/configs/DYto2L-2Jets_MLL-50_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5059,
+      "executable": false,
+      "sha256": "037425c5d64a3a0c9789f97a87f983f782b405b97a3b23220e6e4350741ae971"
+    },
+    "resources/bundle/configs/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5059,
+      "executable": false,
+      "sha256": "2f8a24ceb4f01fdb042c16405c31ded33a9b4674adf49cb625d6ba2b9d894784"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-1000_PTG-100to200_2022_preEE.yaml": {
+      "bytes": 5080,
+      "executable": false,
+      "sha256": "fdfbe612a326ad9b87b9880bc9515039b7fbe4f99fb3bd4448f001f7c9b8d1c1"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-1000_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5076,
+      "executable": false,
+      "sha256": "36b3ea6e48b44b0f2cb1dce33a7e8e3446d7907207c100db523a3588ed422aad"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-1000_PTG-200_2022_preEE.yaml": {
+      "bytes": 5060,
+      "executable": false,
+      "sha256": "268cc739c562a86555eaf515228af724721f2cc6b2318c4637dadb4715b06be6"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-100to200_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5094,
+      "executable": false,
+      "sha256": "088305047c9b9a9cb68eafde4208656b7e636110337588629be994e289c64f49"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-200to400_PTG-100to200_2022_preEE.yaml": {
+      "bytes": 5096,
+      "executable": false,
+      "sha256": "df95347a416fb40b1ff0be44bfeba3e4e147efd79b15edf65930026641c0beda"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-200to400_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5093,
+      "executable": false,
+      "sha256": "672ec05ef0e6bf94441fec4fc4e6888f57568738a19a03cc70e5fcd35a43ed88"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-400to600_PTG-100to200_2022_preEE.yaml": {
+      "bytes": 5096,
+      "executable": false,
+      "sha256": "af9e529a9092863678284e5a91a73c180dcdb003769a9793e3fcf3e669567680"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-400to600_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5092,
+      "executable": false,
+      "sha256": "502190ed44909d56c5b2a2b7d4ece895c594d3fb5609707af5ac9a253536c6b7"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-400to600_PTG-200_2022_preEE.yaml": {
+      "bytes": 5076,
+      "executable": false,
+      "sha256": "9560f184382394259e39b702c3c8537fc0a4aa4ff792fd03073d26f61a839a85"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-40to100_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5091,
+      "executable": false,
+      "sha256": "a654c2f5b470561322195da2c0c90ad1646c136b0099c36a8e71a5fb4b388457"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-40to200_PTG-100to200_2022_preEE.yaml": {
+      "bytes": 5092,
+      "executable": false,
+      "sha256": "94758f6e1abb07d95823637ea84a6b336fe960da0bf00ec0f923821aa1d3c123"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-40to400_PTG-200_2022_preEE.yaml": {
+      "bytes": 5072,
+      "executable": false,
+      "sha256": "bff7d56b93e1f0814d6f38070a1d103f8c5f34d233fa8a9f6044c8a7a1e69d0c"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-600to1000_PTG-100to200_2022_preEE.yaml": {
+      "bytes": 5100,
+      "executable": false,
+      "sha256": "3e830f697ac1c288127d187a83396d6dca08894bd3f82570c4da7fc63ce7dee9"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-600to1000_PTG-10to100_2022_preEE.yaml": {
+      "bytes": 5096,
+      "executable": false,
+      "sha256": "22ba884c100aae0b4b862af507cc4c882095ec43311d2e55c7d5cbaffa15cac8"
+    },
+    "resources/bundle/configs/GJ-4Jets_HT-600to1000_PTG-200_2022_preEE.yaml": {
+      "bytes": 5079,
+      "executable": false,
+      "sha256": "34e21ad5655c3dcd75dd7e1ad45923f98b3de28bd493c4f0afb29f2071071ffb"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-1000to1200_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5076,
+      "executable": false,
+      "sha256": "624794b4db5412944d19cc078dfa90e7a5d75fe8b35c024487327185f0fa216e"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-100to200_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5073,
+      "executable": false,
+      "sha256": "eabda8760c0a2fd09b8c55fb43bd6e7c723dc2ae5e5f7682a212d6b8a55c6af1"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-1200to1500_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5076,
+      "executable": false,
+      "sha256": "bfad9b1067f2bd11b8f9afdfd9a0d7d90d27917dca4d23ff74d996f1bc2ef9db"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-1500to2000_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5076,
+      "executable": false,
+      "sha256": "e099885da5b018cb0bbdf901c2c4dba1b056dfb75127cdb1a0f4fff1cee92a10"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-2000_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5052,
+      "executable": false,
+      "sha256": "bb6810a19a11090e48f77c2ad19508b70034f60568f2227c2de3be6464ac3c41"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-200to400_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5072,
+      "executable": false,
+      "sha256": "a053c2e7161082d95b50ffa184e588cd73e0bcd49503bbdad0e2df132b89d3e7"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-400to600_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5070,
+      "executable": false,
+      "sha256": "844bc319bd70a84f01e541e1d226dc806c795b702e7b7408c89fcb610803fcc2"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-40to70_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5066,
+      "executable": false,
+      "sha256": "aaeb96065e7474244711f71c3bdd8da917d63118e55604cdaecca8a8caaaec82"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-600to800_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5070,
+      "executable": false,
+      "sha256": "38a9e027957bc0e03a5259e1dbd4816c125ac714678d351b7fbf063f1a3a4b3d"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-70to100_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5069,
+      "executable": false,
+      "sha256": "c3f19c0740f7ed91942bf1bc99d6fcc91d1b7481981831cefc52f6cbb2752fd7"
+    },
+    "resources/bundle/configs/QCD-4Jets_HT-800to1000_TuneCP5_2022_preEE.yaml": {
+      "bytes": 5073,
+      "executable": false,
+      "sha256": "e42d06a6bc0324de7760b7b1d5996c102e80afe1534f2e5760073b186b44a3ef"
+    },
+    "resources/bundle/configs/TBbarQtoLNu_t-channel_2022_preEE.yaml": {
+      "bytes": 5045,
+      "executable": false,
+      "sha256": "3b4c68474b5bd0091178f3d8419fb233dc045d6108bb8756e170211600617a38"
+    },
+    "resources/bundle/configs/TBbartoLplusNuBbar-s-channel_2022_preEE.yaml": {
+      "bytes": 5075,
+      "executable": false,
+      "sha256": "072350b37c21573c7411c2d80cd42b6ec197f1c1651cdc7071529d3199ee7399"
+    },
+    "resources/bundle/configs/TTTo2L2Nu_2022_preEE.yaml": {
+      "bytes": 4993,
+      "executable": false,
+      "sha256": "70869d9fb210742ef6a02c5321c62e26d09fa8486564904aabb47348e5bc866b"
+    },
+    "resources/bundle/configs/TTToHadrons_2022_preEE.yaml": {
+      "bytes": 5002,
+      "executable": false,
+      "sha256": "cd81a64ed9e9d3bc8c7f5568c52170208f0a433a62073587d5526633ddc6f152"
+    },
+    "resources/bundle/configs/TTToSemiLeptonic_2022_preEE.yaml": {
+      "bytes": 5022,
+      "executable": false,
+      "sha256": "9e88bd730f3c3afff3bdd46fbe6efa0004c0943306fd676f4ef7d002b3d48dbc"
+    },
+    "resources/bundle/configs/TWminusto2L2Nu_2022_preEE.yaml": {
+      "bytes": 5016,
+      "executable": false,
+      "sha256": "521737f75f9e79eb5328bfe34224c9faf1e9f74772597dbb80cf226e870b2976"
+    },
+    "resources/bundle/configs/TWminustoLNu2Q_2022_preEE.yaml": {
+      "bytes": 5017,
+      "executable": false,
+      "sha256": "f8e54e160309c9b3367e066325c4ab82f49d7cf955e3ad64be332f0dd6b46402"
+    },
+    "resources/bundle/configs/TbarBQtoLNu_t-channel_2022_preEE.yaml": {
+      "bytes": 5046,
+      "executable": false,
+      "sha256": "c870c4c348d1d6b789e82da27fdcca511c2e936715890a6fdaf3c64a1c0e87d3"
+    },
+    "resources/bundle/configs/TbarBtoLminusNuB-s-channel_2022_preEE.yaml": {
+      "bytes": 5067,
+      "executable": false,
+      "sha256": "78eda6113b6d0780d743e82ac2ebcd5238209b2a233ce3ba3269fb2d67106e0e"
+    },
+    "resources/bundle/configs/TbarWplusto2L2Nu_2022_preEE.yaml": {
+      "bytes": 5024,
+      "executable": false,
+      "sha256": "1754c373f1d895bba0f414fb574e44ec0216d1fa0dec33319670bc278208184d"
+    },
+    "resources/bundle/configs/TbarWplustoLNu2Q_2022_preEE.yaml": {
+      "bytes": 5025,
+      "executable": false,
+      "sha256": "d3a80aeccbdf9431a30433a2b2114a52385cf3f91cac11614972ddf6be857afe"
+    },
+    "resources/bundle/configs/WWtoLNu2Q_2022_preEE.yaml": {
+      "bytes": 4993,
+      "executable": false,
+      "sha256": "726ca09c5b15971bef152532844e4dc64696dc28cfc9c7ef13f003554673efbf"
+    },
+    "resources/bundle/configs/WZto2L2Q_2022_preEE.yaml": {
+      "bytes": 4989,
+      "executable": false,
+      "sha256": "f8d6e11f17c5933c3d1bfb83874acc35ef400d6ce204b31d7c4fe01b96a30cb7"
+    },
+    "resources/bundle/configs/WZto2Nu2Q_2022_preEE.yaml": {
+      "bytes": 4994,
+      "executable": false,
+      "sha256": "4e0176da7bfa6d21c2475902d5049533f2c5bcb0061af82f801492099a396c25"
+    },
+    "resources/bundle/configs/WZto3LNu_2022_preEE.yaml": {
+      "bytes": 4992,
+      "executable": false,
+      "sha256": "6e5cb20b5a53aac016948ce22ab7a4ee35ffd99ac12caac02ad061bc3788835f"
+    },
+    "resources/bundle/configs/WZtoLNu2Q_2022_preEE.yaml": {
+      "bytes": 4993,
+      "executable": false,
+      "sha256": "a051cbad1c9ff093ea10814a3eae24c876b96dc27629c0208ae3420e746a8d53"
+    },
+    "resources/bundle/configs/WtoLNu-2Jets_0J_FxFx_2022_preEE.yaml": {
+      "bytes": 5000,
+      "executable": false,
+      "sha256": "cc20dd7a7cb9f74f8ea971e6be8ac1c065d818a9f4d688f2697c2bb1424602c2"
+    },
+    "resources/bundle/configs/WtoLNu-2Jets_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 4999,
+      "executable": false,
+      "sha256": "e6596c603a7f7fd7628f185e3e08341094c0850ae9109148143512e11dbefbdc"
+    },
+    "resources/bundle/configs/WtoLNu-2Jets_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 4999,
+      "executable": false,
+      "sha256": "61520714a76a421ef1444e66b535004d09ac7f4cdfb7dd49d6deab75cded92b3"
+    },
+    "resources/bundle/configs/ZZto2L2Q_2022_preEE.yaml": {
+      "bytes": 4989,
+      "executable": false,
+      "sha256": "3f209d5399bab3fca98bc1a3ccdb96256ef6e1b93bbceef669a1602bc9301556"
+    },
+    "resources/bundle/configs/ZZto2Nu2Q_2022_preEE.yaml": {
+      "bytes": 4994,
+      "executable": false,
+      "sha256": "28bec830fe3d3a70256ed11d4e303d75c3af52e8c69c26c272c41a96cc143806"
+    },
+    "resources/bundle/configs/ZZto4L-1Jets_2022_preEE.yaml": {
+      "bytes": 5008,
+      "executable": false,
+      "sha256": "c8e17737b9f87738ee145106861e76c780de290334b82573ff63640279e6bb0f"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-100to200_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5048,
+      "executable": false,
+      "sha256": "9bc13f18ef91e80bb78828547fab5009f66e4c57efa278bef15ac3d511544078"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-100to200_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5047,
+      "executable": false,
+      "sha256": "75077df7c4d8c802354b415f45a6ec0e17176fe64e4ae2db2177f45a6868f436"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-200to400_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5047,
+      "executable": false,
+      "sha256": "09b68593d441edea52571ade3dfa3ad96678fd28c7761efaeae9c93fb8ca22a3"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-200to400_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5048,
+      "executable": false,
+      "sha256": "c3387efd7b2d81c426be578d6db658525f108b5c874d04c82cad84cb55c948b9"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-400to600_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5048,
+      "executable": false,
+      "sha256": "0ef1efcf3408a522fb450e261a34b333eade6aedf7fac46444a1cff4e267f23f"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-400to600_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5048,
+      "executable": false,
+      "sha256": "c78c4673d487f281551d015e535af8c9405ccddf318ba7dd297011b7b6cadcd8"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-40to100_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5044,
+      "executable": false,
+      "sha256": "ba7eb5cf406e440e0a58762665e456a341bc121c9a8c96a76ba29d26b05af796"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-40to100_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5044,
+      "executable": false,
+      "sha256": "4f21cb4000d0a643bdab5b340dcc87f5d72e308637be83e73817dbfdb60ee979"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-600_1J_FxFx_2022_preEE.yaml": {
+      "bytes": 5028,
+      "executable": false,
+      "sha256": "b2b4d781f56648536c928a961058be37f51c06db4e36f52812e924801ae11896"
+    },
+    "resources/bundle/configs/Zto2Nu-2Jets_PTNuNu-600_2J_FxFx_2022_preEE.yaml": {
+      "bytes": 5028,
+      "executable": false,
+      "sha256": "6f4f99bb96e1fbffa55a6ec3598ea72717f201d21d372f9d30f75797df6cf5d7"
+    },
+    "resources/bundle/histograms.yaml": {
+      "bytes": 298156,
+      "executable": false,
+      "sha256": "31cd2d2ec5791aa0bd37e0c8f5adc564c3bb6384d2eb09df2ab00d3887f89567"
+    },
+    "resources/bundle/inputs/design.yaml": {
+      "bytes": 5092,
+      "executable": false,
+      "sha256": "4d9993fbad47d4e18309c914ded57dcc1e348e3b03e2f326c26b858510cf6935"
+    },
+    "resources/bundle/inputs/production.yaml": {
+      "bytes": 5975,
+      "executable": false,
+      "sha256": "09d661792f85301c36a78d1f05d530633b9afc5131ef1aaaa5383f7513e9cae2"
+    },
+    "resources/bundle/inputs/samples.yaml": {
+      "bytes": 194281,
+      "executable": false,
+      "sha256": "30387aa9cb683e245678a1e7db1f677d42ce293732c5c75a6d7d0d55e0c38efc"
+    },
+    "resources/bundle/inputs/study_defaults.yaml": {
+      "bytes": 7049,
+      "executable": false,
+      "sha256": "6c29570abb072908117d7b9e3e48b03935bb5ba8c40656ed83783258fbdd1fea"
+    },
+    "resources/bundle/law_dataset_manifest.yaml": {
+      "bytes": 58043,
+      "executable": false,
+      "sha256": "537e8530109697a64cbe78fc89eec465496fd71bdc31b416d2531f07167ce00a"
+    },
+    "resources/bundle/run_manifest.json": {
+      "bytes": 39318,
+      "executable": false,
+      "sha256": "5232f9fc60b5f0d73123c4410639bd86064b2b467cd50ecde316f9b8be16fc33"
+    },
+    "resources/bundle/samples.resolved.yaml": {
+      "bytes": 39364,
+      "executable": false,
+      "sha256": "c1a72eb6c32d71f61e91a4916398386cb0b846d25ed30465101b646a11cb5e38"
+    },
+    "resources/bundle/selection_floats.txt": {
+      "bytes": 2655,
+      "executable": false,
+      "sha256": "3f84d9bb078182b7218e945394f56db2e545f266609b6d67db0a253607d99b50"
+    },
+    "resources/bundle/selection_ints.txt": {
+      "bytes": 1392,
+      "executable": false,
+      "sha256": "73a32272b237bcc03b3811f5e569f8408ee2e227ffbbc2d549c18db239358a42"
+    },
+    "resources/bundle/submit_config.txt": {
+      "bytes": 4308,
+      "executable": false,
+      "sha256": "be7156cd34e2045064ba6bbb01ea425f29e316f5b0a1909c101262a6c8c1253a"
+    },
+    "resources/bundle/trigger_sf.yaml": {
+      "bytes": 3137,
+      "executable": false,
+      "sha256": "cf2281de09fff98e6c05983ea2247e39534fe268aef0bfdacd7c13ea88b774dc"
+    },
+    "resources/bundle/triggers.yaml": {
+      "bytes": 939,
+      "executable": false,
+      "sha256": "00deeb7b84698439ff15a3030537547c5b2b65c3d2c2d14f2f01368fd0f230d4"
+    },
+    "resources/cms/BTV/Run3-22CDSep23-Summer22-NanoAODv12/latest/btagging.json.gz": {
+      "bytes": 1479962,
+      "executable": false,
+      "sha256": "9ca8bb4d81513f885ba2916af6d3e91f791b4928db72f09b7c91c4e5f3da246a"
+    },
+    "resources/cms/EGM/Run3-22CDSep23-Summer22-NanoAODv12/latest/electron.json.gz": {
+      "bytes": 58638,
+      "executable": false,
+      "sha256": "e66a33bed138e1b3ad9b1e9f5bb6f3b40e00c90ea3694e3783a5ec893ae16830"
+    },
+    "resources/cms/EGM/Run3-22CDSep23-Summer22-NanoAODv12/latest/electronSS_EtDependent.json.gz": {
+      "bytes": 33207,
+      "executable": false,
+      "sha256": "b70e5dc0ae3cb0cd610ab9d28fa50200023a8c3705aba0df73b532f0c99b5787"
+    },
+    "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz": {
+      "bytes": 578460,
+      "executable": false,
+      "sha256": "0b28256b2d7e1ddc65b89f2ad98061b01c1ea13d83cab4f2995f26d92a4b06e4"
+    },
+    "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jetvetomaps.json.gz": {
+      "bytes": 254050,
+      "executable": false,
+      "sha256": "f4e0cb5394166157a28f2f304788acfbfc43c047cd63de3522fec26e834e9e4b"
+    },
+    "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/met_xyCorrections_2022_2022.json.gz": {
+      "bytes": 8046,
+      "executable": false,
+      "sha256": "3ed40567f40553f98f9b3bb2388efd7ccffd7f70a36b6f2eb7fccb5b62fab2de"
+    },
+    "resources/cms/LUM/Run3-22CDSep23-Summer22-NanoAODv12/latest/puWeights.json.gz": {
+      "bytes": 3598,
+      "executable": false,
+      "sha256": "5ab93045d188e1e002e9e24d6e602dcf75cb6019d616ff1c0df65bec0f98bb1a"
+    },
+    "resources/cms/MUO/Run3-22CDSep23-Summer22-NanoAODv12/latest/muon_Z.json.gz": {
+      "bytes": 224197,
+      "executable": false,
+      "sha256": "a918c71e17e5096802b1d03f7bd9170709137245e8f0f966fa1fd614386bf4d3"
+    },
+    "resources/cms/MUO/Run3-22CDSep23-Summer22-NanoAODv12/latest/muon_scalesmearing.json.gz": {
+      "bytes": 28562,
+      "executable": false,
+      "sha256": "4d7e7867b40585de8cb98cb7b3bea6cfa9569bca06011627a80c4e191d870725"
+    },
+    "runtime/bin/vjets": {
+      "bytes": 32355624,
+      "executable": true,
+      "sha256": "0ec604dc7940ca59423f6ecf9ec6e1a6acd3c17e74bbebe66e2956449c7d830b"
+    },
+    "source/0e61f12f24f476ddcd7bc28c47adea3e66c26d6b.pack": {
+      "bytes": 9824996,
+      "executable": false,
+      "sha256": "64fd91d6044ca2411c8eabeb1a07a7f352cd6025bf330cc0c00e394694e4721e"
+    },
+    "source/24b5e7a8b27f42fa16b96fc70aade9106cf7102f.pack": {
+      "bytes": 1159057,
+      "executable": false,
+      "sha256": "94a5788d19cad8a519292e6dfe758e8a73210d3df2fd35bfadccb65bd3536c68"
+    },
+    "source/35b0373c697b5f160d3db26b1cbb45a0d5ba788c.pack": {
+      "bytes": 186597,
+      "executable": false,
+      "sha256": "e7f007650ca2b4ff22bc0d80198fdd737c4b6821f574ae8d35c67c68c4f36e88"
+    },
+    "source/3ae5a173c54ab64339ad4a6c57557896b8bad6f9.pack": {
+      "bytes": 1054538,
+      "executable": false,
+      "sha256": "1eb1b2226ddfd5e07c4984370f69eef446c712994285cecf0c7be4af4d735635"
+    },
+    "source/428802d1a5634f96bcd0705fab379ff0113bcf13.pack": {
+      "bytes": 96091,
+      "executable": false,
+      "sha256": "a7128c6d558f19fab8bb286d4eb0d1a523360162db07c66f7c4455ce90ecc25b"
+    },
+    "source/456b487a1e157726d7a552fbb4911e5f1152bab2.pack": {
+      "bytes": 234440,
+      "executable": false,
+      "sha256": "a2c4122f685a857cadb7c4bddccabf5f0590f42c40874e4de8c726d331c2bd09"
+    },
+    "source/495cde635d50e303bc5f7463a3327cdbaf821f7f.pack": {
+      "bytes": 1210751,
+      "executable": false,
+      "sha256": "0205a06af90cf1363e021c0c1e4c49bf34e4ec9c37633997d95eefac4f6f95e4"
+    },
+    "source/4d6c4f5b4bfaa172f7141be1ae906999346aff28.pack": {
+      "bytes": 4842095,
+      "executable": false,
+      "sha256": "1878d74d6abbbe5abe7c56865569f8719f98fb54db97dd9385768b2ddfdac27f"
+    },
+    "source/557e523f71bc632599877af37bcaccc8f66cfb27.pack": {
+      "bytes": 167221,
+      "executable": false,
+      "sha256": "6770edd54fe7893f4819b401514685bd6d2ed8dd8814ce5eabf7db4656a26c8a"
+    },
+    "source/77f6bd3e75a2e7d3c67a024893417de42f58c418.pack": {
+      "bytes": 1024847,
+      "executable": false,
+      "sha256": "92fdb4d240af00f2ebc67d291fc5f831a3b079d0285b55b9defedaa01c07bde6"
+    },
+    "source/a2e59f0e7065404b44dfe92a28aca47ba1378dc4.pack": {
+      "bytes": 868164,
+      "executable": false,
+      "sha256": "10496cda7cefb4de8c00d2ee372d3cfbbaba6bd29ea3654acc1b0c89062e299d"
+    },
+    "source/b85d8c89cef68c80faf6d7ba3ffc048e58aa6f5b.pack": {
+      "bytes": 289980,
+      "executable": false,
+      "sha256": "b2e10cd594a03d5dae674fdea77751489cf3d4d7c3f3d8fbcd55848466752cda"
+    },
+    "source/ba96d0b1161f540656efdaed035b3c062b60e006.pack": {
+      "bytes": 1138772,
+      "executable": false,
+      "sha256": "c876045b7335b50b5afa9f0643625d73f9a3320ae2a74cb99b4333ce0de0d26b"
+    },
+    "source/e81b02dbad9db4f0dab76676ce4ddc4e8ed2bb83.pack": {
+      "bytes": 1481327,
+      "executable": false,
+      "sha256": "fa8c31ec9b9f94fc040a8c9ebfad1202bacea76de1959ae77edced165c144150"
+    },
+    "source/sources.json": {
+      "bytes": 6443,
+      "executable": false,
+      "sha256": "ad10a1852a111a4711220b01b312572c550b83162c6f14211d135e9445987d6c"
+    },
+    "tooling-source/35d88e7ba2591dc70215c05524fd8b1279b59a83.pack": {
+      "bytes": 1497526,
+      "executable": false,
+      "sha256": "fb3de73427abdf6724fccfa4a7e4b72f4d773e17c0dc44df6b4eac50ecec38ed"
+    },
+    "tooling-source/f3676eb5e35fb6210002b12e0111780f67c52dab.pack": {
+      "bytes": 9851761,
+      "executable": false,
+      "sha256": "4bf037ba81c7334cada20205fc83ea91073fa3143e0d3f9543d5ad2c7497ae88"
+    },
+    "tooling-source/sources.json": {
+      "bytes": 1594,
+      "executable": false,
+      "sha256": "69387247f60280615c21069682589c451665d05c982def4dfc10f60a52e47b7a"
+    },
+    "workflow/Snakefile": {
+      "bytes": 2253,
+      "executable": false,
+      "sha256": "bda2617c29f4028ef2d57484bb5baf43372fc0afc7a4618de5775e89e90bd800"
+    },
+    "workflow/adversarial_fit.py": {
+      "bytes": 2853,
+      "executable": false,
+      "sha256": "e08cc973558406b164c0141a0e5f76f0b1308cb82cc188457b3ad6bedd4c2ac1"
+    },
+    "workflow/compare_worker_products.py": {
+      "bytes": 5180,
+      "executable": false,
+      "sha256": "c82ad359c296f0fff13e82ea90602ae78d98425d4f0e748a85f1454640e1bc02"
+    },
+    "workflow/core_python/analysis_inputs.py": {
+      "bytes": 3129,
+      "executable": false,
+      "sha256": "80f6c6458e74668683ceb99e6a1bc2fb6aec8696bceeaf78f5caed781fc9f34f"
+    },
+    "workflow/core_python/dataset_manifest.py": {
+      "bytes": 40421,
+      "executable": false,
+      "sha256": "d9b9472f9093ede114eda4aee955e2249be4615e8a92943a682fb5b64ed6c3fb"
+    },
+    "workflow/core_python/extract_nd_histograms.py": {
+      "bytes": 24600,
+      "executable": false,
+      "sha256": "9c71dec959cd3e9ffbab3cc172da19f94fc0b689b543a593fa8cb10c2404bdc5"
+    },
+    "workflow/core_python/histogram_io.py": {
+      "bytes": 10094,
+      "executable": false,
+      "sha256": "2b3fa346d81b65dae9fd34b9988ddb44848a0ee11faf1008fd351ef27f7a22c3"
+    },
+    "workflow/core_python/metadata_io.py": {
+      "bytes": 34241,
+      "executable": false,
+      "sha256": "4b17ada11844b258b014a91694c32336fe23637fd825faf2980c4b6d2c8f743d"
+    },
+    "workflow/core_python/native_config_io.py": {
+      "bytes": 12887,
+      "executable": false,
+      "sha256": "70891d13ae68f50bfa6e7dff9ea054e081372cd3207f8da1c3284423f5d2fa14"
+    },
+    "workflow/core_python/rdf_normalization.py": {
+      "bytes": 12500,
+      "executable": false,
+      "sha256": "0adbb7eebe1d1112c9f7fdd129c7a328ac1da0a05eac1e813e77b1129d60ffb3"
+    },
+    "workflow/core_python/rdfplan.py": {
+      "bytes": 20877,
+      "executable": false,
+      "sha256": "5f7758535b8aec3955ce1c7710d345d26f14015b31f5b6a547e050fb8303ad9e"
+    },
+    "workflow/core_python/rdfplan_structural.py": {
+      "bytes": 22248,
+      "executable": false,
+      "sha256": "ca3a21e0c1d3642c7e4a3e079cd3219f8c276d4845a7cf7e234179cd4d4108f0"
+    },
+    "workflow/core_python/run_bundle.py": {
+      "bytes": 16833,
+      "executable": false,
+      "sha256": "3dfbcd5eab1b4bcd848ba072356b3fce15b1b3d5b4be8d437e946a93c14ed5d9"
+    },
+    "workflow/downstream.py": {
+      "bytes": 14605,
+      "executable": false,
+      "sha256": "6bba7d7b40e2db2d4a775e223cce064d271539333465f169530d853a36a17ac5"
+    },
+    "workflow/dy_worker.py": {
+      "bytes": 2392,
+      "executable": false,
+      "sha256": "587206c1a57d70eff4a1ebed1efd4ea7823856b63fde387ee9cdb31183bcd3df"
+    },
+    "workflow/migration_replay.py": {
+      "bytes": 3012,
+      "executable": false,
+      "sha256": "2d7b5037745efc5258f3f6b96145794339ae10d6f4e66d7e1f464a0071963e74"
+    },
+    "workflow/model_replay.py": {
+      "bytes": 3437,
+      "executable": false,
+      "sha256": "969dc57c214843cbeeae98e6b354804589b50e5203a93bc9dddd69166b15a7c2"
+    },
+    "workflow/restore_driver.py": {
+      "bytes": 3767,
+      "executable": false,
+      "sha256": "6ac1b2ba836c513f6a3a3ad6942c76302e2953a581fd542f01b41adab9badab5"
+    },
+    "workflow/verify_dy_worker.py": {
+      "bytes": 4061,
+      "executable": false,
+      "sha256": "157719fed6ced8d116985e287ae0ef182b67fe1b7bcf57443425733469d5a713"
+    },
+    "workflow/vjet_aux/joint_response_contract.py": {
+      "bytes": 2166,
+      "executable": false,
+      "sha256": "a45ddcd964fbca3c649b47acc90cfdc48614f387718517d38d12d0b9f2969c44"
+    },
+    "workflow/vjet_aux/merge_joint_histograms.py": {
+      "bytes": 4170,
+      "executable": false,
+      "sha256": "c09347c4461f99d3f080a1222f654e18fbc037facd318448fb87807fd161f3a1"
+    },
+    "workflow/vjet_aux/reduce_joint_histograms.py": {
+      "bytes": 11760,
+      "executable": false,
+      "sha256": "ceb05a28d74c1ae21383773ca7e6a2b4be4d009897ababa7786b79aa8f2800b3"
+    },
+    "workflow/vjet_aux/vjet_config_io.py": {
+      "bytes": 1246,
+      "executable": false,
+      "sha256": "e0ddddd05d0c94d8fe5ee3618a1426fbb9305278364da53873b3a8debd04774d"
+    }
+  },
+  "release": {
+    "boundary": "All entries of one identified input file. Endpoint is this MC sample's normalized banks used by prepare_joint_histogram_fit.py. Separate FastForest qualification begins at prepared feature rows.",
+    "cms_payloads": [
+      {
+        "path": "resources/cms/BTV/Run3-22CDSep23-Summer22-NanoAODv12/latest/btagging.json.gz",
+        "sha256": "9ca8bb4d81513f885ba2916af6d3e91f791b4928db72f09b7c91c4e5f3da246a"
+      },
+      {
+        "path": "resources/cms/EGM/Run3-22CDSep23-Summer22-NanoAODv12/latest/electron.json.gz",
+        "sha256": "e66a33bed138e1b3ad9b1e9f5bb6f3b40e00c90ea3694e3783a5ec893ae16830"
+      },
+      {
+        "path": "resources/cms/EGM/Run3-22CDSep23-Summer22-NanoAODv12/latest/electronSS_EtDependent.json.gz",
+        "sha256": "b70e5dc0ae3cb0cd610ab9d28fa50200023a8c3705aba0df73b532f0c99b5787"
+      },
+      {
+        "path": "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+        "sha256": "0b28256b2d7e1ddc65b89f2ad98061b01c1ea13d83cab4f2995f26d92a4b06e4"
+      },
+      {
+        "path": "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jetvetomaps.json.gz",
+        "sha256": "f4e0cb5394166157a28f2f304788acfbfc43c047cd63de3522fec26e834e9e4b"
+      },
+      {
+        "path": "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/met_xyCorrections_2022_2022.json.gz",
+        "sha256": "3ed40567f40553f98f9b3bb2388efd7ccffd7f70a36b6f2eb7fccb5b62fab2de"
+      },
+      {
+        "path": "resources/cms/LUM/Run3-22CDSep23-Summer22-NanoAODv12/latest/puWeights.json.gz",
+        "sha256": "5ab93045d188e1e002e9e24d6e602dcf75cb6019d616ff1c0df65bec0f98bb1a"
+      },
+      {
+        "path": "resources/cms/MUO/Run3-22CDSep23-Summer22-NanoAODv12/latest/muon_Z.json.gz",
+        "sha256": "a918c71e17e5096802b1d03f7bd9170709137245e8f0f966fa1fd614386bf4d3"
+      },
+      {
+        "path": "resources/cms/MUO/Run3-22CDSep23-Summer22-NanoAODv12/latest/muon_scalesmearing.json.gz",
+        "sha256": "4d7e7867b40585de8cb98cb7b3bea6cfa9569bca06011627a80c4e191d870725"
+      },
+      {
+        "path": "resources/bundle/assets/08563b789702731bc576f6a404b1d6ac0fe4aadcbdeb3dc270777daeae2de5ab_met_trigger_sf.json",
+        "sha256": "08563b789702731bc576f6a404b1d6ac0fe4aadcbdeb3dc270777daeae2de5ab"
+      },
+      {
+        "path": "resources/bundle/assets/0dd7a8a737a901f9abf8f38c2556959b0f3c1e9ca4459c1464b706b576e51df6_NUM_IsoMu24_DEN_TightId_and_TightMiniIso_22_schemaV2.json",
+        "sha256": "0dd7a8a737a901f9abf8f38c2556959b0f3c1e9ca4459c1464b706b576e51df6"
+      },
+      {
+        "path": "resources/bundle/assets/4914bf8690978afbeace7e3a8892a57f17025151aa49efb436d59ae90871061b_electron30_trigger_sf_2022preEE.json",
+        "sha256": "4914bf8690978afbeace7e3a8892a57f17025151aa49efb436d59ae90871061b"
+      },
+      {
+        "path": "resources/bundle/assets/5ba5dd4908cd68cf4872c4ab3c9dd744125ba33445693d0d3ae8f5992656eb9a_pnet_reco_tight_efficiencies.json",
+        "sha256": "5ba5dd4908cd68cf4872c4ab3c9dd744125ba33445693d0d3ae8f5992656eb9a"
+      },
+      {
+        "path": "resources/bundle/assets/91b2f92a1b24d7d032fc76d62d12b9c49220957e7d8c2bbb9ec61d7addf5d799_NUM_Mu8leg_DEN_MediumId_and_LooseMiniIso_22_schemaV2.json",
+        "sha256": "91b2f92a1b24d7d032fc76d62d12b9c49220957e7d8c2bbb9ec61d7addf5d799"
+      },
+      {
+        "path": "resources/bundle/assets/b8256d3ea30b2f9ac88da4e59883cf76f4195e6c233d2658f570aea2093db159_electron12_trigger_sf_2022preEE.json",
+        "sha256": "b8256d3ea30b2f9ac88da4e59883cf76f4195e6c233d2658f570aea2093db159"
+      },
+      {
+        "path": "resources/bundle/assets/ba4feb79a5b39a15a73ca0279b1bf9be4966ec816e5263f92fdee086662f73a9_Cert_Collisions2022_355100_362760_Golden.json",
+        "sha256": "ba4feb79a5b39a15a73ca0279b1bf9be4966ec816e5263f92fdee086662f73a9"
+      },
+      {
+        "path": "resources/bundle/assets/bba8505d09baf292300922c350b4020031e71770bf1e7e0ff5c2212c5cf083a3_2022_preEE.yaml",
+        "sha256": "bba8505d09baf292300922c350b4020031e71770bf1e7e0ff5c2212c5cf083a3"
+      },
+      {
+        "path": "resources/bundle/assets/bd8c349d4a76f1ca83c22690d135368e4e57cf251f68f3d4e8141f02b9e74fef_NUM_Mu17leg_DEN_MediumId_and_LooseMiniIso_22_schemaV2.json",
+        "sha256": "bd8c349d4a76f1ca83c22690d135368e4e57cf251f68f3d4e8141f02b9e74fef"
+      },
+      {
+        "path": "resources/bundle/assets/c44b3141cd8f4514cac756534eb231f6ef6acd824036ce7e5ddebd05c67684e3_electron23_trigger_sf_2022preEE.json",
+        "sha256": "c44b3141cd8f4514cac756534eb231f6ef6acd824036ce7e5ddebd05c67684e3"
+      },
+      {
+        "path": "resources/bundle/assets/c4f3d8b5cf8312cf29eceb1b01b01062174fc66119af07861e1abc15f03dee55_electron_miniISO_0p05_sf_2022preEE.json",
+        "sha256": "c4f3d8b5cf8312cf29eceb1b01b01062174fc66119af07861e1abc15f03dee55"
+      },
+      {
+        "path": "resources/bundle/assets/e5b01812f11f625a3a672b87927877e18ff49c356a46ca6c9ec02294cb214c25_NUM_TightMiniIso_DEN_TightID_22_schemaV2.json",
+        "sha256": "e5b01812f11f625a3a672b87927877e18ff49c356a46ca6c9ec02294cb214c25"
+      },
+      {
+        "path": "resources/bundle/selection_floats.txt",
+        "sha256": "3f84d9bb078182b7218e945394f56db2e545f266609b6d67db0a253607d99b50"
+      },
+      {
+        "path": "resources/bundle/selection_ints.txt",
+        "sha256": "73a32272b237bcc03b3811f5e569f8408ee2e227ffbbc2d549c18db239358a42"
+      },
+      {
+        "path": "resources/bundle/trigger_sf.yaml",
+        "sha256": "cf2281de09fff98e6c05983ea2247e39534fe268aef0bfdacd7c13ea88b774dc"
+      }
+    ],
+    "coverage": {
+      "catalogue_coverage": "unknown",
+      "coverage": "complete",
+      "missing": [],
+      "partial_approvals": [],
+      "quarantined": []
+    },
+    "dataset": {
+      "era": "2022_preEE",
+      "files": [
+        {
+          "bytes": 506177171,
+          "events": 281121,
+          "path": "data/DY.root",
+          "runs": {
+            "genEventCount": [
+              281121
+            ],
+            "genEventSumw": [
+              758371789.4116001
+            ],
+            "genEventSumw2": [
+              22184887940117.86
+            ],
+            "run": [
+              1
+            ]
+          },
+          "sha256": "07976e27b0bb2d4c5a6af468c83cafbb712e423354057bd4c276a7e42b67a0c1",
+          "tree": "Events",
+          "uuid": "76a2c466-dbe3-11f0-9f6a-a6bfe183beef"
+        }
+      ],
+      "partitions": [
+        {
+          "file": "data/DY.root",
+          "first": 0,
+          "id": "0",
+          "last": 140560
+        },
+        {
+          "file": "data/DY.root",
+          "first": 140560,
+          "id": "1",
+          "last": 281121
+        }
+      ],
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+    },
+    "endpoints": [
+      "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_joint.npz",
+      "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_tnp.npz",
+      "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_validation.npz"
+    ],
+    "evidence": {
+      "coverage": [
+        "reference/verified.json"
+      ],
+      "dataset": [
+        "config/dataset.json"
+      ],
+      "environment": [
+        "environment/runtime.json",
+        "environment/external.json",
+        "environment/controller-site.json"
+      ],
+      "fit_inputs": [
+        "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_joint.npz",
+        "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_tnp.npz",
+        "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE_vjet_validation.npz"
+      ],
+      "normalization": [
+        "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE.normalization.json"
+      ],
+      "physics_resources": [
+        "config/payloads.json",
+        "model/bundle/bundle_manifest.json"
+      ],
+      "sources": [
+        "source/sources.json",
+        "tooling-source/sources.json",
+        "model/source/model_worker.cc"
+      ],
+      "workflow": [
+        "workflow/Snakefile",
+        "config/worker.json",
+        "workflow/restore_driver.py"
+      ]
+    },
+    "external_requirements": [
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/unpacked.cern.ch/.flat/16/1615182eacbdf99a33a79a0afccea9237f677d770cc7b46f9961bb3888202b1a",
+        "name": "cms-el9-image"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt",
+        "name": "root"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt",
+        "name": "Python"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/Boost/1.88.0-7f2c3/x86_64-el9-gcc11-opt",
+        "name": "Boost"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/fftw3/3.3.10-33229/x86_64-el9-gcc11-opt",
+        "name": "fftw3"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/GSL/2.7-30ba4/x86_64-el9-gcc11-opt",
+        "name": "GSL"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/tbb/2020_U2-2e3ca/x86_64-el9-gcc11-opt",
+        "name": "tbb"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/xxHash/0.8.2-cf6e8/x86_64-el9-gcc11-opt",
+        "name": "xxHash"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/sft.cern.ch/lcg/releases/vdt/0.4.4-f1a43/x86_64-el9-gcc11-opt",
+        "name": "vdt"
+      },
+      {
+        "class": "immutable-external",
+        "evidence": "environment/external.json",
+        "locator": "/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2",
+        "name": "xrootd"
+      },
+      {
+        "class": "host-requirement",
+        "evidence": "environment/isolate.py",
+        "name": "x86-64 Linux kernel, unprivileged user namespaces, bwrap and Python 3.9+"
+      }
+    ],
+    "models": {
+      "model_even.txt": "f640a2d214c78b8b3ea6e91a9260a6be1ada81b1e91fa6650b6ec266fdea2fe8",
+      "model_odd.txt": "06c15c1adeea4278bf63799bf1794f888ca02363aa24fda70067f1b1abffe577",
+      "models.txt": "ee87f65c6349d46897d8feb622615d28120b3ac4348c9d3448f70358856d2579"
+    },
+    "name": "CMS DY+2-jets 2022 preEE bounded fit inputs",
+    "native_revisions": {
+      "core": "0e61f12f24f476ddcd7bc28c47adea3e66c26d6b",
+      "core/analyses/vjet-njetpt": "e81b02dbad9db4f0dab76676ce4ddc4e8ed2bb83",
+      "core/extensions/cms": "4d6c4f5b4bfaa172f7141be1ae906999346aff28"
+    },
+    "normalization": {
+      "denominator": 758371744.0,
+      "denominator_name": "sum_weights",
+      "denominator_source": {
+        "branch": "genWeight",
+        "generator_branch_confirmed_leaves": 2,
+        "kind": "inclusive_worker_ROOT_counter",
+        "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "scope": "before_analysis_filters",
+        "total_leaves": 2,
+        "validation": "all_leaves"
+      },
+      "factors": {
+        "extra_scale": 1.0,
+        "filter_efficiency": 1.0,
+        "kfac": 1.0,
+        "xsec": 368.0
+      },
+      "generator_weight_mode": "full",
+      "inclusive": {
+        "event_count": 281121,
+        "sum_sign_weights": {
+          "reporting_leaves": 2,
+          "root_key": "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "total_leaves": 2,
+          "value": 85369.0
+        },
+        "sum_weights": {
+          "reporting_leaves": 2,
+          "root_key": "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+          "total_leaves": 2,
+          "value": 758371744.0
+        }
+      },
+      "lumi_fb": 7.99,
+      "scale": 0.003877148671826043
+    },
+    "recovery": "Every logical file in files is embedded as objects/<first two SHA-256 hex chars>/<SHA-256>. Versioned software and the OS image are external.",
+    "restore_driver": "workflow/restore_driver.py",
+    "tooling_revisions": {
+      "controller-core": "f3676eb5e35fb6210002b12e0111780f67c52dab",
+      "workflow-vjet": "35d88e7ba2591dc70215c05524fd8b1279b59a83"
+    }
+  },
+  "schema": "rdf-campaign-closure-v1"
+}

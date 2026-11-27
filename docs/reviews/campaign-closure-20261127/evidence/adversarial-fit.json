@@ -1,0 +1,7 @@
+{
+  "missing_partition": "Incomplete prepared file data/DY.root: 140560 of 281121 entries",
+  "sign_denominator": "Normalization receipt differs from actual merged ROOT counters or manifest",
+  "wrong_convention": "Normalization receipt differs from actual merged ROOT counters or manifest",
+  "wrong_process": "Fit inventory semantics differ from release (dataset, process, schema, selection or bank)",
+  "wrong_worker_membership": "Worker config does not match prepared sample/range for slot 1"
+}

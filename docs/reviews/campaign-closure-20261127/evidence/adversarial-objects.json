@@ -1,0 +1,50 @@
+[
+  {
+    "control": "missing JEC",
+    "role": "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+    "diagnostic": "campaign verify: Missing archived member resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz (0b28256b2d7e1ddc65b89f2ad98061b01c1ea13d83cab4f2995f26d92a4b06e4)",
+    "exit": 1
+  },
+  {
+    "control": "wrong JEC bytes",
+    "role": "resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+    "diagnostic": "campaign verify: Changed archived member resources/cms/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz (0b28256b2d7e1ddc65b89f2ad98061b01c1ea13d83cab4f2995f26d92a4b06e4)",
+    "exit": 1
+  },
+  {
+    "control": "missing fold model",
+    "role": "model/bundle/model_even.txt",
+    "diagnostic": "campaign verify: Missing archived member model/bundle/model_even.txt (f640a2d214c78b8b3ea6e91a9260a6be1ada81b1e91fa6650b6ec266fdea2fe8)",
+    "exit": 1
+  },
+  {
+    "control": "modified fold model",
+    "role": "model/bundle/model_odd.txt",
+    "diagnostic": "campaign verify: Changed archived member model/bundle/model_odd.txt (06c15c1adeea4278bf63799bf1794f888ca02363aa24fda70067f1b1abffe577)",
+    "exit": 1
+  },
+  {
+    "control": "wrong source pack",
+    "role": "source/0e61f12f24f476ddcd7bc28c47adea3e66c26d6b.pack",
+    "diagnostic": "campaign verify: Changed archived member source/0e61f12f24f476ddcd7bc28c47adea3e66c26d6b.pack (64fd91d6044ca2411c8eabeb1a07a7f352cd6025bf330cc0c00e394694e4721e)",
+    "exit": 1
+  },
+  {
+    "control": "missing NanoAOD",
+    "role": "data/DY.root",
+    "diagnostic": "campaign verify: Missing archived member data/DY.root (07976e27b0bb2d4c5a6af468c83cafbb712e423354057bd4c276a7e42b67a0c1)",
+    "exit": 1
+  },
+  {
+    "control": "wrong NanoAOD",
+    "role": "data/DY.root",
+    "diagnostic": "campaign verify: Changed archived member data/DY.root (07976e27b0bb2d4c5a6af468c83cafbb712e423354057bd4c276a7e42b67a0c1)",
+    "exit": 1
+  },
+  {
+    "control": "altered denominator receipt",
+    "role": "reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE.normalization.json",
+    "diagnostic": "campaign verify: Changed archived member reference/fit/DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE.normalization.json (eed036b183b7950eb3c80f726fd0b1118169c453a7440fe78094ed4b3bb09d22)",
+    "exit": 1
+  }
+]

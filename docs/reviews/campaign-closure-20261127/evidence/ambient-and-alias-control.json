@@ -1,0 +1,94 @@
+{
+  "schema": "vjet-dy-qualification-v1",
+  "cms_native_tests_passed": 24,
+  "partitions": [
+    {
+      "book_order_verified": true,
+      "event_loops": 1,
+      "input_context": {
+        "campaign": "Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5",
+        "dtype": "mc",
+        "era": "2022_preEE",
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "type": "mc",
+        "year": "2022"
+      },
+      "partition": "0",
+      "plan_records": 18128,
+      "reference_leaf": {
+        "job": "10c5cf67a1a11e3c385d7c1df2c3d9c03e4116800fb0087f8ca73c84ba97e2ca",
+        "records_md5": "9fa8785522aca71cc19e1a49d1c17f75",
+        "run_summary_bound": true,
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+      },
+      "restored_leaf": {
+        "job": "2de99fb9ad84842fb33f92fe22ee1081e3a665064840897c42c8bbd5c6e12511",
+        "records_md5": "1428acf6642c6e4205785cbec712fccf",
+        "run_summary_bound": true,
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+      },
+      "root_physics": "exact",
+      "schema": "vjet-dy-worker-parity-v1",
+      "semantic_records_sha256": "71a23d12ba11eb25ff11e478d4d785d4d81a1968bdb870336cb2b1b5e85feccc"
+    },
+    {
+      "book_order_verified": true,
+      "event_loops": 1,
+      "input_context": {
+        "campaign": "Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5",
+        "dtype": "mc",
+        "era": "2022_preEE",
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "type": "mc",
+        "year": "2022"
+      },
+      "partition": "1",
+      "plan_records": 18128,
+      "reference_leaf": {
+        "job": "2400e26514a3f55d0458d4dd7bb47df5dd0261ab9d1c049d7b1310149c9925f4",
+        "records_md5": "9fa8785522aca71cc19e1a49d1c17f75",
+        "run_summary_bound": true,
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+      },
+      "restored_leaf": {
+        "job": "1bd4d174d2cffea15e8e3a3e9e8ecaca049d5ba7d8e2918f0dae973f4a549a6f",
+        "records_md5": "1428acf6642c6e4205785cbec712fccf",
+        "run_summary_bound": true,
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+      },
+      "root_physics": "exact",
+      "schema": "vjet-dy-worker-parity-v1",
+      "semantic_records_sha256": "71a23d12ba11eb25ff11e478d4d785d4d81a1968bdb870336cb2b1b5e85feccc"
+    }
+  ],
+  "prepared_ranges": [
+    {
+      "file": "data/DY.root",
+      "first": 0,
+      "id": "0",
+      "last": 140560
+    },
+    {
+      "file": "data/DY.root",
+      "first": 140560,
+      "id": "1",
+      "last": 281121
+    }
+  ],
+  "traced_resources": 24,
+  "cms_griddata_resources": 9,
+  "alias_negative": {
+    "wrong_payload_sha256": "f4e0cb5394166157a28f2f304788acfbfc43c047cd63de3522fec26e834e9e4b",
+    "original_alias": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+    "required_sha256": "0b28256b2d7e1ddc65b89f2ad98061b01c1ea13d83cab4f2995f26d92a4b06e4",
+    "parity": "exact",
+    "semantic_records_sha256": "71a23d12ba11eb25ff11e478d4d785d4d81a1968bdb870336cb2b1b5e85feccc",
+    "method": "Mounted the valid jet veto map gzip over the former jet_jerc alias in a fresh namespace; executed complete partition 0; all referenced CMS payloads came from embedded hierarchy."
+  },
+  "stochastic_inputs": {
+    "tnp_e_seed": 101,
+    "tnp_mu_seed": 103,
+    "tag_probe_source": "resources/bundle/selection_ints.txt",
+    "object_energy_smearing": "ObjectEnergyManagerBase uses run, luminosityBlock, event, object index and salt from booking. Qualified at one slot."
+  }
+}
