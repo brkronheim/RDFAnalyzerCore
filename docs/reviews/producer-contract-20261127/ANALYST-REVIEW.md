@@ -1,0 +1,22 @@
+# Independent analyst exercise and code review
+
+One fresh agent worked from the producer guide with the released ROOT environment, the explicit Python binding build, and real local worker fixtures. This was a single automated analyst exercise. There were no human participants.
+
+## Authoring and inspection
+
+- Derived reconstructed electron-plus-muon multiplicity, required at least two leptons, and booked nominal and 10% weight-up templates on the first 1,000 local DY events. Both templates persisted on the first execution. Their inclusive bin-content sums were 1,350,285.3203125 and 1,485,313.8523437483, yielding a ratio of 1.1. Files are under `/tmp/rdf-analyst-run.dGUFuX/`. Directory creation at 10:23:50.335 to completed sidecar at 10:24:14.826 Eastern is 24.49 seconds including authoring and execution, excluding reading and locating inputs. The worker reported 2.56 s observed input-file wall time. The complete exercise took several minutes. Individual task times were not clocked separately.
+- Read Stage signatures to find the variation registration and booking arguments. A separate upstream Stage owns the varied physical weight. The guide now includes the tested recipe (Core bdf507aaaa).
+- Initially the inspector rejected the correct label on a directly booked Python action. The corrected command selects the real up template, reports its physical weight `genWeightScaled`, its input `genWeight`, and the applied branch filter `multicut`. Core 428a461ffd implements the lookup and filter display. The two focused inspector suites passed 25 tests.
+- Queried the real FastForest paired worker and staged bundle. The first member uses the odd-model SHA-256 `06c15c1adeea4278bf63799bf1794f888ca02363aa24fda70067f1b1abffe577`, gate `run_odd_model`, false result -1 and 20 scalar feature ports. The actual feature pack maps f0 through f19 in order. The bundle verifier found matching bytes.
+- Queried the nominal DY joint sumw lane. Seven decisions appeared on value ancestry and 52 additional decisions on filter ancestry. The applied compound JEC reports `Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi`, era 2022_preEE and compressed-file MD5 `7c1c76a8d63217c457ad0b6b237a1ec2`. The older CMS recipe obtains the checksum by reopening a path after loading the correction. It cannot establish that a changing file's digest equals the bytes used by the in-memory correction. FastForest hashes the same byte buffer passed to its parser.
+- Followed the DY ROOT-to-final-NPZ receipt under `/tmp/rdf-major-norm/qualified/receipt/`. The scale is 0.00387714850823, from 368 pb × 7.99 fb⁻¹ × 1000 / 758,371,776, using the inclusive genWeight sum before analysis filters. The file contains 281,121 events and a sign sum of 85,369. The mapped sumw and sumw2 fields use scale powers one and two; all-lane fill count is 2,982,609. Dataset coverage for this worker is unknown.
+
+## Findings delivered to owners
+
+1. A synthetic ordinary action added in memory to the real paired plan, with score_even as its sole input, reported both paired models as value contributors. A query on score_even itself selected only model.1. Restrict projection-aware attribution on indirect ancestry while retaining both members for an opaque use of the combined vector.
+2. The initial BDT change altered the public return type of getBDT and the inherited NamedObjectManager specialization. An explicit shared_ptr<FastForest> caller or consumer of the old public base no longer compiles. The model owner received this finding.
+3. The reviewed normalization implementation checked worker convention and counter branch consistency across leaves but accepted a counter branch that disagreed with the numerator source. The V+jets numerator directly consumes genWeight. The normalization owner received the recommendation to reject explicit mismatches or require documented alias evidence.
+4. Changing the sidecar schema string v3 to v2, or event_loops from one to eight, still matched the real FastForest worker's ROOT leaf. The verified records digest authenticates neither header field. Binding claims must name the protected fields.
+5. The directly booked histogram variation and unnamed cut display defects were reproduced and fixed as described above.
+
+The reviewer did not run another full build or independently replay the wider performance benchmark. The module-specific fixes outside the reviewer's two commits are tracked by their owners.

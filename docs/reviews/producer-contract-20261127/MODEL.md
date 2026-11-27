@@ -22,4 +22,3 @@ python -m rdfplan /tmp/agc-model-plan.json --metadata "$proof/agc-model-meta.roo
 ```
 
 [Worker receipt](evidence/agc-models.json) · [Model producer author guide](../../BDT_PROVENANCE.md)
-
