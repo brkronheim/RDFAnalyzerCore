@@ -3,6 +3,8 @@
 from collections import Counter, defaultdict, deque
 
 
+STRUCTURAL_SCHEMAS = {"rdf-observational-plan-v2", "rdf-observational-plan-v3"}
+
 PRODUCT_STATES = {
     "applied", "disabled", "inapplicable", "identity", "intentional_identity",
     "fallback", "allowed_fallback", "missing_optional", "missing_required",
@@ -260,6 +262,20 @@ def structural_stats(plan):
             "opaque_expressions": kinds["define_expression"]}
 
 
+def _describe_producer(row):
+    attrs = row["attributes"]
+    prefix = f"{row['id']} {row['name']} ({row.get('branch_id')})"
+    if "producer.operation" not in attrs:
+        return prefix + " <- " + ", ".join(i or "?" for i in row.get("input_ids", ())[:12])
+    inputs = []
+    for index, (column, producer) in enumerate(zip(row["inputs"], row.get("input_ids", ()))):
+        value_type = attrs.get(f"producer.input_type.{index}", "?")
+        inputs.append(f"{column} [{producer or '?'}, {value_type}]")
+    symbol = attrs.get("producer.symbol") or attrs.get("producer.module")
+    impl = attrs["producer.implementation"] + (f" {symbol}" if symbol else "")
+    return f"{prefix} [{impl} -> {attrs.get('producer.output_type', '?')}] <- " + ", ".join(inputs)
+
+
 def format_graph(report, limit=20):
     rows = [f"RDF bookings ({report['evidence']})   worker {report['status']}"]
     if "branch" in report:
@@ -287,7 +303,7 @@ def format_graph(report, limit=20):
     for title, lines in (
         ("Requested axes before transport (candidate binding)", (f"{r['axis']} {r['label']} -> {r['candidate_producer_id']} {r['physical']}" for r in report["axis_states"])),
         ("Branch row filters", (f"{r['id']} {r['name']} ({r.get('branch_id')})" for r in report["row_filters"])),
-        ("Producer inputs", (f"{r['id']} {r['name']} ({r.get('branch_id')}) <- " + ', '.join(i or '?' for i in r.get('input_ids', ())[:12]) for r in producers.values())),
+        ("Producer inputs", (_describe_producer(r) for r in producers.values())),
         ("Attached product decisions", (f"{r['producer_id']} {r['name']} {r['kind']} {r['role']} {r['attributes']}" for r in report["products"])),
         ("Product decisions without an owning producer", (f"{r['name']} {r['kind']} {r['detail']}" for r in report["unbound_products"])),
         ("Opaque row-gate inputs", (f"{r['id']} {r['kind']} {r['name']}" for r in report["row_filter_boundaries"])),
@@ -304,7 +320,7 @@ def format_graph(report, limit=20):
 
 def producer_demand(plan, producer_id):
     """Downstream connections known at booking, plus a measured row if requested."""
-    if plan["schema"] != "rdf-observational-plan-v2" or plan["mode"] != "full":
+    if plan["schema"] not in STRUCTURAL_SCHEMAS or plan["mode"] != "full":
         raise ValueError("Producer demand requires a full structural v2 plan")
     graph = Graph(plan)
     producer = graph.node(producer_id)

@@ -7,6 +7,8 @@ description: Develop RDFAnalyzerCore itself, including its public API, Analyzer 
 
 Use this skill when changing reusable behavior in the RDFAnalyzerCore framework: `Analyzer`, data/configuration management, output handling, systematic support, plugins, CMS integration, or framework utilities. For a task focused on understanding or editing a physics analysis, use `rdfanalyzer-analysis` and keep the change in that analysis project unless the framework is missing a general capability.
 
+For branch-aware typed authoring, product decisions and the shared Python lowering contract see [Authoring producers](../../../docs/PRODUCERS.md).
+
 ## Select a focused workflow
 
 Read only the skill relevant to the changed contract, then inspect its source and closest tests. The [component inventory](references/components.yaml) maps every plugin directory and major framework/workflow surface to its skill; it is an index, not a list of modules to load by default.

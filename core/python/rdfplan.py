@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from rdfplan_structural import PRODUCT_STATES, format_demand, format_graph, inspect_graph, producer_demand, structural_stats
+from rdfplan_structural import STRUCTURAL_SCHEMAS, PRODUCT_STATES, format_demand, format_graph, inspect_graph, producer_demand, structural_stats
 
 
 PRODUCERS = {"define", "per_sample", "redefine", "mask"}
@@ -18,8 +18,8 @@ def load_plan(path, metadata=None):
     if raw.startswith(b"\x1f\x8b"):
         raw = gzip.decompress(raw)
     plan = json.loads(raw)
-    if not isinstance(plan, dict) or plan.get("schema") not in {"rdf-observational-plan-v1", "rdf-observational-plan-v2"}:
-        raise ValueError("Expected an rdf-observational-plan v1 or v2 worker observation")
+    if not isinstance(plan, dict) or plan.get("schema") not in {"rdf-observational-plan-v1", *STRUCTURAL_SCHEMAS}:
+        raise ValueError("Expected an rdf-observational-plan v1, v2 or v3 worker observation")
     if plan.get("mode") not in {"summary", "full"} or not isinstance(plan.get("records"), list):
         raise ValueError("Malformed worker observation")
     if metadata is not None:
@@ -36,7 +36,7 @@ def verify_leaf(plan, raw, metadata):
         raise ValueError("Plan has no completed worker identity to match")
     record_hash = keys.get("observation.records_md5")
     if plan["mode"] == "full":
-        # The native v1 and v2 writers place the records array last. Its digest covers the exact
+        # The native v1–v3 writers place the records array last. Its digest covers the exact
         # serialized bytes inside the brackets, including any JSON escapes.
         marker = b',"records":['
         before, found, records = raw.rstrip().partition(marker)
@@ -64,7 +64,7 @@ def verify_leaf(plan, raw, metadata):
 
 def inspect(plan, *, output=None, column=None, label=None, producer=None, branch=None, lane=None):
     """Follow v2 construction IDs or, for a v1 file, qualified booking-name matches."""
-    if plan["schema"] == "rdf-observational-plan-v2" and any((output, column, producer, branch, lane)):
+    if plan["schema"] in STRUCTURAL_SCHEMAS and any((output, column, producer, branch, lane)):
         return inspect_graph(plan, output=output, column=column, label=label, producer=producer, branch=branch, lane=lane)
     if producer or branch or lane:
         raise ValueError("Structural IDs require a v2 worker observation")
@@ -199,7 +199,7 @@ def booking_stats(plan):
         axis = by_axis[record["logical"]]
         axis["logical_bindings"] += len(record["labels"])
         axis["physical_names"] += len(set(filter(None, record["inputs"])))
-    return {**({"structural": structural_stats(plan)} if plan["schema"] == "rdf-observational-plan-v2" else {}),
+    return {**({"structural": structural_stats(plan)} if plan["schema"] in STRUCTURAL_SCHEMAS else {}),
             "registered_labels": sorted({label for _, label, _ in registrations}),
             "registered_logical_label_name_tuples": len(registrations),
             "registered_logical_physical_name_pairs": len({(logical, name) for logical, _, name in registrations}),
