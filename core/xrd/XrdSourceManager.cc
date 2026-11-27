@@ -145,7 +145,6 @@ struct GlobalSettings {
   unsigned openTimeoutSeconds = 30;
   std::uint64_t generation = 0;
   std::size_t prefetchCacheBytes = 32ULL * 1024 * 1024;
-  unsigned preferredSiteBandPercent = 20;
   unsigned explorationSharePercent = 10;
   unsigned maxReadSources = 2;
 };
@@ -165,12 +164,6 @@ unsigned maxReadSources() {
   auto &global = settings();
   std::lock_guard<std::mutex> lock(global.mutex);
   return global.maxReadSources;
-}
-
-unsigned preferredSiteBandPercent() {
-  auto &global = settings();
-  std::lock_guard<std::mutex> lock(global.mutex);
-  return global.preferredSiteBandPercent;
 }
 
 std::mutex &registryMutex() {
@@ -357,7 +350,6 @@ public:
     double qualityMs = 260;
     unsigned poorFileCount = 0;
     bool newlyPoorFile = false;
-    bool blacklisted = false;
     bool newlyBlacklisted = false;
     std::string reason;
   };
@@ -516,12 +508,6 @@ public:
       --found->second;
   }
 
-  bool isPreferred(const std::string &site) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto found = sites_.find(site);
-    return found != sites_.end() && found->second.preferred;
-  }
-
   QualitySnapshot snapshot(const std::string &site) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto found = sites_.find(site);
@@ -562,7 +548,6 @@ public:
     }
     recomputePreferredLocked();
     decision.poorFileCount = state.poorFiles.size();
-    decision.blacklisted = state.blacklisted;
     return decision;
   }
 
@@ -579,7 +564,6 @@ public:
     markPoorLocked(state, file, reason.str(), decision);
     recomputePreferredLocked();
     decision.poorFileCount = state.poorFiles.size();
-    decision.blacklisted = state.blacklisted;
     return decision;
   }
 
@@ -1355,8 +1339,7 @@ XrdSourceManager::XrdSourceManager(std::string url,
       openTimeoutSeconds_(std::clamp(openTimeoutSeconds, 1U, 300U)),
       nextProbeAt_(std::chrono::steady_clock::now()),
       cache_(acquireCache(url_, prefetchCacheBytes)) {
-  SiteQualityMonitor::instance().configurePreferredBand(
-      preferredSiteBandPercent());
+  auto &monitor = SiteQualityMonitor::instance();
   instanceId_ = nextManagerId.fetch_add(1);
   auto primary = std::make_shared<Source>();
   const auto timeout = static_cast<std::uint16_t>(openTimeoutSeconds_);
@@ -1374,7 +1357,6 @@ XrdSourceManager::XrdSourceManager(std::string url,
       envSeconds("RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS", 8, 30)));
   const XrdCl::URL initialUrl(url_);
   if (locateSeconds && (initialUrl.GetProtocol() == "root" || initialUrl.GetProtocol() == "roots")) {
-    auto &monitor = SiteQualityMonitor::instance();
     const auto started = std::chrono::steady_clock::now();
     logLine("[XrdAdaptor] locate-start origin=" + monitor.origin() + " handle=" +
         std::to_string(instanceId_) + " file=" + fileKey_ + " deadline_s=" +
@@ -1464,9 +1446,8 @@ XrdSourceManager::XrdSourceManager(std::string url,
   }
   primary->exclude = hostnameOnly(primary->server);
   if (!primary->exclude.empty()) triedHosts_.push_back(primary->exclude);
-  primary->site = SiteQualityMonitor::instance().identify(*primary->file,
-                                                          primary->server);
-  if (SiteQualityMonitor::instance().isBlacklisted(primary->site)) {
+  primary->site = monitor.identify(*primary->file, primary->server);
+  if (monitor.isBlacklisted(primary->site)) {
     logLine("[XrdAdaptor] quarantining primary source on blacklisted site handle=" +
             std::to_string(instanceId_) + " site=" + primary->site +
             " server=" +
@@ -2533,12 +2514,10 @@ void configureXrdAdaptor(unsigned probeIntervalSeconds,
     global.openTimeoutSeconds = std::clamp(openTimeoutSeconds, 1U, 300U);
     ++global.generation;
     global.prefetchCacheBytes = prefetchCacheBytes;
-    global.preferredSiteBandPercent = std::min(preferredBandPercent, 100U);
     global.explorationSharePercent = std::min(explorationShare, 50U);
     global.maxReadSources = std::clamp(maxReadSourceCount, 1U, 2U);
   }
-  SiteQualityMonitor::instance().configurePreferredBand(
-      std::min(preferredBandPercent, 100U));
+  SiteQualityMonitor::instance().configurePreferredBand(preferredBandPercent);
 }
 
 std::shared_ptr<XrdSourceManager> makeXrdSourceManager(const std::string &url) {

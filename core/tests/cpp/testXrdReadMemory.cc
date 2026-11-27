@@ -304,7 +304,7 @@ TEST(XrdReadMemory, PoorFileHistorySaturatesWithoutForgettingBlacklist) {
   const std::string site = "memory-test-site";
   auto decision = monitor.observe(site, "/first", false, 0, 0);
   EXPECT_EQ(decision.poorFileCount, 1U);
-  EXPECT_FALSE(decision.blacklisted);
+  EXPECT_FALSE(monitor.isBlacklisted(site));
   decision = monitor.observe(site, "/first", false, 0, 0);
   EXPECT_EQ(decision.poorFileCount, 1U);
   EXPECT_FALSE(decision.newlyPoorFile);
@@ -313,7 +313,7 @@ TEST(XrdReadMemory, PoorFileHistorySaturatesWithoutForgettingBlacklist) {
   for (unsigned i = 0; i < 10000; ++i) {
     decision = monitor.observe(site, "/later/" + std::to_string(i), false, 0, 0);
     ASSERT_EQ(decision.poorFileCount, 2U);
-    ASSERT_TRUE(decision.blacklisted);
+    ASSERT_TRUE(monitor.isBlacklisted(site));
     ASSERT_FALSE(decision.newlyPoorFile);
   }
 }
