@@ -1,0 +1,67 @@
+ M .gitignore
+ M core/interface/CommonSettings.h
+ M core/interface/CommonSettingsSchema.h
+ M core/interface/DataManager.h
+ M core/interface/InputCache.h
+ M core/python/derivation_correctionlib.py
+ M core/python/metadata_io.py
+ M core/python/rdfproduction/cli.py
+ M core/python/rdfproduction/jobs/condor_files.py
+ M core/python/rdfproduction/jobs/monitor.py
+ M core/python/rdfproduction/jobs/output_validation.py
+ M core/python/rdfproduction/output_index.py
+ M core/python/rdfproduction/transport.py
+ M core/python/rdfsettings.py
+ M core/python/submission_backend.py
+ M core/src/DataManager.cc
+ M core/src/InputCache.cc
+ M core/src/ProvenanceService.cc
+ M core/src/analyzer.cc
+ M core/tests/cpp/testDataManager.cc
+ M core/tests/cpp/testInputCache.cc
+ M core/tests/native_authoring/testCommonSettings.cc
+ M core/tests/python/test_monitor_validation.py
+ M core/tests/python/test_rdfsettings.py
+ M core/tests/python/test_verified_outputs.py
+ M docs/ANALYSIS_GUIDE.md
+ M docs/INPUT_CACHE.md
+ M docs/MEMORY_USAGE.md
+ M docs/xrd-adaptor.md
+ M examples/snakemake/README.md
+?? .followup-2-smoke.cZHjAr/
+?? =4
+?? JER.pdf
+?? Type1MET.pdf
+?? analyses/met-trigger/
+?? build-stitch-snakemake/
+?? code.cc
+?? combine_logger.out
+?? copyToData.sh
+?? core/python/law/
+?? datasets.json
+?? docs/AGC_DEVELOPMENT_LOG.md
+?? docs/AGC_DEVELOPMENT_WORKER_PROMPT.md
+?? docs/AGC_FRAMEWORK_AUDIT_AND_GOALS_20261108.md
+?? docs/AGC_PROGRESS_AND_GATES_20261108.md
+?? docs/ANALYZER_SDK_INSTALL_PROPOSAL.md
+?? docs/GRAPH_FUSION_FEASIBILITY_20261109.md
+?? docs/GRAPH_FUSION_FEASIBILITY_20261109.sources.json
+?? docs/NATIVE_AUTHORING_NEXT_STEPS.md
+?? docs/OPTIMIZATION_ACCEPTANCE_QUEUE.md
+?? docs/PERFORMANCE_AND_USABILITY_ROADMAP.md
+?? docs/PERFORMANCE_CONTROL_INVENTORY_20261108.md
+?? docs/PYTHON_KERNEL_BACKEND_DECISION_20261108.md
+?? docs/USER_EXPERIENCE_PLAN.md
+?? docs/USER_EXPERIENCE_STATUS.md
+?? docs/WAITING_WINDOW_WORK_20261108.md
+?? docs/WORKER_BENCHMARKS.md
+?? exampleError.err
+?? exampleOut.txt
+?? gj_22_23_xsec.json
+?? gj_24_xsec.json
+?? gj_das.txt
+?? hf_horns.pdf
+?? makeVetoList.py
+?? out.txt
+?? outerror.txt
+?? run/

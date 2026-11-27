@@ -1,0 +1,2269 @@
+{
+  "double-ab": {
+    "config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+    "config_sha256": "d4219652407d9518f6db8d7a8755772c92477eddddca79b806d68f2af067fdd6",
+    "cwd": "/tmp/rdf-plan-perf.Q5256R",
+    "events": 2315223,
+    "executables": {
+      "previous": {
+        "path": "/tmp/rdf-accept.JhV251jN/final/double",
+        "sha256": "66e4d094e23a39ba5fa8e8f74d5d2148789bf605229744a93e76f6b58bafedea"
+      },
+      "dev": {
+        "path": "/tmp/rdf-release-native-build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis",
+        "sha256": "d12bca483e455c72655fa6ccad7f70eef68a4f6430e3bb2fa828423e90a45854"
+      }
+    },
+    "trials": [
+      {
+        "variant": "previous",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 17.451409194618464,
+        "user_s": 16.458924,
+        "system_s": 0.285671,
+        "peak_rss_kib": 648416.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/00-previous",
+        "input_events_per_s": 132666.82215634204
+      },
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 16.795609198510647,
+        "user_s": 16.49658,
+        "system_s": 0.207903,
+        "peak_rss_kib": 653532.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/00-dev",
+        "input_events_per_s": 137846.92014656443
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 16.905010951682925,
+        "user_s": 16.630369,
+        "system_s": 0.192443,
+        "peak_rss_kib": 648648.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/01-dev",
+        "input_events_per_s": 136954.8358541297
+      },
+      {
+        "variant": "previous",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 16.810733372345567,
+        "user_s": 16.54453,
+        "system_s": 0.20190899999999998,
+        "peak_rss_kib": 653360.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/01-previous",
+        "input_events_per_s": 137722.90290491722
+      },
+      {
+        "variant": "previous",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 16.786533035337925,
+        "user_s": 16.495918,
+        "system_s": 0.206123,
+        "peak_rss_kib": 654024.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/02-previous",
+        "input_events_per_s": 137921.4513876178
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 16.663943637162447,
+        "user_s": 16.391425,
+        "system_s": 0.19730599999999998,
+        "peak_rss_kib": 653936.0,
+        "output": "/tmp/rdf-observe-workers/double-ab/02-dev",
+        "input_events_per_s": 138936.0796226408
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/double-ab/00-previous"
+  },
+  "skim-ab": {
+    "config": "/tmp/rdf-plan-perf.Q5256R/skim.yaml",
+    "config_sha256": "7ad323a808147a41575849ba620a5a38eb56d706dd735c20828db393ee29a224",
+    "cwd": "/tmp/rdf-plan-perf.Q5256R",
+    "events": 281121,
+    "executables": {
+      "previous": {
+        "path": "/tmp/rdf-accept.JhV251jN/final/skim",
+        "sha256": "fc766cfd852abba9cebc3f9b1a547d5b7fc82c509d9b852fc7f9b823fa9d00af"
+      },
+      "dev": {
+        "path": "/tmp/rdf-observe-workers/skim/worker",
+        "sha256": "912dcb0958b81f925bf360a372738a18d1496c22f5b42c492d03397bac0365a6"
+      }
+    },
+    "trials": [
+      {
+        "variant": "previous",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 18.412800043821335,
+        "user_s": 7.428759,
+        "system_s": 0.324264,
+        "peak_rss_kib": 757392.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/00-previous",
+        "input_events_per_s": 15267.694176385408
+      },
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 7.56130101531744,
+        "user_s": 7.27041,
+        "system_s": 0.24986999999999998,
+        "peak_rss_kib": 756196.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/00-dev",
+        "input_events_per_s": 37178.91926673917
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.55173029191792,
+        "user_s": 7.225969,
+        "system_s": 0.28290499999999996,
+        "peak_rss_kib": 753520.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/01-dev",
+        "input_events_per_s": 37226.03815722389
+      },
+      {
+        "variant": "previous",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.4885778315365314,
+        "user_s": 7.1974409999999995,
+        "system_s": 0.25225,
+        "peak_rss_kib": 757396.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/01-previous",
+        "input_events_per_s": 37539.97171747612
+      },
+      {
+        "variant": "previous",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 7.607540173456073,
+        "user_s": 7.295258,
+        "system_s": 0.26905999999999997,
+        "peak_rss_kib": 757400.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/02-previous",
+        "input_events_per_s": 36952.94321032654
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 7.794715128839016,
+        "user_s": 7.424864,
+        "system_s": 0.308496,
+        "peak_rss_kib": 756224.0,
+        "output": "/tmp/rdf-observe-workers/skim-ab/02-dev",
+        "input_events_per_s": 36065.58999955032
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/skim-ab/00-previous"
+  },
+  "wide-ab": {
+    "config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+    "config_sha256": "e5b8120188cfc19c74d6b03f0e702a6ff98f816d675f5b1011c1a69c2ea64c64",
+    "cwd": "/home/bkronhei/RDFAnalyzerCore/analyses/vjet-njetpt/run_cfg_run3_w50_nopdf_20261119/2022_preEE/bundle",
+    "events": 281121,
+    "executables": {
+      "previous": {
+        "path": "/tmp/rdf-accept.JhV251jN/final/wide",
+        "sha256": "26c7de11f6b9463c31aa8e4963284e6a548edf742939ed2db54ffaa04f42882c"
+      },
+      "dev": {
+        "path": "/tmp/rdf-observe-workers/wide/worker",
+        "sha256": "1267108ad5601f0013b8358448a2e0eda6103b73c637d85b2cde4b374bd5a23d"
+      }
+    },
+    "trials": [
+      {
+        "variant": "previous",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 71.18103172257543,
+        "user_s": 61.676141,
+        "system_s": 0.5934579999999999,
+        "peak_rss_kib": 952168.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/00-previous",
+        "input_events_per_s": 3949.3807998689213
+      },
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 62.393460573628545,
+        "user_s": 61.29444,
+        "system_s": 0.5146419999999999,
+        "peak_rss_kib": 714336.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/00-dev",
+        "input_events_per_s": 4505.616412608786
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 63.03796051442623,
+        "user_s": 62.169754,
+        "system_s": 0.471443,
+        "peak_rss_kib": 945088.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/01-dev",
+        "input_events_per_s": 4459.551002378408
+      },
+      {
+        "variant": "previous",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 65.79193641990423,
+        "user_s": 64.945081,
+        "system_s": 0.458269,
+        "peak_rss_kib": 948956.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/01-previous",
+        "input_events_per_s": 4272.879250821862
+      },
+      {
+        "variant": "previous",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 65.01592558249831,
+        "user_s": 64.055773,
+        "system_s": 0.515408,
+        "peak_rss_kib": 948432.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/02-previous",
+        "input_events_per_s": 4323.879072417223
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 61.695916172116995,
+        "user_s": 60.870269,
+        "system_s": 0.465954,
+        "peak_rss_kib": 946772.0,
+        "output": "/tmp/rdf-observe-workers/wide-ab/02-dev",
+        "input_events_per_s": 4556.557669323509
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/wide-ab/00-previous"
+  },
+  "double-dirty": {
+    "config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+    "config_sha256": "d4219652407d9518f6db8d7a8755772c92477eddddca79b806d68f2af067fdd6",
+    "cwd": "/tmp/rdf-plan-perf.Q5256R",
+    "events": 2315223,
+    "executables": {
+      "dirty": {
+        "path": "/tmp/rdf-observe-workers/dirty-build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis",
+        "sha256": "8cd94156421df8c81b99af117c650826fef709e14f9ac1d510a6121f7d5c5e6f"
+      },
+      "dev": {
+        "path": "/tmp/rdf-release-native-build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis",
+        "sha256": "d12bca483e455c72655fa6ccad7f70eef68a4f6430e3bb2fa828423e90a45854"
+      }
+    },
+    "trials": [
+      {
+        "variant": "dirty",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 17.005284870043397,
+        "user_s": 16.62517,
+        "system_s": 0.287207,
+        "peak_rss_kib": 703928.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/00-dirty",
+        "input_events_per_s": 136147.26349445104,
+        "before_loop_wall_s": 1.3699246421456337,
+        "before_loop_cpu_s": 1.336949,
+        "loop_wall_s": 15.566723868250847,
+        "loop_cpu_s": 15.508128,
+        "after_loop_wall_s": 0.06863635964691639,
+        "after_loop_cpu_s": 0.06729999999999947
+      },
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 16.935784738510847,
+        "user_s": 16.62168,
+        "system_s": 0.22739299999999998,
+        "peak_rss_kib": 653832.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/00-dev",
+        "input_events_per_s": 136705.9770626003,
+        "before_loop_wall_s": 1.3375067487359047,
+        "before_loop_cpu_s": 1.303918,
+        "loop_wall_s": 15.547827735543251,
+        "loop_cpu_s": 15.495536999999999,
+        "after_loop_wall_s": 0.05045025423169136,
+        "after_loop_cpu_s": 0.04961800000000238
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 16.892556192353368,
+        "user_s": 16.580271,
+        "system_s": 0.22922099999999998,
+        "peak_rss_kib": 648852.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/01-dev",
+        "input_events_per_s": 137055.81166265503,
+        "before_loop_wall_s": 1.3306396417319775,
+        "before_loop_cpu_s": 1.294239,
+        "loop_wall_s": 15.510787716135383,
+        "loop_cpu_s": 15.464973000000002,
+        "after_loop_wall_s": 0.05112883448600769,
+        "after_loop_cpu_s": 0.050279999999997216
+      },
+      {
+        "variant": "dirty",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 17.023469995707273,
+        "user_s": 16.666752,
+        "system_s": 0.277621,
+        "peak_rss_kib": 702968.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/01-dirty",
+        "input_events_per_s": 136001.82574902877,
+        "before_loop_wall_s": 1.3535957280546427,
+        "before_loop_cpu_s": 1.32108,
+        "loop_wall_s": 15.602914100512862,
+        "loop_cpu_s": 15.55727,
+        "after_loop_wall_s": 0.0669601671397686,
+        "after_loop_cpu_s": 0.06602299999999772
+      },
+      {
+        "variant": "dirty",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 16.90165913105011,
+        "user_s": 16.533556,
+        "system_s": 0.283744,
+        "peak_rss_kib": 702936.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/02-dirty",
+        "input_events_per_s": 136981.99579393328,
+        "before_loop_wall_s": 1.3229510951787233,
+        "before_loop_cpu_s": 1.293766,
+        "loop_wall_s": 15.512672180309892,
+        "loop_cpu_s": 15.458523999999999,
+        "after_loop_wall_s": 0.06603585556149483,
+        "after_loop_cpu_s": 0.0650100000000009
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 16.86336892284453,
+        "user_s": 16.539736,
+        "system_s": 0.238247,
+        "peak_rss_kib": 648928.0,
+        "output": "/tmp/rdf-observe-workers/double-dirty/02-dev",
+        "input_events_per_s": 137293.02908528587,
+        "before_loop_wall_s": 1.3051751349121332,
+        "before_loop_cpu_s": 1.278563,
+        "loop_wall_s": 15.50568382628262,
+        "loop_cpu_s": 15.448253,
+        "after_loop_wall_s": 0.052509961649775505,
+        "after_loop_cpu_s": 0.05116700000000307
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/double-dirty/00-dirty"
+  },
+  "skim-dirty": {
+    "config": "/tmp/rdf-plan-perf.Q5256R/skim.yaml",
+    "config_sha256": "7ad323a808147a41575849ba620a5a38eb56d706dd735c20828db393ee29a224",
+    "cwd": "/tmp/rdf-plan-perf.Q5256R",
+    "events": 281121,
+    "executables": {
+      "dirty": {
+        "path": "/tmp/rdf-observe-workers/dirty-build/core/tests/cpp/benchmarkNanoSkim",
+        "sha256": "28b76d5c8aedc4f11f43112fe82978d497473f59eb58e14b9ba969f967f0aff1"
+      },
+      "dev": {
+        "path": "/tmp/rdf-observe-workers/skim/worker",
+        "sha256": "912dcb0958b81f925bf360a372738a18d1496c22f5b42c492d03397bac0365a6"
+      }
+    },
+    "trials": [
+      {
+        "variant": "dirty",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 7.6397329065948725,
+        "user_s": 7.248167,
+        "system_s": 0.322019,
+        "peak_rss_kib": 776692.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/00-dirty",
+        "input_events_per_s": 36797.22883470533,
+        "before_loop_wall_s": 0.41725840605795383,
+        "before_loop_cpu_s": 0.391053,
+        "loop_wall_s": 6.463896160945296,
+        "loop_cpu_s": 6.436869,
+        "after_loop_wall_s": 0.7585783395916224,
+        "after_loop_cpu_s": 0.7422639999999996
+      },
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 7.626062145456672,
+        "user_s": 7.275216,
+        "system_s": 0.27876999999999996,
+        "peak_rss_kib": 757228.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/00-dev",
+        "input_events_per_s": 36863.19290847657,
+        "before_loop_wall_s": 0.4180645477026701,
+        "before_loop_cpu_s": 0.397003,
+        "loop_wall_s": 6.454682232812047,
+        "loop_cpu_s": 6.4223170000000005,
+        "after_loop_wall_s": 0.7533153649419546,
+        "after_loop_cpu_s": 0.7346659999999998
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.6554823480546474,
+        "user_s": 7.288116,
+        "system_s": 0.28335899999999997,
+        "peak_rss_kib": 757228.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/01-dev",
+        "input_events_per_s": 36721.52677243601,
+        "before_loop_wall_s": 0.4283157214522362,
+        "before_loop_cpu_s": 0.399099,
+        "loop_wall_s": 6.46345055475831,
+        "loop_cpu_s": 6.432008000000001,
+        "after_loop_wall_s": 0.763716071844101,
+        "after_loop_cpu_s": 0.7403679999999992
+      },
+      {
+        "variant": "dirty",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.667283799499273,
+        "user_s": 7.263814,
+        "system_s": 0.334542,
+        "peak_rss_kib": 776704.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/01-dirty",
+        "input_events_per_s": 36665.00515063224,
+        "before_loop_wall_s": 0.4294953662902117,
+        "before_loop_cpu_s": 0.405761,
+        "loop_wall_s": 6.479064781218767,
+        "loop_cpu_s": 6.444578,
+        "after_loop_wall_s": 0.7587236519902945,
+        "after_loop_cpu_s": 0.7480169999999999
+      },
+      {
+        "variant": "dirty",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 7.63432627171278,
+        "user_s": 7.264311,
+        "system_s": 0.312608,
+        "peak_rss_kib": 777216.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/02-dirty",
+        "input_events_per_s": 36823.288656345285,
+        "before_loop_wall_s": 0.42525021359324455,
+        "before_loop_cpu_s": 0.404929,
+        "loop_wall_s": 6.461871150881052,
+        "loop_cpu_s": 6.432118,
+        "after_loop_wall_s": 0.7472049072384834,
+        "after_loop_cpu_s": 0.7398720000000001
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 7.690769501030445,
+        "user_s": 7.2891259999999996,
+        "system_s": 0.285501,
+        "peak_rss_kib": 757720.0,
+        "output": "/tmp/rdf-observe-workers/skim-dirty/02-dev",
+        "input_events_per_s": 36553.03932361178,
+        "before_loop_wall_s": 0.49521751143038273,
+        "before_loop_cpu_s": 0.416832,
+        "loop_wall_s": 6.435785546898842,
+        "loop_cpu_s": 6.413671,
+        "after_loop_wall_s": 0.7597664427012205,
+        "after_loop_cpu_s": 0.7441239999999993
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/skim-dirty/00-dirty"
+  },
+  "wide-dirty": {
+    "config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+    "config_sha256": "e5b8120188cfc19c74d6b03f0e702a6ff98f816d675f5b1011c1a69c2ea64c64",
+    "cwd": "/home/bkronhei/RDFAnalyzerCore/analyses/vjet-njetpt/run_cfg_run3_w50_nopdf_20261119/2022_preEE/bundle",
+    "events": 281121,
+    "executables": {
+      "dirty": {
+        "path": "/tmp/rdf-observe-workers/dirty-wide/worker",
+        "sha256": "937a0b382a68213e7b980cd8221f0fa83116223d3ed3a0bd1cdec951d4708c1a"
+      },
+      "previous": {
+        "path": "/tmp/rdf-accept.JhV251jN/final/wide",
+        "sha256": "26c7de11f6b9463c31aa8e4963284e6a548edf742939ed2db54ffaa04f42882c"
+      }
+    },
+    "trials": [
+      {
+        "variant": "dirty",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 65.68587253801525,
+        "user_s": 64.350943,
+        "system_s": 0.5411,
+        "peak_rss_kib": 947756.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/00-dirty",
+        "input_events_per_s": 4279.778727721142,
+        "before_loop_wall_s": 9.859962133690715,
+        "before_loop_cpu_s": 9.666063,
+        "loop_wall_s": 55.372084302827716,
+        "loop_cpu_s": 54.77733,
+        "after_loop_wall_s": 0.4538261014968157,
+        "after_loop_cpu_s": 0.44865000000000066
+      },
+      {
+        "variant": "previous",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 65.09765901975334,
+        "user_s": 63.624478,
+        "system_s": 0.49736899999999995,
+        "peak_rss_kib": 950632.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/00-previous",
+        "input_events_per_s": 4318.450221300526,
+        "before_loop_wall_s": 10.147849814966321,
+        "before_loop_cpu_s": 9.475266,
+        "loop_wall_s": 54.51332110352814,
+        "loop_cpu_s": 54.213196,
+        "after_loop_wall_s": 0.43648810125887394,
+        "after_loop_cpu_s": 0.43338500000000124
+      },
+      {
+        "variant": "previous",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 63.409373201429844,
+        "user_s": 62.567237,
+        "system_s": 0.46402499999999997,
+        "peak_rss_kib": 946636.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/01-previous",
+        "input_events_per_s": 4433.429725081416,
+        "before_loop_wall_s": 9.425688849762082,
+        "before_loop_cpu_s": 9.24545,
+        "loop_wall_s": 53.545154601335526,
+        "loop_cpu_s": 53.350691000000005,
+        "after_loop_wall_s": 0.4385297503322363,
+        "after_loop_cpu_s": 0.4351209999999952
+      },
+      {
+        "variant": "dirty",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 63.83910057134926,
+        "user_s": 62.929211,
+        "system_s": 0.502382,
+        "peak_rss_kib": 948340.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/01-dirty",
+        "input_events_per_s": 4403.586477315847,
+        "before_loop_wall_s": 9.572063475847244,
+        "before_loop_cpu_s": 9.409236,
+        "loop_wall_s": 53.81582707166672,
+        "loop_cpu_s": 53.575171,
+        "after_loop_wall_s": 0.4512100238353014,
+        "after_loop_cpu_s": 0.4471860000000021
+      },
+      {
+        "variant": "dirty",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 64.42035603523254,
+        "user_s": 63.419883,
+        "system_s": 0.48195,
+        "peak_rss_kib": 953456.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/02-dirty",
+        "input_events_per_s": 4363.853559676856,
+        "before_loop_wall_s": 9.879737358540297,
+        "before_loop_cpu_s": 9.599227,
+        "loop_wall_s": 54.08886379003525,
+        "loop_cpu_s": 53.854951,
+        "after_loop_wall_s": 0.4517548866569996,
+        "after_loop_cpu_s": 0.44765499999999747
+      },
+      {
+        "variant": "previous",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 63.34362405538559,
+        "user_s": 62.369346,
+        "system_s": 0.47993199999999997,
+        "peak_rss_kib": 949596.0,
+        "output": "/tmp/rdf-observe-workers/wide-dirty/02-previous",
+        "input_events_per_s": 4438.031517650411,
+        "before_loop_wall_s": 9.797488994896412,
+        "before_loop_cpu_s": 9.57264,
+        "loop_wall_s": 53.097085889428854,
+        "loop_cpu_s": 52.832115,
+        "after_loop_wall_s": 0.4490491710603237,
+        "after_loop_cpu_s": 0.44452299999999667
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/wide-dirty/00-dirty"
+  },
+  "skim-off": {
+    "config": "/tmp/rdf-plan-perf.Q5256R/skim.yaml",
+    "config_sha256": "7ad323a808147a41575849ba620a5a38eb56d706dd735c20828db393ee29a224",
+    "cwd": "/tmp/rdf-plan-perf.Q5256R",
+    "events": 281121,
+    "executables": {
+      "dev": {
+        "path": "/tmp/rdf-observe-workers/skim/worker",
+        "sha256": "912dcb0958b81f925bf360a372738a18d1496c22f5b42c492d03397bac0365a6"
+      },
+      "plan_off": {
+        "path": "/tmp/rdf-plan-build/core/tests/cpp/benchmarkNanoSkim",
+        "sha256": "914307c5487cce573fe3d3244e827e68e741fbd4c66a80f2f4dcf3f4ec5a2617"
+      }
+    },
+    "trials": [
+      {
+        "variant": "dev",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 7.6208835151046515,
+        "user_s": 7.267479,
+        "system_s": 0.286848,
+        "peak_rss_kib": 757232.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/00-dev",
+        "input_events_per_s": 36888.24260898568,
+        "before_loop_wall_s": 0.41596141643822193,
+        "before_loop_cpu_s": 0.394909,
+        "loop_wall_s": 6.475793430581689,
+        "loop_cpu_s": 6.4448229999999995,
+        "after_loop_wall_s": 0.7291286680847406,
+        "after_loop_cpu_s": 0.7145950000000001
+      },
+      {
+        "variant": "plan_off",
+        "repeat": 0,
+        "exit_code": 0,
+        "wall_s": 7.505252085626125,
+        "user_s": 7.165008,
+        "system_s": 0.276878,
+        "peak_rss_kib": 757744.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/00-plan_off",
+        "input_events_per_s": 37456.569984957074,
+        "before_loop_wall_s": 0.4114527050405741,
+        "before_loop_cpu_s": 0.385514,
+        "loop_wall_s": 6.3789087273180485,
+        "loop_cpu_s": 6.353070000000001,
+        "after_loop_wall_s": 0.7148906532675028,
+        "after_loop_cpu_s": 0.7033019999999999
+      },
+      {
+        "variant": "plan_off",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.483707308769226,
+        "user_s": 7.154464,
+        "system_s": 0.279819,
+        "peak_rss_kib": 757916.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/01-plan_off",
+        "input_events_per_s": 37564.40336336901,
+        "before_loop_wall_s": 0.40191299095749855,
+        "before_loop_cpu_s": 0.380346,
+        "loop_wall_s": 6.378956288099289,
+        "loop_cpu_s": 6.356036,
+        "after_loop_wall_s": 0.7028380297124386,
+        "after_loop_cpu_s": 0.6979009999999999
+      },
+      {
+        "variant": "dev",
+        "repeat": 1,
+        "exit_code": 0,
+        "wall_s": 7.568090477958322,
+        "user_s": 7.198425,
+        "system_s": 0.266496,
+        "peak_rss_kib": 757760.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/01-dev",
+        "input_events_per_s": 37145.56542614687,
+        "before_loop_wall_s": 0.4722270369529724,
+        "before_loop_cpu_s": 0.393122,
+        "loop_wall_s": 6.376040827482939,
+        "loop_cpu_s": 6.356198,
+        "after_loop_wall_s": 0.7198226135224104,
+        "after_loop_cpu_s": 0.7156010000000004
+      },
+      {
+        "variant": "dev",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 13.413367863744497,
+        "user_s": 7.268395,
+        "system_s": 0.292169,
+        "peak_rss_kib": 757232.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/02-dev",
+        "input_events_per_s": 20958.271096094566,
+        "before_loop_wall_s": 0.3956704046577215,
+        "before_loop_cpu_s": 0.375905,
+        "loop_wall_s": 11.572197746485472,
+        "loop_cpu_s": 6.466043,
+        "after_loop_wall_s": 1.445499712601304,
+        "after_loop_cpu_s": 0.7186159999999999
+      },
+      {
+        "variant": "plan_off",
+        "repeat": 2,
+        "exit_code": 0,
+        "wall_s": 15.024994809180498,
+        "user_s": 7.176679,
+        "system_s": 0.320003,
+        "peak_rss_kib": 757760.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/02-plan_off",
+        "input_events_per_s": 18710.22277014238,
+        "before_loop_wall_s": 1.0545601192861795,
+        "before_loop_cpu_s": 0.395821,
+        "loop_wall_s": 12.80667608231306,
+        "loop_cpu_s": 6.386245000000001,
+        "after_loop_wall_s": 1.1637586075812578,
+        "after_loop_cpu_s": 0.7146159999999995
+      },
+      {
+        "variant": "plan_off",
+        "repeat": 3,
+        "exit_code": 0,
+        "wall_s": 15.267481276765466,
+        "user_s": 7.221983,
+        "system_s": 0.283337,
+        "peak_rss_kib": 757248.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/03-plan_off",
+        "input_events_per_s": 18413.056803797677,
+        "before_loop_wall_s": 0.850814851000905,
+        "before_loop_cpu_s": 0.390749,
+        "loop_wall_s": 12.968002986162901,
+        "loop_cpu_s": 6.401899,
+        "after_loop_wall_s": 1.4486634396016598,
+        "after_loop_cpu_s": 0.7126720000000004
+      },
+      {
+        "variant": "dev",
+        "repeat": 3,
+        "exit_code": 0,
+        "wall_s": 15.065371440723538,
+        "user_s": 7.24255,
+        "system_s": 0.27633199999999997,
+        "peak_rss_kib": 757744.0,
+        "output": "/tmp/rdf-observe-workers/skim-off/03-dev",
+        "input_events_per_s": 18660.077589597004,
+        "before_loop_wall_s": 1.0578288920223713,
+        "before_loop_cpu_s": 0.391757,
+        "loop_wall_s": 12.57121730223298,
+        "loop_cpu_s": 6.415008,
+        "after_loop_wall_s": 1.4363252464681864,
+        "after_loop_cpu_s": 0.7121169999999992
+      }
+    ],
+    "verified_against": "/tmp/rdf-observe-workers/skim-off/00-dev"
+  },
+  "modes": [
+    {
+      "mode": "disabled",
+      "repeat": 0,
+      "wall_s": 17.366858983412385,
+      "cpu_s": 17.278995,
+      "rss_kib": 644468,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.7909106221050024,
+      "before_loop_cpu_s": 1.758665,
+      "loop_wall_s": 15.524584904313087,
+      "loop_cpu_s": 15.469895999999999,
+      "after_loop_wall_s": 0.05136345699429512,
+      "after_loop_cpu_s": 0.0504339999999992,
+      "construct_setup_wall_s": 0.699941,
+      "graph_booking_wall_s": 1.02666,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 0,
+      "wall_s": 16.926708810031414,
+      "cpu_s": 16.827129,
+      "rss_kib": 649316,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3783425074070692,
+      "before_loop_cpu_s": 1.343475,
+      "loop_wall_s": 15.494343621656299,
+      "loop_cpu_s": 15.430552,
+      "after_loop_wall_s": 0.05402268096804619,
+      "after_loop_cpu_s": 0.053101999999999094,
+      "construct_setup_wall_s": 0.486907,
+      "graph_booking_wall_s": 0.845177,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 0,
+      "wall_s": 16.971390936523676,
+      "cpu_s": 16.874486,
+      "rss_kib": 645140,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3741892948746681,
+      "before_loop_cpu_s": 1.337707,
+      "loop_wall_s": 15.545315492898226,
+      "loop_cpu_s": 15.485914,
+      "after_loop_wall_s": 0.05188614875078201,
+      "after_loop_cpu_s": 0.050865000000001714,
+      "construct_setup_wall_s": 0.480967,
+      "graph_booking_wall_s": 0.847181,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 1,
+      "wall_s": 16.846030671149492,
+      "cpu_s": 16.762555999999996,
+      "rss_kib": 650840,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3405845668166876,
+      "before_loop_cpu_s": 1.310292,
+      "loop_wall_s": 15.454842383041978,
+      "loop_cpu_s": 15.4026,
+      "after_loop_wall_s": 0.0506037212908268,
+      "after_loop_cpu_s": 0.04966399999999638,
+      "construct_setup_wall_s": 0.470079,
+      "graph_booking_wall_s": 0.824976,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 1,
+      "wall_s": 16.848667247220874,
+      "cpu_s": 16.770410000000002,
+      "rss_kib": 648840,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.32953373901546,
+      "before_loop_cpu_s": 1.298802,
+      "loop_wall_s": 15.467400312423706,
+      "loop_cpu_s": 15.422113000000001,
+      "after_loop_wall_s": 0.051733195781707764,
+      "after_loop_cpu_s": 0.04949500000000029,
+      "construct_setup_wall_s": 0.467024,
+      "graph_booking_wall_s": 0.817752,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 1,
+      "wall_s": 16.88073892146349,
+      "cpu_s": 16.795408000000002,
+      "rss_kib": 652740,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3611745666712523,
+      "before_loop_cpu_s": 1.321447,
+      "loop_wall_s": 15.469692872837186,
+      "loop_cpu_s": 15.424969,
+      "after_loop_wall_s": 0.04987148195505142,
+      "after_loop_cpu_s": 0.04899200000000192,
+      "construct_setup_wall_s": 0.472227,
+      "graph_booking_wall_s": 0.837784,
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 2,
+      "wall_s": 16.815784733742476,
+      "cpu_s": 16.741466000000003,
+      "rss_kib": 652684,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3216504268348217,
+      "before_loop_cpu_s": 1.295383,
+      "loop_wall_s": 15.442524747923017,
+      "loop_cpu_s": 15.395254,
+      "after_loop_wall_s": 0.05160955898463726,
+      "after_loop_cpu_s": 0.05082900000000379,
+      "construct_setup_wall_s": 0.458319,
+      "graph_booking_wall_s": 0.818503,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 2,
+      "wall_s": 16.829910907894373,
+      "cpu_s": 16.755072,
+      "rss_kib": 652660,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3025201614946127,
+      "before_loop_cpu_s": 1.272738,
+      "loop_wall_s": 15.476619508117437,
+      "loop_cpu_s": 15.432466999999999,
+      "after_loop_wall_s": 0.050771238282322884,
+      "after_loop_cpu_s": 0.049866999999998995,
+      "construct_setup_wall_s": 0.454199,
+      "graph_booking_wall_s": 0.805004,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 2,
+      "wall_s": 16.85038961470127,
+      "cpu_s": 16.756593000000002,
+      "rss_kib": 648556,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3298747353255749,
+      "before_loop_cpu_s": 1.290296,
+      "loop_wall_s": 15.470284670591354,
+      "loop_cpu_s": 15.417022000000001,
+      "after_loop_wall_s": 0.05023020878434181,
+      "after_loop_cpu_s": 0.04927500000000151,
+      "construct_setup_wall_s": 0.467753,
+      "graph_booking_wall_s": 0.813285,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 3,
+      "wall_s": 16.810562543570995,
+      "cpu_s": 16.722255,
+      "rss_kib": 654392,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3116899617016315,
+      "before_loop_cpu_s": 1.279424,
+      "loop_wall_s": 15.447744626551867,
+      "loop_cpu_s": 15.392632999999998,
+      "after_loop_wall_s": 0.05112795531749725,
+      "after_loop_cpu_s": 0.05019800000000174,
+      "construct_setup_wall_s": 0.460274,
+      "graph_booking_wall_s": 0.806716,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 3,
+      "wall_s": 16.81887719593942,
+      "cpu_s": 16.732935,
+      "rss_kib": 649024,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3141529746353626,
+      "before_loop_cpu_s": 1.282853,
+      "loop_wall_s": 15.455180862918496,
+      "loop_cpu_s": 15.401382000000002,
+      "after_loop_wall_s": 0.0495433583855629,
+      "after_loop_cpu_s": 0.04870000000000019,
+      "construct_setup_wall_s": 0.461571,
+      "graph_booking_wall_s": 0.809162,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 3,
+      "wall_s": 16.777627801522613,
+      "cpu_s": 16.687722,
+      "rss_kib": 650608,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "42a1a09537bdf6874a5c975ec146a03318f93e0178cb316f95d77b069f3eea52",
+      "affinity": [
+        23
+      ],
+      "before_loop_wall_s": 1.3108017109334469,
+      "before_loop_cpu_s": 1.279182,
+      "loop_wall_s": 15.417775433510542,
+      "loop_cpu_s": 15.360437,
+      "after_loop_wall_s": 0.04905065707862377,
+      "after_loop_cpu_s": 0.04810300000000112,
+      "construct_setup_wall_s": 0.4598,
+      "graph_booking_wall_s": 0.807246,
+      "verified": true
+    }
+  ],
+  "modes-final": [
+    {
+      "mode": "disabled",
+      "repeat": 0,
+      "wall_s": 16.847468938678503,
+      "cpu_s": 16.775447,
+      "rss_kib": 652496,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2972145397216082,
+      "before_loop_cpu_s": 1.266717,
+      "loop_wall_s": 15.505382165312767,
+      "loop_cpu_s": 15.464621000000001,
+      "after_loop_wall_s": 0.044872233644127846,
+      "after_loop_cpu_s": 0.044108999999998844,
+      "construct_setup_wall_s": 0.453029,
+      "graph_booking_wall_s": 0.802138,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 0,
+      "wall_s": 16.883760079741478,
+      "cpu_s": 16.819384,
+      "rss_kib": 651416,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.25991284660995,
+      "before_loop_cpu_s": 1.236211,
+      "loop_wall_s": 15.576264522969723,
+      "loop_cpu_s": 15.536355999999998,
+      "after_loop_wall_s": 0.04758271016180515,
+      "after_loop_cpu_s": 0.046817000000000775,
+      "construct_setup_wall_s": 0.438481,
+      "graph_booking_wall_s": 0.781331,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 0,
+      "wall_s": 16.879172153770924,
+      "cpu_s": 16.810914,
+      "rss_kib": 649136,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3092202488332987,
+      "before_loop_cpu_s": 1.281356,
+      "loop_wall_s": 15.523231584578753,
+      "loop_cpu_s": 15.48362,
+      "after_loop_wall_s": 0.046720320358872414,
+      "after_loop_cpu_s": 0.04593799999999959,
+      "construct_setup_wall_s": 0.45701,
+      "graph_booking_wall_s": 0.809752,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 1,
+      "wall_s": 16.85687088407576,
+      "cpu_s": 16.787303,
+      "rss_kib": 649072,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.309328604489565,
+      "before_loop_cpu_s": 1.281717,
+      "loop_wall_s": 15.499839270487428,
+      "loop_cpu_s": 15.458722999999999,
+      "after_loop_wall_s": 0.047703009098768234,
+      "after_loop_cpu_s": 0.046863000000001875,
+      "construct_setup_wall_s": 0.462226,
+      "graph_booking_wall_s": 0.805987,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 1,
+      "wall_s": 16.867884635925293,
+      "cpu_s": 16.792264000000003,
+      "rss_kib": 659136,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3131241388618946,
+      "before_loop_cpu_s": 1.279718,
+      "loop_wall_s": 15.50979569554329,
+      "loop_cpu_s": 15.468398,
+      "after_loop_wall_s": 0.04496480152010918,
+      "after_loop_cpu_s": 0.04414800000000341,
+      "construct_setup_wall_s": 0.460293,
+      "graph_booking_wall_s": 0.80973,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 1,
+      "wall_s": 16.948330307379365,
+      "cpu_s": 16.869502999999998,
+      "rss_kib": 652448,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3079925291240215,
+      "before_loop_cpu_s": 1.276081,
+      "loop_wall_s": 15.591483341529965,
+      "loop_cpu_s": 15.547216,
+      "after_loop_wall_s": 0.048854436725378036,
+      "after_loop_cpu_s": 0.04620599999999797,
+      "construct_setup_wall_s": 0.455118,
+      "graph_booking_wall_s": 0.809281,
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 2,
+      "wall_s": 16.85983258485794,
+      "cpu_s": 16.790398,
+      "rss_kib": 652312,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2810188047587872,
+      "before_loop_cpu_s": 1.253049,
+      "loop_wall_s": 15.533598678186536,
+      "loop_cpu_s": 15.493005,
+      "after_loop_wall_s": 0.04521510191261768,
+      "after_loop_cpu_s": 0.04434399999999883,
+      "construct_setup_wall_s": 0.45281,
+      "graph_booking_wall_s": 0.784749,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 2,
+      "wall_s": 16.90175042115152,
+      "cpu_s": 16.822796,
+      "rss_kib": 650964,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3327712435275316,
+      "before_loop_cpu_s": 1.290364,
+      "loop_wall_s": 15.520811319351196,
+      "loop_cpu_s": 15.485710999999998,
+      "after_loop_wall_s": 0.04816785827279091,
+      "after_loop_cpu_s": 0.04672100000000157,
+      "construct_setup_wall_s": 0.457866,
+      "graph_booking_wall_s": 0.830493,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 2,
+      "wall_s": 16.97791294194758,
+      "cpu_s": 16.843988000000003,
+      "rss_kib": 651560,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3711050655692816,
+      "before_loop_cpu_s": 1.272992,
+      "loop_wall_s": 15.560190362855792,
+      "loop_cpu_s": 15.525699999999999,
+      "after_loop_wall_s": 0.04661751352250576,
+      "after_loop_cpu_s": 0.045296000000004,
+      "construct_setup_wall_s": 0.527115,
+      "graph_booking_wall_s": 0.798221,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 3,
+      "wall_s": 16.944597396999598,
+      "cpu_s": 16.882027,
+      "rss_kib": 649356,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3336376547813416,
+      "before_loop_cpu_s": 1.306692,
+      "loop_wall_s": 15.56252546980977,
+      "loop_cpu_s": 15.528288000000002,
+      "after_loop_wall_s": 0.04843427240848541,
+      "after_loop_cpu_s": 0.04704699999999917,
+      "construct_setup_wall_s": 0.463568,
+      "graph_booking_wall_s": 0.826387,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 3,
+      "wall_s": 16.89583526737988,
+      "cpu_s": 16.828672,
+      "rss_kib": 653164,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.307477567344904,
+      "before_loop_cpu_s": 1.275781,
+      "loop_wall_s": 15.539665695279837,
+      "loop_cpu_s": 15.505007999999998,
+      "after_loop_wall_s": 0.04869200475513935,
+      "after_loop_cpu_s": 0.04788300000000234,
+      "construct_setup_wall_s": 0.455631,
+      "graph_booking_wall_s": 0.809381,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 3,
+      "wall_s": 16.905742786824703,
+      "cpu_s": 16.842124,
+      "rss_kib": 650612,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "7b9fafe0f98256d90a89f64dd451f7fd7259844435984db119b9ae47441dd2a6",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3167383391410112,
+      "before_loop_cpu_s": 1.285246,
+      "loop_wall_s": 15.54181251116097,
+      "loop_cpu_s": 15.51062,
+      "after_loop_wall_s": 0.047191936522722244,
+      "after_loop_cpu_s": 0.046257999999998134,
+      "construct_setup_wall_s": 0.456879,
+      "graph_booking_wall_s": 0.817854,
+      "verified": true
+    }
+  ],
+  "modes-scope": [
+    {
+      "mode": "disabled",
+      "repeat": 0,
+      "wall_s": 16.852424539625645,
+      "cpu_s": 16.782887000000002,
+      "rss_kib": 653036,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2798321973532438,
+      "before_loop_cpu_s": 1.251911,
+      "loop_wall_s": 15.524615472182631,
+      "loop_cpu_s": 15.483757,
+      "after_loop_wall_s": 0.04797687008976936,
+      "after_loop_cpu_s": 0.0472190000000019,
+      "construct_setup_wall_s": 0.446764,
+      "graph_booking_wall_s": 0.789356,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 0,
+      "wall_s": 16.90863797068596,
+      "cpu_s": 16.836647,
+      "rss_kib": 651648,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3196085002273321,
+      "before_loop_cpu_s": 1.283142,
+      "loop_wall_s": 15.54370592162013,
+      "loop_cpu_s": 15.509936999999999,
+      "after_loop_wall_s": 0.04532354883849621,
+      "after_loop_cpu_s": 0.043568000000000495,
+      "construct_setup_wall_s": 0.460859,
+      "graph_booking_wall_s": 0.817189,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 0,
+      "wall_s": 16.898464549332857,
+      "cpu_s": 16.765703,
+      "rss_kib": 649456,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3512869011610746,
+      "before_loop_cpu_s": 1.259033,
+      "loop_wall_s": 15.500703442841768,
+      "loop_cpu_s": 15.460923,
+      "after_loop_wall_s": 0.04647420533001423,
+      "after_loop_cpu_s": 0.04574699999999865,
+      "construct_setup_wall_s": 0.517779,
+      "graph_booking_wall_s": 0.7816,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 1,
+      "wall_s": 16.68048033118248,
+      "cpu_s": 16.618793,
+      "rss_kib": 690992,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.229324508458376,
+      "before_loop_cpu_s": 1.204043,
+      "loop_wall_s": 15.411342469975352,
+      "loop_cpu_s": 15.375798999999999,
+      "after_loop_wall_s": 0.03981335274875164,
+      "after_loop_cpu_s": 0.038951000000000846,
+      "construct_setup_wall_s": 0.43247,
+      "graph_booking_wall_s": 0.755889,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 1,
+      "wall_s": 16.613685039803386,
+      "cpu_s": 16.545724999999997,
+      "rss_kib": 690452,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2171064615249634,
+      "before_loop_cpu_s": 1.189592,
+      "loop_wall_s": 15.357286721467972,
+      "loop_cpu_s": 15.317575,
+      "after_loop_wall_s": 0.039291856810450554,
+      "after_loop_cpu_s": 0.038557999999998316,
+      "construct_setup_wall_s": 0.427164,
+      "graph_booking_wall_s": 0.74808,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 1,
+      "wall_s": 16.613392189145088,
+      "cpu_s": 16.548361,
+      "rss_kib": 685576,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2145412005484104,
+      "before_loop_cpu_s": 1.188707,
+      "loop_wall_s": 15.359143055975437,
+      "loop_cpu_s": 15.321642,
+      "after_loop_wall_s": 0.039707932621240616,
+      "after_loop_cpu_s": 0.03801199999999838,
+      "construct_setup_wall_s": 0.427548,
+      "graph_booking_wall_s": 0.745642,
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 2,
+      "wall_s": 16.494316183030605,
+      "cpu_s": 16.365456000000002,
+      "rss_kib": 693192,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.284046247601509,
+      "before_loop_cpu_s": 1.192091,
+      "loop_wall_s": 15.169904094189405,
+      "loop_cpu_s": 15.135195999999999,
+      "after_loop_wall_s": 0.04036584123969078,
+      "after_loop_cpu_s": 0.03816900000000345,
+      "construct_setup_wall_s": 0.497282,
+      "graph_booking_wall_s": 0.738446,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 2,
+      "wall_s": 16.833184285089374,
+      "cpu_s": 16.763874,
+      "rss_kib": 670632,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2834825608879328,
+      "before_loop_cpu_s": 1.256766,
+      "loop_wall_s": 15.507597371935844,
+      "loop_cpu_s": 15.465893,
+      "after_loop_wall_s": 0.04210435226559639,
+      "after_loop_cpu_s": 0.04121500000000111,
+      "construct_setup_wall_s": 0.44614,
+      "graph_booking_wall_s": 0.794923,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 2,
+      "wall_s": 16.752005122601986,
+      "cpu_s": 16.682451999999998,
+      "rss_kib": 675248,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2711780350655317,
+      "before_loop_cpu_s": 1.242975,
+      "loop_wall_s": 15.43753102235496,
+      "loop_cpu_s": 15.397011000000001,
+      "after_loop_wall_s": 0.04329606518149376,
+      "after_loop_cpu_s": 0.04246599999999745,
+      "construct_setup_wall_s": 0.441595,
+      "graph_booking_wall_s": 0.787166,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 3,
+      "wall_s": 16.849231984466314,
+      "cpu_s": 16.780291,
+      "rss_kib": 672716,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2703457046300173,
+      "before_loop_cpu_s": 1.242341,
+      "loop_wall_s": 15.535494770854712,
+      "loop_cpu_s": 15.495843,
+      "after_loop_wall_s": 0.0433915089815855,
+      "after_loop_cpu_s": 0.042106999999997896,
+      "construct_setup_wall_s": 0.444026,
+      "graph_booking_wall_s": 0.783754,
+      "plan_bytes": 26334,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 3,
+      "wall_s": 16.81681759469211,
+      "cpu_s": 16.743677,
+      "rss_kib": 671600,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.25495645403862,
+      "before_loop_cpu_s": 1.227843,
+      "loop_wall_s": 15.515971461310983,
+      "loop_cpu_s": 15.470983,
+      "after_loop_wall_s": 0.045889679342508316,
+      "after_loop_cpu_s": 0.044851000000001306,
+      "construct_setup_wall_s": 0.439749,
+      "graph_booking_wall_s": 0.773245,
+      "plan_bytes": 310,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 3,
+      "wall_s": 16.859967088326812,
+      "cpu_s": 16.782867,
+      "rss_kib": 665256,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "2a29914ad56eaeec3d538e71243429e2b2e2daba19a1d160a93824f7d4296487",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2993547208607197,
+      "before_loop_cpu_s": 1.270144,
+      "loop_wall_s": 15.513387717306614,
+      "loop_cpu_s": 15.466361999999998,
+      "after_loop_wall_s": 0.04722465015947819,
+      "after_loop_cpu_s": 0.046361000000000985,
+      "construct_setup_wall_s": 0.452571,
+      "graph_booking_wall_s": 0.804732,
+      "verified": true
+    }
+  ],
+  "wide-modes": [
+    {
+      "mode": "disabled",
+      "repeat": 0,
+      "wall_s": 63.54769406467676,
+      "cpu_s": 63.032829,
+      "rss_kib": 950076,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 9.61315193399787,
+      "before_loop_cpu_s": 9.344685,
+      "loop_wall_s": 53.4987048022449,
+      "loop_cpu_s": 53.25724,
+      "after_loop_wall_s": 0.4358373284339905,
+      "after_loop_cpu_s": 0.4309039999999982,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 0,
+      "wall_s": 63.36796483211219,
+      "cpu_s": 62.857189,
+      "rss_kib": 952428,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 9.61021820642054,
+      "before_loop_cpu_s": 9.382492,
+      "loop_wall_s": 53.32488356530666,
+      "loop_cpu_s": 53.046633,
+      "after_loop_wall_s": 0.4328630603849888,
+      "after_loop_cpu_s": 0.4280639999999991,
+      "plan_bytes": 536,
+      "counts": {
+        "action": 3,
+        "applied": 58,
+        "define": 12945,
+        "fallback": 1,
+        "filter": 4,
+        "mapping": 1768,
+        "mask": 3,
+        "mask_mapping": 98,
+        "opaque": 17,
+        "reuse": 2
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 0,
+      "wall_s": 64.07146062888205,
+      "cpu_s": 63.529214,
+      "rss_kib": 959580,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 9.748212318867445,
+      "before_loop_cpu_s": 9.457036,
+      "loop_wall_s": 53.88122749514878,
+      "loop_cpu_s": 53.633877,
+      "after_loop_wall_s": 0.44202081486582756,
+      "after_loop_cpu_s": 0.4383010000000027,
+      "plan_bytes": 4864903,
+      "counts": {
+        "action": 3,
+        "applied": 58,
+        "define": 12945,
+        "fallback": 1,
+        "filter": 4,
+        "mapping": 1768,
+        "mask": 3,
+        "mask_mapping": 98,
+        "opaque": 17,
+        "reuse": 2
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 1,
+      "wall_s": 65.22628577239811,
+      "cpu_s": 62.825286999999996,
+      "rss_kib": 972752,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 11.657456839457154,
+      "before_loop_cpu_s": 9.488414,
+      "loop_wall_s": 53.13751567341387,
+      "loop_cpu_s": 52.909781,
+      "after_loop_wall_s": 0.4313132595270872,
+      "after_loop_cpu_s": 0.4270919999999947,
+      "plan_bytes": 4864903,
+      "counts": {
+        "action": 3,
+        "applied": 58,
+        "define": 12945,
+        "fallback": 1,
+        "filter": 4,
+        "mapping": 1768,
+        "mask": 3,
+        "mask_mapping": 98,
+        "opaque": 17,
+        "reuse": 2
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 1,
+      "wall_s": 63.77276364155114,
+      "cpu_s": 63.238011,
+      "rss_kib": 949692,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 9.649800322949886,
+      "before_loop_cpu_s": 9.362857,
+      "loop_wall_s": 53.69649353064597,
+      "loop_cpu_s": 53.452449,
+      "after_loop_wall_s": 0.4264697879552841,
+      "after_loop_cpu_s": 0.42270500000000055,
+      "plan_bytes": 536,
+      "counts": {
+        "action": 3,
+        "applied": 58,
+        "define": 12945,
+        "fallback": 1,
+        "filter": 4,
+        "mapping": 1768,
+        "mask": 3,
+        "mask_mapping": 98,
+        "opaque": 17,
+        "reuse": 2
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 1,
+      "wall_s": 63.83194358460605,
+      "cpu_s": 63.264064,
+      "rss_kib": 949964,
+      "source_config": "/tmp/vjet-dy2-profile.pQNleD/base.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "90f22906d31d688a0651ff29169eb8c6e4a3580d4c00c543a963925faa64c71d",
+      "affinity": [
+        22
+      ],
+      "before_loop_wall_s": 9.696189051494002,
+      "before_loop_cpu_s": 9.399565,
+      "loop_wall_s": 53.709568824619055,
+      "loop_cpu_s": 53.442105999999995,
+      "after_loop_wall_s": 0.4261857084929943,
+      "after_loop_cpu_s": 0.4223929999999996,
+      "verified": true
+    }
+  ],
+  "modes-qualified": [
+    {
+      "mode": "disabled",
+      "repeat": 0,
+      "wall_s": 23.218627005815506,
+      "cpu_s": 16.830062,
+      "rss_kib": 650860,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 7.687539730221033,
+      "before_loop_cpu_s": 1.338065,
+      "loop_wall_s": 15.486146735027432,
+      "loop_cpu_s": 15.447810999999998,
+      "after_loop_wall_s": 0.04494054056704044,
+      "after_loop_cpu_s": 0.04418600000000339,
+      "construct_setup_wall_s": 0.494035,
+      "graph_booking_wall_s": 0.812507,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 0,
+      "wall_s": 16.849291302263737,
+      "cpu_s": 16.77503,
+      "rss_kib": 652860,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3053702060133219,
+      "before_loop_cpu_s": 1.274544,
+      "loop_wall_s": 15.498310081660748,
+      "loop_cpu_s": 15.455582999999999,
+      "after_loop_wall_s": 0.04561101458966732,
+      "after_loop_cpu_s": 0.04490300000000147,
+      "construct_setup_wall_s": 0.454251,
+      "graph_booking_wall_s": 0.808077,
+      "plan_bytes": 512,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 0,
+      "wall_s": 16.87774951942265,
+      "cpu_s": 16.807565999999998,
+      "rss_kib": 649936,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3152899350970984,
+      "before_loop_cpu_s": 1.284836,
+      "loop_wall_s": 15.514765318483114,
+      "loop_cpu_s": 15.475841,
+      "after_loop_wall_s": 0.047694265842437744,
+      "after_loop_cpu_s": 0.04688899999999663,
+      "construct_setup_wall_s": 0.456149,
+      "graph_booking_wall_s": 0.817247,
+      "plan_bytes": 27104,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 1,
+      "wall_s": 16.83774166740477,
+      "cpu_s": 16.763171,
+      "rss_kib": 653112,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3007765617221594,
+      "before_loop_cpu_s": 1.271003,
+      "loop_wall_s": 15.492220666259527,
+      "loop_cpu_s": 15.448274000000001,
+      "after_loop_wall_s": 0.04474443942308426,
+      "after_loop_cpu_s": 0.0438939999999981,
+      "construct_setup_wall_s": 0.448646,
+      "graph_booking_wall_s": 0.809309,
+      "plan_bytes": 512,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 1,
+      "wall_s": 16.786559462547302,
+      "cpu_s": 16.716486,
+      "rss_kib": 653000,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2930712420493364,
+      "before_loop_cpu_s": 1.262189,
+      "loop_wall_s": 15.446162497624755,
+      "loop_cpu_s": 15.407803000000001,
+      "after_loop_wall_s": 0.04732572287321091,
+      "after_loop_cpu_s": 0.04649399999999915,
+      "construct_setup_wall_s": 0.451951,
+      "graph_booking_wall_s": 0.800414,
+      "plan_bytes": 27104,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 1,
+      "wall_s": 16.922460993751884,
+      "cpu_s": 16.85887,
+      "rss_kib": 651540,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3058650251477957,
+      "before_loop_cpu_s": 1.274909,
+      "loop_wall_s": 15.570511868223548,
+      "loop_cpu_s": 15.538832,
+      "after_loop_wall_s": 0.046084100380539894,
+      "after_loop_cpu_s": 0.04512899999999931,
+      "construct_setup_wall_s": 0.456456,
+      "graph_booking_wall_s": 0.806731,
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 2,
+      "wall_s": 16.81573828496039,
+      "cpu_s": 16.750065,
+      "rss_kib": 653172,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3066647686064243,
+      "before_loop_cpu_s": 1.275905,
+      "loop_wall_s": 15.462967481464148,
+      "loop_cpu_s": 15.429958000000001,
+      "after_loop_wall_s": 0.04610603488981724,
+      "after_loop_cpu_s": 0.04420199999999852,
+      "construct_setup_wall_s": 0.45517,
+      "graph_booking_wall_s": 0.810358,
+      "plan_bytes": 27104,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 2,
+      "wall_s": 16.480633625760674,
+      "cpu_s": 16.425435999999998,
+      "rss_kib": 691624,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2287082355469465,
+      "before_loop_cpu_s": 1.202825,
+      "loop_wall_s": 15.212054504081607,
+      "loop_cpu_s": 15.184114999999998,
+      "after_loop_wall_s": 0.039870886132121086,
+      "after_loop_cpu_s": 0.03849599999999853,
+      "construct_setup_wall_s": 0.430736,
+      "graph_booking_wall_s": 0.755262,
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 2,
+      "wall_s": 16.885873541235924,
+      "cpu_s": 16.8212,
+      "rss_kib": 663288,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.3044425807893276,
+      "before_loop_cpu_s": 1.268846,
+      "loop_wall_s": 15.538682350888848,
+      "loop_cpu_s": 15.510352000000001,
+      "after_loop_wall_s": 0.04274860955774784,
+      "after_loop_cpu_s": 0.042002000000000095,
+      "construct_setup_wall_s": 0.459551,
+      "graph_booking_wall_s": 0.801375,
+      "plan_bytes": 512,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "full",
+      "repeat": 3,
+      "wall_s": 16.726158739998937,
+      "cpu_s": 16.674715000000003,
+      "rss_kib": 670200,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.232095019891858,
+      "before_loop_cpu_s": 1.207955,
+      "loop_wall_s": 15.45026203431189,
+      "loop_cpu_s": 15.423716,
+      "after_loop_wall_s": 0.04380168579518795,
+      "after_loop_cpu_s": 0.04304400000000186,
+      "construct_setup_wall_s": 0.429162,
+      "graph_booking_wall_s": 0.762132,
+      "plan_bytes": 27104,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "summary",
+      "repeat": 3,
+      "wall_s": 16.827003436163068,
+      "cpu_s": 16.768384,
+      "rss_kib": 653040,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2865094300359488,
+      "before_loop_cpu_s": 1.25716,
+      "loop_wall_s": 15.493812132626772,
+      "loop_cpu_s": 15.465375,
+      "after_loop_wall_s": 0.04668187350034714,
+      "after_loop_cpu_s": 0.04584900000000047,
+      "construct_setup_wall_s": 0.44869,
+      "graph_booking_wall_s": 0.795964,
+      "plan_bytes": 512,
+      "counts": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "verified": true
+    },
+    {
+      "mode": "disabled",
+      "repeat": 3,
+      "wall_s": 16.713649936020374,
+      "cpu_s": 16.654356,
+      "rss_kib": 664944,
+      "source_config": "/tmp/rdf-plan-perf.Q5256R/double.yaml",
+      "phase_probe_sha256": "836136921a0a076fdfbf054b9e3fdc304bd927c6f24ddcbd1aca691ec8de08df",
+      "executable_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+      "affinity": [
+        20
+      ],
+      "before_loop_wall_s": 1.2619999460875988,
+      "before_loop_cpu_s": 1.236654,
+      "loop_wall_s": 15.407180901616812,
+      "loop_cpu_s": 15.374112000000002,
+      "after_loop_wall_s": 0.044469088315963745,
+      "after_loop_cpu_s": 0.04358999999999824,
+      "construct_setup_wall_s": 0.452875,
+      "graph_booking_wall_s": 0.765227,
+      "verified": true
+    }
+  ]
+}

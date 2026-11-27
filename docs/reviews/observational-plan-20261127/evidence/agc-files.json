@@ -1,0 +1,32 @@
+[
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0000.root",
+    "sha256": "ca239bdcb9485867bc4967c5f3c2183077b3c04375b8e272f4b56105f7e594e2",
+    "bytes": 3295266958
+  },
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0001.root",
+    "sha256": "0b2021d8b6ace5e52026c0bb1db914eb6024b17a6324fb4d1a87d795354d34b0",
+    "bytes": 3202941206
+  },
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0002.root",
+    "sha256": "7f2b5dacebddd8cbbe706fcfaf4f5a28b3d9a5d192e390f66921af1bb97a253f",
+    "bytes": 3302902541
+  },
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0003.root",
+    "sha256": "3a20ba565f9fd3f94f42918bfe678881d74a2633ee8acb40092e1d194b6641db",
+    "bytes": 3036016033
+  },
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0004.root",
+    "sha256": "382e38d0e14a3b94f689d9b9c338b40be6de3a5854d642ce2ae2cf80a554d666",
+    "bytes": 2946280996
+  },
+  {
+    "url": "/data/users/bkronhei/agc/TT_TuneCUETP8M1_13TeV-powheg-pythia8/cmsopendata2015_ttbar_19980_PU25nsData2015v1_76X_mcRun2_asymptotic_v12_ext3-v1_00000_0005.root",
+    "sha256": "395bb1a597ede6fe60221fc709408e0ae1f733378deeaf4575b3330a9f8ab258",
+    "bytes": 92732586
+  }
+]

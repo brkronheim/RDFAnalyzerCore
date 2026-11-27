@@ -1,0 +1,16 @@
+{
+  "registered_labels": [],
+  "registered_logical_label_name_tuples": 0,
+  "registered_logical_physical_name_pairs": 0,
+  "observed_action_labels": [],
+  "observed_axis_totals": {},
+  "bookings": {},
+  "event_loops": 1,
+  "slots": 1,
+  "scope": "Physical names counted separately per action and axis. Event evaluations unknown.",
+  "matched_leaf": {
+    "job": "ca737e87a10d9bfb527a9ba9210f1aa4cdcef91b7f3e4bcdce46d4399f5ec928",
+    "sample": "unknown",
+    "records_md5": "d41d8cd98f00b204e9800998ecf8427e"
+  }
+}

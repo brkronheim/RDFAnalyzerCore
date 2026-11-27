@@ -1,0 +1,16 @@
+Internal ctest changing into directory: /tmp/rdf-dirty-plan-overlay.iCWw8K/build
+Test project /tmp/rdf-dirty-plan-overlay.iCWw8K/build
+    Start 139: CmsInfrastructureTest
+    Start 107: NDHistogramManagerTest
+    Start  94: DataManagerTest
+    Start 136: SystematicPropagationTest
+1/5 Test #136: SystematicPropagationTest ...............   Passed    1.98 sec
+    Start 118: AnalyzerManagerContextPersistenceTest
+2/5 Test #118: AnalyzerManagerContextPersistenceTest ...   Passed    0.47 sec
+3/5 Test  #94: DataManagerTest .........................   Passed    3.85 sec
+4/5 Test #107: NDHistogramManagerTest ..................   Passed    4.97 sec
+5/5 Test #139: CmsInfrastructureTest ...................   Passed    5.62 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   5.63 sec

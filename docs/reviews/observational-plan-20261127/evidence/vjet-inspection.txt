@@ -1,0 +1,29 @@
+Worker completed   RDF loops 1   slots 1
+campaign=Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5  dtype=mc  era=2022_preEE  sample=DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE  type=mc  year=2022
+Matched ROOT leaf  DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE  4ddef8dec32543d184ba25d23c562eee1871d48cdb49e4b00d3f883fb4a61a71
+Scope  observed filter booking order; branch identity unknown
+Dependencies below match recorded physical names. Raw branches and callable bodies can hide inputs.
+[action] vjet_joint  custom <- joint_hist_component, joint_hist_rows, bkg_packet_row, bkg_packet_origin, bkg_packet_event_weight, bkg_packet_weight, bkg_packet_zero_weight  custom action; internal lane routing opaque  {"output.count": "vjet_joint_count", "output.sumw": "vjet_joint_sumw"}
+[define] bkg_packet_row (Nominal) <- bkg_response_row, bkg_response_row_AbsoluteUp, bkg_response_row_AbsoluteDown, bkg_response_row_Absolute_2022Up, bkg_response_row_Absolute_2022Down, bkg_response_row_BBEC1Up, bkg_response_row_BBEC1Down, bkg_response_row_BBEC1_2022Up, bkg_response_row_BBEC1_2022Down, bkg_response_row … (129 total)  vector pack
+[define] bkg_packet_weight (Nominal) <- bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight, bkg_prompt_weight_BTagSFbc_correlatedUp … (129 total)  vector pack
+[define] bkg_packet_origin (Nominal) <- bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin, bkg_origin … (129 total)  vector pack
+[define] bkg_packet_event_weight (Nominal) <- eventWeight, eventWeight_AbsoluteUp, eventWeight_AbsoluteDown, eventWeight_Absolute_2022Up, eventWeight_Absolute_2022Down, eventWeight_BBEC1Up, eventWeight_BBEC1Down, eventWeight_BBEC1_2022Up, eventWeight_BBEC1_2022Down, eventWeight_BTagSFbc_correlated_up … (129 total)  vector pack
+  … 4430 more (use --json or --limit 0)
+  Candidate by physical name: [applied] Jet_pt_corr_nominal  cms.ak4.jec  AK4 compound JEC  {"correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi", "era": "2022_preEE", "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2", "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"}
+  Candidate by physical name: [applied] Jet_pt_corr_nominal  cms.ak4.jer  Nominal MC smearing  {"correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi", "era": "2022_preEE", "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2", "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz", "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi"}
+  Candidate by physical name: [applied] Jet_pt_jer_up  cms.ak4.jer  Varied MC smearing  {"correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi", "era": "2022_preEE", "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2", "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz", "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi", "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"}
+  Candidate by physical name: [applied] Jet_pt_jer_up  cms.ak4.jec  AK4 compound JEC  {"correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi", "era": "2022_preEE", "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2", "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"}
+  Candidate by physical name: [applied] Jet_pt_jer_down  cms.ak4.jer  Varied MC smearing  {"correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi", "era": "2022_preEE", "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2", "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz", "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi", "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"}
+  … 51 more (use --json or --limit 0)
+4 earlier row filters (applicability to this branch unknown)
+  [filter] vjet_good_primary_vertex <- __rdf_filter_mask_0_0  any cumulative mask
+  [filter]  <- jet_veto_pass  nominal provider filter
+  [filter] cms_met_filters <- __rdf_filter_mask_1_0  any cumulative mask
+  [filter] tnp_valid_pair <- __rdf_filter_mask_2_0  any cumulative mask
+  Electron_charge  (source or unobserved producer)
+  Electron_deltaEtaSC  (source or unobserved producer)
+  Electron_eta  (source or unobserved producer)
+  Electron_miniPFRelIso_all  (source or unobserved producer)
+  Electron_mvaIso_WP80  (source or unobserved producer)
+  … 1772 more (use --json or --limit 0)
+Worker-wide opaque bookings  17

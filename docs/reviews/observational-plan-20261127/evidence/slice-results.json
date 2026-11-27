@@ -1,0 +1,1078 @@
+{
+  "double": {
+    "context": {
+      "type": "0"
+    },
+    "mode": "full",
+    "status": "completed",
+    "provenance": {
+      "config.hash": "5e84ea89af276aa2e49d6ddaeb257c7e",
+      "filelist.hash": "858ea1b666296e50910bc0c5289dc1ac",
+      "job.logical_id": "5a040960b13f039ab7e778cced3633bc",
+      "observation.records_md5": "0e31dc008448c5dd81dc8285acf6ea86",
+      "service.counter.sample": "unknown"
+    },
+    "counts": {
+      "action": 10,
+      "action_input": 60,
+      "define": 34,
+      "filter": 4,
+      "opaque": 3
+    },
+    "rdf_loops": 1,
+    "slots": 1,
+    "worker_sha256": "0e2c5f1c592c088bfebb483b61bdc47c6c8f75ee7a91ca0453649af703743427",
+    "sidecar_sha256": "0178365542949974363f243d698b7c3f190e78b09dfd07790859594a7f897abe",
+    "sidecar_bytes": 27104,
+    "metadata_sha256": "b1e43b1fc891fb0e2aa02410c53fa0110e1427b9266687e8d253ba9b31189bf8",
+    "matched_leaf": {
+      "job": "2dfd4ff9b07a970a949604ebdb9d38351bb3408b5f9ab7b882bce15ce22acda6",
+      "sample": "unknown",
+      "records_md5": "0e31dc008448c5dd81dc8285acf6ea86"
+    },
+    "query": {
+      "output": "nd_histograms_v1/DimuonMass_",
+      "bookings": 5,
+      "boundaries": 7,
+      "product_candidates": 0,
+      "row_filter_candidates": 4,
+      "actions": [
+        {
+          "kind": "action",
+          "name": "DimuonMass_",
+          "inputs": [
+            "DimuonMass_RVec_DimuonMass_",
+            "eventWeight_RVec_DimuonMass_",
+            "SystematicCounter_nominal_systVector",
+            "__rdf_filter_mask_systVector_9760520226460042197",
+            "zero___RVec_DimuonMass_",
+            "zero___RVec_DimuonMass_",
+            "zero___RVec_DimuonMass_",
+            "SystematicCounter_nFills_constant_1"
+          ],
+          "logical": "DimuonMass",
+          "label": "",
+          "role": "histogramManager",
+          "detail": "fixed ND histogram",
+          "stage": 4,
+          "labels": [
+            "Nominal"
+          ],
+          "attributes": {
+            "channel": "zero__",
+            "control_region": "zero__",
+            "observable": "DimuonMass",
+            "output.histogram": "nd_histograms_v1/DimuonMass_",
+            "sample_category": "zero__",
+            "weight": "eventWeight"
+          },
+          "booking": 38,
+          "depth": 0
+        }
+      ]
+    },
+    "stats": {
+      "registered_labels": [],
+      "registered_logical_label_name_tuples": 0,
+      "registered_logical_physical_name_pairs": 0,
+      "observed_action_labels": [
+        "Nominal"
+      ],
+      "observed_axis_totals": {
+        "observable": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        },
+        "weight": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        },
+        "sample_category": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        },
+        "control_region": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        },
+        "channel": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        },
+        "selection_mask": {
+          "logical_bindings": 10,
+          "physical_names": 10
+        }
+      },
+      "bookings": {
+        "action": 10,
+        "action_input": 60,
+        "define": 34,
+        "filter": 4,
+        "opaque": 3
+      },
+      "event_loops": 1,
+      "slots": 1,
+      "scope": "Physical names counted separately per action and axis. Event evaluations unknown."
+    },
+    "worker_inventory": [
+      {
+        "sample": "unknown",
+        "job": "2dfd4ff9b07a970a949604ebdb9d38351bb3408b5f9ab7b882bce15ce22acda6",
+        "products": []
+      }
+    ]
+  },
+  "vjet": {
+    "context": {
+      "campaign": "Run3Summer22NanoAODv12-130X_mcRun3_2022_realistic_v5",
+      "dtype": "mc",
+      "era": "2022_preEE",
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "type": "mc",
+      "year": "2022"
+    },
+    "mode": "full",
+    "status": "completed",
+    "provenance": {
+      "config.hash": "88a26abee6b3d99d0ec15b02018564e1",
+      "filelist.hash": "3e024f381538e6a53e38cfeb1e84bcbc",
+      "job.logical_id": "0aa11cc6ca5467b4f94b641c0d6a95ad",
+      "observation.records_md5": "bee867bbfa09387361e8aa2e625b850d",
+      "service.counter.sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE"
+    },
+    "counts": {
+      "action": 3,
+      "applied": 58,
+      "define": 12945,
+      "fallback": 1,
+      "filter": 4,
+      "mapping": 1768,
+      "mask": 3,
+      "mask_mapping": 98,
+      "opaque": 17,
+      "reuse": 2
+    },
+    "rdf_loops": 1,
+    "slots": 1,
+    "worker_sha256": "2a811147561384abf73b78a98e3aaa631e264b637d60e4e4b253dda20d1f0f65",
+    "sidecar_sha256": "670eef45afcbffc64dfade6cb98cede4f80ad4dc3197f9bb5f36ea781f9e93d7",
+    "sidecar_bytes": 4865197,
+    "metadata_sha256": "eafca85b6f568cf7d08410c4836e81bad2c7fadaa7f4dc569e3b07ead5613e21",
+    "matched_leaf": {
+      "job": "4ddef8dec32543d184ba25d23c562eee1871d48cdb49e4b00d3f883fb4a61a71",
+      "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+      "records_md5": "bee867bbfa09387361e8aa2e625b850d"
+    },
+    "query": {
+      "output": "vjet_joint_sumw",
+      "bookings": 4435,
+      "boundaries": 1777,
+      "product_candidates": 56,
+      "row_filter_candidates": 4,
+      "actions": [
+        {
+          "kind": "action",
+          "name": "vjet_joint",
+          "inputs": [
+            "joint_hist_component",
+            "joint_hist_rows",
+            "bkg_packet_row",
+            "bkg_packet_origin",
+            "bkg_packet_event_weight",
+            "bkg_packet_weight",
+            "bkg_packet_zero_weight"
+          ],
+          "logical": "",
+          "label": "",
+          "role": "custom",
+          "detail": "custom action; internal lane routing opaque",
+          "stage": 4,
+          "labels": [],
+          "attributes": {
+            "output.count": "vjet_joint_count",
+            "output.sumw": "vjet_joint_sumw"
+          },
+          "booking": 14893,
+          "depth": 0
+        }
+      ]
+    },
+    "stats": {
+      "registered_labels": [
+        "AbsoluteDown",
+        "AbsoluteUp",
+        "Absolute_2022Down",
+        "Absolute_2022Up",
+        "BBEC1Down",
+        "BBEC1Up",
+        "BBEC1_2022Down",
+        "BBEC1_2022Up",
+        "BTagSFbc_correlatedDown",
+        "BTagSFbc_correlatedUp",
+        "BTagSFbc_uncorrelatedDown",
+        "BTagSFbc_uncorrelatedUp",
+        "BTagSFlight_correlatedDown",
+        "BTagSFlight_correlatedUp",
+        "BTagSFlight_uncorrelatedDown",
+        "BTagSFlight_uncorrelatedUp",
+        "EC2Down",
+        "EC2Up",
+        "EC2_2022Down",
+        "EC2_2022Up",
+        "ElectronScaleDown",
+        "ElectronScaleUp",
+        "ElectronSmearDown",
+        "ElectronSmearUp",
+        "FlavorQCDDown",
+        "FlavorQCDUp",
+        "HFDown",
+        "HFUp",
+        "HF_2022Down",
+        "HF_2022Up",
+        "MuonScaleDown",
+        "MuonScaleUp",
+        "MuonSmearDown",
+        "MuonSmearUp",
+        "RecoilBackgroundDown",
+        "RecoilBackgroundUp",
+        "RecoilCoreWindowDown",
+        "RecoilCoreWindowUp",
+        "RecoilFlavorDown",
+        "RecoilFlavorUp",
+        "RecoilPVExtrapolationDown",
+        "RecoilPVExtrapolationUp",
+        "RecoilPVModelDown",
+        "RecoilPVModelUp",
+        "RecoilStatNJ2ParallelEig0Down",
+        "RecoilStatNJ2ParallelEig0Up",
+        "RecoilStatNJ2ParallelEig1Down",
+        "RecoilStatNJ2ParallelEig1Up",
+        "RecoilStatNJ2ParallelEig2Down",
+        "RecoilStatNJ2ParallelEig2Up",
+        "RecoilStatNJ2ParallelEig3Down",
+        "RecoilStatNJ2ParallelEig3Up",
+        "RecoilStatNJ2PerpEig0Down",
+        "RecoilStatNJ2PerpEig0Up",
+        "RecoilStatNJ2PerpEig1Down",
+        "RecoilStatNJ2PerpEig1Up",
+        "RecoilStatNJ2PerpEig2Down",
+        "RecoilStatNJ2PerpEig2Up",
+        "RecoilStatNJ2PerpEig3Down",
+        "RecoilStatNJ2PerpEig3Up",
+        "RecoilStatNJ3ParallelEig0Down",
+        "RecoilStatNJ3ParallelEig0Up",
+        "RecoilStatNJ3ParallelEig1Down",
+        "RecoilStatNJ3ParallelEig1Up",
+        "RecoilStatNJ3ParallelEig2Down",
+        "RecoilStatNJ3ParallelEig2Up",
+        "RecoilStatNJ3ParallelEig3Down",
+        "RecoilStatNJ3ParallelEig3Up",
+        "RecoilStatNJ3PerpEig0Down",
+        "RecoilStatNJ3PerpEig0Up",
+        "RecoilStatNJ3PerpEig1Down",
+        "RecoilStatNJ3PerpEig1Up",
+        "RecoilStatNJ3PerpEig2Down",
+        "RecoilStatNJ3PerpEig2Up",
+        "RecoilStatNJ3PerpEig3Down",
+        "RecoilStatNJ3PerpEig3Up",
+        "RecoilStatNJ4ParallelEig0Down",
+        "RecoilStatNJ4ParallelEig0Up",
+        "RecoilStatNJ4ParallelEig1Down",
+        "RecoilStatNJ4ParallelEig1Up",
+        "RecoilStatNJ4ParallelEig2Down",
+        "RecoilStatNJ4ParallelEig2Up",
+        "RecoilStatNJ4ParallelEig3Down",
+        "RecoilStatNJ4ParallelEig3Up",
+        "RecoilStatNJ4PerpEig0Down",
+        "RecoilStatNJ4PerpEig0Up",
+        "RecoilStatNJ4PerpEig1Down",
+        "RecoilStatNJ4PerpEig1Up",
+        "RecoilStatNJ4PerpEig2Down",
+        "RecoilStatNJ4PerpEig2Up",
+        "RecoilStatNJ4PerpEig3Down",
+        "RecoilStatNJ4PerpEig3Up",
+        "RecoilTransferDYNonZDown",
+        "RecoilTransferDYNonZUp",
+        "RelativeBalDown",
+        "RelativeBalUp",
+        "RelativeSample_2022Down",
+        "RelativeSample_2022Up",
+        "UnclusteredMETDown",
+        "UnclusteredMETUp",
+        "VJetsLheNjets3Down",
+        "VJetsLheNjets3Up",
+        "electron_idDown",
+        "electron_idUp",
+        "electron_recoDown",
+        "electron_recoUp",
+        "jerDown",
+        "jerUp",
+        "lhe_scale_muf0p5_mur0p5",
+        "lhe_scale_muf0p5_mur1",
+        "lhe_scale_muf0p5_mur2",
+        "lhe_scale_muf1_mur0p5",
+        "lhe_scale_muf1_mur2",
+        "lhe_scale_muf2_mur0p5",
+        "lhe_scale_muf2_mur1",
+        "lhe_scale_muf2_mur2",
+        "muon_idDown",
+        "muon_idUp",
+        "muon_isoDown",
+        "muon_isoUp",
+        "pileupDown",
+        "pileupUp",
+        "ps_isr0p5_fsr1",
+        "ps_isr1_fsr0p5",
+        "ps_isr1_fsr2",
+        "ps_isr2_fsr1",
+        "triggerDown",
+        "triggerUp"
+      ],
+      "registered_logical_label_name_tuples": 1744,
+      "registered_logical_physical_name_pairs": 1744,
+      "observed_action_labels": [],
+      "observed_axis_totals": {},
+      "bookings": {
+        "action": 3,
+        "applied": 58,
+        "define": 12945,
+        "fallback": 1,
+        "filter": 4,
+        "mapping": 1768,
+        "mask": 3,
+        "mask_mapping": 98,
+        "opaque": 17,
+        "reuse": 2
+      },
+      "event_loops": 1,
+      "slots": 1,
+      "scope": "Physical names counted separately per action and axis. Event evaluations unknown."
+    },
+    "worker_inventory": [
+      {
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "job": "4ddef8dec32543d184ba25d23c562eee1871d48cdb49e4b00d3f883fb4a61a71",
+        "products": [
+          {
+            "kind": "fallback",
+            "name": "Jet_puId_i",
+            "role": "cms.compat.pileup_jet_id",
+            "detail": "Missing pileup ID and discriminator; using passing bits",
+            "attributes": {
+              "identity_bits": "7",
+              "missing": "Jet_puId,Jet_puIdDisc",
+              "source": "Jet_pt"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_corr_jec",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_corr_nominal",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_corr_nominal",
+            "role": "cms.ak4.jer",
+            "detail": "Nominal MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jer_up",
+            "role": "cms.ak4.jer",
+            "detail": "Varied MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi",
+              "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jer_up",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jer_down",
+            "role": "cms.ak4.jer",
+            "detail": "Varied MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi",
+              "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jer_down",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_corr_jec",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_corr_nominal",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_corr_nominal",
+            "role": "cms.ak4.jer",
+            "detail": "Nominal MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jer_up",
+            "role": "cms.ak4.jer",
+            "detail": "Varied MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi",
+              "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jer_up",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jer_down",
+            "role": "cms.ak4.jer",
+            "detail": "Varied MC smearing",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_JRV2_MC_ScaleFactor_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz",
+              "resolution_correction": "Summer22_22Sep2023_JRV2_MC_PtResolution_AK4PFPuppi",
+              "uncertainty_correction": "Summer22_22Sep2023_JRV2_MC_SFUncertainty_AK4PFPuppi"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jer_down",
+            "role": "cms.ak4.jec",
+            "detail": "AK4 compound JEC",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_L1L2L3Res_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_FlavorQCD_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_FlavorQCD_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_FlavorQCD_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_FlavorQCD_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_FlavorQCD_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_FlavorQCD_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_FlavorQCD_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_FlavorQCD_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_RelativeBal_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeBal_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_RelativeBal_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeBal_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_RelativeBal_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeBal_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_RelativeBal_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeBal_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_HF_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_HF_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_HF_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_HF_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_BBEC1_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_BBEC1_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_BBEC1_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_BBEC1_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_EC2_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_EC2_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_EC2_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_EC2_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_Absolute_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_Absolute_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_Absolute_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_Absolute_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_Absolute_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_Absolute_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_Absolute_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_Absolute_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_Absolute_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_HF_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_HF_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_HF_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_HF_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_HF_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_EC2_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_EC2_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_EC2_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_EC2_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_EC2_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_RelativeSample_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeSample_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_RelativeSample_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeSample_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_RelativeSample_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeSample_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_RelativeSample_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_RelativeSample_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_BBEC1_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_pt_jes_BBEC1_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_BBEC1_2022_up",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          },
+          {
+            "kind": "applied",
+            "name": "Jet_mass_jes_BBEC1_2022_down",
+            "role": "cms.ak4.jes",
+            "detail": "Jet energy scale variation",
+            "attributes": {
+              "correction": "Summer22_22Sep2023_V4_MC_Regrouped_BBEC1_2022_AK4PFPuppi",
+              "era": "2022_preEE",
+              "payload_md5": "7c1c76a8d63217c457ad0b6b237a1ec2",
+              "payload_path": "/cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run3-22CDSep23-Summer22-NanoAODv12/latest/jet_jerc.json.gz"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

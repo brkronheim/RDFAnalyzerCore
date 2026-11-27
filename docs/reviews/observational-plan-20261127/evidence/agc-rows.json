@@ -1,0 +1,18 @@
+{
+  "events": 144641,
+  "scalar_comparisons": {
+    "source_entry": 144641,
+    "event": 144641,
+    "agc_features": 151742640,
+    "agc_scores": 7587132,
+    "agc_pass_Nominal": 144641,
+    "agc_pass_pt_scale_up": 144641,
+    "agc_pass_pt_res_up": 144641,
+    "agc_features_pt_scale_up": 162953520,
+    "agc_scores_pt_scale_up": 8147676,
+    "agc_features_pt_res_up": 151304400,
+    "agc_scores_pt_res_up": 7565220
+  },
+  "reference": "/home/bkronhei/RDFAnalyzerCore/analyses/AGC/results/20261105-integrated-systematics-six-row-audit/r0-core/candidates.root",
+  "candidate": "/tmp/rdf-plan-perf/bdt-rows/00-dirty/skim.root"
+}
