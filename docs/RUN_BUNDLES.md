@@ -25,17 +25,11 @@ fallback search locations. Conflicting basenames remain distinct.
 ```bash
 PYTHONPATH=core/python .venv/bin/python -m run_bundle /path/to/bundle
 
-.venv/bin/python analyses/VH-RDF/prepare_run.py \
-  --config analyses/VH-RDF/submit_config_zll.yaml \
-  --manifest analyses/VH-RDF/dataset_manifest_zll.yaml \
-  --destination /tmp/vh-zll-bundle
+.venv/bin/python analyses/VH-RDF/prepare_campaign.py /tmp/vh-campaign \
+  --profiles zll --backend local --exe build/analyses/VH-RDF/vh_mumu_hbb
 ```
 
-These commands verify or prepare local files; they do not submit jobs. Vjet's
-existing compiler emits the shared manifest alongside its analysis-specific
-`run_manifest.json` and `bin_map.json`. VH's local and Condor wrappers prepare
-their selected profile before starting the campaign. The VH efficiency preparation
-wrapper also uses atomic publication and exact-request reuse.
+These commands verify or prepare local inputs. V+jets writes its sealed manifest alongside the analysis-specific `run_manifest.json` and `bin_map.json`. VH seals each selected profile, including the MC-only manifest for the efficiency measurement, before publishing the campaign configuration.
 
 CMS registry defaults and the external software environment remain separately
 resolved dependencies. Explicitly supplied calibration assets are copied;
@@ -47,9 +41,7 @@ is required.
 
 `collection_manifest.json` identifies independently sealed children. It is
 deliberately distinct from a job bundle. Vjet retains `era_inputs.yaml` for its
-era routing and writes the shared collection record as well. Both analyses use
-shared member-name/output derivation and bounded concurrent launching. VH
-checks every selected profile's dependencies before launching the first child.
+fit inputs and writes the shared collection record for production. A Snakemake campaign expands selected V+jets collection members or explicit VH profile specs into independent production and merge rules.
 
 For sealed bundles, the controller verifies inputs before preparing jobs and records:
 
@@ -60,15 +52,12 @@ For sealed bundles, the controller verifies inputs before preparing jobs and rec
 - `runBundleId` and execution metadata in worker configuration.
 
 An exact resume is accepted. Changed execution inputs require a new run name;
-they do not silently refresh an existing run's workers. Existing legacy runs
-remain supported through their previous preparation path. Credentials are
-handled by the submission workflow rather than copied into an analysis bundle.
+they do not silently refresh an existing run's workers. The controller reads credentials at submission time.
 
 Staging uses the declared dependency closure for sealed bundles and rewrites
 nested configuration references for either direct or `cfg/` worker layouts.
 Mutable text configurations are materialized before rewriting. The source
-bundle is never rewritten through a symlink. Legacy configs retain legacy
-resolution behavior.
+bundle is never rewritten through a symlink. New production specs require sealed entry points.
 
 During job preparation, sealed YAML/text payloads are rewritten once when the
 shared archive is built. Their rewritten bytes are reused for independent

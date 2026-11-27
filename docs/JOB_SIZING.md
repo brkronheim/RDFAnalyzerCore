@@ -1,6 +1,6 @@
 # Event budgets and workload profiles
 
-The default `--partition auto` learns job sizes without manual profile files.
+The default `partition: auto` learns job sizes without manual profile files.
 On the first run it uses ordinary file grouping and the configured file/byte
 limits. After the monitor verifies every output, it learns CPU/event rates
 and file entry counts from returned stdout and HTCondor event logs. A future
@@ -9,12 +9,12 @@ datasets; unmeasured datasets keep ordinary file grouping. Small runs can
 accumulate evidence across completed submissions. No scheduler-history query is
 required, and permanently failed runs do not update the shared cache.
 
-Use `--partition events` to force grouping whole files by input-event count, then split
+Use `partition: events` to force grouping whole files by input-event count, then split
 any oversized file into half-open entry ranges. This bounds computation more
 reliably than a uniform file count when samples have different event densities.
 CPU cost per event also varies by process, jet/pT bin, era, uncertainty setup and
 worker. A workload profile converts a target runtime into a dataset event budget.
-An explicit `--partition-profile` takes precedence over automatic lookup.
+An explicit `partition_profile` takes precedence over automatic lookup.
 
 ```yaml
 options:
@@ -28,7 +28,7 @@ options:
 `events` keeps the file-count limit and packs within existing discovery groups,
 so Rucio's byte-size boundaries remain in effect. It does not merge across those
 boundaries. `file` and `entry_range` explicitly override cached groups. A tighter
-`--files-per-job` also applies inside cached groups in `file_group` mode.
+`files_per_job` also applies inside cached groups in `file_group` mode.
 Existing prepared workers are not changed by these settings: use a fresh run
 name and regenerate job configs.
 
@@ -39,7 +39,7 @@ Empty files remain represented; absent or failed metadata queries are errors,
 not zero-entry files. Input URLs are sorted before packing for deterministic
 plans, and duplicate/inconsistent discovery groups are rejected.
 
-Entry-range execution requires one RDF thread. `--entry-range-mode source`
+Entry-range execution requires one RDF thread. `entry_range_mode: source`
 uses direct source seeking on the validated ROOT 6.40 series, avoiding logical
 `Range` traversal of rejected prefix entries. `filter` remains the compatibility
 default. Configuration rejects source mode on unsupported ROOT versions.
@@ -52,8 +52,8 @@ The cache lives in `$XDG_CACHE_HOME/rdfanalyzer/job_sizing` (normally
 `~/.cache/rdfanalyzer/job_sizing`). Set `RDF_JOB_SIZING_CACHE` to another directory
 or `none` to disable shared-cache learning and lookup. Set
 `RDF_JOB_SIZING_AUTO_UPDATE=0` to disable learning while retaining lookup, or
-`--partition-profile none` to disable lookup for a submission. An explicit
-`--partition file_group` or `file` retains file-based planning.
+`partition_profile: none` to disable lookup for a submission. An explicit
+`partition: file_group` or `file` retains file-based planning.
 
 Profiles are scoped to the submission origin and workload contents. The default
 origin is the submit host's fully qualified hostname; set
@@ -70,12 +70,12 @@ Automatic budgets and the HTCondor runtime request are independent:
 
 | Option | Default | Purpose |
 |---|---:|---|
-| `--sizing-target-seconds` | `3600` | One hour of estimated work using learned production rates |
-| `--sizing-pilot-target-seconds` | `1800` | Thirty minutes of estimated work using provisional pilot rates |
-| `--max-runtime` | `7200` | Two-hour HTCondor runtime request for either source |
+| `sizing_target_seconds` | `3600` | One hour of estimated work using learned production rates |
+| `sizing_pilot_target_seconds` | `1800` | Thirty minutes of estimated work using provisional pilot rates |
+| `max_runtime` | `7200` | Two-hour HTCondor runtime request for either source |
 
 The pilot target also applies when reusing cached pilot estimates, including
-profiles mixing pilot and production evidence. Changing `--max-runtime` alone
+profiles mixing pilot and production evidence. Changing `max_runtime` alone
 does not change event budgets. Pilot targets use the existing safety-adjusted
 CPU/wall rates and fixed setup reserve. Explicit profile budgets and runtime
 targets retain precedence. These choices provide headroom but cannot guarantee
@@ -121,11 +121,11 @@ options:
 Pilot calibration runs after discovery. It chooses the first sorted file for
 each manifest dataset without a matching profile/budget. Already-profiled
 datasets are skipped. It submits and verifies batches of at most
-`--sizing-pilot-parallel` Condor jobs before preparing any bulk partitions.
+`sizing_pilot_parallel` Condor jobs before preparing any bulk partitions.
 The default is four pilot jobs at once; each runs its two measurements
 sequentially. This limit is per production run: independently launched era workflows
 each have their own limit. Batches wait for their slowest job before advancing.
-Pilot jobs use the normal CPU/memory/environment and `--max-runtime` settings.
+Pilot jobs use the normal CPU/memory/environment and `max_runtime` settings.
 
 Each job processes a short prefix and then the **entire same file** in separate
 processes, with the full analysis and uncertainty setup. The worker records raw
@@ -167,13 +167,7 @@ run can still use its local pilot profile.
 
 The feature is opt-in and currently requires a discovery file source
 (`rucio`, `xrdfs`, or `opendata`), `partition=auto/events/entry_range`, one RDF
-thread, and a remote output destination. The vjet wrapper accepts the same
-options, using a flag-style `--sizing-pilots`; corresponding environment controls
-are `RDF_VJET_SIZING_PILOTS=true`, `RDF_VJET_SIZING_PILOT_PARALLEL`,
-`RDF_VJET_SIZING_PILOT_PREFIX_ENTRIES`, and `RDF_VJET_SIZING_PILOT_SAFETY_FACTOR`.
-The independent time controls are also accepted by the wrapper and can be set
-with `RDF_VJET_SIZING_TARGET_SECONDS`, `RDF_VJET_SIZING_PILOT_TARGET_SECONDS`,
-and `RDF_VJET_MAX_RUNTIME`. Without pilots, production measurements still use
+thread, and a remote output destination. Without pilots, production measurements still use
 the one-hour sizing target and two-hour runtime request by default.
 
 ## Fixed budgets and process rules
@@ -201,7 +195,7 @@ The last matching rule wins, then the exact dataset mapping wins. Each sizing
 layer chooses either `entries_per_job` or `cpu_seconds_per_event`. A new sizing
 method replaces the inherited one. CPU-based budgets use
 `floor(target_runtime_seconds / cpu_seconds_per_event)`, at least one event.
-Unmatched datasets use `--entries-per-job`, unless the profile supplies
+Unmatched datasets use `entries_per_job`, unless the profile supplies
 `defaults`. Unknown sizing fields, invalid rates and invalid budgets fail.
 
 The selected profile and metadata seed are preparation inputs. Their contents
@@ -262,10 +256,4 @@ split/merged output. Splitting changes accumulation order; merged float-backed
 histograms may differ at storage rounding precision. Cache/profile snapshots
 and execution plans should be retained with the run.
 
-The vjet `scripts/submit_condor.sh` wrapper exposes these options and the
-corresponding `RDF_VJET_PARTITION`, `RDF_VJET_ENTRIES_PER_JOB`,
-`RDF_VJET_PARTITION_PROFILE`, `RDF_VJET_INPUT_METADATA_CACHE` and
-`RDF_VJET_ENTRY_RANGE_MODE` environment variables. The default is `auto`:
-first-run file grouping followed by matching learned event budgets. Explicit
-event/range modes also consult learned history when no profile is supplied;
-without a match they use `--entries-per-job` as the fallback.
+Set `options.partition`, `entries_per_job`, `partition_profile`, `input_metadata_cache` and `entry_range_mode` in the production spec. The default `auto` policy groups files on the first run, then uses matching learned event budgets. Explicit event and entry-range modes consult the same history and fall back to `entries_per_job`.

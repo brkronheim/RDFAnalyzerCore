@@ -40,7 +40,7 @@ An analysis should:
 2. Use `Analyzer::bookCounterIntHistogram` before the event loop.
 3. Configure `counterWeightBranch` and `counterIntWeightBranch` when using the
    automatic CounterService booking path.
-4. Run `StitchingDerivationTask` over the resulting metadata files.
+4. Run the Snakemake `stitch_weights` target to derive corrections from the verified counter output index.
 5. Apply the generated correctionlib correction with the sample name and the
    integer stitch-bin column.
 
@@ -72,7 +72,7 @@ counter or correction contract. For example, the V+jets configs select
 omit the adapter and provide boundaries directly under `validation`.
 
 The complete concrete V+jets workflow, configuration matrix, branch contract,
-Run 2/Run 3 behavior, campaign wrappers, and troubleshooting guide is in the
+Run 2/Run 3 behavior and campaign generator are in the
 rdfAnalyzerStitch analysis README.
 
 ## Cartesian Coordinates
@@ -139,9 +139,7 @@ is omitted.
 
 ## Validation Plots
 
-`StitchingValidationTask` retains compatibility defaults for the existing
-V+jets validation histograms. Other analyses can declare their own histogram
-pairs in the stitch YAML:
+Declare the raw and correction-weighted histogram pairs in the stitch YAML:
 
 ```yaml
 validation:
@@ -161,14 +159,14 @@ with validation requirements that cannot be inferred from histogram metadata
 may keep a dedicated plotting adapter.
 
 The reusable renderer is `core/python/stitching_plotting.py`. It provides the
-three-panel comparison used by `StitchingValidationTask`, including weighted
+three-panel comparison used by the validation rule, including weighted
 statistical error bars, independent numerator/denominator ratio uncertainties,
 and a statistical pull panel. V+jets process labels, year grouping, pT
-boundaries, and output names remain in `the analysis validation adapter`. The
+boundaries, and output names remain in the analysis validation adapter. The
 old exploratory files under `analyses/rdfAnalyzerStitch/oldPlot` are not runtime
 dependencies.
 
-Validation writes `stitchValidation_<name>/stitch_validation.json` and one
+Validation writes `<output_root>/<era>/stitch/stitch_validation.json` and one
 comparison image per process/year/observable, for example
 `stitch_DY_UL_LHE_Vpt_comparison.png`. Each plot compares the configured
 inclusive anchor collection against the sum of all normalized stitched

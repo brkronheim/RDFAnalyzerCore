@@ -48,7 +48,7 @@ From the checkout, use the configured Python/ROOT and Condor environment.
 `inspect` verifies the sealed bundle and describes the runtime offline.
 `preflight` builds and validates the runtime. It accepts multiple specs
 and builds a shared CMake target once. `prepare` can run discovery and
-stage workers. `submit` returns when the scheduler has accepted the jobs.
+stage workers, including the HTCondor submit descriptions, without queueing jobs. `submit` returns when the scheduler has accepted the jobs.
 `execute` submits or resumes the run, then publishes an output index after
 full integrity and partition checks. Use `smoke` to run a local job against
 one input per available data and MC sample type before submitting. It requires
@@ -156,7 +156,7 @@ path for production merges requiring full coverage.
 
 ### Refresh XRootD fixes for an existing skim production
 
-Stop the production's production monitors before refreshing prepared retry inputs.
+Stop the active controller before refreshing prepared retry inputs.
 Rebuilding the adaptor or restarting the monitor alone does not replace the
 scripts and runtime library already staged in the run directory. Preview and
 then apply a focused refresh from the repository root:
