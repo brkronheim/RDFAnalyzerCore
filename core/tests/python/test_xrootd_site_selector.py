@@ -9,16 +9,9 @@ All probing is mocked at the subprocess / pyxrootd layer.
 from __future__ import annotations
 
 import os
-import sys
 import time
 import unittest
 from unittest.mock import patch, MagicMock
-
-# Make core/python importable regardless of invocation path.
-_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-_CORE_PYTHON = os.path.join(_REPO_ROOT, "core", "python")
-if _CORE_PYTHON not in sys.path:
-    sys.path.insert(0, _CORE_PYTHON)
 
 import xrootd_site_selector as sel
 
@@ -30,42 +23,29 @@ import xrootd_site_selector as sel
 class TestDetectLocalSite(unittest.TestCase):
     """Unit tests for detect_local_site()."""
 
-    def test_returns_glidein_cms_site(self):
-        with patch.dict(os.environ, {"GLIDEIN_CMSSite": "T2_US_Nebraska"}, clear=False):
-            self.assertEqual(sel.detect_local_site(), "T2_US_Nebraska")
+    def test_first_configured_site_variable_wins(self):
+        with patch.object(sel, "_SITE_ENV_VARS", ("SITE_NAME", "BACKUP_SITE")), patch.dict(
+            os.environ, {"SITE_NAME": "primary", "BACKUP_SITE": "fallback"}, clear=True
+        ):
+            self.assertEqual(sel.detect_local_site(), "primary")
 
-    def test_returns_cms_local_site(self):
-        with patch.dict(os.environ, {"CMS_LOCAL_SITE": "T2_DE_RWTH"}, clear=False):
-            # GLIDEIN_CMSSite takes priority when both are set
-            env = {"CMS_LOCAL_SITE": "T2_DE_RWTH"}
-            env.pop("GLIDEIN_CMSSite", None)
-            with patch.dict(os.environ, env, clear=False):
-                result = sel.detect_local_site()
-                # Result may be GLIDEIN_CMSSite from outer environ; just check it's a string
-                self.assertIsInstance(result, str)
+    def test_uses_second_variable_when_first_is_empty(self):
+        with patch.object(sel, "_SITE_ENV_VARS", ("SITE_NAME", "BACKUP_SITE")), patch.dict(
+            os.environ, {"SITE_NAME": "", "BACKUP_SITE": "fallback"}, clear=True
+        ):
+            self.assertEqual(sel.detect_local_site(), "fallback")
 
-    def test_returns_empty_when_no_env(self):
-        clean_env = {
-            k: v for k, v in os.environ.items()
-            if k not in ("CMS_LOCAL_SITE", "GLIDEIN_CMSSite", "OSG_SITE_NAME", "SITE_NAME")
-        }
-        with patch.dict(os.environ, clean_env, clear=True):
-            with patch("socket.getfqdn", return_value="unknown.host.example.com"):
-                result = sel.detect_local_site()
-        self.assertEqual(result, "")
-
-    def test_hostname_fnal(self):
-        clean_env = {}
-        with patch.dict(os.environ, clean_env, clear=True):
-            with patch("socket.getfqdn", return_value="cmslpc01.fnal.gov"):
-                result = sel.detect_local_site()
-        self.assertEqual(result, "T1_US_FNAL")
-
-    def test_hostname_cern(self):
-        with patch.dict(os.environ, {}, clear=True):
-            with patch("socket.getfqdn", return_value="lxplus001.cern.ch"):
-                result = sel.detect_local_site()
-        self.assertEqual(result, "T0_CH_CERN")
+    def test_hostname_uses_configured_domain_mapping(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            sel._policy, "HOST_SITES", {"lab.example": "local"}
+        ):
+            for hostname, expected in (
+                ("lab.example", "local"),
+                ("worker.lab.example", "local"),
+                ("anotherlab.example", ""),
+            ):
+                with self.subTest(hostname=hostname), patch("socket.getfqdn", return_value=hostname):
+                    self.assertEqual(sel.detect_local_site(), expected)
 
 
 # ---------------------------------------------------------------------------
@@ -293,6 +273,7 @@ class TestProbeRedirector(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestRankRedirectors(unittest.TestCase):
+    candidates = ["root://xrootd-cms.infn.it/", "root://cmsxrootd.fnal.gov/"]
 
     def _mock_probe(self, lfn, redirector, **kwargs):
         """Return deterministic synthetic throughputs by redirector."""
@@ -306,10 +287,10 @@ class TestRankRedirectors(unittest.TestCase):
         with patch.object(sel, "probe_redirector", side_effect=self._mock_probe):
             ranked = sel.rank_redirectors(
                 "/store/data/foo.root",
-                sel.CMS_REDIRECTORS,
+                self.candidates,
                 timeout=5.0,
             )
-        self.assertGreater(len(ranked), 0)
+        self.assertEqual(len(ranked), 2)
         # Best throughput must be first
         throughputs = [t for _, t in ranked]
         self.assertEqual(throughputs, sorted(throughputs, reverse=True))
@@ -323,21 +304,23 @@ class TestRankRedirectors(unittest.TestCase):
         with patch.object(sel, "probe_redirector", side_effect=_failing_probe):
             ranked = sel.rank_redirectors(
                 "/store/data/foo.root",
-                sel.CMS_REDIRECTORS,
+                self.candidates,
                 timeout=5.0,
             )
         redirectors_in_result = [r for r, _ in ranked]
-        self.assertNotIn("root://cmsxrootd.fnal.gov/", redirectors_in_result)
+        self.assertEqual(redirectors_in_result, ["root://xrootd-cms.infn.it/"])
 
     def test_local_site_bonus_applied(self):
         """The local site should be promoted when throughput is close."""
         def _equal_probe(lfn, redirector, **kwargs):
             return 10.0  # all equal
 
-        with patch.object(sel, "probe_redirector", side_effect=_equal_probe):
+        with patch.object(sel, "_SITE_TO_REDIRECTOR_DOMAIN", {"T1_US_FNAL": "fnal.gov"}), patch.object(
+            sel, "probe_redirector", side_effect=_equal_probe
+        ):
             ranked = sel.rank_redirectors(
                 "/store/data/foo.root",
-                sel.CMS_REDIRECTORS,
+                self.candidates,
                 timeout=5.0,
                 local_site="T1_US_FNAL",  # maps to fnal.gov → cmsxrootd.fnal.gov
             )
@@ -352,19 +335,19 @@ class TestRankRedirectors(unittest.TestCase):
         with patch.object(sel, "probe_redirector", side_effect=self._mock_probe):
             ranked = sel.rank_redirectors(
                 "/store/data/foo.root",
-                sel.CMS_REDIRECTORS,
+                self.candidates,
                 timeout=5.0,
                 blacklisted_sites=["fnal.gov"],  # blacklist FNAL
             )
         redirectors_in_result = [r for r, _ in ranked]
-        self.assertNotIn("root://cmsxrootd.fnal.gov/", redirectors_in_result)
+        self.assertEqual(redirectors_in_result, ["root://xrootd-cms.infn.it/"])
 
     def test_all_blacklisted_returns_empty(self):
         """When all redirectors are blacklisted the result is empty."""
         with patch.object(sel, "probe_redirector", side_effect=self._mock_probe):
             ranked = sel.rank_redirectors(
                 "/store/data/foo.root",
-                sel.CMS_REDIRECTORS,
+                self.candidates,
                 timeout=5.0,
                 blacklisted_sites=["fnal.gov", "infn.it", "cern.ch"],
             )
@@ -531,19 +514,21 @@ class TestSlowSiteDetector(unittest.TestCase):
         self.assertIsNone(stats["rolling_throughput_mbs"])
 
 
-# ---------------------------------------------------------------------------
-# CMS_REDIRECTORS constant
-# ---------------------------------------------------------------------------
+class TestDefaultRedirectors(unittest.TestCase):
+    def test_no_candidates_preserves_url_without_probing(self):
+        original = "root://data.example//store/data/foo.root"
+        with patch.object(sel, "CMS_REDIRECTORS", []), patch.object(sel, "probe_redirector") as probe:
+            self.assertEqual(sel.select_best_url(original), original)
+            probe.assert_not_called()
 
-class TestRedirectorList(unittest.TestCase):
-    def test_contains_known_redirectors(self):
-        redirectors = sel.CMS_REDIRECTORS
-        self.assertGreater(len(redirectors), 0)
-        for r in redirectors:
-            self.assertTrue(r.startswith("root://"), f"Bad redirector: {r}")
-
-    def test_no_duplicates(self):
-        self.assertEqual(len(sel.CMS_REDIRECTORS), len(set(sel.CMS_REDIRECTORS)))
+    def test_uses_configured_candidates_when_omitted(self):
+        original = "root://data.example//store/data/foo.root"
+        redirector = "root://nearby.example"
+        with patch.object(sel, "CMS_REDIRECTORS", [redirector]), patch.object(
+            sel, "probe_redirector", return_value=2.0
+        ) as probe:
+            self.assertEqual(sel.select_best_url(original), "root://nearby.example//store/data/foo.root")
+            self.assertEqual(probe.call_args.args[:2], ("/store/data/foo.root", redirector))
 
 
 if __name__ == "__main__":
