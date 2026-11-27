@@ -8,7 +8,7 @@ function(rdf_install_python_controller)
     endif()
     get_filename_component(_controller_source
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../core/python" ABSOLUTE)
-    set(_controller_files rdfplan.py _rdfjson.py rdfworkflow.py rdfworkflow.pyi rdfresults.py rdfresults.pyi
+    set(_controller_files rdfplan.py rdfplan_structural.py _rdfjson.py rdfworkflow.py rdfworkflow.pyi rdfresults.py rdfresults.pyi
         rdfschema.py rdfschema.pyi
         native_config_io.py sample_config.py dataset_manifest.py run_bundle.py run_collection.py)
     foreach(_controller_file IN LISTS _controller_files)
@@ -30,7 +30,7 @@ endfunction()
 function(rdf_install_snakemake_controller)
     set(_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
     set(_src "${_root}/core/python")
-    set(_modules rdfplan _rdfjson _rdftext analysis_preflight analytic_datacards cpp_wrapper create_datacards sample_config dataset_manifest
+    set(_modules rdfplan rdfplan_structural _rdfjson _rdftext analysis_preflight analytic_datacards cpp_wrapper create_datacards sample_config dataset_manifest
         derivation_correctionlib extract_nd_histograms histogram_io io_policy job_sizing job_sizing_worker
         metadata_io native_config_io refresh_xrootd_runtime nuisance_groups opendata_discovery optional_extensions
         output_schema partial_merge rdfmodules rdfresults rdfschema rdfvalidation rdfworkflow run_bundle run_collection

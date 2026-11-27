@@ -37,7 +37,7 @@ class ControllerInstallTests(unittest.TestCase):
         cache = (self.build/'CMakeCache.txt').read_text()
         self.assertNotIn('CMAKE_CXX_COMPILER:', cache)
         self.assertNotIn('CMAKE_C_COMPILER:', cache)
-        expected = {'_rdfjson.py', 'rdfplan.py', 'rdfworkflow.py', 'rdfworkflow.pyi', 'rdfresults.py', 'rdfresults.pyi',
+        expected = {'_rdfjson.py', 'rdfplan.py', 'rdfplan_structural.py', 'rdfworkflow.py', 'rdfworkflow.pyi', 'rdfresults.py', 'rdfresults.pyi',
             'rdfschema.py', 'rdfschema.pyi',
             'native_config_io.py', 'sample_config.py', 'dataset_manifest.py', 'run_bundle.py', 'run_collection.py'}
         self.assertEqual({p.name for p in (self.prefix/'python').iterdir()

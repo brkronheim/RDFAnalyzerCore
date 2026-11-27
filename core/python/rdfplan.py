@@ -8,21 +8,18 @@ import hashlib
 import json
 from pathlib import Path
 
+from rdfplan_structural import PRODUCT_STATES, format_graph, inspect_graph, structural_stats
+
 
 PRODUCERS = {"define", "per_sample", "redefine", "mask"}
-PRODUCT_STATES = {
-    "applied", "disabled", "inapplicable", "identity", "intentional_identity",
-    "fallback", "allowed_fallback", "missing_optional", "missing_required",
-}
-
 
 def load_plan(path, metadata=None):
     raw = Path(path).read_bytes()
     if raw.startswith(b"\x1f\x8b"):
         raw = gzip.decompress(raw)
     plan = json.loads(raw)
-    if not isinstance(plan, dict) or plan.get("schema") != "rdf-observational-plan-v1":
-        raise ValueError("Expected an rdf-observational-plan-v1 worker observation")
+    if not isinstance(plan, dict) or plan.get("schema") not in {"rdf-observational-plan-v1", "rdf-observational-plan-v2"}:
+        raise ValueError("Expected an rdf-observational-plan v1 or v2 worker observation")
     if plan.get("mode") not in {"summary", "full"} or not isinstance(plan.get("records"), list):
         raise ValueError("Malformed worker observation")
     if metadata is not None:
@@ -39,7 +36,7 @@ def verify_leaf(plan, raw, metadata):
         raise ValueError("Plan has no completed worker identity to match")
     record_hash = keys.get("observation.records_md5")
     if plan["mode"] == "full":
-        # v1 writes its records array last. Its digest covers the exact
+        # The native v1 and v2 writers place the records array last. Its digest covers the exact
         # serialized bytes inside the brackets, including any JSON escapes.
         marker = b',"records":['
         before, found, records = raw.rstrip().partition(marker)
@@ -56,8 +53,12 @@ def verify_leaf(plan, raw, metadata):
     return {"job": matches[0]["id"], "sample": matches[0]["sample"], "records_md5": record_hash}
 
 
-def inspect(plan, *, output=None, column=None, label=None):
-    """Resolve name matches in booking order. Raw branches can hide other producers."""
+def inspect(plan, *, output=None, column=None, label=None, producer=None, branch=None, lane=None):
+    """Follow v2 construction IDs or, for a v1 file, qualified booking-name matches."""
+    if plan["schema"] == "rdf-observational-plan-v2" and any((output, column, producer, branch, lane)):
+        return inspect_graph(plan, output=output, column=column, label=label, producer=producer, branch=branch, lane=lane)
+    if producer or branch or lane:
+        raise ValueError("Structural IDs require a v2 worker observation")
     if not (output or column):
         if label:
             raise ValueError("Select an output or column when requesting a label")
@@ -179,6 +180,8 @@ def booking_stats(plan):
     for record in plan["records"]:
         if record["kind"] == "mapping":
             registrations.add((record["logical"], record["label"], record["name"]))
+        if record["kind"] == "lane":
+            labels.add(record["label"])
         if record["kind"] != "action_input":
             continue
         if len(record["labels"]) != len(record["inputs"]):
@@ -187,7 +190,8 @@ def booking_stats(plan):
         axis = by_axis[record["logical"]]
         axis["logical_bindings"] += len(record["labels"])
         axis["physical_names"] += len(set(filter(None, record["inputs"])))
-    return {"registered_labels": sorted({label for _, label, _ in registrations}),
+    return {**({"structural": structural_stats(plan)} if plan["schema"] == "rdf-observational-plan-v2" else {}),
+            "registered_labels": sorted({label for _, label, _ in registrations}),
             "registered_logical_label_name_tuples": len(registrations),
             "registered_logical_physical_name_pairs": len({(logical, name) for logical, _, name in registrations}),
             "observed_action_labels": sorted(labels), "observed_axis_totals": dict(by_axis),
@@ -196,6 +200,8 @@ def booking_stats(plan):
 
 
 def format_plan(report, limit=20):
+    if report["schema"] == "rdf-plan-inspection-v2":
+        return format_graph(report, limit)
     def add_section(items):
         items = list(items)
         rows.extend(items[:limit] if limit else items)
@@ -268,6 +274,9 @@ def main(argv=None):
     parser.add_argument("plan", type=Path)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--output", help="Exact recorded action name or persisted output key")
+    selection.add_argument("--producer", help="Inspect a structural producer ID")
+    selection.add_argument("--branch", help="Inspect an RDF branch and the operations it owns")
+    selection.add_argument("--lane", help="Trace an execution-derived lane ID")
     selection.add_argument("--column", help="Logical or physical producer name")
     parser.add_argument("--label", help="Select a recorded systematic label")
     parser.add_argument("--metadata", type=Path, help="Match original plan to a worker or merged ROOT leaf")
@@ -281,7 +290,7 @@ def main(argv=None):
         parser.error("--limit must be nonnegative")
     try:
         if args.products:
-            if args.output or args.column or args.label or args.stats or args.metadata:
+            if args.output or args.column or args.producer or args.branch or args.lane or args.label or args.stats or args.metadata:
                 parser.error("--products reads per-job inventories and takes no graph selection")
             jobs = read_products(args.plan)
             if args.json:
@@ -298,7 +307,7 @@ def main(argv=None):
                             print(" ", json.dumps(product, sort_keys=True))
             return
         if args.stats:
-            if args.output or args.column or args.label:
+            if args.output or args.column or args.producer or args.branch or args.lane or args.label:
                 parser.error("--stats summarizes the whole worker")
             plan = load_plan(args.plan, args.metadata)
             stats = booking_stats(plan)
@@ -307,13 +316,16 @@ def main(argv=None):
             if args.json:
                 print(json.dumps(stats, indent=2))
             else:
+                if "structural" in stats:
+                    print("Structural identities  " + ", ".join(f"{k}={v}" for k, v in stats["structural"].items()))
                 print(f'{len(stats["registered_labels"])} explicitly registered variation labels')
-                print(f'{len(stats["observed_action_labels"])} labels in observed action-axis mappings')
+                print(f'{len(stats["observed_action_labels"])} labels in observed action axes or packed lanes')
                 for axis, counts in stats["observed_axis_totals"].items():
                     print(f'  {axis}  {counts["logical_bindings"]} bindings, {counts["physical_names"]} physical names')
                 print(stats["scope"])
             return
-        report = inspect(load_plan(args.plan, args.metadata), output=args.output, column=args.column, label=args.label)
+        report = inspect(load_plan(args.plan, args.metadata), output=args.output, column=args.column, label=args.label,
+                         producer=args.producer, branch=args.branch, lane=args.lane)
     except (ImportError, OSError, KeyError, RuntimeError, TypeError, ValueError) as error:
         parser.exit(2, f"rdfplan: {error}\n")
     print(json.dumps(report, indent=2) if args.json else format_plan(report, args.limit))

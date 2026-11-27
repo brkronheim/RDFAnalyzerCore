@@ -1,0 +1,278 @@
+"""Inspect ID edges captured during native RDataFrame construction."""
+
+from collections import Counter, defaultdict, deque
+
+
+PRODUCT_STATES = {
+    "applied", "disabled", "inapplicable", "identity", "intentional_identity",
+    "fallback", "allowed_fallback", "missing_optional", "missing_required",
+}
+
+
+class Graph:
+    def __init__(self, plan):
+        self.plan = plan
+        self.nodes = {}
+        self.actions = []
+        self.lanes = defaultdict(list)
+        self.axes = defaultdict(list)
+        self.products = defaultdict(list)
+        for record in plan["records"]:
+            ident = record.get("id")
+            if ident:
+                if ident in self.nodes:
+                    raise ValueError(f"Duplicate structural ID {ident}")
+                self.nodes[ident] = record
+            kind = record["kind"]
+            if kind == "action":
+                self.actions.append(record)
+            elif kind == "action_input":
+                self.axes[record.get("action_id")].append(record)
+            elif kind == "lane":
+                self.lanes[record["action_id"]].append(record)
+            elif kind in PRODUCT_STATES and record.get("producer_id"):
+                self.products[record["producer_id"]].append(record)
+
+    def node(self, ident, *, kind=None):
+        row = self.nodes.get(ident)
+        if row is None or (kind and row["kind"] != kind):
+            raise ValueError(f"Unknown {kind or 'structural'} ID {ident}")
+        return row
+
+    def member(self, lane, role, path):
+        """Verify the stored endpoint from actual ordered action and producer inputs."""
+        ident = lane["action_id"]
+        action = self.node(ident, kind="action")
+        if not action.get("branch_id") or lane.get("branch_id") != action["branch_id"]:
+            raise ValueError(f"Lane {lane['id']} disagrees with its action branch")
+        if not path or set(lane["paths"]) != set(lane["roles"]):
+            raise ValueError(f"Invalid role paths in lane {lane['id']}")
+        chain = [ident]
+        for index in path:
+            if type(index) is not int or index < 0:
+                raise ValueError(f"Invalid input index in lane {lane['id']} role {role}")
+            inputs = self.node(ident).get("input_ids", [])
+            if index >= len(inputs) or not inputs[index]:
+                ident = ""
+                break
+            ident = inputs[index]
+            self.node(ident)
+            chain.append(ident)
+        if ident != (lane["roles"].get(role) or ""):
+            raise ValueError(f"Lane endpoint disagrees with its input path: {lane['id']} {role}")
+        return {"role": role, "path": path, "chain": chain, "producer_id": ident}
+
+    def branch_chain(self, ident):
+        rows = []
+        seen = set()
+        while ident:
+            if ident in seen:
+                raise ValueError(f"Cycle in structural branch ancestry at {ident}")
+            seen.add(ident)
+            row = self.node(ident, kind="branch")
+            rows.append(row)
+            ident = row.get("parent_branch_id")
+        return rows
+
+
+def output_matches(row, output):
+    return row["name"] == output or any(
+        key.startswith("output.") and value == output for key, value in row["attributes"].items()
+    )
+
+
+def inspect_graph(plan, *, output=None, column=None, label=None, producer=None, branch=None, lane=None):
+    if plan["mode"] != "full":
+        raise ValueError("A structural selection requires a full worker observation")
+    graph = Graph(plan)
+    selections = [output, column, producer, branch, lane]
+    if sum(value is not None for value in selections) != 1:
+        raise ValueError("Select exactly one output, column, producer, branch or lane")
+    if label and not (output or column):
+        raise ValueError("Select an output or column when requesting a systematic label")
+    starts, routes, axis_states, action_rows = [], [], [], []
+    available = []
+    route_ids = set()
+    scope_ids = set()
+    boundaries = []
+    unbound_products = []
+    if branch:
+        branches = graph.branch_chain(branch)
+        ops = [r["id"] for r in graph.nodes.values()
+               if r.get("branch_id") == branch and r["kind"] != "branch"]
+        return {"schema": "rdf-plan-inspection-v2", "evidence": "structural", "status": plan["status"],
+                "branches": branches, "owned_ids": ops, "branch": branch,
+                **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {})}
+    if producer:
+        row = graph.node(producer)
+        if row["kind"] in {"branch", "action", "lane"}:
+            raise ValueError(f"{producer} is not a producer")
+        starts.append(producer)
+    elif column:
+        for row in plan["records"]:
+            if column not in (row.get("name"), row.get("logical")):
+                continue
+            if label and row.get("label") != label:
+                continue
+            if row["kind"] in PRODUCT_STATES and not row.get("producer_id"):
+                unbound_products.append(row)
+                continue
+            ident = row.get("producer_id") or row.get("id")
+            if ident and graph.node(ident)["kind"] not in {"branch", "action", "lane"}:
+                starts.append(ident)
+        if not starts and not unbound_products:
+            raise ValueError("No structural producer or product decision matches that column and label")
+    else:
+        lane_row = graph.node(lane, kind="lane") if lane else None
+        candidates = ([graph.node(lane_row["action_id"], kind="action")] if lane_row
+                      else [r for r in graph.actions if output_matches(r, output)])
+        for action in candidates:
+            aid = action.get("id")
+            lanes = [r for r in graph.lanes.get(aid, ()) if (not lane or r["id"] == lane)
+                     and (not label or r["label"] == label)]
+            axes = graph.axes.get(aid, ()) if aid else ()
+            selected_axes = []
+            for axis in axes:
+                ids = axis.get("input_ids", [])
+                if len(ids) != len(axis["inputs"]) or len(ids) != len(axis["labels"]):
+                    raise ValueError(f"Unaligned native axis bindings for {aid}")
+                for logical, physical, pid in zip(axis["labels"], axis["inputs"], ids):
+                    if label and logical != label:
+                        continue
+                    selected_axes.append({"action_id": aid, "axis": axis["logical"], "label": logical,
+                                          "physical": physical, "candidate_producer_id": pid,
+                                          "binding": "pretransport_request"})
+                    if not pid and physical:
+                        boundaries.append({"kind": "unbound_axis", "name": physical, "action_id": aid})
+            if label and not lanes and not selected_axes:
+                continue
+            axis_states.extend(selected_axes)
+            action_rows.append(action)
+            available.extend({"action_id": aid, "id": r["id"], "label": r["label"]}
+                             for r in graph.lanes.get(aid, ()))
+            if action.get("branch_id"):
+                scope_ids.add(action["branch_id"])
+            else:
+                boundaries.append({"kind": "unknown_action_branch", "name": action["name"]})
+            if lane or label:
+                nominal = next((n for n in graph.lanes.get(aid, ()) if n["label"] == "Nominal"), None)
+                nominal_roles = ({role: graph.member(nominal, role, path)["producer_id"]
+                                  for role, path in nominal["paths"].items()} if nominal else {})
+                for r in lanes:
+                    if not r["paths"]:
+                        boundaries.append({"id": r["id"], "kind": "opaque_lane", "name": r["label"]})
+                    members = [graph.member(r, role, path) for role, path in r["paths"].items()]
+                    # Every intermediate is a real edge on the selected route. Expanding an
+                    # entire packet here would incorrectly pull in all other variation lanes.
+                    internal = {ident for m in members for ident in m["chain"][:-1]}
+                    for member in members:
+                        route_ids.update(member["chain"][1:])
+                        pid = member["producer_id"]
+                        nominal_id = nominal_roles.get(member["role"])
+                        member["nominal_producer_id"] = nominal_id
+                        member["nominal_comparison"] = ("unknown" if not pid or not nominal_id
+                                                        else "shared" if pid == nominal_id else "distinct")
+                        if pid and pid not in internal:
+                            starts.append(pid)
+                        if not pid:
+                            boundaries.append({"kind": "unresolved_lane_route", "lane": r["id"],
+                                               "role": member["role"]})
+                    routes.append({"id": r["id"], "action_id": aid, "branch_id": r["branch_id"],
+                                   "label": r["label"], "attributes": r["attributes"], "members": members})
+            if not (label or lane) or not lanes:
+                starts.extend(i for i in action.get("input_ids", ()) if i)
+        if not action_rows:
+            raise ValueError("No observed action or lane matches that persisted key and label")
+    def ancestors(roots):
+        found = dict.fromkeys(roots)
+        pending = deque(found)
+        while pending:
+            row = graph.node(pending.popleft())
+            for ident in row.get("input_ids", ()):
+                if ident and ident not in found:
+                    found[ident] = None
+                    pending.append(ident)
+        return found
+
+    selected = ancestors(starts)
+    rows = [graph.node(i) for i in selected]
+    rows.extend(graph.node(i) for i in sorted(route_ids) if i not in selected)
+    branch_rows = {}
+    for bid in sorted(scope_ids | {r["branch_id"] for r in rows if r.get("branch_id")}):
+        for r in graph.branch_chain(bid):
+            branch_rows[r["id"]] = r
+    for r in rows:
+        if r["kind"] in {"opaque_input", "define_expression"}:
+            boundaries.append({"id": r["id"], "kind": r["kind"], "name": r["name"]})
+    for r in branch_rows.values():
+        if r.get("detail") == "opaque":
+            boundaries.append({"id": r["id"], "kind": "opaque_branch", "name": r["name"]})
+    filters = [graph.node(r["filter_id"]) for r in branch_rows.values() if r.get("filter_id")]
+    acceptance = ancestors(r["id"] for r in filters)
+    # A union gate can read other variation lanes before the action runs.
+    # Keep the gate's dependencies separate from this lane's value/weight.
+    value_ids = {r["id"] for r in rows}
+    gate_rows = [graph.node(i) for i in acceptance if i not in value_ids]
+    return {"schema": "rdf-plan-inspection-v2", "evidence": "structural" if rows or scope_ids else "unbound", "status": plan["status"],
+            "row_filter_producer_ids": list(acceptance), "additional_row_filter_producers": gate_rows,
+            "row_filter_boundaries": [{"id": i, "kind": graph.node(i)["kind"], "name": graph.node(i)["name"]}
+                                      for i in acceptance if graph.node(i)["kind"] in {"opaque_input", "define_expression"}],
+            "row_filter_products": [p for i in acceptance for p in graph.products.get(i, ())],
+            "context": plan.get("context", {}), "event_loops": plan["event_loops"], "slots": plan["slots"],
+            **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {}),
+            "actions": action_rows, "available_lanes": available, "lanes": routes, "axis_states": axis_states,
+            "producers": rows, "branches": list(branch_rows.values()), "row_filters": filters,
+            "products": [p for r in rows for p in graph.products.get(r["id"], ())], "unbound_products": unbound_products,
+            "boundaries": boundaries}
+
+
+def structural_stats(plan):
+    graph = Graph(plan)
+    kinds = Counter(r["kind"] for r in graph.nodes.values())
+    return {"branches": kinds["branch"], "actions": kinds["action"], "lanes": kinds["lane"],
+            "producers_including_input_boundaries": len(graph.nodes) - kinds["branch"] - kinds["action"] - kinds["lane"],
+            "source_inputs": kinds["source"], "opaque_inputs": kinds["opaque_input"],
+            "opaque_branches": sum(r.get("detail") == "opaque" for r in graph.nodes.values() if r["kind"] == "branch"),
+            "opaque_expressions": kinds["define_expression"]}
+
+
+def format_graph(report, limit=20):
+    rows = [f"RDF bookings ({report['evidence']})   worker {report['status']}"]
+    if "branch" in report:
+        rows.append("Branch lineage   " + " <- ".join(r["id"] for r in report["branches"]))
+        owned = report["owned_ids"]
+        rows.append(f"{len(owned)} owned operations   " + " ".join(owned[:limit] if limit else owned))
+        return "\n".join(rows)
+    if report.get("matched_leaf"):
+        rows.append(f"Bound ROOT leaf   {report['matched_leaf']['job']}")
+    producers = {r["id"]: r for r in report["producers"]}
+    for action in report["actions"]:
+        keys = [v for k, v in action["attributes"].items() if k.startswith("output.")]
+        rows.append(f"{', '.join(keys) or action['name']}   action {action.get('id') or '?'}   branch {action.get('branch_id') or '?'}")
+    if report["available_lanes"] and not report["lanes"]:
+        rows.append(f'{len(report["available_lanes"])} packed lanes (select a label or lane ID)')
+    for lane in report["lanes"]:
+        rows.append(f"Lane {lane['id']}   {lane['label']}   {lane['attributes']}")
+        for member in lane["members"]:
+            r = producers.get(member["producer_id"], {})
+            path = ".".join(map(str, member["path"]))
+            rows.append(f"  {member['role']:<24} [{path}]   {r.get('id', '?')}  {r.get('name', 'unresolved')}  {r.get('branch_id', '')}  {member['nominal_comparison']} vs nominal")
+    if report["row_filters"]:
+        rows.append(f'Event acceptance includes {len(report["row_filter_producer_ids"])} producer IDs across branch gates')
+    for title, lines in (
+        ("Requested axes before transport (candidate binding)", (f"{r['axis']} {r['label']} -> {r['candidate_producer_id']} {r['physical']}" for r in report["axis_states"])),
+        ("Branch row filters", (f"{r['id']} {r['name']} ({r.get('branch_id')})" for r in report["row_filters"])),
+        ("Producer inputs", (f"{r['id']} {r['name']} ({r.get('branch_id')}) <- " + ', '.join(i or '?' for i in r.get('input_ids', ())[:12]) for r in producers.values())),
+        ("Attached product decisions", (f"{r['producer_id']} {r['name']} {r['kind']} {r['role']} {r['attributes']}" for r in report["products"])),
+        ("Product decisions without an owning producer", (f"{r['name']} {r['kind']} {r['detail']}" for r in report["unbound_products"])),
+        ("Opaque row-gate inputs", (f"{r['id']} {r['kind']} {r['name']}" for r in report["row_filter_boundaries"])),
+        ("Opaque boundaries", (f"{r.get('id', '')} {r['kind']} {r.get('name', r.get('role', ''))}" for r in report["boundaries"])),
+    ):
+        values = list(lines)
+        if values:
+            rows.append(f"{title} ({len(values)})")
+            rows.extend("  " + value for value in (values[:limit] if limit else values))
+            if limit and len(values) > limit:
+                rows.append(f"  … {len(values) - limit} more")
+    return "\n".join(rows)
+
