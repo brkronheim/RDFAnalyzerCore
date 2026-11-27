@@ -37,7 +37,13 @@ class TestWorkflowInputs(unittest.TestCase):
         with TemporaryDirectory() as directory:
             cfg = Path(directory) / "plots.yaml"
             cfg.write_text("- title: Example\n  logY: false\n")
-            self.assertEqual(load_plot_configs(cfg), [{"title": "Example", "logY": False}])
+            expected = [{"title": "Example", "logY": False}]
+            self.assertEqual(load_plot_configs(cfg), expected)
+            cfg.write_text(yaml.safe_dump({"schema_version": 1, "plots": expected}))
+            self.assertEqual(load_plot_configs(cfg), expected)
+            cfg.write_text(yaml.safe_dump({"schema_version": 2, "plots": expected}))
+            with self.assertRaisesRegex(ValueError, "schema_version"):
+                load_plot_configs(cfg)
 
     def test_fit_rejects_unrecorded_sibling_card_before_running(self):
         with TemporaryDirectory() as directory:

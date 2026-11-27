@@ -11,6 +11,10 @@ from .performance import PerformanceRecorder
 
 def load_plot_configs(path):
     configs = load_yaml_document(path, typed=True)
+    if isinstance(configs, dict):
+        if type(configs.get("schema_version")) is not int or configs["schema_version"] != 1:
+            raise ValueError(f"{path}: plot mappings require schema_version: 1")
+        configs = configs.get("plots")
     if not isinstance(configs, list) or not configs or not all(isinstance(cfg, dict) for cfg in configs):
         raise ValueError(f"Expected a nonempty list of plot requests in {path}")
     return configs
