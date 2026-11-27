@@ -1176,7 +1176,9 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
                                                "control_region", "channel", "selection_mask"};
     for (std::size_t index = 0; index < roles.size(); ++index)
       rdf::detail::observeBooking(*dataManager_m, "action_input", fillInfo.name, observed ? (*observed)[index] : empty,
-                                  roles[index], {}, "histogramManager", "before transport", systList);
+                                  roles[index], {}, "histogramManager",
+                                  "resolved before transport; actual consumption follows action input_ids", systList,
+                                  {{"binding", "pretransport_request"}});
     rdf::detail::observeBooking(*dataManager_m, "action", fillInfo.name, transport,
         info.variable(), {}, "histogramManager", layout, systList,
         {{"observable", info.variable()}, {"weight", info.weight()},
