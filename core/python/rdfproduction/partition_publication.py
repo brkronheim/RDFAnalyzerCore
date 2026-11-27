@@ -163,8 +163,8 @@ def _geometry(db):
     _require(prev is None or cursor == end, "Gap at end of split parent")
     bad = db.execute("""SELECT p.partition_id FROM partitions p
         LEFT JOIN accepted w USING(partition_id) LEFT JOIN attempts a ON a.attempt_id=w.attempt_id
-        WHERE (p.status='accepted') != (w.partition_id IS NOT NULL)
-        OR (w.attempt_id IS NOT NULL AND (a.partition_id!=p.partition_id OR a.status!='accepted'))
+        WHERE p.attempts<1 OR (p.status='accepted') != (w.partition_id IS NOT NULL)
+        OR (w.attempt_id IS NOT NULL AND (a.partition_id!=p.partition_id OR a.status!='accepted' OR a.number!=p.attempts))
         OR p.attempts!=(SELECT count(*) FROM attempts t WHERE t.partition_id=p.partition_id)
         OR p.attempts!=COALESCE((SELECT max(t.number) FROM attempts t WHERE t.partition_id=p.partition_id),0)
         LIMIT 1""").fetchone()
@@ -176,7 +176,7 @@ def _geometry(db):
 
 
 def _product(row, data):
-    expected = artifact_bytes(*(row[k] for k in FIELDS))
+    expected = artifact_bytes(*(row[k] for k in FIELDS), attempt_id=row["attempt_id"])
     _require(data == expected and hashlib.sha256(data).hexdigest() == row["artifact_digest"],
              f"Changed product bytes, coverage or signed moments: {row['partition_id']}")
 
@@ -194,6 +194,15 @@ def _level_inputs(db, level):
                                  WHERE level=? ORDER BY ordinal""", (level-1,))
 
 
+def _finite_sum(values):
+    try:
+        value = math.fsum(values)
+    except (OverflowError, ValueError) as error:
+        raise ValueError("Unrepresentable float64 reduction moment") from error
+    _require(math.isfinite(value), "Non-finite reduction moment")
+    return value
+
+
 def _node_rows(db, level, fan_in):
     inputs = iter(_level_inputs(db,level))
     ordinal = 0
@@ -204,8 +213,9 @@ def _node_rows(db, level, fan_in):
         ids = [r[0] for r in group]
         count = sum(r[1] for r in group)
         events = sum(r[2] for r in group)
-        w = math.fsum(r[3] for r in group)
-        w2 = math.fsum(r[4] for r in group)
+        _require(events < 2**63,"Event count exceeds release integer range")
+        w = _finite_sum(r[3] for r in group)
+        w2 = _finite_sum(r[4] for r in group)
         key = _id(["rdf-moment-node-v1",level,ids,count,events,w,w2])
         yield level,ordinal,key,_encode(ids).decode(),count,events,w,w2
         ordinal += 1
@@ -250,7 +260,8 @@ def _reduce(db, fan_in, *, verify=False, crash=None):
 def _qualified(db, summary):
     _geometry(db)
     coverage = _approved(db, summary["coverage"].get("approval"))
-    _require(coverage == summary["coverage"], "Coverage summary differs")
+    _require(coverage == summary["coverage"] and summary["status"] == coverage["status"],
+             "Coverage summary differs")
     _require(_copy_or_hash(db) == summary["ledger_digest"], "Partition and attempt ledger digest differs")
     for row in db.execute(ACCEPTED):
         payload = db.execute("SELECT data FROM products WHERE partition_id=?", (row["partition_id"],)).fetchone()
@@ -263,8 +274,8 @@ def _qualified(db, summary):
              "Reduction event count differs")
     # Independent flat sums bound regrouping error even with strong signed cancellation.
     for field in ("sumw","sumw2"):
-        flat = math.fsum(r[0] for r in db.execute(f"SELECT {field} FROM accepted"))
-        absolute = math.fsum(abs(r[0]) for r in db.execute(f"SELECT {field} FROM accepted"))
+        flat = _finite_sum(r[0] for r in db.execute(f"SELECT {field} FROM accepted"))
+        absolute = _finite_sum(abs(r[0]) for r in db.execute(f"SELECT {field} FROM accepted"))
         tolerance = actual["levels"] * max(math.ulp(absolute), sys.float_info.epsilon*absolute)
         _require(abs(actual[field]-flat) <= tolerance, f"Numerical reduction differs at {field}")
 

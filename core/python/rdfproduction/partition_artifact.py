@@ -3,11 +3,11 @@ import json
 import math
 
 
-def artifact_bytes(partition_id, sample, file_id, start, stop, events, sumw, sumw2):
-    if (type(events) is not int or events < 0 or
+def artifact_bytes(partition_id, sample, file_id, start, stop, events, sumw, sumw2, *, attempt_id):
+    if (not isinstance(attempt_id, str) or not attempt_id or type(events) is not int or events < 0 or
             not math.isfinite(sumw) or not math.isfinite(sumw2) or sumw2 < 0):
         raise ValueError("Invalid worker count or signed moment")
-    record = {"schema": "rdf-partition-moments-v1", "partition_id": partition_id,
+    record = {"schema": "rdf-partition-moments-v2", "partition_id": partition_id, "attempt_id": attempt_id,
               "sample": sample, "file_id": file_id, "start": start, "stop": stop,
               "events": events, "sumw": float(sumw), "sumw2": float(sumw2)}
     return json.dumps(record, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()

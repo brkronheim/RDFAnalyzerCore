@@ -1,5 +1,6 @@
 """Scientific checks on the portable interval index and signed-moment reducer."""
 import hashlib
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -7,7 +8,7 @@ from pathlib import Path
 
 from rdfproduction.partition_artifact import artifact_bytes
 from rdfproduction.partition_publication import coverage_summary, publish_index, verify_publication
-from rdfproduction.partition_store import PartitionStore
+from rdfproduction.partition_store import PartitionStore, attempt_id
 
 
 class PublicationTests(unittest.TestCase):
@@ -40,7 +41,7 @@ class PublicationTests(unittest.TestCase):
                     continue
                 w = sum((-1.)**i for i in range(p["start"],p["stop"]))
                 n = p["stop"]-p["start"]
-                raw = artifact_bytes(*(p[k] for k in ("partition_id","sample","file_id","start","stop")),n,w,float(n))
+                raw = artifact_bytes(*(p[k] for k in ("partition_id","sample","file_id","start","stop")),n,w,float(n),attempt_id=aid)
                 digest = hashlib.sha256(raw).hexdigest()
                 self.payloads[digest] = raw
                 self.store.accept(dict(p,artifact_digest=digest,artifact_uri=digest,events=n,sumw=w,sumw2=float(n)))
@@ -103,6 +104,40 @@ class PublicationTests(unittest.TestCase):
             self.store.db.execute("DELETE FROM partitions WHERE stop=1")
         with self.assertRaisesRegex(ValueError,"child coverage"):
             self.publish()
+
+    def test_relabelled_retried_artifact_cannot_win(self):
+        self.finish()
+        row = self.store.db.execute("SELECT * FROM accepted LIMIT 1").fetchone()
+        payload = json.loads(self.payloads[row["artifact_digest"]])
+        payload["attempt_id"] = "wrong physical attempt"
+        data = json.dumps(payload,sort_keys=True,separators=(",", ":")).encode()
+        digest = hashlib.sha256(data).hexdigest()
+        self.payloads[digest] = data
+        self.store.db.execute("UPDATE accepted SET artifact_digest=? WHERE partition_id=?",
+                              (digest,row["partition_id"]))
+        with self.assertRaisesRegex(ValueError,"product bytes"):
+            self.publish()
+
+    def test_old_winner_cannot_supersede_a_later_attempt(self):
+        self.finish()
+        pid = self.store.db.execute("SELECT partition_id FROM accepted LIMIT 1").fetchone()[0]
+        self.store.db.execute("UPDATE partitions SET attempts=2 WHERE partition_id=?",(pid,))
+        self.store.db.execute("""INSERT INTO attempts(attempt_id,partition_id,number,status,reason)
+                                 VALUES (?,?,2,'failed','receipt failed')""",(attempt_id(pid,2),pid))
+        with self.assertRaisesRegex(ValueError,"attempt count"):
+            self.publish()
+
+    def test_false_complete_summary_rejected_even_if_rehashed(self):
+        self.finish(missing=True)
+        cov = coverage_summary(self.store)
+        report = self.publish(approval={"missing_id":cov["missing_id"],"reason":"omit known interval"})
+        report["status"] = "complete"
+        del report["index_id"]
+        report["index_id"] = hashlib.sha256(json.dumps(report,sort_keys=True,
+                                              separators=(",", ":")).encode()).hexdigest()
+        (self.root/"release/manifest.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError,"Coverage summary differs"):
+            verify_publication(self.root/"release")
 
     def test_pending_is_distinct_from_approved_missing(self):
         with self.assertRaisesRegex(ValueError,"Unresolved"):
