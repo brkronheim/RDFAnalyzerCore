@@ -205,16 +205,16 @@ def validate(repo, skills):
     for plugin_root in (repo/'core/plugins', repo/'extensions/cms/plugins'):
         if not plugin_root.is_dir():
             continue
+        # Core and CMS both keep plugin sources in immediate child directories.
+        # CMS compiles them centrally, and some Core plugins are header-only.
         actual_plugins.update(
-            str(p.relative_to(repo)) for p in plugin_root.iterdir()
-            if p.is_dir() and (p/'CMakeLists.txt').exists()
+            str(header.parent.relative_to(repo)) for header in plugin_root.glob('*/*.h')
         )
+        # A plugin group can also contain a manager of its own (e.g. GoldenJsonManager).
         actual_plugins.update(
-            str(p.parent.relative_to(repo)) for p in plugin_root.rglob('*Manager.h')
-            if 'IPluggableManager' in p.read_text()
+            str(header.parent.relative_to(repo)) for header in plugin_root.rglob('*Manager.h')
+            if 'IPluggableManager' in header.read_text()
         )
-        if (plugin_root/'ObjectEnergyManagerBase').is_dir():
-            actual_plugins.add(str((plugin_root/'ObjectEnergyManagerBase').relative_to(repo)))
     for path in sorted(actual_plugins - documented_plugins):
         errors.append(f'Plugin has no skill route: {path}')
     for path in sorted(documented_plugins - actual_plugins):
