@@ -26,7 +26,7 @@ class TestProductionDiscovery(unittest.TestCase):
         saved.write_text('{"sample":"selected","files":["root://eos//selected.root"]}')
         extra = directory / "extra.json"
         extra.write_text('{"sample":"extra","files":["root://eos//extra.root"]}')
-        with patch("rdfproduction.discovery.load_extension_module") as load:
+        with patch("rdfproduction.discovery.load_extension_service") as load:
             result = discover_inputs(self.root, "current", "rucio", self.manifest, file_source_name="prior")
             self.assertEqual(result, directory)
             with self.assertRaisesRegex(ValueError, "named discovery.*missing dataset"):
@@ -36,7 +36,7 @@ class TestProductionDiscovery(unittest.TestCase):
 
     def test_explicit_files_require_no_catalogue_provider(self):
         self.manifest.write_text("datasets:\n  - name: local\n    files: [/tmp/local.root]\n")
-        with patch("rdfproduction.discovery.load_extension_module") as load:
+        with patch("rdfproduction.discovery.load_extension_service") as load:
             directory = discover_inputs(self.root, "test", "rucio", self.manifest)
             load.assert_not_called()
         self.assertEqual(json.loads((directory / "local.json").read_text()),
@@ -62,10 +62,10 @@ class TestProductionDiscovery(unittest.TestCase):
                     "site_redirectors": {"/store/shared.root": ["root://preferred/"]}}
 
         provider = SimpleNamespace(get_rucio_client=lambda: client, query_rucio=query)
-        with patch("rdfproduction.discovery.load_extension_module", return_value=provider) as load:
+        with patch("rdfproduction.discovery.load_extension_service", return_value=provider) as load:
             directory = discover_inputs(self.root, "test", "rucio", self.manifest, files_per_job=2,
                                         rucio_group_size_gb=1.5)
-            load.assert_called_once_with("cms", "rucio_discovery", required=True)
+            load.assert_called_once_with("rucio_discovery")
         self.assertEqual(list(calls.values()), [
             (1.5, ["second-site"], client, 2),
         ] * 2)
@@ -74,6 +74,12 @@ class TestProductionDiscovery(unittest.TestCase):
             "groups": [url + "shared.root", url + "other.root"],
             "site_redirectors": {"/store/shared.root": ["root://preferred/"]},
         })
+
+    def test_catalogue_query_requires_registered_service(self):
+        self.manifest.write_text("datasets:\n  - name: sample\n    das: /A/sample/NANOAOD\n")
+        with patch("rdfproduction.discovery.load_extension_service", return_value=None):
+            with self.assertRaisesRegex(ImportError, "matching CMS extension"):
+                discover_inputs(self.root, "test", "rucio", self.manifest)
 
     def test_rucio_failure_leaves_no_partial_inventory(self):
         self.manifest.write_text("datasets:\n  - name: sample\n    das: /A/ok/NANOAOD,/A/fail/NANOAOD\n")
@@ -84,7 +90,7 @@ class TestProductionDiscovery(unittest.TestCase):
             return {"groups": {0: "root://example//store/ok.root"}, "site_redirectors": {}}
 
         provider = SimpleNamespace(get_rucio_client=object, query_rucio=query)
-        with patch("rdfproduction.discovery.load_extension_module", return_value=provider):
+        with patch("rdfproduction.discovery.load_extension_service", return_value=provider):
             with self.assertRaisesRegex(RuntimeError, "catalogue unavailable"):
                 discover_inputs(self.root, "test", "rucio", self.manifest)
         self.assertFalse((self.root / "rucioFileList_test" / "sample.json").exists())

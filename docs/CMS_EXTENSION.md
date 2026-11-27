@@ -106,9 +106,8 @@ entry points forward to the optional `rdfanalyzer_cms` package. Generic imports
 and Combine tasks do not load Rucio or CMS credentials.
 
 For source-based Python workflows, `RDF_BUILD_EXTENSIONS=OFF` disables all
-providers and `RDF_ENABLE_CMS=OFF` disables just CMS;
-`RDF_EXTENSION_PATHS` selects external checkouts (`RDF_CMS_SOURCE_DIR` remains
-a Python compatibility override). These are environment
+providers and `RDF_ENABLE_CMS=OFF` disables CMS.
+`RDF_EXTENSION_PATHS` selects external checkouts. These are environment
 variables for Python and `env.sh`, and CMake cache arguments for C++ builds.
 Set both when switching an entire mixed C++/Python workflow. Restart Python
 after changing providers; imported modules retain normal Python caching.

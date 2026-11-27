@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from dataset_manifest import DatasetManifest
-from optional_extensions import load_extension_module
+from optional_extensions import load_extension_service
 from run_bundle import write_json
 from submission_backend import ensure_xrootd_redirector, read_config
 
@@ -104,7 +104,10 @@ def _rucio_inventory(entry, manifest, files_per_job, group_size):
     paths = list(dict.fromkeys(path.strip() for path in (entry.das or "").split(",") if path.strip()))
     if not paths:
         return {"sample": entry.name, "files": []}
-    provider = load_extension_module("cms", "rucio_discovery", required=True)
+    provider = load_extension_service("rucio_discovery")
+    if provider is None:
+        raise ImportError("Rucio discovery requires an enabled extension providing the rucio_discovery "
+                          "service. Install the matching CMS extension or set RDF_EXTENSION_PATHS.")
     client = provider.get_rucio_client()
 
     def find(path):

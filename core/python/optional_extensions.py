@@ -20,9 +20,13 @@ def extension_checkouts():
     """Return manifests by ID; explicit checkouts override automatic discovery."""
     if _mode("RDF_BUILD_EXTENSIONS", "ON") == "OFF":
         return {}
-    root = Path(__file__).resolve().parents[2]
+    module_dir = Path(__file__).resolve().parent
+    if module_dir.parent.name == "core" and (module_dir.parent / "interface").is_dir():
+        manifest_dir = module_dir.parents[1] / "extensions"
+    else:
+        manifest_dir = module_dir.parent / "share" / "rdfanalyzer" / "extensions"
     explicit = [Path(p).resolve() for p in os.environ.get("RDF_EXTENSION_PATHS", "").split(os.pathsep) if p]
-    automatic = [p.parent for p in sorted((root / "extensions").glob("*/rdf-extension.json"))]
+    automatic = [p.parent for p in sorted(manifest_dir.glob("*/rdf-extension.json"))]
     result = {}
     explicit_ids = set()
     for source in explicit + automatic:
@@ -46,19 +50,7 @@ def extension_checkouts():
 def extension_source(name: str) -> Path | None:
     if _mode("RDF_BUILD_EXTENSIONS", "ON") == "OFF":
         return None
-    # Compatibility override interpreted by name, without declaring any
-    # experiment-specific switches in the framework.
-    override = os.environ.get(f"RDF_{name.upper()}_SOURCE_DIR")
     record = extension_checkouts().get(name)
-    if override:
-        source = Path(override).resolve()
-        if (source / "rdf-extension.json").is_file():
-            manifest = json.loads((source / "rdf-extension.json").read_text())
-            if manifest["name"] != name or manifest["core_api_version"] != 1:
-                raise ImportError(f"Invalid or incompatible extension {name} at {source}")
-            record = (source, manifest)
-        else:
-            record = None
     variable = record[1].get("enable_variable", f"RDF_ENABLE_{name.upper()}") if record else f"RDF_ENABLE_{name.upper()}"
     mode = _mode(variable)
     if mode == "OFF":
@@ -84,7 +76,7 @@ def load_extension_module(name: str, module: str, *, required: bool = False):
         manifest = json.loads((source / "rdf-extension.json").read_text())
         package = manifest.get("python_package", package)
         python_dir = str(source / "python")
-        if python_dir not in sys.path:
+        if Path(python_dir).is_dir() and python_dir not in sys.path:
             sys.path.insert(0, python_dir)
     if importlib.util.find_spec(package) is not None:
         return importlib.import_module(f"{package}.{module}")
