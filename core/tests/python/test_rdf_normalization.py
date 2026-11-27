@@ -70,6 +70,10 @@ def test_missing_sign_counter_convention_double_application(tmp_path):
     with pytest.raises(ValueError, match="refusing post-job"):
         resolve(p, [x])
     p = root_input(tmp_path)
+    mismatch = leaf("sign")
+    mismatch["provenance"]["plugin.genWeightManager.base_weight_column"] = "different"
+    with pytest.raises(ValueError, match="differs from generator weight branch"):
+        resolve(p, [leaf("sign"), mismatch], "sign")
     with pytest.raises(ValueError, match="per-leaf"):
         resolve(p, [leaf("sign", inclusive_sign_sum=1), leaf("sign")], "sign")
     with pytest.raises(ValueError, match="disagrees"):

@@ -79,6 +79,7 @@ def counter_normalization(dataset, manifest, path, root_sha256, bundle_id, *, al
     field, leaf_field = (("sum_sign_weights", "inclusive_sign_sum") if mode == "sign"
                          else ("sum_weights", "inclusive_gen_sum"))
     branches = set()
+    confirmed_generator_branches = 0
     stages = set()
     observed_modes = set()
     counters = _inclusive(path, sample, leaves)
@@ -93,7 +94,14 @@ def counter_normalization(dataset, manifest, path, root_sha256, bundle_id, *, al
         if stage is not None and stage != "deferred_post_job":
             raise ValueError(f"{sample}: refusing post-job normalization of {stage} worker")
         stages.add(stage or "legacy_unspecified")
-        branches.add(prov.get("service.counter.weight_branch", "unknown"))
+        counter_branch = prov.get("service.counter.weight_branch", "unknown")
+        generator_branch = prov.get("plugin.genWeightManager.base_weight_column")
+        if generator_branch is not None:
+            if generator_branch != counter_branch:
+                raise ValueError(f"{sample}: inclusive counter branch {counter_branch!r} "
+                                 f"differs from generator weight branch {generator_branch!r}")
+            confirmed_generator_branches += 1
+        branches.add(counter_branch)
         attestations.append(prov.get("service.counter." + leaf_field))
     if len(branches) > 1 or "" in branches:
         raise ValueError(f"{sample}: inconsistent or disabled inclusive counter branch")
@@ -126,7 +134,9 @@ def counter_normalization(dataset, manifest, path, root_sha256, bundle_id, *, al
                 bundle_id=bundle_id, source_sha256=root_sha256, inclusive=counters,
                 denominator_source=dict(kind="inclusive_worker_ROOT_counter",
                                         root_key=counters[field]["root_key"], branch=branches.pop(),
-                                        scope="before_analysis_filters", validation=attestation),
+                                        scope="before_analysis_filters", validation=attestation,
+                                        generator_branch_confirmed_leaves=confirmed_generator_branches,
+                                        total_leaves=len(leaves)),
                 factor_sources=supplied, luminosity_source=lumi_origin,
                 observed_generator_modes=sorted(observed_modes), units=dict(xsec="pb", lumi_fb="fb^-1"),
                 worker_stages=sorted(stages), coverage=cov,
