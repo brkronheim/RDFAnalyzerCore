@@ -90,6 +90,22 @@ class TestStructuralQueries(unittest.TestCase):
         self.assertEqual(result["row_filter_boundaries"][0]["id"], "px")
         self.assertIn("bank_sumw", format_plan(result))
 
+    def test_direct_histogram_matches_booked_variation_and_shows_unnamed_cut(self):
+        plan = fixture()
+        plan["schema"] = "rdf-observational-plan-v3"
+        gate = next(r for r in plan["records"] if r["id"] == "pf")
+        gate.update(name="", inputs=["raw_mask"])
+        action = op("action", "a3", "shifted", ["p1", "p4"], "b1",
+                    attributes={"output.histogram": "python_histograms/shifted",
+                                "producer.operation": "histo1d", "variation": "pdf"})
+        plan["records"].append(action)
+        report = inspect(plan, output="python_histograms/shifted", label="pdf")
+        self.assertEqual(report["actions"], [action])
+        self.assertEqual(report["lanes"], [])
+        self.assertIn("pf filter (b1) <- raw_mask", format_plan(report))
+        with self.assertRaisesRegex(ValueError, "No observed action"):
+            inspect(plan, output="python_histograms/shifted", label="Nominal")
+
     def test_explicit_queries_and_duplicate_names(self):
         plan = fixture()
         self.assertEqual(inspect(plan, lane="l1")["lanes"][0]["action_id"], "a1")

@@ -168,7 +168,10 @@ def inspect_graph(plan, *, output=None, column=None, label=None, producer=None, 
                                           "binding": "pretransport_request"})
                     if not pid and physical:
                         boundaries.append({"kind": "unbound_axis", "name": physical, "action_id": aid})
-            if label and not lanes and not selected_axes:
+            # Ordinary Python histogram actions book one physical value/weight pair.
+            attrs = action["attributes"]
+            direct_label = attrs.get("variation") if attrs.get("producer.operation") == "histo1d" else None
+            if label and not lanes and not selected_axes and label != direct_label:
                 continue
             axis_states.extend(selected_axes)
             action_rows.append(action)
@@ -302,7 +305,9 @@ def format_graph(report, limit=20):
         rows.append(f'Event acceptance includes {len(report["row_filter_producer_ids"])} producer IDs across branch gates')
     for title, lines in (
         ("Requested axes before transport (candidate binding)", (f"{r['axis']} {r['label']} -> {r['candidate_producer_id']} {r['physical']}" for r in report["axis_states"])),
-        ("Branch row filters", (f"{r['id']} {r['name']} ({r.get('branch_id')})" for r in report["row_filters"])),
+        ("Branch row filters", (f"{r['id']} {r['name'] or 'filter'} ({r.get('branch_id')})"
+                                + (" <- " + ", ".join(r["inputs"]) if r.get("inputs") else "")
+                                for r in report["row_filters"])),
         ("Producer inputs", (_describe_producer(r) for r in producers.values())),
         ("Attached product decisions", (f"{r['producer_id']} {r['name']} {r['kind']} {r['role']} {r['attributes']}" for r in report["products"])),
         ("Product decisions without an owning producer", (f"{r['name']} {r['kind']} {r['detail']}" for r in report["unbound_products"])),
