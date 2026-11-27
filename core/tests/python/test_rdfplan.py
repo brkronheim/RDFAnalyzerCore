@@ -1,0 +1,129 @@
+"""Physical lane and opacity semantics of the public plan inspection command."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+import types
+
+from rdfplan import booking_stats, format_plan, inspect, load_plan, read_products
+
+
+def row(kind, name, inputs=(), logical="", label="", labels=()):
+    return dict(kind=kind, name=name, logical=logical, inputs=list(inputs), label=label,
+                labels=list(labels), stage=0, attributes={}, detail="", role="")
+
+
+def plan(records):
+    return dict(schema="rdf-observational-plan-v1", mode="full", status="completed",
+                slots=1, event_loops=1, stage_semantics="branch identity unknown",
+                context={"era": "2024"}, counts={}, records=records)
+
+
+class TestPlanInspection(unittest.TestCase):
+    def test_group_actual_inputs_and_trace_only_selected_lane(self):
+        labels = ["Nominal", "JESUp", "pdf14"]
+        data = plan([row("define", "score", ["jets"], "score", "Nominal"),
+                     row("define", "score_JESUp", ["shiftedJets"], "score", "JESUp"),
+                     row("fallback", "pdf14Weight"),
+                     row("opaque", "user code"),
+                     row("action_input", "mass", ["score", "score_JESUp", "score"], "observable", labels=labels),
+                     row("action_input", "mass", ["w", "w", "pdf14Weight"], "weight", labels=labels),
+                     row("action", "mass", ["packedValues", "packedWeights"], labels=labels)])
+        result = inspect(data, output="mass", label="pdf14")
+        self.assertEqual(result["action_states"][0]["labels"], ["Nominal", "pdf14"])
+        self.assertEqual([r["name"] for r in result["records"]], ["score", "mass"])
+        self.assertEqual([r["name"] for r in result["product_candidates"]], ["pdf14Weight"])
+        self.assertEqual(result["opaque_bookings_in_worker"], 1)
+        self.assertIn("shiftedJets", format_plan(inspect(data, output="mass", label="JESUp")))
+        with self.assertRaisesRegex(ValueError, "No matching"):
+            inspect(data, output="mass", label="bad")
+
+    def test_branch_collision_does_not_invent_a_producer(self):
+        data = plan([row("define", "p", ["a"]), row("disabled", "p"),
+                     row("define", "p", ["b"]), row("applied", "p"),
+                     row("action", "plot", ["p", "external"])])
+        result = inspect(data, output="plot")
+        self.assertEqual([r["name"] for r in result["records"]], ["plot"])
+        self.assertEqual(result["product_candidates"], [])
+        self.assertEqual(len(result["boundaries"]), 3)
+        self.assertIn("multiple prior bookings", format_plan(result))
+
+    def test_labeled_column_finds_subsequently_reported_physical_fallback(self):
+        data = plan([row("define", "id_bits", ["jet_pt"], "id_bits", "Nominal"),
+                     row("fallback", "id_bits")])
+        self.assertEqual([r["kind"] for r in inspect(data, column="id_bits", label="Nominal")["product_candidates"]],
+                         ["fallback"])
+
+    def test_prior_filter_is_a_candidate_and_does_not_prove_branch_scope(self):
+        data = plan([row("filter", "earlier", ["pass"]), row("action", "h", ["value"]),
+                     row("filter", "later", ["veto"])])
+        result = inspect(data, output="h")
+        self.assertEqual([r["name"] for r in result["prior_filter_candidates"]], ["earlier"])
+        self.assertEqual([r["name"] for r in result["records"]], ["h"])
+
+    def test_second_label_can_reference_existing_physical_booking(self):
+        data = plan([row("define", "weight_shared", ["ratio"], "weight", "pdf1"),
+                     row("mapping", "weight_shared", logical="weight", label="pdf2")])
+        selected = inspect(data, column="weight", label="pdf2")
+        self.assertEqual([r["kind"] for r in selected["records"]], ["define", "mapping"])
+        self.assertEqual(selected["boundaries"][0]["column"], "ratio")
+
+    def test_multiple_product_roles_on_one_physical_input_remain_candidates(self):
+        first = row("applied", "jetMomentum")
+        second = dict(first, role="smearing")
+        data = plan([dict(first, role="calibration"), second,
+                     row("action", "jets", ["jetMomentum"])])
+        result = inspect(data, output="jets")
+        self.assertEqual([p["role"] for p in result["product_candidates"]], ["calibration", "smearing"])
+
+    def test_custom_action_persisted_keys_and_opaque_lane(self):
+        action = dict(row("action", "fit", ["packed"]), attributes={"output.sumw": "fit_sumw"})
+        result = inspect(plan([action]), output="fit_sumw")
+        self.assertEqual(result["boundaries"][0]["column"], "packed")
+        with self.assertRaisesRegex(ValueError, "No matching"):
+            inspect(plan([action]), output="fit_sumw", label="JESUp")
+
+    def test_shared_weight_lane_reaches_the_original_mask(self):
+        graph = plan([row("mask", "mask1", ["pass_nominal"], "selection", "Nominal"),
+                      row("mask_mapping", "mask1", logical="selection", label="weightUp"),
+                      row("action_input", "h", ["mask1", "mask1"], "accept", labels=["Nominal", "weightUp"]),
+                      row("action", "h", ["pack"], labels=["Nominal", "weightUp"])])
+        selected = inspect(graph, output="h", label="weightUp")
+        self.assertEqual(selected["boundaries"], [{"column": "pass_nominal", "detail": "source or unobserved producer"}])
+        self.assertEqual([r["kind"] for r in inspect(graph, column="selection", label="weightUp")["records"]],
+                         ["mask", "mask_mapping"])
+
+    def test_axis_name_counts_are_local_to_booking(self):
+        axis = row("action_input", "h", ["x", "x", "x_JES"], "value", labels=["Nominal", "pdf", "JES"])
+        stats = booking_stats(plan([axis, dict(axis, name="h2")]))
+        self.assertEqual(stats["observed_axis_totals"]["value"], {"logical_bindings": 6, "physical_names": 4})
+        self.assertEqual(len(stats["observed_action_labels"]), 3)
+
+    def test_uninstrumented_empty_and_resolved_job_inventory(self):
+        records = [{"sample": "DY", "id": i, "provenance": provenance} for i, provenance in
+                   enumerate([{}, {"observation.products.v1": "[]"},
+                              {"observation.products.v1": '[{"kind":"fallback"}]'}])]
+        metadata = types.SimpleNamespace(load_metadata_records=lambda path: records)
+        with patch.dict(sys.modules, {"metadata_io": metadata}):
+            self.assertEqual([j["products"] for j in read_products("merged.root")],
+                             [None, [], [{"kind": "fallback"}]])
+
+    def test_summary_cli_and_invalid_schema(self):
+        data = plan([])
+        data["mode"] = "summary"
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_text(json.dumps(data))
+            proc = subprocess.run([sys.executable, "-m", "rdfplan", str(path), "--json"],
+                                  text=True, check=True, capture_output=True)
+            self.assertEqual(json.loads(proc.stdout), data)
+            with self.assertRaisesRegex(ValueError, "full"):
+                inspect(load_plan(path), column="p")
+            path.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "schema|rdf-observational"):
+                load_plan(path)
+

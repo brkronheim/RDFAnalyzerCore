@@ -26,4 +26,13 @@ void observeBooking(const IDataFrameProvider &provider, std::string_view kind,
                     const std::vector<std::string> &labels = {},
                     const std::map<std::string,std::string> &attributes = {});
 }
+
+// Call after a successful custom RDF booking, using its actual inputs and the
+// same output keys as its writer. The callable body and any packed lanes stay opaque.
+inline void observeAction(const IDataFrameProvider &provider, const std::string &name,
+                          const std::vector<std::string> &inputs,
+                          const std::map<std::string, std::string> &outputKeys) {
+    detail::observeBooking(provider, "action", name, inputs, {}, {}, "custom",
+                           "custom action; internal lane routing opaque", {}, outputKeys);
+}
 }

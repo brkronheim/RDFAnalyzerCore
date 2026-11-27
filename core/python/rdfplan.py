@@ -1,0 +1,277 @@
+"""Inspect observations written by an RDFAnalyzer worker (no ROOT runtime required)."""
+
+import argparse
+from bisect import bisect_left
+from collections import defaultdict
+import json
+from pathlib import Path
+
+
+PRODUCERS = {"define", "per_sample", "redefine", "mask"}
+PRODUCT_STATES = {
+    "applied", "disabled", "inapplicable", "identity", "intentional_identity",
+    "fallback", "allowed_fallback", "missing_optional", "missing_required",
+}
+
+
+def load_plan(path):
+    with Path(path).open() as stream:
+        plan = json.load(stream)
+    if not isinstance(plan, dict) or plan.get("schema") != "rdf-observational-plan-v1":
+        raise ValueError("Expected an rdf-observational-plan-v1 worker observation")
+    if plan.get("mode") not in {"summary", "full"} or not isinstance(plan.get("records"), list):
+        raise ValueError("Malformed worker observation")
+    return plan
+
+
+def inspect(plan, *, output=None, column=None, label=None):
+    """Resolve name matches in booking order. Raw branches can hide other producers."""
+    if not (output or column):
+        if label:
+            raise ValueError("Select an output or column when requesting a label")
+        return plan
+    if plan["mode"] != "full":
+        raise ValueError("A selection requires a full worker observation")
+    records = plan["records"]
+    producers = defaultdict(list)
+    products = defaultdict(list)
+    targets = []
+    for i, record in enumerate(records):
+        kind, name = record["kind"], record["name"]
+        if kind in PRODUCERS:
+            producers[name].append(i)
+        if kind in PRODUCT_STATES:
+            products[name].append(i)
+        if output:
+            match = kind == "action" and (name == output or any(
+                key.startswith("output.") and value == output for key, value in record["attributes"].items()
+            ))
+        else:
+            match = kind in PRODUCERS | PRODUCT_STATES | {"mapping", "mask_mapping"} and column in {name, record["logical"]}
+        if match and (label is None or label == record["label"] or label in record["labels"]):
+            targets.append(i)
+    if not targets:
+        raise ValueError("No matching recorded booking or product. Use a full plan to list observed names.")
+
+    # The ND manager appends contiguous per-axis mappings immediately before
+    # its Book record. Never join mappings using only a repeated action name.
+    action_states = []
+    product_candidates = set()
+    selected = set()
+    boundaries = set()
+    pending = list(targets)
+    parents = defaultdict(list)
+    while pending:
+        index = pending.pop()
+        if index in selected:
+            continue
+        selected.add(index)
+        record = records[index]
+        inputs = [record["name"]] if record["kind"] in {"mapping", "mask_mapping"} else record["inputs"]
+        if record["kind"] == "action":
+            offset = index - 1
+            axes = []
+            while offset >= 0:
+                axis = records[offset]
+                if axis["kind"] != "action_input" or axis["name"] != record["name"]:
+                    break
+                if len(axis["inputs"]) != len(axis["labels"]):
+                    raise ValueError("Recorded label and input arrays have different lengths")
+                axes.append(axis)
+                offset -= 1
+            if axes:
+                inputs = []
+                for axis in reversed(axes):
+                    groups = defaultdict(list)
+                    for lane, physical in zip(axis["labels"], axis["inputs"]):
+                        groups[physical].append(lane)
+                    for physical, lanes in groups.items():
+                        if label is None or label in lanes:
+                            action_states.append({"action_booking": index, "axis": axis["logical"],
+                                                  "physical": physical, "labels": lanes})
+                            if physical:
+                                inputs.append(physical)
+        for physical in inputs:
+            matches = producers[physical]
+            count = bisect_left(matches, index)
+            if count == 1:
+                parents[index].append(matches[0])
+                pending.append(matches[0])
+            elif count > 1:
+                boundaries.add((physical, "multiple prior bookings; branch identity unavailable"))
+            else:
+                boundaries.add((physical, "source or unobserved producer"))
+            candidates = products.get(physical, ())
+            prior = bisect_left(candidates, index)
+            if prior and count <= 1:
+                product_candidates.update(candidates[:prior])
+            elif prior:
+                boundaries.add((physical, "product ownership ambiguous across bookings"))
+    if column:
+        for i in targets:
+            physical = records[i]["name"]
+            candidates = products.get(physical, ())
+            if candidates and len(producers[physical]) <= 1:
+                product_candidates.update(k for k in candidates if k not in selected)
+            elif candidates:
+                boundaries.add((physical, "product ownership ambiguous across bookings"))
+    depths = {i: 0 for i in targets}
+    frontier = list(targets)
+    for child in frontier:
+        for parent in parents[child]:
+            if parent not in depths:
+                depths[parent] = depths[child] + 1
+                frontier.append(parent)
+    return {
+        "schema": "rdf-plan-inspection-v1", "status": plan["status"],
+        "context": plan["context"], "event_loops": plan["event_loops"], "slots": plan["slots"],
+        "scope": plan["stage_semantics"],
+        "matches": targets, "action_states": action_states,
+        "records": [dict(records[i], booking=i, depth=depths[i]) for i in sorted(selected)],
+        "product_candidates": [dict(records[i], booking=i) for i in sorted(product_candidates)],
+        "boundaries": [{"column": name, "detail": why} for name, why in sorted(boundaries)],
+        "prior_filter_candidates": [dict(r, booking=i) for i, r in enumerate(records[:max(targets)])
+                                    if r["kind"] == "filter"],
+        "opaque_bookings_in_worker": sum(r["kind"] == "opaque" for r in records),
+    }
+
+
+def booking_stats(plan):
+    """Count physical names within each observed action/axis, without assuming purity."""
+    if plan["mode"] != "full":
+        raise ValueError("Booking statistics require a full worker observation")
+    by_axis = defaultdict(lambda: {"logical_bindings": 0, "physical_names": 0})
+    labels = set()
+    for record in plan["records"]:
+        if record["kind"] != "action_input":
+            continue
+        if len(record["labels"]) != len(record["inputs"]):
+            raise ValueError("Recorded label and input arrays have different lengths")
+        labels.update(record["labels"])
+        axis = by_axis[record["logical"]]
+        axis["logical_bindings"] += len(record["labels"])
+        axis["physical_names"] += len(set(filter(None, record["inputs"])))
+    return {"observed_action_labels": sorted(labels), "observed_axis_totals": dict(by_axis),
+            "bookings": plan["counts"], "event_loops": plan["event_loops"], "slots": plan["slots"],
+            "scope": "Physical names counted separately per action and axis. Event evaluations unknown."}
+
+
+def format_plan(report, limit=20):
+    def add_section(items):
+        items = list(items)
+        rows.extend(items[:limit] if limit else items)
+        if limit and len(items) > limit:
+            rows.append(f"  … {len(items) - limit} more (use --json or --limit 0)")
+    rows = [f"Worker {report['status']}   RDF loops {report['event_loops']}   slots {report['slots']}"]
+    context = report.get("context", {})
+    if context:
+        rows.append("  ".join(f"{key}={value}" for key, value in context.items()))
+    if "counts" in report:
+        rows.append("Observed bookings  " + ", ".join(f"{k}={v}" for k, v in report["counts"].items()))
+        rows.append("Scope  " + report["stage_semantics"])
+        add_section(_describe(r) for r in report["records"]
+                    if r["kind"] in {"action", "opaque"} | PRODUCT_STATES)
+    else:
+        rows.append("Scope  " + report["scope"])
+        rows.append("Dependencies below match recorded physical names. Raw branches and callable bodies can hide inputs.")
+        add_section(f"  {s['axis']} <- {s['physical']}  labels={_names(s['labels'])}"
+                    for s in report["action_states"])
+        add_section(_describe(r) for r in sorted(report["records"], key=lambda r: (r["depth"], r["booking"])))
+        add_section("  Candidate by physical name: " + _describe(r) for r in report["product_candidates"])
+        prior = report["prior_filter_candidates"]
+        if prior:
+            rows.append(f"{len(prior)} earlier row filters (applicability to this branch unknown)")
+            add_section("  " + _describe(r) for r in prior)
+        add_section(f"  {r['column']}  ({r['detail']})" for r in report["boundaries"])
+        rows.append(f"Worker-wide opaque bookings  {report['opaque_bookings_in_worker']}")
+    return "\n".join(rows)
+
+
+def _names(values):
+    head = ", ".join(values[:10])
+    return head + (f" … ({len(values)} total)" if len(values) > 10 else "")
+
+
+def _describe(record):
+    text = f"[{record['kind']}] {record['name']}"
+    if record["label"]:
+        text += f" ({record['label']})"
+    if record["role"]:
+        text += f"  {record['role']}"
+    if record["inputs"]:
+        text += " <- " + _names(record["inputs"])
+    if record["labels"]:
+        text += "  labels=" + _names(record["labels"])
+    if record["detail"]:
+        text += "  " + record["detail"]
+    if record["attributes"]:
+        text += "  " + json.dumps(record["attributes"], sort_keys=True)
+    return text
+
+
+def read_products(path):
+    """Read per-leaf resolution evidence through the normal metadata verifier."""
+    from metadata_io import load_metadata_records
+
+    jobs = []
+    for leaf in load_metadata_records(str(path)):
+        inventory = leaf["provenance"].get("observation.products.v1")
+        jobs.append({"sample": leaf["sample"], "job": leaf["id"],
+                     "products": None if inventory is None else json.loads(inventory)})
+    return jobs
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("plan", type=Path)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--output", help="Exact recorded action name or persisted output key")
+    selection.add_argument("--column", help="Logical or physical producer name")
+    parser.add_argument("--label", help="Select a recorded systematic label")
+    parser.add_argument("--stats", action="store_true", help="Summarize observed histogram lane bindings")
+    parser.add_argument("--products", action="store_true",
+                        help="Read per-job CMS product inventories from worker or merged ROOT metadata")
+    parser.add_argument("--json", action="store_true", help="Print machine-readable observations")
+    parser.add_argument("--limit", type=int, default=20, help="Maximum rows per text section (0 for all)")
+    args = parser.parse_args(argv)
+    if args.limit < 0:
+        parser.error("--limit must be nonnegative")
+    try:
+        if args.products:
+            if args.output or args.column or args.label or args.stats:
+                parser.error("--products reads per-job inventories and takes no graph selection")
+            jobs = read_products(args.plan)
+            if args.json:
+                print(json.dumps(jobs, indent=2))
+            else:
+                for job in jobs:
+                    print(f"{job['sample']}  {job['job']}")
+                    if job["products"] is None:
+                        print("  product inventory unavailable")
+                    elif not job["products"]:
+                        print("  no products recorded")
+                    else:
+                        for product in job["products"]:
+                            print(" ", json.dumps(product, sort_keys=True))
+            return
+        if args.stats:
+            if args.output or args.column or args.label:
+                parser.error("--stats summarizes the whole worker")
+            stats = booking_stats(load_plan(args.plan))
+            if args.json:
+                print(json.dumps(stats, indent=2))
+            else:
+                print(f'{len(stats["observed_action_labels"])} observed action labels')
+                for axis, counts in stats["observed_axis_totals"].items():
+                    print(f'  {axis}  {counts["logical_bindings"]} bindings, {counts["physical_names"]} physical names')
+                print(stats["scope"])
+            return
+        report = inspect(load_plan(args.plan), output=args.output, column=args.column, label=args.label)
+    except (ImportError, OSError, KeyError, TypeError, ValueError) as error:
+        parser.exit(2, f"rdfplan: {error}\n")
+    print(json.dumps(report, indent=2) if args.json else format_plan(report, args.limit))
+
+
+if __name__ == "__main__":
+    main()
+
