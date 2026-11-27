@@ -557,10 +557,6 @@ components:
   kind: component
   skill: rdfanalyzer-production
   reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/framework.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
 - path: core/python/rdfproduction/transport.py
   kind: component
   skill: rdfanalyzer-production

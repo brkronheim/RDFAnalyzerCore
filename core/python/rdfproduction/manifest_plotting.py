@@ -7,46 +7,8 @@ from pathlib import Path
 from typing import Dict, List
 
 from output_schema import OutputManifest
+from plot_config import apply_plot_options, build_plot_request as _build_plot_request_from_dict
 from .performance import PerformanceRecorder
-
-
-def _build_plot_request_from_dict(
-    meta_file: str,
-    output_file: str,
-    title: str,
-    x_axis_title: str,
-    y_axis_title: str,
-    log_y: bool,
-    draw_ratio: bool,
-    processes_cfg: list,
-    rdfanalyzer,
-):
-    """Build a :class:`rdfanalyzer.PlotRequest` from plain Python objects.
-
-    """
-    req = rdfanalyzer.PlotRequest()
-    req.metaFile = meta_file
-    req.outputFile = output_file
-    req.title = title
-    req.xAxisTitle = x_axis_title
-    req.yAxisTitle = y_axis_title
-    req.logY = log_y
-    req.drawRatio = draw_ratio
-
-    procs = []
-    for cfg in processes_cfg:
-        proc = rdfanalyzer.PlotProcessConfig()
-        proc.directory = cfg.get("directory", "")
-        proc.histogramName = cfg.get("histogramName", "")
-        proc.legendLabel = cfg.get("legendLabel", "")
-        proc.color = int(cfg.get("color", 1))
-        proc.scale = float(cfg.get("scale", 1.0))
-        proc.normalizationHistogram = cfg.get("normalizationHistogram", "")
-        proc.isData = bool(cfg.get("isData", False))
-        procs.append(proc)
-
-    req.processes = procs
-    return req
 
 
 class _ManifestPlotOperations:
@@ -128,7 +90,6 @@ class _ManifestPlotOperations:
                     "Plot stubs will be written instead of real plots."
                 )
 
-            from plot_config import apply_plot_options
             pending = []
             contexts = region_names if region_names else [""]
             for cfg in plot_cfgs:

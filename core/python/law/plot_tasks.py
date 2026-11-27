@@ -5,12 +5,12 @@ Law tasks for creating analysis-style ROOT stack plots using PlottingUtility.
 
 This module provides two tasks:
 
-  MakePlot  (PlotTask)
+  MakePlot  (law.Task)
       → Creates a single stack plot from a meta output ROOT file.
         The process list, histogram names, colours and other options are
         configured entirely through luigi parameters.
 
-  MakePlots  (PlotTask, law.LocalWorkflow)
+  MakePlots  (law.LocalWorkflow)
       → Batch variant: one branch per entry in a JSON plot-config file.
         Each entry may contain the same fields as the MakePlot parameters.
         Requires a single meta ROOT file shared by all branches.
@@ -69,13 +69,9 @@ from __future__ import annotations
 import json
 import os
 import sys
-from pathlib import Path
-from typing import Dict, List, Optional
 
 import luigi  # type: ignore
 import law  # type: ignore
-
-from framework import Task, PlotTask, view_output_plots  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Make sure the compiled rdfanalyzer module is importable
@@ -91,52 +87,14 @@ if _CORE_PYTHON not in sys.path:
     sys.path.insert(0, _CORE_PYTHON)
 
 from rdfproduction.performance import PerformanceRecorder, perf_path_for  # noqa: E402
-from output_schema import OutputManifest  # noqa: E402
-
-
-def _build_plot_request(
-    meta_file: str,
-    output_file: str,
-    title: str,
-    x_axis_title: str,
-    y_axis_title: str,
-    log_y: bool,
-    draw_ratio: bool,
-    processes_cfg: list,
-    rdfanalyzer,
-):
-    """Build a :class:`rdfanalyzer.PlotRequest` from plain Python objects."""
-
-    req = rdfanalyzer.PlotRequest()
-    req.metaFile = meta_file
-    req.outputFile = output_file
-    req.title = title
-    req.xAxisTitle = x_axis_title
-    req.yAxisTitle = y_axis_title
-    req.logY = log_y
-    req.drawRatio = draw_ratio
-
-    procs = []
-    for cfg in processes_cfg:
-        proc = rdfanalyzer.PlotProcessConfig()
-        proc.directory = cfg.get("directory", "")
-        proc.histogramName = cfg.get("histogramName", "")
-        proc.legendLabel = cfg.get("legendLabel", "")
-        proc.color = int(cfg.get("color", 1))
-        proc.scale = float(cfg.get("scale", 1.0))
-        proc.normalizationHistogram = cfg.get("normalizationHistogram", "")
-        proc.isData = bool(cfg.get("isData", False))
-        procs.append(proc)
-
-    req.processes = procs
-    return req
+from plot_config import apply_plot_options, build_plot_request as _build_plot_request
 
 
 # ===========================================================================
 # MakePlot
 # ===========================================================================
 
-class MakePlot(PlotTask):
+class MakePlot(law.Task):
     """
     Create a single analysis-style ROOT stack plot.
 
@@ -188,7 +146,6 @@ class MakePlot(PlotTask):
 
     @law.decorator.log
     @law.decorator.safe_output
-    @view_output_plots
     def run(self):
         import rdfanalyzer  # type: ignore
 
@@ -210,7 +167,6 @@ class MakePlot(PlotTask):
             rdfanalyzer=rdfanalyzer,
         )
 
-        from plot_config import apply_plot_options
         req = apply_plot_options(req, {"processes": processes_cfg}, rdfanalyzer)
 
         with PerformanceRecorder("MakePlot") as rec:
@@ -233,7 +189,7 @@ class MakePlot(PlotTask):
 # MakePlots  (batch workflow, one branch per plot in a JSON config)
 # ===========================================================================
 
-class MakePlots(PlotTask, law.LocalWorkflow):
+class MakePlots(law.LocalWorkflow):
     """
     Create multiple analysis-style ROOT stack plots in batch.
 
@@ -305,11 +261,8 @@ class MakePlots(PlotTask, law.LocalWorkflow):
 
     @law.decorator.log
     @law.decorator.safe_output
-    @view_output_plots
     def run(self):
         import rdfanalyzer  # type: ignore
-
-        from plot_config import apply_plot_options
 
         configs = self.branch_data if isinstance(self.branch_data, list) else [self.branch_data]
         requests = []
@@ -340,6 +293,5 @@ class MakePlots(PlotTask, law.LocalWorkflow):
 # ===========================================================================
 # ManifestPlotTask  (manifest-aware batch plotting)
 # ===========================================================================
-# Imported from manifest_plot_tasks.py to keep this module free of circular
-# dependencies on the framework module.
+# Keep the manifest task discoverable through the configured LAW module.
 from manifest_plot_tasks import ManifestPlotTask  # noqa: F401, E402

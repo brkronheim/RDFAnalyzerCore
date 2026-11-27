@@ -18,8 +18,6 @@ These select environments and inspect help; they do not submit a skim. Use the i
 
 [startJobManager.sh](../../../../core/python/law/startJobManager.sh) sources the LAW environment and starts `luigid` bound to loopback on port 8082. That is the Luigi scheduler, separate from a Condor schedd or Dask scheduler. Starting another process is unnecessary for a help/import check. Inspect the existing endpoint and invocation before starting a requested scheduler.
 
-[framework.py](../../../../core/python/law/framework.py) supplies thin `Task`/`PlotTask` bases used by plot tasks. `view_output_plots` is a no-op decorator here; successful execution does not launch a viewer.
-
 ## Package the runtime that workers consume
 
 `SkimMixin._root_setup_content` snapshots the marked extension-hook block
