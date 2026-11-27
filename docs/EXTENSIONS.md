@@ -67,7 +67,6 @@ enabled together without adding cases to the framework's CMake files.
   function taking `Analyzer&`, a role string, and a normalized type string.
   Return false for types the extension does not own. The framework generates
   the dispatch calls and compiles them into the existing native Python module.
-- `PYTHON_CAPABILITY`: an optional module attribute such as `has_example`.
 - `TEST_ENVIRONMENT`: environment assignments appended to framework Python
   tests, for example the extension's enable option and selected source path.
 - `XRD_OPEN_POLICY_HEADER`: an optional header implementing the transport's

@@ -15,7 +15,7 @@ class RuntimeCapabilityTests(unittest.TestCase):
         for name in ('define','_define_compiled','project','book_histogram','register_variation','_configure_weights','_declare_region',*methods):
             setattr(Native,name,lambda:None)
         modules={name:SimpleNamespace(__file__='supplied/'+name,__version__='test') for name in ('yaml','numpy')}
-        modules['rdfanalyzer']=SimpleNamespace(Analyzer=Native,python_authoring_api_version=4,has_cms=False)
+        modules['rdfanalyzer']=SimpleNamespace(Analyzer=Native,python_authoring_api_version=4,enabled_extensions=[],has_extension=lambda name:False)
         modules['ROOT']=SimpleNamespace(gROOT=SimpleNamespace(GetVersion=lambda:'6.40.04',GetVersionInt=lambda:64004))
         with patch('importlib.import_module',side_effect=lambda name:modules[name]):
             return rdfanalysis.diagnose_runtime(require_capabilities=required)
@@ -25,6 +25,7 @@ class RuntimeCapabilityTests(unittest.TestCase):
         self.assertTrue(report['passed'])
         detail=next(c['detail'] for c in report['checks'] if c['name']=='native authoring API')
         self.assertEqual(detail['optional_capabilities'],[])
+        self.assertEqual(detail['enabled_extensions'],[])
 
     def test_missing_optional_operation_fails_only_when_explicitly_required(self):
         report=self.probe(['applyCorrections'],['correction-batch'])

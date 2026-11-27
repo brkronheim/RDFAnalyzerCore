@@ -98,12 +98,11 @@ CMS recipes and payload selection are provided by the extension.
 
 ## Python, batch jobs, and provenance
 
-The existing `rdfanalyzer` native module exposes `has_extension("cms")`,
-`enabled_extensions`, and the compatibility `has_cms` attribute. CMS manager factory
-implementations are compiled from the extension only when enabled. Existing
-`rucio_discovery` and `rucio_tasks` imports and module
-entry points forward to the optional `rdfanalyzer_cms` package. Generic imports
-and Combine tasks do not load Rucio or CMS credentials.
+The native `rdfanalyzer` module exposes `has_extension("cms")` and
+`enabled_extensions`. CMS manager factories are compiled when the extension
+is enabled. Snakemake resolves the extension's `rucio_discovery` service
+when a campaign requests catalogue discovery. Source and installed
+extensions advertise services in `rdf-extension.json`.
 
 For source-based Python workflows, `RDF_BUILD_EXTENSIONS=OFF` disables all
 providers and `RDF_ENABLE_CMS=OFF` disables CMS.

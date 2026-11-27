@@ -22,7 +22,7 @@ def extension(source, name, api=1):
 option(DEMO_{name.upper()} "Enable {name}" ON)
 rdf_register_extension(NAME {name} ENABLED "${{DEMO_{name.upper()}}}" TARGET {name}
     PYTHON_PLUGIN_HEADER {name}.h PYTHON_PLUGIN_FACTORY {name}Factory
-    PYTHON_CAPABILITY has_{name} TEST_DIRECTORY tests)
+    TEST_DIRECTORY tests)
 ''')
     (source / "CMakeLists.txt").write_text(f'''
 if(NOT RDF_EXTENSION_NAME STREQUAL "{name}" OR NOT RDF_EXTENSION_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -134,8 +134,8 @@ def test_optional_python_configurator_dispatch_and_disabled_errors(tmp_path):
     source=project(tmp_path)
     alpha=extension(source/'extensions/alpha','alpha')
     config=alpha/'Configure.cmake'
-    config.write_text(config.read_text().replace('PYTHON_CAPABILITY',
-        'PYTHON_ANALYZER_CONFIGURATOR alphaConfigure PYTHON_CAPABILITY'))
+    config.write_text(config.read_text().replace('TEST_DIRECTORY',
+        'PYTHON_ANALYZER_CONFIGURATOR alphaConfigure TEST_DIRECTORY'))
     header=alpha/'alpha.h'
     header.write_text(header.read_text()+'''
 #include <unordered_map>

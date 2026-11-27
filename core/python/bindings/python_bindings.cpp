@@ -2022,23 +2022,12 @@ PYBIND11_MODULE(rdfanalyzer, m) {
     py::list enabledExtensions;
     for (const auto &extension : rdf::extensionBuildInfo) {
         if (extension.enabled) enabledExtensions.append(extension.name);
-        if (extension.capability[0] != '\0')
-            m.attr(extension.capability) = extension.enabled;
     }
     m.attr("enabled_extensions") = enabledExtensions;
     m.def("has_extension", [](const std::string &name) {
         for (const auto &extension : rdf::extensionBuildInfo)
             if (name == extension.name) return extension.enabled;
         return false;
-    });
-    m.def("__getattr__", [](const std::string &attribute) -> py::object {
-        if (attribute.compare(0, 4, "has_") == 0) {
-            const auto name = attribute.substr(4);
-            for (const auto &extension : rdf::extensionBuildInfo)
-                if (name == extension.name) return py::bool_(extension.enabled);
-            return py::bool_(false);
-        }
-        throw py::attribute_error("module rdfanalyzer has no attribute " + attribute);
     });
     m.doc() = "Python bindings for RDFAnalyzerCore framework";
     m.attr("python_authoring_api_version")=4;
