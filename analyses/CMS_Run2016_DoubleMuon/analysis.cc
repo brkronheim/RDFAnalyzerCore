@@ -17,7 +17,7 @@
  * - **CutflowManager** plugin for sequential cutflow and N-1 tables.
  * - **NDHistogramManager** plugin for config-driven histogram booking.
  * - **YAML configuration** (cfg.yaml and all subconfigs) as the sole format.
- * - **LAW batch submission** via dataset_manifest.yaml (see README.md).
+ * - **Snakemake production** via dataset_manifest.yaml (see README.md).
  *
  * ## Data source
  *

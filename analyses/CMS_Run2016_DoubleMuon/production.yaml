@@ -1,0 +1,14 @@
+version: 1
+name: doublemuon_run2016g
+backend: local
+exe: ../../build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis
+build:
+  source_directory: ../..
+  build_directory: ../../build
+  target: cms_doublemu_analysis
+  configure_args: [-DRDF_REQUIRED_EXTENSIONS=cms, -DRDF_ANALYSES=CMS_Run2016_DoubleMuon]
+submit_config: bundle/submit_config.yaml
+dataset_manifest: bundle/dataset_manifest.yaml
+options:
+  file_source: opendata
+  files_per_job: 30

@@ -1,7 +1,7 @@
 # =============================================================================
 # zpeak_workspace.yaml — workspace configuration for the Z→μμ peak fit
 #
-# This file drives the AnalyticWorkspaceFitTask (core/python/law/combine_tasks.py).
+# The example fit script and the Snakemake analytic fit stage read this model.
 # It specifies:
 #   - The observable (dimuon mass range)
 #   - The signal PDF type and initial parameter values
@@ -9,8 +9,8 @@
 #   - The per-channel histogram → channel name mapping
 #
 # Swap signal/background models by editing the `pdf` fields — no code changes
-# are required.  For the full list of supported PDFs see the docstring for
-# AnalyticWorkspaceFitTask in core/python/law/combine_tasks.py.
+# are required.  For the full list of supported PDFs see the PDF builders in
+# core/python/statistical_inference/manifest_fits.py.
 # =============================================================================
 
 # ---------------------------------------------------------------------------
