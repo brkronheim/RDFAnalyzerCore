@@ -66,6 +66,34 @@ analysis.run()
 
 Set `AnalysisConfig(..., persist_histograms=True, options={"observationalPlan": "full", "observationalPlanFile": "worker.plan.json"})` for an inspectable persisted Python histogram. Set `metaFile` to the ROOT metadata output. The Python histogram key is `python_histograms/positive_mass2`. The same physical filter branch controls its fill and the structural action. Stage's design-time preview and native plan serve different stages of review: only the latter describes an executed worker. Legacy operations can still produce opaque inputs, particularly raw C++ or helpers that manage their own nodes.
 
+### Add a weight-only variation in Python
+
+On MC NanoAOD, this example scales the generator weight by 10% and fills a lepton multiplicity histogram for events with at least two electrons or muons in total. Enable `systematics=True` and `persist_histograms=True` in the analysis configuration. The first stage creates the physical weight column. The second registers it before booking either histogram.
+
+```python
+from rdfdeclarations import Stage
+
+weights = Stage("weights")
+weights.define("genWeightScaled", "double(genWeight)*1.1", ["genWeight"])
+analysis.apply(weights)
+
+leptons = Stage("analyst")
+leptons.register_variation("genWeight", "normUp", "genWeightScaled")
+leptons.define("electronMuonMultiplicity", "int(nElectron)+int(nMuon)", ["nElectron", "nMuon"])
+leptons.define("multicut", "electronMuonMultiplicity >= 2", ["electronMuonMultiplicity"])
+for label in ("Nominal", "normUp"):
+    leptons.histogram("nlep/" + label, "electronMuonMultiplicity", 10, 0., 10.,
+                      selection="multicut", weight="genWeight", variation=label)
+analysis.apply(leptons)
+analysis.run()
+```
+
+With full observation enabled, inspect the shifted histogram using its persisted key. The action consumes `electronMuonMultiplicity` and `genWeightScaled`, and its branch filters on `multicut`.
+
+```sh
+python -m rdfplan worker.plan.json --metadata meta.root --output python_histograms/nlep/normUp --label normUp
+```
+
 ### Inspect a completed run
 
 ```sh
