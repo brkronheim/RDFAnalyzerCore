@@ -87,6 +87,42 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(analyzer.event_loops, 1)
             self.assertTrue(metadata.is_file())
 
+    def test_structural_stage_expression_and_selected_histogram(self):
+        import ROOT
+        from rdfplan import load_plan, inspect_graph
+        from rdfdeclarations import Stage
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source = directory / "events.root"
+            ROOT.RDataFrame(5).Define("i", "int(rdfentry_)").Snapshot("Events", str(source), ["i"])
+            out = directory / "meta.root"
+            sidecar = directory / "plan.json"
+            config = AnalysisConfig([str(source)], str(directory / "skim.root"), threads=1,
+                persist_histograms=True, options={"metaFile": str(out), "observationalPlan": "full",
+                         "observationalPlanFile": str(sidecar)})
+            an = Analysis(config)
+            stage = Stage("event")
+            stage.define("twice", "double(i)*2", ["i"])
+            stage.define("passes", "twice >= 4", ["twice"])
+            stage.histogram("sel_twice", "twice", 5, 0., 10., selection="passes")
+            an.apply(stage)
+            an.native.book_sum("inclusive", "twice")
+            an.run()
+            self.assertEqual(an.sums["inclusive"], 20.)
+            plan = load_plan(sidecar, out)
+            self.assertEqual(plan["schema"], "rdf-observational-plan-v3")
+            rows = {r["name"]: r for r in plan["records"] if r["kind"] == "define"}
+            typed = rows["twice"]
+            self.assertEqual(typed["attributes"]["producer.operation"], "define")
+            self.assertIn(typed["attributes"]["producer.input_type.0"], ("Int_t", "int"))
+            self.assertIn(typed["attributes"]["producer.output_type"], ("Double_t", "double"))
+            graph = inspect_graph(plan, output="python_histograms/sel_twice")
+            self.assertEqual(graph["actions"][0]["input_ids"], [typed["id"]])
+            self.assertTrue(any(rows["passes"]["id"] in r["input_ids"] for r in graph["row_filters"]))
+            self.assertEqual(plan["event_loops"], 1)
+            with ROOT.TFile.Open(str(out)) as result:
+                self.assertEqual(result.Get("python_histograms/sel_twice").GetEntries(), 3)
+
     def test_inclusive_metadata_and_skim_selections_share_one_loop(self):
         import ROOT
         with tempfile.TemporaryDirectory() as temporary:
