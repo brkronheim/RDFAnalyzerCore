@@ -230,6 +230,8 @@ def structural_stats(plan):
     graph = Graph(plan)
     kinds = Counter(r["kind"] for r in graph.nodes.values())
     return {"branches": kinds["branch"], "actions": kinds["action"], "lanes": kinds["lane"],
+            "unscoped_actions": sum(not action.get("id") for action in graph.actions),
+            "opaque_hook_records": sum(r["kind"] == "opaque" for r in plan["records"]),
             "producers_including_input_boundaries": len(graph.nodes) - kinds["branch"] - kinds["action"] - kinds["lane"],
             "source_inputs": kinds["source"], "opaque_inputs": kinds["opaque_input"],
             "opaque_branches": sum(r.get("detail") == "opaque" for r in graph.nodes.values() if r["kind"] == "branch"),
@@ -239,10 +241,11 @@ def structural_stats(plan):
 def format_graph(report, limit=20):
     rows = [f"RDF bookings ({report['evidence']})   worker {report['status']}"]
     if "branch" in report:
-        rows.append("Branch lineage   " + " <- ".join(r["id"] for r in report["branches"]))
+        rows.append("Branch lineage   " + " <- ".join(f"{r['id']} ({r['detail']})" for r in report["branches"]))
         owned = report["owned_ids"]
         rows.append(f"{len(owned)} owned operations   " + " ".join(owned[:limit] if limit else owned))
         return "\n".join(rows)
+    rows.append("Producer IDs identify bookings. Native callable bodies and event decisions are unobserved.")
     if report.get("matched_leaf"):
         rows.append(f"Bound ROOT leaf   {report['matched_leaf']['job']}")
     producers = {r["id"]: r for r in report["producers"]}
