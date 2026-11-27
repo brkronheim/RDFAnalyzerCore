@@ -139,6 +139,43 @@ TEST(DataManagerInputTest, SourceRangeUses64BitBoundsWithoutWalkingPrefix) {
 }
 #endif
 
+TEST(DataManagerInputTest, DirectoryInputsKeepEveryTreeInTheSameFileOrder) {
+  const auto directory = testWorkspacePath() / "multi-tree-input";
+  std::filesystem::create_directories(directory / "nested");
+  auto writeInput = [](const std::filesystem::path &path, int value) {
+    TFile file(path.c_str(), "RECREATE");
+    TTree events("Events", "Events");
+    TTree tags("Tags", "Tags");
+    events.Branch("value", &value);
+    tags.Branch("tag", &value);
+    events.Fill();
+    tags.Fill();
+    file.Write();
+  };
+  writeInput(directory / "keep_first.root", 1);
+  writeInput(directory / "nested" / "keep_second.root", 2);
+  writeInput(directory / "keep_FAIL.root", 3);
+  writeInput(directory / "other.root", 4);
+
+  const auto path = directory / "config.txt";
+  {
+    std::ofstream config(path);
+    config << "directory=" << directory.string() << "\n"
+           << "threads=1\ntreeList=Events,Tags\nglobs=keep_\nantiglobs=FAIL\n";
+  }
+  ConfigurationManager config(path.string());
+  auto chains = makeTChain(config);
+  ASSERT_EQ(chains.size(), 2u);
+  EXPECT_EQ(chains[0]->GetEntries(), 2);
+  EXPECT_EQ(chains[1]->GetEntries(), 2);
+  ASSERT_EQ(chains[0]->GetNtrees(), 2);
+  ASSERT_EQ(chains[1]->GetNtrees(), 2);
+  for (int i = 0; i < 2; ++i) {
+    EXPECT_STREQ(chains[0]->GetListOfFiles()->At(i)->GetTitle(),
+                 chains[1]->GetListOfFiles()->At(i)->GetTitle());
+  }
+}
+
 TEST(DataManagerInputTest, InvalidThreadSettingFailsWithValueContext) {
   const auto configPath = std::filesystem::temp_directory_path() /
       ("rdfanalyzer-invalid-threads-" + std::to_string(getpid()) + ".txt");

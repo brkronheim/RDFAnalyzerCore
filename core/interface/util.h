@@ -116,12 +116,12 @@ parseFriendTreeConfig(const std::string &configFile);
  * @param directory Directory to scan
  * @param globs List of substrings to match (include)
  * @param antiglobs List of substrings to exclude
- * @param base If true, only scan the top-level directory
+ * @param warnIfEmpty Log a warning if the recursive search finds no files
  * @return Number of files found and added
  */
 int scan(TChain &chain, const std::string &directory,
          const std::vector<std::string> &globs,
-         const std::vector<std::string> &antiglobs, bool base = true);
+         const std::vector<std::string> &antiglobs, bool warnIfEmpty = true);
 
 /**
  * @brief Create TChain objects from configuration

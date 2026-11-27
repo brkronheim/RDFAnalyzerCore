@@ -42,41 +42,6 @@ namespace rdf_config_detail {
 FriendTreeSpec makeDefaultFriendTreeSpec();
 }
 
-// TODO: idealy these will be absorbed into the manager classes
-
-/**
- * @brief Get list of tree names from config
- * @param configProvider Configuration provider to search
- * @return Vector of tree names (defaults to {"Events"} if not found)
- */
-static std::vector<std::string>
-getTreeList(const IConfigurationProvider &configProvider) {
-  return configProvider.getList("treeList", {"Events"});
-}
-
-/**
- * @brief Get list of file paths from config
- * @param configProvider Configuration provider to search
- * @return Vector of file paths (empty if not found)
- */
-static std::vector<std::string>
-getFileList(const IConfigurationProvider &configProvider) {
-  return configProvider.getList("fileList");
-}
-
-/**
- * @brief Get directory path from config
- * @param configProvider Configuration provider to search
- * @return Directory path string (empty if not found)
- */
-static std::string getDirectory(const IConfigurationProvider &configProvider) {
-  if (configProvider.getConfigMap().find("directory") !=
-      configProvider.getConfigMap().end()) {
-    return configProvider.getConfigMap().at("directory");
-  }
-  return "";
-}
-
 /**
  * @brief Validate ROOT runtime environment consistency
  *
@@ -100,75 +65,47 @@ static void validateRootEnvironment() {
   }
 }
 
-/**
- * @brief Check if a file matches the given glob patterns
- * @param name Base name of the file
- * @param globs List of glob patterns to match (include)
- * @param antiglobs List of glob patterns to exclude
- * @param fullName Full path of the file
- * @return true if file matches include patterns and not exclude patterns
- */
-static bool matchesGlobs(const std::string &name,
-                         const std::vector<std::string> &globs,
-                         const std::vector<std::string> &antiglobs,
-                         const std::string &fullName) {
-  bool found = false;
-  for (const auto &glob : globs) {
-    if (name.find(glob) != std::string::npos) {
-      found = true;
-      break;
-    }
-  }
-  if (found) { // only check if match found
-    for (const auto &glob : antiglobs) {
-      if (fullName.find(glob) != std::string::npos) {
-        found = false;
-        break;
+// Keep directory discovery in readdir order. Include patterns match the basename;
+// exclusions match the full path, including its parent directories.
+static void collectRootFiles(std::vector<std::string> &files,
+                             const std::string &directory,
+                             const std::vector<std::string> &globs,
+                             const std::vector<std::string> &antiglobs) {
+  std::unique_ptr<DIR, int (*)(DIR *)> handle(opendir(directory.c_str()), closedir);
+  if (!handle) return;
+
+  while (const auto *entry = readdir(handle.get())) {
+    const std::string name(entry->d_name);
+    const std::string path = directory + "/" + name;
+    if (name.find(".root") != std::string::npos) {
+      const auto includes = [&](const std::string &pattern) {
+        return name.find(pattern) != std::string::npos;
+      };
+      const auto excludes = [&](const std::string &pattern) {
+        return path.find(pattern) != std::string::npos;
+      };
+      if (name.front() != '.' && std::any_of(globs.begin(), globs.end(), includes) &&
+          std::none_of(antiglobs.begin(), antiglobs.end(), excludes)) {
+        files.push_back(path);
       }
-    }
-    if (found && !name.empty() && name.at(0) == '.') {
-      found = false;
+    } else if (!name.empty() && name.find('.') == std::string::npos) {
+      collectRootFiles(files, path + "/", globs, antiglobs);
     }
   }
-  return found;
 }
 
-/**
- * @brief Recursively scan a directory for ROOT files matching glob patterns
- * @param chain TChain to add matching files to
- * @param directory Directory to scan
- * @param globs List of glob patterns to match (include)
- * @param antiglobs List of glob patterns to exclude
- * @param base Whether this is the base (top-level) directory
- * @return Number of files found and added to the chain
- */
-static int scanDirectory(TChain &chain, const std::string &directory,
-                         const std::vector<std::string> &globs,
-                         const std::vector<std::string> &antiglobs, bool base) {
-  int filesFound = 0;
-  DIR *dr = opendir(directory.c_str());
-  if (dr == nullptr) {
-    // Directory does not exist or cannot be opened; return 0 files found.
-    // Do not throw here so that higher-level logic can decide how to proceed
-    // (for example unit tests that operate without input files).
-    return filesFound;
+static std::vector<std::string>
+discoverRootFiles(const std::string &directory,
+                  const std::vector<std::string> &globs,
+                  const std::vector<std::string> &antiglobs,
+                  bool warnIfEmpty) {
+  std::cout << "Checking " << directory << std::endl;
+  std::vector<std::string> files;
+  collectRootFiles(files, directory, globs, antiglobs);
+  if (files.empty() && warnIfEmpty) {
+    std::cout << "Warning: No files found for TChain in directory " << directory << std::endl;
   }
-  struct dirent *en;
-  while ((en = readdir(dr)) != NULL) {
-    std::string name = en->d_name;
-    std::string fullName = directory + "/" + name;
-    if (name.find(".root") != std::string::npos) {
-      if (matchesGlobs(name, globs, antiglobs, fullName)) {
-        chain.Add(fullName.c_str());
-        filesFound++;
-      }
-    } else if (!name.empty() && name.find(".") == std::string::npos) {
-      filesFound += scanDirectory(chain, directory + "/" + name + "/", globs,
-                                  antiglobs, false);
-    }
-  }
-  closedir(dr);
-  return filesFound;
+  return files;
 }
 
 /**
@@ -406,30 +343,12 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
 #endif
 }
 
-/**
- * @brief Scan a directory for ROOT files matching globs and add them to a
- * TChain
- *
- * This function is not recursive by default. It only checks one directory level
- * unless base is false.
- *
- * @param chain TChain to add files to
- * @param directory Directory to scan
- * @param globs List of substrings to match (include)
- * @param antiglobs List of substrings to exclude
- * @param base If true, only scan the top-level directory
- * @return Number of files found and added
- */
 int scan(TChain &chain, const std::string &directory,
          const std::vector<std::string> &globs,
-         const std::vector<std::string> &antiglobs, bool base) {
-  std::cout << "Checking " << directory << std::endl;
-  int filesFound = scanDirectory(chain, directory, globs, antiglobs, base);
-  if (filesFound == 0 && base) {
-    std::cout << "Warning: No files found for TChain in directory " << directory << std::endl;
-    // Proceed without throwing so tests and non-file-based workflows can continue
-  }
-  return filesFound;
+         const std::vector<std::string> &antiglobs, bool warnIfEmpty) {
+  const auto files = discoverRootFiles(directory, globs, antiglobs, warnIfEmpty);
+  for (const auto &file : files) chain.Add(file.c_str());
+  return static_cast<int>(files.size());
 }
 
 /**
@@ -445,8 +364,6 @@ std::vector<std::unique_ptr<TChain>>
 makeTChain(const IConfigurationProvider &configProvider) {
 
   validateRootEnvironment();
-
-
 
   // setup ROOT threads now before any dataframes are created
   setupROOTThreads(configProvider);
@@ -465,8 +382,7 @@ makeTChain(const IConfigurationProvider &configProvider) {
   gErrorIgnoreLevel = kError;
 
   std::vector<std::unique_ptr<TChain>> tchainVector;
-  auto treeListVec = getTreeList(configProvider);
-  for (const auto &tree : treeListVec) {
+  for (const auto &tree : configProvider.getList("treeList", {"Events"})) {
     // Only the primary sequential input uses the optimized policy. Friends
     // may use indexed/non-sequential entry access and keep ROOT's defaults.
     tchainVector.emplace_back(
@@ -475,37 +391,28 @@ makeTChain(const IConfigurationProvider &configProvider) {
       throw std::runtime_error("Could not set TChain cache size.");
   }
 
-  std::vector<std::string> globs = configProvider.getList("globs", {".root"});
-  std::vector<std::string> antiGlobs =
-      configProvider.getList("antiglobs", {"FAIL"});
-
-  int fileNum = 0;
-  auto fileListVec = getFileList(configProvider);
-  if (!fileListVec.empty()) {
-    fileNum = fileListVec.size();
-    for (const auto &file : fileListVec) {
-      std::cout << "Adding file " << file << std::endl;
-      for (auto &chain : tchainVector) {
-        chain->Add(file.c_str());
-      }
-    }
-  } else {
-    std::string directory = getDirectory(configProvider);
-    if (!directory.empty()) {
-      for (auto &chain : tchainVector) {
-        fileNum = scan(*(tchainVector[0].get()), directory, globs, antiGlobs);
-      }
-    } else {
+  auto files = configProvider.getList("fileList");
+  const bool explicitFiles = !files.empty();
+  if (!explicitFiles) {
+    const auto &config = configProvider.getConfigMap();
+    const auto directory = config.find("directory");
+    if (directory == config.end() || directory->second.empty()) {
       throw std::runtime_error(
           "Error: No input directory provided. Please include one in the "
           "config file, for example with fileList=pathToFile.root");
     }
+    files = discoverRootFiles(directory->second, configProvider.getList("globs", {".root"}),
+                              configProvider.getList("antiglobs", {"FAIL"}), true);
   }
 
-  for (int i = 1; i < tchainVector.size(); i++) {
-    tchainVector[0]->AddFriend(tchainVector[i].get());
+  for (const auto &file : files) {
+    if (explicitFiles) std::cout << "Adding file " << file << std::endl;
+    for (const auto &chain : tchainVector) chain->Add(file.c_str());
   }
-  std::cout << fileNum << " files found" << std::endl;
+  for (std::size_t i = 1; i < tchainVector.size(); ++i) {
+    tchainVector.front()->AddFriend(tchainVector[i].get());
+  }
+  std::cout << files.size() << " files found" << std::endl;
   return tchainVector;
 }
 
