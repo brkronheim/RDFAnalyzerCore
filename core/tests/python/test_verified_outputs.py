@@ -174,11 +174,41 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.assertEqual(set(group["jobs"]), {"0"})
         self.assertEqual(set(group["failures"]), {"1"})
         self.assertEqual(group["failures"]["1"]["partition"]["range"], [10, 20])
+        coverage = verify_outputs(self.index_path)["input_coverage"]
+        observed = coverage["datasets"]["DY"]
+        self.assertEqual(observed["status"], "partial")
+        self.assertEqual(observed["successful_partitions"], 1)
+        self.assertEqual(observed["missing_partitions"][0]["partition"]["range"], [10, 20])
+        self.assertEqual(coverage["index_id"], load_verified_output_index(self.index_path)["index_id"])
         self.index_path.unlink()
         self.jobs["0"]["status"] = "perm_fail"
         self.publish_inputs()
         with self.assertRaisesRegex(ValueError, "no successful partitions"):
             write_verified_output_index(self.run, self.index_path, validate=lambda: True, allow_partial=True)
+
+    def test_partial_coverage_survives_merge_and_plot_receipts(self):
+        from rdfproduction.downstream import merge_manifests, run_consumer
+
+        self.split()
+        self.jobs["1"]["status"] = "perm_fail"
+        self.publish_inputs()
+        manifests = self.root / "manifests"
+        stored = manifests / "primary" / "verified_index.json"
+        stored.parent.mkdir(parents=True)
+        write_verified_output_index(self.run, stored, validate=lambda: True, allow_partial=True)
+        merged = self.root / "merged"
+        merged.mkdir()
+        with patch("rdfproduction.manifest_merge.merge_manifest_outputs"):
+            merge_manifests(merged, production=manifests)
+
+        plotted = self.root / "plots"
+        plotted.mkdir()
+        with patch("rdfproduction.manifest_plotting.render_manifest_plots"):
+            run_consumer("plots", merged, plotted, {"config": "fixture.yaml"})
+        receipt = json.loads((plotted / "receipt.json").read_text())
+        coverage = receipt["parents"]["input_coverage"]["primary"]
+        self.assertEqual(coverage["index_id"], load_verified_output_index(stored)["index_id"])
+        self.assertEqual(coverage["datasets"]["DY"]["missing_partitions"][0]["partition"]["range"], [10, 20])
 
     def test_state_read_around_validation_and_destination_collision(self):
         self.split()

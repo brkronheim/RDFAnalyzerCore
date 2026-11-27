@@ -19,7 +19,7 @@ from run_bundle import (
 )
 from submission_backend import ensure_xrootd_redirector, read_config
 from statistical_inference.diagnostic_plots import PLOT_TYPES
-from .output_index import _execution_plan, load_verified_output_index, verify_output_signatures
+from .output_index import _execution_plan, input_coverage, load_verified_output_index, verify_output_signatures
 
 
 _BOOL = {"strict_coverage", "skip_fit"}
@@ -346,6 +346,10 @@ def _production_manifests(spec, index_path, directory, *, roles):
                 if roles != "histograms" and "save" in outputs:
                     manifest.skim = SkimSchema(output_file=_root_path(outputs["save"]), tree_name=tree)
                 manifest.save_yaml(str(directory / f"{sample_id}-{partition}.yaml"))
+        # Preserve the sealed input alongside the generated manifest collection.
+        # A later merge can verify its digest and split lineage after the
+        # original controller directory has been retired.
+        write_json(directory / "verified_index.json", index)
 
 
 def publish_manifests(spec, index, destination, *, refill_spec=None, refill_index=None):
@@ -374,12 +378,19 @@ def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
             manifest.save_yaml(str(source_dir / f"{slot}.yaml"))
     else:
         source_dir = production
+    parents = {"input": str(source_dir)}
+    if production:
+        indices = sorted(source_dir.glob("*/verified_index.json"))
+        if indices:
+            parents["input_coverage"] = {
+                path.parent.name: input_coverage(load_verified_output_index(path)) for path in indices
+            }
     merge_manifest_outputs(
         source_dir, destination, manifest_glob="**/*.yaml",
         group_production_outputs=bool(production),
         metadata_manifest_glob="refill/*.yaml" if production and (source_dir / "refill").is_dir() else "",
     )
-    _publish_receipt("manifest_merge", destination, {"input": str(source_dir)}, {}, receipt)
+    _publish_receipt("manifest_merge", destination, parents, {}, receipt)
 
 
 def _manifest_path(source):
@@ -411,6 +422,8 @@ def run_consumer(stage, source, destination, options, *, receipt=None, source_re
                                                   for path in recorded["files"]):
             raise ValueError(f"downstream receipt does not describe {source}")
         parent["artifact_id"] = recorded["artifact_id"]
+        if "input_coverage" in recorded["parents"]:
+            parent["input_coverage"] = recorded["parents"]["input_coverage"]
     if stage == "fit_diagnostics":
         from statistical_inference.diagnostic_plots import render_fit_diagnostics
         with atomic_directory(destination) as staging:

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from run_bundle import content_digest, file_digest, verify_artifact
-from .output_index import load_verified_output_index, verify_output_signatures
+from .output_index import input_coverage, load_verified_output_index, verify_output_signatures
 
 
 def verify_outputs(output_index, merge_receipt=None, *, check_signatures=None):
@@ -15,6 +15,7 @@ def verify_outputs(output_index, merge_receipt=None, *, check_signatures=None):
         "index_id": index["index_id"],
         "datasets": len(inventory),
         "verified_partitions": sum(len(dataset["jobs"]) for dataset in inventory.values()),
+        "input_coverage": input_coverage(index),
         "storage_checked": check_signatures is not None,
     }
     if check_signatures is not None:
@@ -50,5 +51,8 @@ def verify_outputs(output_index, merge_receipt=None, *, check_signatures=None):
         jobs = {key: entry["outputs"]["meta"] for key, entry in inventory[dataset]["jobs"].items()}
         if configuration.get("jobs") != jobs:
             raise ValueError(f"merge snapshot does not cover the verified jobs for {dataset}: {snapshot}")
+        if ("input_coverage" in configuration
+                and configuration["input_coverage"] != result["input_coverage"]["datasets"][dataset]):
+            raise ValueError(f"Merge snapshot coverage differs from its verified index: {snapshot}")
         expected.remove(dataset)
     return {**result, "merge_receipt_id": identity, "merged_datasets": len(snapshots)}
