@@ -198,7 +198,7 @@ Every config file in this analysis uses YAML:
 | `output.yaml` | Output tree branches |
 | `zpeak_workspace.yaml` | Generic fit model config (signal+background PDFs, channels) |
 | `dataset_manifest.yaml` | CERN Open Data discovery manifest |
-| `fit_zpeak.py` | Standalone workspace builder; delegates to `AnalyticWorkspaceFitTask` |
+| `fit_zpeak.py` | Channel workspaces, datacards and RooFit overlays |
 | `CMakeLists.txt` | CMake build (target: `cms_doublemu_analysis`) |
 
 ---
@@ -293,7 +293,7 @@ See the [campaign guide](../../examples/snakemake/README.md).
 ## Z Peak Fit
 
 The fit is driven entirely by `zpeak_workspace.yaml` and the generic
-`AnalyticWorkspaceFitTask` in `core/python/law/combine_tasks.py`.  To fit a different
+workspace builder in `core/python/statistical_inference/manifest_fits.py`.  To fit a different
 resonance (J/ψ, Υ, H→γγ, …) you only need a different workspace config YAML
 — no code changes.
 

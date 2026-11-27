@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from .jobs.paths import WORKSPACE
 from functools import partial
 import json
 import math
@@ -23,64 +23,6 @@ from stitching_plotting import plot_ratio_comparison as _plot_ratio_comparison
 from . import stitching_derivation
 
 
-def _validate_stitch_monitor_summary(run_name: str) -> None:
-    """Refuse validation when the application monitor recorded failed jobs."""
-    summary_path = Path(stitching_derivation.WORKSPACE) / f"skimRun_{run_name}" / "all_outputs_verified.txt"
-    if not summary_path.is_file():
-        return
-
-    summary: dict[str, str] = {}
-    with summary_path.open() as fh:
-        for raw_line in fh:
-            key, separator, value = raw_line.partition("=")
-            if separator:
-                summary[key.strip()] = value.strip()
-
-    try:
-        permanent_failures = int(summary.get("perm_fail", "0"))
-    except ValueError as exc:
-        raise RuntimeError(
-            f"Invalid permanent-failure count in stitching monitor summary "
-            f"'{summary_path}'."
-        ) from exc
-
-    if permanent_failures <= 0:
-        return
-
-    failed_jobs = summary.get("perm_failed_jobs", "")
-    details = f" Failed jobs: {failed_jobs}." if failed_jobs else ""
-    raise RuntimeError(
-        f"Stitching application run '{run_name}' has {permanent_failures} "
-        f"permanently failed job(s); refusing to validate partial outputs. "
-        f"See '{summary_path}'.{details}"
-    )
-
-
-def _stitch_output_meta_files(
-    run_name: str,
-    dataset_manifest_path: str,
-) -> dict[str, list[str]]:
-    """Return every application metadata file grouped by manifest sample."""
-    _validate_stitch_monitor_summary(run_name)
-    manifest = DatasetManifest.load(dataset_manifest_path)
-    meta_files: dict[str, list[str]] = {}
-    missing_samples: list[str] = []
-
-    for dataset in manifest.datasets:
-        paths = stitching_derivation._stitch_meta_files_for_sample(run_name, dataset.name)
-        if paths:
-            meta_files[dataset.name] = paths
-        else:
-            missing_samples.append(dataset.name)
-
-    if missing_samples:
-        raise RuntimeError(
-            f"Stitching application run '{run_name}' has no meta.root output for: "
-            + ", ".join(missing_samples)
-        )
-    return meta_files
-
-
 def _root_key_basename(key: object) -> str:
     """Return a ROOT object key without its directory or cycle suffix."""
     return str(key).split(";", 1)[0].rsplit("/", 1)[-1]
@@ -94,7 +36,7 @@ def _load_stitch_validation_adapter(
         return None
     import importlib
 
-    workspace_path = os.path.abspath(stitching_derivation.WORKSPACE)
+    workspace_path = os.path.abspath(WORKSPACE)
     added_workspace_path = workspace_path not in sys.path
     if added_workspace_path:
         sys.path.insert(0, workspace_path)
@@ -931,7 +873,7 @@ def _validate_stitch_meta_file(
         import uproot  # type: ignore
     except ImportError as exc:
         raise RuntimeError(
-            "StitchingValidationTask requires uproot to inspect ROOT outputs."
+            "Stitching validation requires uproot to inspect ROOT outputs."
         ) from exc
 
     required_names = [
@@ -994,206 +936,152 @@ def _validate_stitch_meta_file(
     }
 
 
-class StitchingValidationOperations(object):
-    @property
-    def _output_dir(self) -> str:
-        return os.path.join(stitching_derivation.WORKSPACE, f"stitchValidation_{self.name}")
-
-    @property
-    def _weights_path(self) -> str:
-        raw_path = self.stitch_weights or os.path.join(
-            stitching_derivation.WORKSPACE, f"stitchWeights_{self.name}", "stitch_weights.json"
-        )
-        return (
-            raw_path
-            if os.path.isabs(raw_path)
-            else os.path.abspath(os.path.join(stitching_derivation.WORKSPACE, raw_path))
+def validate_outputs(*, name, dataset_manifest, submit_config, stitch_config, weights_path,
+                     cross_sections_path, meta_files, output_dir, require_stitched_histograms):
+    """Validate the application partitions from a verified output index."""
+    output_dir = Path(output_dir)
+    manifest = DatasetManifest.load(dataset_manifest)
+    if not os.path.isfile(weights_path):
+        raise RuntimeError(
+            f"Stitching correction JSON not found: '{weights_path}'"
         )
 
-    @property
-    def _cross_sections_path(self) -> str:
-        raw_path = self.stitch_cross_sections or os.path.join(
-            stitching_derivation.WORKSPACE,
-            f"stitchWeights_{self.name}",
-            "stitch_cross_sections.json",
+    config_path = Path(stitch_config)
+    with config_path.open() as source:
+        stitch_config_data = yaml.safe_load(source)
+    if not isinstance(stitch_config_data, dict) or not isinstance(stitch_config_data.get("groups"), dict):
+        raise ValueError(f"Stitch config '{config_path}' must contain a top-level 'groups' mapping.")
+    expected_groups = {str(group) for group in stitch_config_data["groups"]}
+    validation_config = stitch_config_data.get("validation") or {}
+    if not isinstance(validation_config, dict):
+        raise ValueError(f"Expected a validation mapping in '{config_path}'")
+    adapter_name = str(validation_config.get("adapter", "")).strip()
+    validation_adapter = _load_stitch_validation_adapter(adapter_name)
+
+    with open(weights_path) as fh:
+        weights = json.load(fh)
+    if not isinstance(weights, dict) or not isinstance(
+        weights.get("corrections"), list
+    ):
+        raise RuntimeError(
+            f"Stitching correction JSON '{weights_path}' has no corrections list."
         )
-        return (
-            raw_path
-            if os.path.isabs(raw_path)
-            else os.path.abspath(os.path.join(stitching_derivation.WORKSPACE, raw_path))
+    correction_names = {
+        str(correction.get("name"))
+        for correction in weights.get("corrections", [])
+        if isinstance(correction, dict) and correction.get("name")
+    }
+    missing_groups = sorted(expected_groups - correction_names)
+    if missing_groups:
+        raise RuntimeError(
+            f"Stitching correction JSON '{weights_path}' is missing group(s): "
+            + ", ".join(missing_groups)
         )
 
-    def validate_outputs(self, meta_files, *, output_dir=None):
-        publish = self.publish_message if output_dir is None else print
-        output_dir = Path(output_dir or self._output_dir)
-        manifest = DatasetManifest.load(self.dataset_manifest)
-        weights_path = self._weights_path
-        if not os.path.isfile(weights_path):
+    validation_histograms = _stitch_validation_histogram_specs(
+        stitch_config_data
+    )
+    application_check = None
+    if require_stitched_histograms and validation_config.get("application_closure", False):
+        application_check = getattr(validation_adapter, "validate_application_file", None)
+        if not callable(application_check):
             raise RuntimeError(
-                f"Stitching correction JSON not found: '{weights_path}'"
+                "Stitch application closure requires an adapter with validate_application_file."
             )
 
-        expected_groups: set[str] = set()
-        stitch_config_data: dict[str, Any] = {}
-        if self.stitch_config:
-            config_path = os.path.abspath(self.stitch_config)
-            if not os.path.isfile(config_path):
-                raise RuntimeError(f"Stitch configuration file not found: '{config_path}'")
-            with open(config_path) as fh:
-                stitch_config_data = yaml.safe_load(fh) or {}
-            groups = stitch_config_data.get("groups")
-            if not isinstance(groups, dict):
-                raise RuntimeError(
-                    f"Stitch config '{config_path}' must contain a top-level 'groups' mapping."
-                )
-            expected_groups = {str(group_name) for group_name in groups}
-
-        validation_config = stitch_config_data.get("validation") or {}
-        adapter_name = str(self.validation_adapter).strip()
-        if not adapter_name:
-            if isinstance(validation_config, dict):
-                adapter_name = str(validation_config.get("adapter", "")).strip()
-        validation_adapter = _load_stitch_validation_adapter(adapter_name)
-
-        with open(weights_path) as fh:
-            weights = json.load(fh)
-        if not isinstance(weights, dict) or not isinstance(
-            weights.get("corrections"), list
-        ):
-            raise RuntimeError(
-                f"Stitching correction JSON '{weights_path}' has no corrections list."
-            )
-        correction_names = {
-            str(correction.get("name"))
-            for correction in weights.get("corrections", [])
-            if isinstance(correction, dict) and correction.get("name")
-        }
-        missing_groups = sorted(expected_groups - correction_names)
-        if missing_groups:
-            raise RuntimeError(
-                f"Stitching correction JSON '{weights_path}' is missing group(s): "
-                + ", ".join(missing_groups)
-            )
-
-        validation_histograms = _stitch_validation_histogram_specs(
-            stitch_config_data
+    cross_section_groups: dict[str, dict[str, Any]] = {}
+    sample_groups: dict[str, str] = {}
+    sample_metadata = {entry.name: entry for entry in manifest.datasets}
+    if require_stitched_histograms:
+        cross_section_groups = _load_stitch_cross_section_report(
+            cross_sections_path
         )
-        application_check = None
-        if self.require_stitched_histograms and validation_config.get("application_closure", False):
-            application_check = getattr(validation_adapter, "validate_application_file", None)
-            if not callable(application_check):
-                raise RuntimeError(
-                    "Stitch application closure requires an adapter with validate_application_file."
-                )
+        sample_groups = _stitch_validation_sample_groups(
+            list(meta_files),
+            manifest,
+            stitch_config,
+            weights,
+            set(cross_section_groups),
+        )
 
-        cross_section_groups: dict[str, dict[str, Any]] = {}
-        sample_groups: dict[str, str] = {}
-        sample_metadata = {entry.name: entry for entry in manifest.datasets}
-        if self.require_stitched_histograms:
-            cross_sections_path = self._cross_sections_path
-            cross_section_groups = _load_stitch_cross_section_report(
-                cross_sections_path
+    validation_records: list[dict[str, Any]] = []
+    for sample_name, paths in sorted(meta_files.items()):
+        sample_check = None
+        if application_check is not None:
+            sample_check = partial(
+                application_check,
+                sample_name=sample_name,
+                factors=_stitch_validation_sample_factors(
+                    weights, sample_groups[sample_name], sample_name
+                ),
+                norm_scale=_stitch_validation_configured_weight_scale(
+                    sample_metadata.get(sample_name)
+                ),
             )
-            sample_groups = _stitch_validation_sample_groups(
-                list(meta_files),
-                manifest,
-                self.stitch_config,
-                weights,
-                set(cross_section_groups),
-            )
-
-        validation_records: list[dict[str, Any]] = []
-        for sample_name, paths in sorted(meta_files.items()):
-            sample_check = None
-            if application_check is not None:
-                sample_check = partial(
-                    application_check,
-                    sample_name=sample_name,
-                    factors=_stitch_validation_sample_factors(
-                        weights, sample_groups[sample_name], sample_name
+        for meta_file in paths:
+            validation_records.append(
+                _validate_stitch_meta_file(
+                    meta_file,
+                    sample_name,
+                    require_stitched_histograms=require_stitched_histograms,
+                    stitched_histograms=(
+                        [
+                            spec["stitched_name"]
+                            for spec in validation_histograms
+                        ]
+                        if require_stitched_histograms
+                        else None
                     ),
-                    norm_scale=_stitch_validation_configured_weight_scale(
-                        sample_metadata.get(sample_name)
-                    ),
+                    application_check=sample_check,
                 )
-            for meta_file in paths:
-                validation_records.append(
-                    _validate_stitch_meta_file(
-                        meta_file,
-                        sample_name,
-                        require_stitched_histograms=self.require_stitched_histograms,
-                        stitched_histograms=(
-                            [
-                                spec["stitched_name"]
-                                for spec in validation_histograms
-                            ]
-                            if self.require_stitched_histograms
-                            else None
-                        ),
-                        application_check=sample_check,
-                    )
-                )
-
-        output_dir.mkdir(parents=True, exist_ok=True)
-        plot_boundaries = _stitch_validation_boundaries(
-            stitch_config_data,
-            self.submit_config,
-            validation_adapter,
-        )
-        plot_process_boundaries = _stitch_validation_boundaries_by_process(
-            stitch_config_data,
-            self.submit_config,
-            validation_adapter,
-        )
-        plot_paths: list[str] = []
-        plot_normalization: dict[str, dict[str, Any]] = {}
-        if self.require_stitched_histograms:
-            plot_paths, plot_normalization = _write_stitch_validation_plots(
-                meta_files,
-                str(output_dir),
-                plot_boundaries,
-                sample_metadata,
-                sample_groups,
-                cross_section_groups,
-                plot_process_boundaries,
-                weights,
-                histogram_specs=validation_histograms,
-                submit_config=self.submit_config,
-                validation_adapter=validation_adapter,
-            )
-        with (output_dir / "stitch_validation.json").open("w") as fh:
-            json.dump(
-                {
-                    "application_run": self.name,
-                    "weights": weights_path,
-                    "samples": len(meta_files),
-                    "meta_files": len(validation_records),
-                    "groups": sorted(expected_groups or correction_names),
-                    "plots": plot_paths,
-                    "plot_boundaries": plot_boundaries,
-                    "plot_boundaries_by_process": plot_process_boundaries,
-                    "plot_normalization": plot_normalization,
-                    "files": validation_records,
-                },
-                fh,
-                indent=2,
             )
 
-        publish(
-            f"Validated stitching outputs for {len(meta_files)} sample(s) and "
-            f"{len(validation_records)} metadata file(s)."
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plot_boundaries = _stitch_validation_boundaries(
+        stitch_config_data,
+        submit_config,
+        validation_adapter,
+    )
+    plot_process_boundaries = _stitch_validation_boundaries_by_process(
+        stitch_config_data,
+        submit_config,
+        validation_adapter,
+    )
+    plot_paths: list[str] = []
+    plot_normalization: dict[str, dict[str, Any]] = {}
+    if require_stitched_histograms:
+        plot_paths, plot_normalization = _write_stitch_validation_plots(
+            meta_files,
+            str(output_dir),
+            plot_boundaries,
+            sample_metadata,
+            sample_groups,
+            cross_section_groups,
+            plot_process_boundaries,
+            weights,
+            histogram_specs=validation_histograms,
+            submit_config=submit_config,
+            validation_adapter=validation_adapter,
+        )
+    with (output_dir / "stitch_validation.json").open("w") as fh:
+        json.dump(
+            {
+                "application_run": name,
+                "weights": weights_path,
+                "samples": len(meta_files),
+                "meta_files": len(validation_records),
+                "groups": sorted(expected_groups or correction_names),
+                "plots": plot_paths,
+                "plot_boundaries": plot_boundaries,
+                "plot_boundaries_by_process": plot_process_boundaries,
+                "plot_normalization": plot_normalization,
+                "files": validation_records,
+            },
+            fh,
+            indent=2,
         )
 
-
-@dataclass
-class StitchingValidation(StitchingValidationOperations):
-    name: str
-    dataset_manifest: str
-    stitch_config: str = ""
-    stitch_weights: str = ""
-    stitch_cross_sections: str = ""
-    submit_config: str = ""
-    validation_adapter: str = ""
-    require_stitched_histograms: bool = True
-
-    publish_message = staticmethod(print)
+    print(
+        f"Validated stitching outputs for {len(meta_files)} sample(s) and "
+        f"{len(validation_records)} metadata file(s)."
+    )

@@ -85,6 +85,7 @@ add_python_unittest(PythonRedirectorPrecedenceTest test_redirector_precedence)
 add_python_unittest(PythonRetryTest test_retry)
 add_python_unittest(PythonTransportTest test_transport)
 add_python_unittest(PythonWorkerPerformanceTest test_worker_performance)
+add_python_unittest(PythonManifestFitsTest test_manifest_fits)
 add_python_unittest(PythonStitchingDerivationTest test_stitching_derivation)
 add_python_unittest(PythonRunBundleStagingTest test_run_bundle_staging)
 add_python_unittest(PythonSkimPublicationTest test_skim_publication)
@@ -123,7 +124,7 @@ foreach(_suite IN ITEMS run_bundle analysis_inputs condor_submission rdf_product
         discover -s ${_TEST_DIR}/python -p test_${_suite}.py -q)
     set_tests_properties(Shared_${_suite} PROPERTIES ENVIRONMENT "PYTHONPATH=${_PYTHONPATH}")
 endforeach()
-set_property(TEST PythonRunBundleStagingTest PythonWorkerPerformanceTest PythonBenchmarkWorkerTest PythonOptionalExtensionsTest PythonSubmissionBackendTest
+set_property(TEST PythonManifestFitsTest PythonRunBundleStagingTest PythonWorkerPerformanceTest PythonBenchmarkWorkerTest PythonOptionalExtensionsTest PythonSubmissionBackendTest
     PythonYamlConfigTest Shared_rdf_production Shared_production_build Shared_production_python
     APPEND PROPERTY ENVIRONMENT "${_EXEC_TMPDIR}")
 add_test(NAME PythonCompiledWorkflowTest COMMAND ${_PYTHON_EXECUTABLE} -m unittest

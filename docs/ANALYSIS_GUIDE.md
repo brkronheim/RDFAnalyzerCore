@@ -1088,7 +1088,7 @@ config file and in your analysis code:
    - `counter_weightSum_<sample>` — sum of `genWeight` over all events (used as
      `sumW` when computing the luminosity normalisation)
    - `counter_weightSignSum_<sample>` — sum of `sign(genWeight)`, which is used
-     by `StitchingDerivationTask` to compute per-bin stitching scale factors
+     by the stitching derivation stage to compute per-bin stitching scale factors
 
 2. **Analysis code** — add `genWeight` as the first scale factor so that the final
    weight column includes it:
@@ -1112,7 +1112,7 @@ wm->addScaleFactor("genWeight", "genWeightSign");
 ### Interaction with Stitching Weights
 
 For inclusive+exclusive sample sets (e.g. DY + DY high-pT), per-event stitching
-scale factors are derived by `StitchingDerivationTask` from the
+scale factors are derived by the stitching derivation stage from the
 `counter_intWeightSignSum_*` histograms written by CounterService.  To enable
 this:
 

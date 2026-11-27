@@ -1301,7 +1301,7 @@ with `enableCounters=true`; it is disabled by default, and setting only
 `counterWeightBranch` does not create it. CounterService writes the total sum
 of weights (`counter_weightSum_<sample>`) and the sum of weight signs
 (`counter_weightSignSum_<sample>`) to the meta ROOT file.  These are consumed by
-`StitchingDerivationTask` to derive per-bin stitching scale factors.  The two
+the stitching derivation stage to derive per-bin stitching scale factors.  The two
 roles are complementary:
 
 | Mechanism | Purpose |

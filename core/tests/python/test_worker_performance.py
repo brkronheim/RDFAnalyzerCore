@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
-Tests for performance_recorder.py
+Worker performance recording
 
 These tests verify the PerformanceRecorder context manager, the
 _SubprocessMemoryMonitor helper, and the convenience utilities
-(estimate_job_input_bytes, perf_path_for).  They do NOT require LAW, Luigi,
-or any HEP-specific software and run as plain unittest tests.
+(estimate_job_input_bytes, perf_path_for).
 """
 
 from __future__ import annotations

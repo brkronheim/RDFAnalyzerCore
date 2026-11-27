@@ -221,7 +221,7 @@ archives, loose transfers and container workers need no extension checkout or
 submit-side file. Already prepared/running scripts remain unchanged. This
 mechanism performs no worker redirector preflight scans or WAN probes.
 
-After `MonitorSkimJobs` verifies every job in a Condor production (including
+After the production monitor verifies every job in a Condor production (including
 the Snakemake batch stage and the inherited stitching monitor), it
 automatically refines the user cache.
 The default path is `$XDG_CACHE_HOME/rdfanalyzer/xrd_site_rankings.tsv`, or

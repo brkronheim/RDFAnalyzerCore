@@ -207,7 +207,7 @@ def _run_analysis_job(
     on a shared filesystem (EOS/NFS), so ``job.perf.json`` is accessible from
     both the worker node and the submit node after the job completes.
 
-    For **Dask** jobs, :class:`DaskWorkflowProxy` reads this file after the
+    For **Dask** jobs, the executor reads this file after the
     future resolves and copies it to the branch output location
     (``job_outputs/job_N.perf.json``) so all execution paths produce
     performance data at a consistent location.
