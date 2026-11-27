@@ -66,6 +66,36 @@ class PublicationTests(unittest.TestCase):
         (self.root/"release").rename(self.root/"moved")
         self.assertEqual(verify_publication(self.root/"moved",report["index_id"]),report)
 
+    def test_resume_reuses_only_verified_snapshot_and_intermediate_levels(self):
+        self.finish()
+        calls = []
+        def stop_after_level(point):
+            if point == "reduction_planning":
+                calls.append(point)
+                if len(calls)==2:
+                    raise RuntimeError("interrupted after first committed level")
+        with self.assertRaises(RuntimeError):
+            self.publish(crash=stop_after_level)
+        db = sqlite3.connect(self.root/"release/index.sqlite")
+        try:
+            self.assertEqual(db.execute("SELECT level FROM levels").fetchall(), [(0,)])
+            db.execute("UPDATE nodes SET events=999 WHERE level=0 AND ordinal=0")
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaisesRegex(ValueError,"reduction node"):
+            self.publish()
+        self.assertFalse((self.root/"release/manifest.json").exists())
+
+    def test_resume_binds_to_source_receipt_and_preserves_archived_bytes(self):
+        self.finish()
+        report = self.publish()
+        self.payloads.clear()
+        self.assertEqual(self.publish(), report)
+        self.store.db.execute("UPDATE attempts SET reason='different failure' WHERE status='failed'")
+        with self.assertRaisesRegex(ValueError,"source"):
+            self.publish()
+
     def test_approval_binds_exact_omission(self):
         self.finish(missing=True)
         with self.assertRaisesRegex(ValueError,"approval"):
