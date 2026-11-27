@@ -11,6 +11,9 @@
 #include <ROOT/RDF/RLoopManager.hxx>
 #include <ROOT/RDF/Utils.hxx>
 #include "RootRuntimeVersion.hxx"
+#ifdef RDF_READER_COUNTS
+#include "ReaderCounts.inc"
+#endif
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -113,6 +116,9 @@ RDefineBase::RDefineBase(std::string_view name, std::string_view type,
     if (fVariation != "nominal" && fIsDefine[i])
       fColRegister.GetDefine(fColumnNames[i])->MakeVariations({fVariation});
   }
+#ifdef RDF_READER_COUNTS
+  rdf::reader_counts::registerDefine(this, fName, fType, fVariation);
+#endif
   constructions.fetch_add(1, std::memory_order_relaxed);
   if (enabled()) fColRegister.KeepDirectInputs(fColumnNames);
 }

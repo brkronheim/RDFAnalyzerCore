@@ -16,6 +16,9 @@
 #include "ROOT/RDF/Utils.hxx" // IsStrInVec
 
 #include "RootRuntimeVersion.hxx"
+#ifdef RDF_READER_COUNTS
+#include "ReaderCounts.hxx"
+#endif
 
 #include <atomic>
 #include <cstdint>
@@ -71,8 +74,16 @@ public:
    }
 private:
    void *GetImpl(Long64_t entry) final {
-      if (entry < 0 || *reinterpret_cast<const Long64_t*>(address(stampOffset)) != entry)
+      const bool current = entry >= 0 && *reinterpret_cast<const Long64_t*>(address(stampOffset)) == entry;
+#ifdef RDF_READER_COUNTS
+      const auto id = rdf::reader_counts::count(this, producer, 0, rdf::reader_counts::Kind::zero, entry, current);
+#endif
+      if (!current) {
+#ifdef RDF_READER_COUNTS
+         rdf::reader_counts::UpdateScope context(id);
+#endif
          update(producer,0,entry);
+      }
       return reinterpret_cast<void*>(address(valueOffset));
    }
 };
