@@ -693,12 +693,15 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     if (!previousFull.empty()) EXPECT_EQ(serialized, previousFull);
     previousFull = serialized;
     std::map<std::string, std::vector<std::string>> axes;
+    std::string histogramOutputKey;
     std::set<std::string> weightLabels;
     std::vector<std::string> shiftedPredicateInputs;
     std::map<std::string, std::size_t> bookedMasks;
     std::map<std::string, std::string> mappedMasks;
     for (const auto &row : plan["records"]) {
       const auto kind = row["kind"].as<std::string>();
+      if (kind == "action" && row["role"].as<std::string>() == "histogramManager")
+        histogramOutputKey = row["attributes"]["output.histogram"].as<std::string>();
       if (kind == "define" && row["name"].as<std::string>() == "pass_threshold_JESUp")
         shiftedPredicateInputs = row["inputs"].as<std::vector<std::string>>();
       if (kind == "mask") ++bookedMasks[row["name"].as<std::string>()];
@@ -710,6 +713,7 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
         axes[row["logical"].as<std::string>()] = row["inputs"].as<std::vector<std::string>>();
       }
     }
+    EXPECT_EQ(histogramOutputKey, std::string("nd_histograms_v1/") + result->GetName());
     EXPECT_EQ(weightLabels, (std::set<std::string>{"weightUp", "weightShared"}));
     EXPECT_EQ(shiftedPredicateInputs, (std::vector<std::string>{"jets_shifted"}));
     EXPECT_EQ(bookedMasks.size(), 2u);

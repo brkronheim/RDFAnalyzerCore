@@ -84,6 +84,8 @@ struct ColumnCache {
 
 namespace {
 
+constexpr const char *kHistogramDirectory = "nd_histograms_v1";
+
 std::string jsonEscape(const std::string &value) {
   std::ostringstream escaped;
   for (const unsigned char c : value) {
@@ -1172,7 +1174,8 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
         info.variable(), {}, "histogramManager", layout, systList,
         {{"observable", info.variable()}, {"weight", info.weight()},
          {"sample_category", sampleCategoryInfo.variable()}, {"control_region", controlRegionInfo.variable()},
-         {"channel", channelInfo.variable()}});
+         {"channel", channelInfo.variable()},
+         {"output.histogram", std::string(kHistogramDirectory) + "/" + fillInfo.name}});
   };
 
   if (perSlotCollections) {
@@ -1511,7 +1514,6 @@ void NDHistogramManager::SaveHistsImpl(
   }
 
   constexpr const char *kHistogramSchemaKey = "__rdf_histogram_schema_v1";
-  constexpr const char *kHistogramDirectory = "nd_histograms_v1";
   static const std::vector<std::string> axisRoles = {
       "channel", "control", "sample", "systematic", "observable"};
 
