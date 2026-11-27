@@ -28,7 +28,7 @@ def describe(root):
                          **{"class":"host-requirement"},evidence="environment/isolate.py"))
     return dict(name="CMS DY+2-jets 2022 preEE bounded fit inputs",
         boundary="All entries of one identified input file. Endpoint is this MC sample's normalized banks used by prepare_joint_histogram_fit.py. Separate FastForest qualification begins at prepared feature rows.",
-        evidence=dict(sources=["source/sources.json","model/source/model_worker.cc"],
+        evidence=dict(sources=["source/sources.json","tooling-source/sources.json","model/source/model_worker.cc"],
             environment=["environment/runtime.json","environment/external.json","environment/controller-site.json"],
             dataset=["config/dataset.json"], physics_resources=["config/payloads.json","model/bundle/bundle_manifest.json"],
             workflow=["workflow/Snakefile","config/worker.json","workflow/restore_driver.py"],
@@ -36,6 +36,7 @@ def describe(root):
         restore_driver="workflow/restore_driver.py", external_requirements=external,
         recovery="Every logical file in files is embedded as objects/<first two SHA-256 hex chars>/<SHA-256>. Versioned software and the OS image are external.",
         native_revisions={r["destination"]:r["commit"] for r in release if "/extern/" not in r["destination"]},
+        tooling_revisions={r["destination"]:r["commit"] for r in read("tooling-source/sources.json")["repositories"]},
         dataset=dict(sample=data["sample"],era=data["era"],files=data["files"],partitions=data["partitions"]),
         cms_payloads=[dict(path=p["path"],sha256=p["sha256"]) for p in read("config/payloads.json")],
         models=read("model/bundle/bundle_manifest.json")["files"],

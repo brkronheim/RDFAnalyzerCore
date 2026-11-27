@@ -26,6 +26,7 @@ def inside(mode):
             raise RuntimeError(f"{name} exited {result.returncode}; see {name}.log")
         phases[name] = time.monotonic()-start
 
+    run("tooling-source", ["python3",stage/"environment/sources.py",stage/"tooling-source",work/"tooling-src"])
     if mode == "rebuild":
         run("build", ["bash", stage/"environment/rebuild.sh"])
         env.update(RDF_RELEASE_WORKER=str(work/"build/analyses/vjet-njetpt/vjet_njetpt"),
