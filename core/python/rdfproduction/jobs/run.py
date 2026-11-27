@@ -50,6 +50,7 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     stitch_mode: str = ''
     stitch_weights: str = ''
     dask_scheduler: str = ''
+    dask_max_in_flight: int | None = None
     dask_workers: int = 1
     max_runtime: int = 7200
     request_memory: int = 2000

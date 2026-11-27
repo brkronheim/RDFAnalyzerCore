@@ -217,7 +217,8 @@ def _condor(run, *, submit_only=False, allow_partial=False):
 
 
 def _execute_local(run, backend, workers, available_cores):
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    from itertools import islice
     from .executors import dispatch_dask
     from .jobs.branches import prepared_partitions
 
@@ -230,13 +231,24 @@ def _execute_local(run, backend, workers, available_cores):
             scheduler=run.dask_scheduler,
             workers=min(run.dask_workers, capacity),
             threads_per_worker=threads,
+            max_in_flight=run.dask_max_in_flight,
         )
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            pending = [pool.submit(branch.run_local) for branch in branches.values()
-                       if not branch.complete()]
-            for future in pending:
-                future.result()
+            entries = (branch for branch in branches.values() if not branch.complete())
+            pending = {pool.submit(branch.run_local) for branch in islice(entries, 2 * workers)}
+            first_failure = None
+            while pending:
+                done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    try:
+                        future.result()
+                    except Exception as exc:
+                        if first_failure is None:
+                            first_failure = exc
+                pending.update(pool.submit(branch.run_local) for branch in islice(entries, len(done)))
+            if first_failure is not None:
+                raise first_failure
     return branches
 
 

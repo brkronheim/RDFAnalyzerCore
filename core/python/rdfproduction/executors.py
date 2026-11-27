@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import warnings
+from itertools import chain, islice
 import traceback
 from pathlib import Path
 from typing import Optional
@@ -492,18 +493,26 @@ def _run_analysis_job(
 
 
 def dispatch_dask(branch_map, *, publish=print,
-                  scheduler="", workers=1, threads_per_worker=None,
+                  scheduler="", workers=1, threads_per_worker=None, max_in_flight=None,
                   retry_policies=DEFAULT_RETRY_POLICIES):
     """Dispatch picklable branch calls and record verified completions locally."""
-    pending = {}
-    for index, entry in branch_map.items():
-        if entry.complete():
-            publish(f"Branch {index}: already complete, skipping.")
-        else:
-            pending[index] = entry
-    if not pending:
+    window = max_in_flight if max_in_flight is not None else (64 if scheduler else 2 * workers)
+    if type(window) is not int or window < 1:
+        raise ValueError("max_in_flight must be a positive integer")
+
+    def unfinished():
+        for index, branch in branch_map.items():
+            if branch.complete():
+                publish(f"Branch {index}: already complete, skipping.")
+            else:
+                yield index, branch
+
+    entries = unfinished()
+    first = next(entries, None)
+    if first is None:
         publish("All branches are already complete.")
         return
+    entries = chain((first,), entries)
 
     try:
         from distributed import Client  # type: ignore
@@ -536,21 +545,20 @@ def dispatch_dask(branch_map, *, publish=print,
     try:
         futures_to_branch: dict = {}
 
-        for branch_num, branch in pending.items():
+        def submit(entry):
+            branch_num, branch = entry
             future = client.submit(branch.execute, pure=False)
-            futures_to_branch[future] = branch_num
+            futures_to_branch[future] = (branch_num, branch)
+            return future
 
-        publish(
-            f"Submitted {len(futures_to_branch)} branch(es) to Dask "
-            f"scheduler {scheduler or '(local)'}."
-        )
-
-        summary = DiagnosticSummary()
+        completions = dask_ac([submit(entry) for entry in islice(entries, window)])
+        publish(f"Dask dispatch window {window}, scheduler {scheduler or '(local)'}.")
         errors: list[str] = []
+        failure_count = 0
 
-        for future in dask_ac(list(futures_to_branch.keys())):
-            branch_num = futures_to_branch[future]
-            branch = pending[branch_num]
+        for future in completions:
+            branch_num, branch = futures_to_branch.pop(future)
+            summary = DiagnosticSummary()
             try:
                 # Retrieve the result from the completed future; if it
                 # failed, run_with_retries will classify and retry it
@@ -593,16 +601,20 @@ def dispatch_dask(branch_map, *, publish=print,
                 msg = f"Branch {branch_num} failed: {exc}"
                 if tb and tb.strip() != "NoneType: None":
                     msg = f"{msg}\n{tb}"
-                errors.append(msg)
+                failure_count += 1
+                if len(errors) < 20:
+                    errors.append(msg)
                 publish(f"ERROR: {msg}")
 
-        # Always emit the diagnostic summary so operators can inspect it.
-        if summary.total_failures() > 0:
-            publish(summary.report())
+            if summary.total_failures():
+                publish(summary.report())
+            next_entry = next(entries, None)
+            if next_entry is not None:
+                completions.add(submit(next_entry))
 
         if errors:
             raise RuntimeError(
-                f"Dask execution: {len(errors)} branch(es) failed.\n"
+                f"Dask execution: {failure_count} branch(es) failed.\n"
                 + "\n".join(errors)
             )
     finally:

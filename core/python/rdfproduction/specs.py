@@ -16,7 +16,7 @@ _PATH_OPTIONS = {"root_setup", "python_env", "partition_profile", "input_metadat
 _INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_memory", "request_cpus",
                 "max_runtime", "sizing_target_seconds", "poll_interval",
                 "sizing_pilot_target_seconds", "sizing_pilot_parallel", "sizing_pilot_prefix_entries",
-                "dask_workers", "dask_threads_per_worker"}
+                "dask_workers", "dask_threads_per_worker", "dask_max_in_flight"}
 _BOOL_OPTIONS = {"make_test_job", "stage_in", "sizing_pilots", "xrdfs_recursive"}
 _CHOICES = {
     "file_source": {"", "rucio", "xrdfs", "opendata", "manifest"},
@@ -185,7 +185,7 @@ def inspect_spec(path):
         raise ValueError(f"{backend} production uses the run's outputs directory and cannot use Condor sizing pilots")
     if backend != "htcondor" and "request_cpus" in options:
         raise ValueError("request_cpus applies to HTCondor jobs")
-    if backend != "dask" and options.keys() & {"dask_scheduler", "dask_workers", "dask_threads_per_worker"}:
+    if backend != "dask" and options.keys() & {"dask_scheduler", "dask_workers", "dask_threads_per_worker", "dask_max_in_flight"}:
         raise ValueError("dask options require backend: dask")
     hashes = {}
     runtime = {}
