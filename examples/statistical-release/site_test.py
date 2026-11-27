@@ -18,7 +18,8 @@ import tempfile
 
 FORMAT = "rdf-statistical-site-return-v1"
 CHECK = ("model_id","sample_count","process_count","channel_count","shape_count","nuisance_count",
-         "per_sample_coverage","card_sha256","shapes_semantic_sha256","shapes_file_sha256","physics_match")
+         "per_sample_coverage","card_sha256","shapes_semantic_sha256","shapes_file_sha256","physics_match",
+         "schema","observed_data_process","normalized_rates","production_anchor_comparison")
 
 
 def sha(path):
@@ -172,7 +173,7 @@ def exercise(args,base):
                 raise RuntimeError(out.joinpath("driver.log").read_text(errors="replace")[-3500:])
             validate_mode(out,mode,m,result["host"])
             result["qualified_modes"].append(mode)
-        result.update({k:expected[k] for k in CHECK if k!="per_sample_coverage"})
+        result.update({k:expected[k] for k in CHECK if k not in {"schema","per_sample_coverage"}})
         states=expected["per_sample_coverage"].values()
         result["coverage"]=dict(Counter(s["status"] if isinstance(s,dict) else s for s in states))
         prefix="SECOND_SITE" if args.site=="lxplus" else "LOCAL"
@@ -248,10 +249,10 @@ def verify_return(args,base):
             run_logged([sys.executable,"-I",launch,"run",stage,local,"--","python3","/campaign/model/verify_model.py",
                         "/campaign","/work/model"],dest/(mode+"-physics.log"))
             checked=read(local/"model/statistical-verification.json")
-            if any(checked[k]!=validation[k] for k in CHECK):
+            if checked != validation:
                 raise ValueError("Independently recomputed statistical evidence differs")
         coverage=dict(Counter(s["status"] if isinstance(s,dict) else s for s in expected["per_sample_coverage"].values()))
-        if result["coverage"]!=coverage or any(result[k]!=expected[k] for k in CHECK if k!="per_sample_coverage"):
+        if result["coverage"]!=coverage or any(result[k]!=expected[k] for k in CHECK if k not in {"schema","per_sample_coverage"}):
             raise ValueError("Returned qualification summary differs")
         summary(result)
         print("RETURNED_FIT_INPUTS_VERIFIED")
