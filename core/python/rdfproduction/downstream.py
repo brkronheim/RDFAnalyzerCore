@@ -22,7 +22,7 @@ from statistical_inference.diagnostic_plots import PLOT_TYPES
 from .output_index import _execution_plan, input_coverage, load_verified_output_index, verify_output_signatures
 
 
-_BOOL = {"strict_coverage", "skip_fit"}
+_BOOL = {"strict_coverage", "skip_fit", "allow_partial_inputs"}
 _FIT_OPTIONS = {
     "fitting_backend", "fit_dataset", "method", "combine_exe", "combine_options",
     "rabbit_python", "rabbit_device", "rabbit_devices", "rabbit_n_devices", "rabbit_mc_stat",
@@ -210,7 +210,7 @@ def describe_downstream(settings, eras, *, base=Path(".")):
             if len(result["job_manifests"]) != len(set(result["job_manifests"])):
                 raise ValueError(f"{era}.job_manifests contains duplicate inputs")
         allowed = {
-            "datacards": {"config", "strict_coverage", "dataset_manifest", "raw_inputs"},
+            "datacards": {"config", "strict_coverage", "dataset_manifest", "raw_inputs", "allow_partial_inputs"},
             "fit": _FIT_OPTIONS,
             "analytic_fit": {"config", "method", "combine_exe", "combine_options", "skip_fit"},
         }
@@ -484,6 +484,13 @@ def run_consumer(stage, source, destination, options, *, receipt=None, source_re
     elif stage == "datacards":
         from statistical_inference.manifest_fits import ManifestDatacards
 
+        if not settings.pop("allow_partial_inputs", False):
+            partial = sorted({sample for group in parent.get("input_coverage", {}).values()
+                              for sample, coverage in group["datasets"].items()
+                              if coverage["status"] == "partial"})
+            if partial:
+                raise ValueError("Datacards need allow_partial_inputs for verified incomplete input: "
+                                 + ", ".join(partial))
         if settings.pop("raw_inputs", False):
             from create_datacards import DatacardGenerator
 

@@ -219,6 +219,11 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.assertEqual(coverage["index_id"], load_verified_output_index(stored)["index_id"])
         self.assertEqual(coverage["datasets"]["DY"]["missing_partitions"][0]["partition"]["range"], [10, 20])
 
+        cards = self.root / "cards"
+        with self.assertRaisesRegex(ValueError, "allow_partial_inputs.*DY"):
+            with patch("rdfproduction.downstream._manifest_path", return_value="fixture.yaml"):
+                run_consumer("datacards", merged, cards, {"config": "fixture.yaml"})
+
         extra = stored.parent / "extra.yaml"
         extra.write_bytes(job_manifest.read_bytes())
         with self.assertRaisesRegex(ValueError, "membership differs"):
