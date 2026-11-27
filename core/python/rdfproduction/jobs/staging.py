@@ -15,8 +15,6 @@ import subprocess
 import tarfile
 import tempfile
 
-from dataset_manifest import DatasetEntry
-from dataset_manifest import DatasetManifest
 from submission_backend import get_copy_file_list
 from submission_backend import read_config
 from submission_backend import write_config
@@ -59,35 +57,6 @@ def _remove_mc_generator_config_for_data(config: dict[str, str]) -> None:
         return
     for key in _MC_GENERATOR_CONFIG_KEYS:
         config.pop(key, None)
-
-
-def _find_dataset_entry(
-    dataset_manifest_path: str, name: str
-) -> Optional[DatasetEntry]:
-    """Return the :class:`~dataset_manifest.DatasetEntry` named *name*, or ``None``."""
-    if not dataset_manifest_path or not os.path.isfile(dataset_manifest_path):
-        return None
-    try:
-        manifest = DatasetManifest.load(dataset_manifest_path)
-        for entry in manifest.datasets:
-            if entry.name == name:
-                return entry
-    except Exception:
-        pass
-    return None
-
-
-def _manifest_lumi_for_dataset(
-    dataset_manifest_path: str, dataset: DatasetEntry
-) -> Optional[float]:
-    """Return manifest luminosity when the manifest is available."""
-    if not dataset_manifest_path or not os.path.isfile(dataset_manifest_path):
-        return None
-    try:
-        manifest = DatasetManifest.load(dataset_manifest_path)
-    except (OSError, ValueError, TypeError):
-        return None
-    return manifest.lumi_for(dataset.year, dataset.era)
 
 
 def _resolve_analysis_config_path(

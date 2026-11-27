@@ -1,11 +1,10 @@
-"""Local analysis subprocesses and Dask dispatch shared by production front ends."""
+"""Local analysis subprocesses and Dask dispatch for prepared production partitions."""
 
 from __future__ import annotations
 
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,7 +18,6 @@ from typing import Optional
 from .performance import (
     PerformanceRecorder as _PerformanceRecorder,
     estimate_job_input_bytes as _estimate_job_input_bytes,
-    perf_path_for as _perf_path_for,
 )
 from .retry import DEFAULT_RETRY_POLICIES, DiagnosticSummary, classify_failure, run_with_retries
 
@@ -493,26 +491,13 @@ def _run_analysis_job(
     return f"done:{job_dir}"
 
 
-def write_dask_result(path, result):
-    """Record a completed branch and copy performance measurements if present."""
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(f"status=done\n{result}\n")
-    if result.startswith("done:"):
-        src = Path(result.removeprefix("done:")) / "job.perf.json"
-        if src.is_file():
-            try:
-                shutil.copy2(src, _perf_path_for(str(path)))
-            except OSError:
-                pass
-
-
-def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
+def dispatch_dask(branch_map, *, publish=print,
                   scheduler="", workers=1, threads_per_worker=None,
                   retry_policies=DEFAULT_RETRY_POLICIES):
     """Dispatch picklable branch calls and record verified completions locally."""
     pending = {}
     for index, entry in branch_map.items():
-        if complete(index):
+        if entry.complete():
             publish(f"Branch {index}: already complete, skipping.")
         else:
             pending[index] = entry
@@ -525,7 +510,7 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
         from distributed import as_completed as dask_ac  # type: ignore
     except ImportError as exc:
         raise RuntimeError(
-            "--workflow dask requires dask[distributed]. "
+            "The Dask backend requires dask[distributed]. "
             "Install with:  pip install dask[distributed]"
         ) from exc
 
@@ -551,10 +536,9 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
     try:
         futures_to_branch: dict = {}
 
-        for branch_num, branch_data in pending.items():
-            func, args, kwargs = work(branch_num, branch_data)
-            future = client.submit(func, *args, **kwargs, pure=False)
-            futures_to_branch[future] = (branch_num, func, args, kwargs)
+        for branch_num, branch in pending.items():
+            future = client.submit(branch.execute, pure=False)
+            futures_to_branch[future] = branch_num
 
         publish(
             f"Submitted {len(futures_to_branch)} branch(es) to Dask "
@@ -565,13 +549,14 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
         errors: list[str] = []
 
         for future in dask_ac(list(futures_to_branch.keys())):
-            branch_num, func, args, kwargs = futures_to_branch[future]
+            branch_num = futures_to_branch[future]
+            branch = pending[branch_num]
             try:
                 # Retrieve the result from the completed future; if it
                 # failed, run_with_retries will classify and retry it
                 # locally (re-submitting to Dask for each retry).
-                def _submit_and_wait(f, a, k, _client=client):
-                    fut = _client.submit(f, *a, **k, pure=False)
+                def _submit_and_wait(execute):
+                    fut = client.submit(execute, pure=False)
                     return fut.result()
 
                 try:
@@ -581,7 +566,7 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
                     # subsequent attempts, submitting new futures to Dask.
                     result_text = run_with_retries(
                         fn=_submit_and_wait,
-                        args=[func, args, kwargs],
+                        args=[branch.execute],
                         branch_num=branch_num,
                         summary=summary,
                         policies=retry_policies,
@@ -598,7 +583,7 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
                         f"{category.value!r}; retrying…"
                     )
 
-                write_dask_result(output_path(branch_num), result_text)
+                branch.mark_complete(result_text)
 
                 publish(
                     f"Branch {branch_num}: complete ({result_text})."

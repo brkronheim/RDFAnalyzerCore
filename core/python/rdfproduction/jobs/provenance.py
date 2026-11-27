@@ -181,16 +181,9 @@ def _build_skim_manifest(
         extra_input_paths=extra_input_paths,
     )
 
-    manifest_hash: Optional[str] = None
-    if os.path.isfile(dataset_manifest_path):
-        try:
-            manifest_hash = DatasetManifest.file_hash(dataset_manifest_path)
-        except Exception:
-            pass
-
     dataset_manifest_prov = DatasetManifestProvenance(
         manifest_path=dataset_manifest_path,
-        manifest_hash=manifest_hash,
+        manifest_hash=prov.dataset_manifest_hash,
         resolved_entry_names=[dataset.name],
     )
 
@@ -579,16 +572,9 @@ def _build_histfill_manifest(
         dataset_manifest_path=dataset_manifest_path,
     )
 
-    manifest_hash: Optional[str] = None
-    if os.path.isfile(dataset_manifest_path):
-        try:
-            manifest_hash = DatasetManifest.file_hash(dataset_manifest_path)
-        except Exception:
-            pass
-
     dataset_manifest_prov = DatasetManifestProvenance(
         manifest_path=dataset_manifest_path,
-        manifest_hash=manifest_hash,
+        manifest_hash=prov.dataset_manifest_hash,
         resolved_entry_names=[dataset.name],
     )
 

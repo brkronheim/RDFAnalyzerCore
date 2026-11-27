@@ -219,27 +219,22 @@ def _condor(run, *, submit_only=False, allow_partial=False):
 def _execute_local(run, backend, workers, available_cores):
     from concurrent.futures import ThreadPoolExecutor
     from .executors import dispatch_dask
+    from .jobs.branches import prepared_partitions
 
-    branches = {index: run.for_branch(index, entry)
-                for index, entry in enumerate(run._prepared_branch_entries())}
-    if not branches:
-        raise RuntimeError(f"No prepared partitions in {run._run_dir}")
+    branches = prepared_partitions(run)
     if backend == "dask":
         threads = min(run.dask_threads_per_worker, available_cores or run.dask_threads_per_worker)
         capacity = available_cores // threads if available_cores else run.dask_workers
         dispatch_dask(
-            {index: branch.branch_data for index, branch in branches.items()},
-            complete=lambda index: branches[index].branch_complete(),
-            work=run.get_dask_work,
-            output_path=lambda index: branches[index].branch_output_path(),
+            branches,
             scheduler=run.dask_scheduler,
             workers=min(run.dask_workers, capacity),
             threads_per_worker=threads,
         )
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            pending = [pool.submit(branch.run_branch) for branch in branches.values()
-                       if not branch.branch_complete()]
+            pending = [pool.submit(branch.run_local) for branch in branches.values()
+                       if not branch.complete()]
             for future in pending:
                 future.result()
     return branches
@@ -305,7 +300,7 @@ def run_stage(path, *, output_index=None, submit_only=False, smoke_only=False, l
                 _smoke(run)
             branches = _execute_local(run, backend, workers, local_workers)
             write_local_output_index(run_dir, destination, backend=backend,
-                                     validate=lambda index: branches[index].branch_complete())
+                                     validate=lambda index: branches[index].complete())
         else:
             if allow_partial:
                 _condor(run, allow_partial=True)
