@@ -1,4 +1,5 @@
 #include <SystematicManager.h>
+#include "ObservationPlanService.h"
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -80,8 +81,12 @@ void SystematicManager::registerVariationColumns(
 
   const std::string normalizedSyst = normalizeSystematicName(systematicName);
   registerSystematic(normalizedSyst, {variable});
-  variationColumnMap_m[variable][normalizedSyst + "Up"] = upColumn;
-  variationColumnMap_m[variable][normalizedSyst + "Down"] = downColumn;
+  const auto up = normalizedSyst + "Up";
+  const auto down = normalizedSyst + "Down";
+  variationColumnMap_m[variable][up] = upColumn;
+  variationColumnMap_m[variable][down] = downColumn;
+  rdf::detail::observeVariationMapping(*this, variable, up, upColumn);
+  rdf::detail::observeVariationMapping(*this, variable, down, downColumn);
 }
 
 void SystematicManager::registerVariationColumn(
@@ -98,6 +103,7 @@ void SystematicManager::registerVariationColumn(
   explicitVariationToVariableMap_m[variationLabel].insert(variable);
   variableToExplicitVariationMap_m[variable].insert(variationLabel);
   variationColumnMap_m[variable][variationLabel] = column;
+  rdf::detail::observeVariationMapping(*this, variable, variationLabel, column);
 }
 
 /**

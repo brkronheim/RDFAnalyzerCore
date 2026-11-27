@@ -54,6 +54,7 @@ Plan *findPlan(const IDataFrameProvider &provider) noexcept {
 // construct their independent graphs concurrently.
 class Plan final : public IAnalysisService {
     const IDataFrameProvider &provider_;
+    const ISystematicManager &systematics_;
     const std::string mode_, path_;
     Strings context_;
     std::map<std::string, std::size_t> counts_;
@@ -63,9 +64,9 @@ class Plan final : public IAnalysisService {
     bool written_ = false;
 public:
     Plan(ManagerContext &ctx, std::string mode, std::string path)
-        : provider_(ctx.data), mode_(std::move(mode)), path_(std::move(path)) {
+        : provider_(ctx.data), systematics_(ctx.systematics), mode_(std::move(mode)), path_(std::move(path)) {
         const auto &settings = ctx.config.getConfigMap();
-        for (auto key : {"sample", "name", "sampleName", "year", "era", "dataset", "isData", "type", "campaign", "cmsEra"}) {
+        for (auto key : {"sample", "name", "sampleName", "year", "era", "dataset", "isData", "type", "dtype", "campaign", "cmsEra"}) {
             auto it = settings.find(key);
             if (it != settings.end()) context_.emplace(*it);
         }
@@ -87,9 +88,10 @@ public:
     void initialize(ManagerContext &) override {}
     void finalize(ROOT::RDF::RNode &) override {}
 
+    bool uses(const ISystematicManager &manager) const { return &systematics_ == &manager; }
     bool full() const { return mode_ == "full"; }
     std::unordered_map<std::string, std::string> collectProvenanceEntries() const override {
-        if (!full() || products_.empty()) return {};
+        if (!full()) return {};
         std::string productArray = "[";
         for (const auto &product : products_) {
             if (productArray.size() > 1) productArray += ',';
@@ -187,6 +189,22 @@ void observeBooking(const IDataFrameProvider &provider, std::string_view kind, s
                     const std::vector<std::string> &labels, const Strings &attributes) {
     if (auto *plan = findPlan(provider))
         plan->add(kind, name, inputs, logical, label, role, detail, labels, attributes);
+}
+void observeVariationMapping(const ISystematicManager &manager, const std::string &variable,
+                             const std::string &label, const std::string &physical) {
+    if (!active.load(std::memory_order_relaxed)) return;
+    Plan *found = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(registryMutex);
+        for (const auto &entry : plans) {
+            if (entry.second->uses(manager)) {
+                found = entry.second;
+                break;
+            }
+        }
+    }
+    if (found) found->add("mapping", physical, {}, variable, label, "systematics",
+                          "registered physical name; producer ownership unknown", {}, {});
 }
 std::unique_ptr<IAnalysisService> createObservationPlan(ManagerContext &context) {
     const auto &settings = context.config.getConfigMap();

@@ -649,6 +649,7 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     analyzer.DefineNominal("weight_alt", []() { return 2.f; });
     systs.registerVariationColumn("jet_pt", "JESUp", "jets_shifted");
     systs.registerVariationColumn("weight", "weightUp", "weight_alt");
+    systs.registerVariationColumn("weight", "weightShared", "weight_alt");
     analyzer.Filter("threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
     rdf::observeProduct(provider, "jet_pt", "toy", "applied", "test calibration", {{"era","2022"}});
     auto manager = NDHistogramManager::create(analyzer);
@@ -668,6 +669,7 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     EXPECT_EQ(moments["Nominal"], std::make_pair(0., 2.));
     EXPECT_EQ(moments["JESUp"], std::make_pair(1., 3.));
     EXPECT_EQ(moments["weightUp"], std::make_pair(4., 8.));
+    EXPECT_EQ(moments["weightShared"], std::make_pair(4., 8.));
     if (mode == "disabled") {
       EXPECT_FALSE(std::filesystem::exists(sidecar));
       continue;
@@ -688,15 +690,19 @@ TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMo
     if (!previousFull.empty()) EXPECT_EQ(serialized, previousFull);
     previousFull = serialized;
     std::map<std::string, std::vector<std::string>> axes;
+    std::set<std::string> weightLabels;
     for (const auto &row : plan["records"]) {
+      if (row["kind"].as<std::string>() == "mapping" && row["name"].as<std::string>() == "weight_alt")
+        weightLabels.insert(row["label"].as<std::string>());
       if (row["kind"].as<std::string>() == "action_input") {
         EXPECT_EQ(row["labels"].as<std::vector<std::string>>(), labels);
         axes[row["logical"].as<std::string>()] = row["inputs"].as<std::vector<std::string>>();
       }
     }
+    EXPECT_EQ(weightLabels, (std::set<std::string>{"weightUp", "weightShared"}));
     for (std::size_t i = 0; i < labels.size(); ++i) {
       EXPECT_EQ(axes.at("observable").at(i), labels[i] == "JESUp" ? "jets_shifted" : "jet_pt");
-      EXPECT_EQ(axes.at("weight").at(i), labels[i] == "weightUp" ? "weight_alt" : "weight");
+      EXPECT_EQ(axes.at("weight").at(i), weightLabels.count(labels[i]) ? "weight_alt" : "weight");
       EXPECT_EQ(axes.at("selection_mask").at(i), systs.getSelectionMaskColumn(labels[i]));
     }
     TFile metadata(metaFile.c_str(), "READ");
