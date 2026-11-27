@@ -34,14 +34,14 @@ returned stdout/events; future preparations pin selected snapshots locally.
 Explicit profiles win, `none` disables lookup, and unmeasured datasets retain
 file grouping. Cache failures cannot retry verified jobs; receipt verification must not
 learn or consult mutable shared history.
-For first-run calibration, `--sizing-pilots` runs one-file Condor jobs for
-unprofiled datasets before preparation. `--sizing-pilot-parallel` bounds
+For first-run calibration, `options.sizing_pilots` runs one-file Condor jobs for
+unprofiled datasets before preparation. `options.sizing_pilot_parallel` bounds
 simultaneous pilots per workflow. Prefix/full paired timings fit fixed overhead
 and per-event cost; pilot outputs are diagnostics and never production inputs.
 Default sizing targets are 1800 seconds for pilot priors and 3600 seconds for
 production measurements, with an independent 7200-second Condor request.
-Override with `--sizing-pilot-target-seconds`, `--sizing-target-seconds` and
-`--max-runtime`; frozen plans and explicit profile budgets retain precedence.
+Override with `options.sizing_pilot_target_seconds`, `options.sizing_target_seconds` and
+`options.max_runtime`; frozen plans and explicit profile budgets retain precedence.
 See [pilot controls](../../../docs/JOB_SIZING.md#optional-pilots-before-bulk-submission).
 
 Generated Condor workers preserve inherited site CPU affinity without selecting

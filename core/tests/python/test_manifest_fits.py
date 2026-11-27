@@ -142,7 +142,6 @@ class TestLoadManifest(unittest.TestCase):
                 "histograms": {"output_file": "merged.root"},
                 "metadata": None,
                 "cutflow": None,
-                "law_artifacts": [],
                 "framework_hash": "abc123",
                 "user_repo_hash": None,
                 "config_mtime": None,

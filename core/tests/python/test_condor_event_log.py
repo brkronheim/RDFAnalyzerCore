@@ -1,5 +1,4 @@
 """Expired-history recovery requires exact, complete scheduler evidence."""
-import os
 import tempfile
 import unittest
 from pathlib import Path
