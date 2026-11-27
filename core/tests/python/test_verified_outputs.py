@@ -196,6 +196,15 @@ class TestVerifiedOutputs(unittest.TestCase):
         stored = manifests / "primary" / "verified_index.json"
         stored.parent.mkdir(parents=True)
         write_verified_output_index(self.run, stored, validate=lambda: True, allow_partial=True)
+        from output_schema import (CutflowSchema, DatasetManifestProvenance, HistogramSchema,
+                                   MetadataSchema, OutputManifest)
+        meta = self.jobs["0"]["meta"]
+        manifest = OutputManifest(
+            dataset_manifest_provenance=DatasetManifestProvenance(resolved_entry_names=["DY"]),
+            metadata=MetadataSchema(output_file=meta), cutflow=CutflowSchema(output_file=meta),
+            histograms=HistogramSchema(output_file=meta))
+        job_manifest = stored.parent / "0-0.yaml"
+        manifest.save_yaml(str(job_manifest))
         merged = self.root / "merged"
         merged.mkdir()
         with patch("rdfproduction.manifest_merge.merge_manifest_outputs"):
@@ -209,6 +218,19 @@ class TestVerifiedOutputs(unittest.TestCase):
         coverage = receipt["parents"]["input_coverage"]["primary"]
         self.assertEqual(coverage["index_id"], load_verified_output_index(stored)["index_id"])
         self.assertEqual(coverage["datasets"]["DY"]["missing_partitions"][0]["partition"]["range"], [10, 20])
+
+        extra = stored.parent / "extra.yaml"
+        extra.write_bytes(job_manifest.read_bytes())
+        with self.assertRaisesRegex(ValueError, "membership differs"):
+            merge_manifests(merged, production=manifests)
+        extra.unlink()
+        manifest.histograms.output_file = str(self.meta)
+        manifest.save_yaml(str(job_manifest))
+        with self.assertRaisesRegex(ValueError, "differs from verified outputs"):
+            merge_manifests(merged, production=manifests)
+        job_manifest.unlink()
+        with self.assertRaises(FileNotFoundError):
+            merge_manifests(merged, production=manifests)
 
     def test_state_read_around_validation_and_destination_collision(self):
         self.split()

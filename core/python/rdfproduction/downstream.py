@@ -360,6 +360,50 @@ def publish_manifests(spec, index, destination, *, refill_spec=None, refill_inde
             _production_manifests(refill_spec, refill_index, staging / "refill", roles="histograms")
 
 
+def _manifest_input_coverage(source):
+    """Bind coverage to the same successful leaves and ROOT files the merger reads."""
+    from .jobs.output_validation import _output_file_info_batch
+
+    indices = sorted(source.glob("*/verified_index.json"))
+    if not indices:
+        return {}
+    refill = (source / "refill").is_dir()
+    groups = {"primary", "refill"} if refill else {"primary"}
+    if {path.parent.name for path in indices} != groups:
+        raise ValueError("Incomplete set of verified indexes for the production manifests")
+
+    expected = set()
+    coverage = {}
+    for path in indices:
+        group = path.parent.name
+        index = load_verified_output_index(path)
+        verify_output_signatures(index, _output_file_info_batch)
+        coverage[group] = input_coverage(index)
+        skim_only = refill and group == "primary"
+        for sample_id, (sample, dataset) in enumerate(index["datasets"].items()):
+            for partition, job in dataset["jobs"].items():
+                outputs = job["outputs"]
+                if skim_only and "save" not in outputs:
+                    continue
+                manifest_path = path.parent / f"{sample_id}-{partition}.yaml"
+                expected.add(manifest_path)
+                manifest = OutputManifest.load_yaml(str(manifest_path))
+                role_paths = {} if skim_only else {
+                    role: _root_path(outputs["meta"]) for role in ("metadata", "cutflow", "histograms")
+                }
+                if group == "primary" and "save" in outputs:
+                    role_paths["skim"] = _root_path(outputs["save"])
+                actual = {role: getattr(manifest, role).output_file
+                          for role in ("skim", "metadata", "cutflow", "histograms") if getattr(manifest, role)}
+                provenance = manifest.dataset_manifest_provenance
+                if (actual != role_paths or not provenance
+                        or provenance.resolved_entry_names != [sample]):
+                    raise ValueError(f"Job manifest differs from verified outputs: {manifest_path}")
+    if set(source.rglob("*.yaml")) != expected:
+        raise ValueError("Job manifest membership differs from verified outputs")
+    return coverage
+
+
 def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
     from .manifest_merge import merge_manifest_outputs, _resolve_manifest_root_path
 
@@ -380,11 +424,9 @@ def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
         source_dir = production
     parents = {"input": str(source_dir)}
     if production:
-        indices = sorted(source_dir.glob("*/verified_index.json"))
-        if indices:
-            parents["input_coverage"] = {
-                path.parent.name: input_coverage(load_verified_output_index(path)) for path in indices
-            }
+        coverage = _manifest_input_coverage(source_dir)
+        if coverage:
+            parents["input_coverage"] = coverage
     merge_manifest_outputs(
         source_dir, destination, manifest_glob="**/*.yaml",
         group_production_outputs=bool(production),
