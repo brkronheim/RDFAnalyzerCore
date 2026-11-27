@@ -429,7 +429,7 @@ std::size_t extractSparseSlices(const std::string &fileName,
             if (const auto slice = populated.find(key); slice != populated.end())
               for (const auto &bin : slice->second) {
                 histogram.SetBinContent(bin.observable, bin.content);
-                histogram.SetBinError(bin.observable, std::sqrt(std::max(0., bin.variance)));
+                histogram.GetSumw2()->SetAt(std::max(0., bin.variance), bin.observable);
               }
             TDirectory::TContext destination(directory);
             if (histogram.Write(name.c_str(), TObject::kOverwrite) <= 0)
