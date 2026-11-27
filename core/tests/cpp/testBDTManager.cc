@@ -1,4 +1,8 @@
 #include <BDTManager.h>
+#include <analyzer.h>
+#include <NDHistogramManager.h>
+#include <RootOutputSink.h>
+#include <yaml-cpp/yaml.h>
 #include <atomic>
 #include <test_util.h>
 #include <ConfigurationManager.h>
@@ -484,4 +488,72 @@ TEST_F(BDTManagerTest, SharedFlatRowsRejectDifferentFeatureOrdering) {
   ManagerContext context{config,data,systematics,*logger,*skimSink,*metaSink};manager.setContext(context);
   EXPECT_THROW(manager.applyAllBDTs(),std::invalid_argument);
   std::filesystem::remove_all(directory);
+}
+
+TEST(BDTPlanTest, BindsLoadedBytesAndPhysicalFeatureOrderToScoredProducts) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  const auto model = std::filesystem::absolute("loaded-proof.txt");
+  std::filesystem::copy_file("aux/test_bdt.txt", model, std::filesystem::copy_options::overwrite_existing);
+  std::ofstream("proof-models.txt") << "file=" << model.string()
+      << " name=proof_score inputVariables=feature2,feature1 runVar=gate\n";
+  auto settings = YAML::LoadFile("cfg/test_data_config_minimal.yaml");
+  settings["bdtConfig"] = std::filesystem::absolute("proof-models.txt").string();
+  std::ofstream("cfg/proof-worker.yaml") << settings;
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/proof-worker.yaml");
+  cfg->set("observationalPlan", "full");
+  cfg->set("observationalPlanFile", "bdt-plan.json");
+  cfg->set("metaFile", "bdt-proof.root");
+  Analyzer an(std::move(cfg), std::make_unique<DataManager>(3), {}, std::make_unique<SystematicManager>(),
+              std::make_unique<DefaultLogger>(), std::make_unique<NullOutputSink>(),
+              std::make_unique<RootOutputSink>());
+  auto manager = BDTManager::create(an);
+  // Alter the input after loading. Both the score and the recorded identity must
+  // still describe the captured forest, even though this path now holds other bytes.
+  std::ofstream(model) << "0\tleaf=-10\nbase_score=[0]\n";
+  an.DefineNominal("feature1", [](ULong64_t i){ return float(i); }, {"rdfentry_"});
+  an.DefineNominal("feature1_alt", []{ return 2.f; });
+  an.DefineNominal("feature2", []{ return 4.f; });
+  an.DefineNominal("gate", [](ULong64_t i){ return i != 2; }, {"rdfentry_"});
+  an.DefineNominal("weight", []{ return 1.f; });
+  auto &sys = an.getSystematicManager();
+  sys.registerVariationColumn("feature1", "ShapeUp", "feature1_alt");
+  manager->applyBDT("proof_score");
+  auto node = an.getDataFrameProvider().getDataFrame();
+  const auto shiftedName = sys.getVariationColumnName("proof_score", "ShapeUp");
+  auto scores = node.Take<float>("proof_score");
+  auto shifted = node.Take<float>(shiftedName);
+  auto bank = NDHistogramManager::create(an);
+  histInfo hist("score", "proof_score", "score", "weight", 4, 0.f, 1.f);
+  bank->BookSingleHistogram(hist);
+  an.run();
+  ASSERT_EQ(scores->size(), 3u);
+  const auto logistic = [](float x) { return 1.f/(1.f+std::exp(-x)); };
+  EXPECT_NEAR(scores->at(0), logistic(.6f), 1.e-6);
+  EXPECT_NEAR(scores->at(1), logistic(1.4f), 1.e-6);
+  EXPECT_EQ(scores->at(2), -1.f);
+  EXPECT_NEAR(shifted->at(0), logistic(1.4f), 1.e-6);
+  auto plan = YAML::LoadFile("bdt-plan.json");
+  std::map<std::string,YAML::Node> byId, byName;
+  for (const auto &row : plan["records"]) {
+    if (row["kind"].as<std::string>() != "define") continue;
+    byId.emplace(row["id"].as<std::string>(), row);
+    byName.emplace(row["name"].as<std::string>(), row);
+  }
+  for (const auto &name : {std::string("proof_score"), shiftedName}) {
+    const auto row = byName.at(name);
+    const auto attrs = row["attributes"];
+    EXPECT_EQ(attrs["model.resource.sha256"].as<std::string>(),
+              "afde887955174f83ad2d1300c984ca6c7db3b5795aead40ab98c5052a701033d");
+    EXPECT_EQ(attrs["model.resource.path"].as<std::string>(), model.string());
+    EXPECT_EQ(attrs["model.resource.recovery"].as<std::string>(), "observed-only");
+    EXPECT_EQ(attrs["model.expected_feature.0"].as<std::string>(), "feature2");
+    EXPECT_EQ(attrs["model.expected_feature.1"].as<std::string>(), "feature1");
+    const auto pack = byId.at(row["input_ids"][attrs["model.pack_input"].as<size_t>()].as<std::string>());
+    EXPECT_EQ(pack["attributes"]["pack.layout"].as<std::string>(), "scalars");
+    ASSERT_EQ(pack["input_ids"].size(), 2u);
+    EXPECT_EQ(byId.at(pack["input_ids"][0].as<std::string>())["name"].as<std::string>(), "feature2");
+    EXPECT_EQ(byId.at(pack["input_ids"][1].as<std::string>())["name"].as<std::string>(),
+              name == "proof_score" ? "feature1" : "feature1_alt");
+  }
 }

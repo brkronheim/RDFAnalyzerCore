@@ -14,6 +14,7 @@ find_dependency(ROOT @ROOT_VERSION@ EXACT CONFIG COMPONENTS ROOTDataFrame ROOTVe
 find_dependency(Boost @Boost_VERSION@ EXACT CONFIG)
 find_dependency(ZLIB)
 find_dependency(Threads)
+find_dependency(OpenSSL COMPONENTS Crypto)
 if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "@CMAKE_CXX_COMPILER_ID@" OR
    NOT CMAKE_CXX_COMPILER_VERSION VERSION_EQUAL "@CMAKE_CXX_COMPILER_VERSION@")
     set(RDFAnalyzerCore_FOUND FALSE)
@@ -47,7 +48,7 @@ set_target_properties(RDFAnalyzer::Core PROPERTIES
     RDF_SDK_PREFIX "${_rdf_sdk_prefix}"
     INTERFACE_COMPILE_FEATURES cxx_std_17
     INTERFACE_COMPILE_DEFINITIONS "YAML_CPP_STATIC_DEFINE;@SDK_FEATURE_DEFINITIONS@"
-    INTERFACE_LINK_LIBRARIES "-Wl,--start-group;_rdf_sdk_core;_rdf_sdk_plugins;_rdf_sdk_yaml;-Wl,--end-group;_rdf_sdk_onnx;ROOT::ROOTDataFrame;ROOT::ROOTVecOps;ROOT::Core;ROOT::RIO;ROOT::Tree;ROOT::Hist;ROOT::HistPainter;ROOT::MathCore;ROOT::Gpad;ROOT::Graf;ROOT::TMVA;Boost::headers;ZLIB::ZLIB;Threads::Threads;${CMAKE_DL_LIBS}"
+    INTERFACE_LINK_LIBRARIES "-Wl,--start-group;_rdf_sdk_core;_rdf_sdk_plugins;_rdf_sdk_yaml;-Wl,--end-group;_rdf_sdk_onnx;ROOT::ROOTDataFrame;ROOT::ROOTVecOps;ROOT::Core;ROOT::RIO;ROOT::Tree;ROOT::Hist;ROOT::HistPainter;ROOT::MathCore;ROOT::Gpad;ROOT::Graf;ROOT::TMVA;Boost::headers;OpenSSL::Crypto;ZLIB::ZLIB;Threads::Threads;${CMAKE_DL_LIBS}"
     INTERFACE_INCLUDE_DIRECTORIES "${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer;${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer/dependencies;${_rdf_sdk_prefix}/@CMAKE_INSTALL_INCLUDEDIR@/rdfanalyzer/dependencies/onnxruntime")
 foreach(_object IN ITEMS @SDK_NATIVE_OBJECTS@)
     set(_path "${_rdf_sdk_prefix}/@CMAKE_INSTALL_LIBDIR@/rdfanalyzer/native/${_object}")

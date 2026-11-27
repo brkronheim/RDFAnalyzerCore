@@ -533,12 +533,19 @@ void DataManager::defineVectorImpl(std::string name,
     const bool useJit = inputColumns.size() > 1 ||
         targetType == DefineVectorTypeToken::Unsupported ||
         (!inputTypes.empty() && inputTypes.front() == DefineVectorTypeToken::Unsupported);
+    const auto recordPack = [&] {
+      if (rdf::detail::fullObservationPlan(*this))
+        rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack", {},
+                                    {{"pack.layout", allScalar ? "scalars" : "concatenate"}, {"pack.type", type}});
+      else
+        rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
+    };
     if (useJit) {
       df_m = rdfcolumnpacker::definePackedVector(df_m, outputName, inputColumns,
           type, allScalar ? rdfcolumnpacker::PackingLayout::Scalars
                           : rdfcolumnpacker::PackingLayout::Concatenate);
       pristineInputScope_ = false;
-      rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
+      recordPack();
       return;
     }
 
@@ -592,7 +599,7 @@ void DataManager::defineVectorImpl(std::string name,
           "DefineVector: unsupported target type in compiled path.");
     }
     pristineInputScope_ = false;
-    rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
+    recordPack();
   };
 
   defineVectorColumn(name, columns, "Nominal");

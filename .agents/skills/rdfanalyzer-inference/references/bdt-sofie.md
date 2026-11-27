@@ -2,6 +2,8 @@
 
 [BDTManager](../../../../core/plugins/BDTManager/BDTManager.cc) parses `bdtConfig` records requiring `file`, `name`, `inputVariables`, and `runVar`. It loads FastForest text resources and defines outputs through `applyBDT`/`applyAllBDTs`. Inspect feature order, supported scalar types, gating, and the disabled-event sentinel in the actual implementation. An ONNX file or TMVA XML is not automatically the FastForest text representation expected here.
 
+For the model bytes, gate and physically ordered feature sources, follow [the FastForest inspection guide](../../../../docs/BDT_PROVENANCE.md).
+
 Loaded named BDTs are reused during lifecycle setup; setup does not reload an
 already registered name. FastForest text dumps store a raw base margin. For
 XGBoost `binary:logistic`, convert the probability prior to its logit rather

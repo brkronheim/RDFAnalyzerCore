@@ -4,7 +4,64 @@
 #include <api/IDataFrameProvider.h>
 #include <api/ILogger.h>
 #include <api/ISystematicManager.h>
+#include <Producer.h>
+#include <boost/iostreams/device/array.hpp>
+#include <boost/iostreams/stream.hpp>
+#include <openssl/sha.h>
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <map>
+#include <sstream>
+
+namespace {
+using Attributes = std::map<std::string, std::string>;
+
+std::shared_ptr<const LoadedBDT> loadModel(const std::string &file, std::vector<std::string> &features) {
+  const auto path = std::filesystem::canonical(file);
+  std::ifstream input(path, std::ios::binary | std::ios::ate);
+  const std::streamoff size = input.tellg();
+  if (size <= 0) throw std::runtime_error("FastForest model is empty or unreadable: " + path.string());
+  std::string bytes(static_cast<std::size_t>(size), '\0');
+  input.seekg(0);
+  if (!input.read(bytes.data(), size)) throw std::runtime_error("Incomplete FastForest model read: " + path.string());
+
+  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest;
+  if (!SHA256(reinterpret_cast<const unsigned char *>(bytes.data()), bytes.size(), digest.data()))
+    throw std::runtime_error("Cannot digest FastForest model: " + path.string());
+  std::ostringstream hex;
+  hex << std::hex << std::setfill('0');
+  for (auto byte : digest) hex << std::setw(2) << unsigned(byte);
+
+  boost::iostreams::stream<boost::iostreams::array_source> parser(bytes.data(), bytes.size());
+  return std::make_shared<const LoadedBDT>(fastforest::load_txt(parser, features), path.string(),
+                                            hex.str(), bytes.size());
+}
+
+// The three booking modes use the same transform and gate sentinel.
+constexpr int disabledScore = -1;
+
+float sigmoidMargin(const fastforest::FastForest &model, const float *features) {
+  return 1. / (1. + std::exp(-model(features)));
+}
+
+Attributes modelAttributes(const LoadedBDT &model, const std::string &prefix,
+                           const std::vector<std::string> &features, const std::string &layout, unsigned gate) {
+  Attributes attrs{{prefix + "backend", "FastForest"}, {prefix + "provider", "CPU"},
+          {prefix + "precision", "float32"}, {prefix + "resource.path", model.path},
+          {prefix + "resource.sha256", model.sha256},
+          {prefix + "resource.bytes", std::to_string(model.byteCount)},
+          {prefix + "resource.recovery", "observed-only"}, {prefix + "feature_layout", layout},
+          {prefix + "pack_input", "0"}, {prefix + "gate_input", std::to_string(gate)},
+          {prefix + "output", "sigmoid(raw_margin)"}, {prefix + "gate_false", std::to_string(disabledScore)},
+          {prefix + "feature_count", std::to_string(features.size())}};
+  for (size_t i = 0; i < features.size(); ++i)
+    attrs.emplace(prefix + "expected_feature." + std::to_string(i), features[i]);
+  return attrs;
+}
+}
+
 
 /**
  * @brief Construct a new BDTManager object
@@ -49,27 +106,24 @@ void BDTManager::applyBDT(const std::string &bdtName) {
       throw std::runtime_error("BDT flatRows requires nonempty features and a predefined " + input);
     auto model = objects_m.at(bdtName);
     const auto width = inputFeatures.size();
-    dataManager_m->Define(bdtName, [model, width](const ROOT::VecOps::RVec<float> &values, bool run) {
+    rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, bdtName, [model, width](const ROOT::VecOps::RVec<float> &values, bool run) {
       if (values.size() % width)
         throw std::runtime_error("BDT flatRows input length is not divisible by model feature count");
-      ROOT::VecOps::RVec<float> scores(values.size()/width, -1.f);
+      ROOT::VecOps::RVec<float> scores(values.size()/width, disabledScore);
       if (run) for (size_t row = 0; row < scores.size(); ++row)
-        scores[row] = 1. / (1. + std::exp(-(*model)(values.data()+row*width)));
+        scores[row] = sigmoidMargin(*model, values.data()+row*width);
       return scores;
-    }, {input, runVar}, *systematicManager_m);
+    }, {input, runVar}, "BDTManager", modelAttributes(*model, "model.", inputFeatures, "flat_rows", 1));
     return;
   }
   dataManager_m->DefineVector("input_" + bdtName, inputFeatures, "Float_t", *systematicManager_m);
   auto bdt = this->objects_m.at(bdtName);
   auto bdtLambda = [bdt](ROOT::VecOps::RVec<Float_t> &inputVector,
                          bool runVar) -> Float_t {
-    if (runVar) {
-      return (1. / (1. + std::exp(-((*bdt.get())(inputVector.data())))));
-    } else {
-      return (-1);
-    }
+    return runVar ? sigmoidMargin(*bdt, inputVector.data()) : disabledScore;
   };
-  dataManager_m->Define(bdtName, bdtLambda, {"input_" + bdtName, runVar}, *systematicManager_m);
+  rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, bdtName, bdtLambda,
+                      {"input_" + bdtName, runVar}, "BDTManager", modelAttributes(*bdt, "model.", inputFeatures, "pack", 1));
 }
 
 /**
@@ -120,24 +174,29 @@ void BDTManager::applyAllBDTs() {
         for (const auto &name : group) applyBDT(name);
         continue;
       }
-      std::vector<std::shared_ptr<fastforest::FastForest>> models;
+      std::vector<std::shared_ptr<const LoadedBDT>> models;
       std::vector<std::string> gates;
       for (const auto &name : group) {
         dataManager_m->DefineVector("input_"+name, features, "Float_t", *systematicManager_m);
-        models.push_back(getBDT(name)); gates.push_back(getRunVar(name));
+        models.push_back(objects_m.at(name)); gates.push_back(getRunVar(name));
       }
       df = dataManager_m->getDataFrame();
       std::string prefix = "__rdf_bdt_combined";
       while (df.HasColumn(prefix) || df.HasColumn(prefix+"_gates")) prefix += "_";
-      dataManager_m->Define(prefix, [models](const ROOT::VecOps::RVec<float> &input, bool a, bool b) {
-        ROOT::VecOps::RVec<float> scores(2, -1.f);
-        if (a) scores[0] = 1. / (1. + std::exp(-(*models[0])(input.data())));
-        if (b) scores[1] = 1. / (1. + std::exp(-(*models[1])(input.data())));
+      Attributes resources;
+      for (size_t i = 0; i < models.size(); ++i) {
+        auto member = modelAttributes(*models[i], "model."+std::to_string(i)+".", features, "pack", i+1);
+        resources.insert(member.begin(), member.end());
+      }
+      rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, prefix, [models](const ROOT::VecOps::RVec<float> &input, bool a, bool b) {
+        ROOT::VecOps::RVec<float> scores(2, disabledScore);
+        if (a) scores[0] = sigmoidMargin(*models[0], input.data());
+        if (b) scores[1] = sigmoidMargin(*models[1], input.data());
         return scores;
-      }, {"input_"+group.front(), gates[0], gates[1]}, *systematicManager_m);
+      }, {"input_"+group.front(), gates[0], gates[1]}, "BDTManager", resources);
       for (size_t i = 0; i < group.size(); ++i)
-        dataManager_m->Define(group[i], [i](const ROOT::VecOps::RVec<float> &scores) { return scores.at(i); },
-                             {prefix}, *systematicManager_m);
+        rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, group[i], [i](const ROOT::VecOps::RVec<float> &scores) { return scores.at(i); },
+                             {prefix}, "BDTManager", {{"model.output_index", std::to_string(i)}});
     }
     return;
   }
@@ -151,7 +210,7 @@ void BDTManager::applyAllBDTs() {
  * @param key BDT key
  * @return Shared pointer to the FastForest object
  */
-std::shared_ptr<fastforest::FastForest>
+std::shared_ptr<const fastforest::FastForest>
 BDTManager::getBDT(const std::string &key) const {
   return getObject(key);
 }
@@ -208,19 +267,16 @@ void BDTManager::registerBDTs(const IConfigurationProvider &configProvider) {
     if (objects_m.find(entryKeys.at("name")) != objects_m.end()) continue;
 
     // Split the variable list on commas, save to vector
-    auto inputVariableVector =
+    auto features =
         configProvider.splitString(entryKeys.at("inputVariables"), ",");
 
-    // Add BDT
-    std::vector<std::string> features = inputVariableVector;
-
     // Load the BDT
-    auto bdt = fastforest::load_txt(entryKeys.at("file"), features);
+    auto bdt = loadModel(entryKeys.at("file"), features);
 
     // Add the BDT and feature list to their maps
     objects_m.emplace(entryKeys.at("name"),
-                      std::make_shared<fastforest::FastForest>(bdt));
-    features_m.emplace(entryKeys.at("name"), inputVariableVector);
+                      std::move(bdt));
+    features_m.emplace(entryKeys.at("name"), std::move(features));
     bdt_runVars_m.emplace(entryKeys.at("name"), entryKeys.at("runVar"));
   }
 } 

@@ -14,6 +14,16 @@
 
 class Analyzer;
 
+// Model and observed source identity share an immutable lifetime. ROOT slot
+// callables hold this object even if the source is moved after loading.
+struct LoadedBDT final : fastforest::FastForest {
+  LoadedBDT(fastforest::FastForest model, std::string path, std::string sha256, size_t byteCount)
+      : FastForest(std::move(model)), path(std::move(path)), sha256(std::move(sha256)), byteCount(byteCount) {}
+  std::string path;
+  std::string sha256;
+  size_t byteCount;
+};
+
 /**
  * @class BDTManager
  * @brief Handles loading, storing, and applying BDTs.
@@ -23,7 +33,7 @@ class Analyzer;
  * It is registered through the pluggable-manager API used by Analyzer.
  */
 class BDTManager
-    : public NamedObjectManager<std::shared_ptr<fastforest::FastForest>> {
+    : public NamedObjectManager<std::shared_ptr<const LoadedBDT>> {
 public:
 
   // -------------------------------------------------------------------------
@@ -54,7 +64,7 @@ public:
    * @param key BDT key
    * @return Shared pointer to the FastForest object
    */
-  std::shared_ptr<fastforest::FastForest> getBDT(const std::string &key) const;
+  std::shared_ptr<const fastforest::FastForest> getBDT(const std::string &key) const;
 
   /**
    * @brief Get the features for a BDT by key
