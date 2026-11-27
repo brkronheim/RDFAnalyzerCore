@@ -224,6 +224,16 @@ class TestVerifiedOutputs(unittest.TestCase):
             with patch("rdfproduction.downstream._manifest_path", return_value="fixture.yaml"):
                 run_consumer("datacards", merged, cards, {"config": "fixture.yaml"})
 
+        cards.mkdir()
+        def write_fixture_card():
+            (cards / "datacard.txt").write_text("imax 1\n")
+        with patch("statistical_inference.manifest_fits.ManifestDatacards") as generator:
+            generator.return_value.run.side_effect = write_fixture_card
+            run_consumer("datacards", merged, cards, {"config": "fixture.yaml", "allow_partial_inputs": True})
+        accepted = json.loads((cards / "receipt.json").read_text())
+        self.assertTrue(accepted["configuration"]["allow_partial_inputs"])
+        self.assertEqual(accepted["parents"]["input_coverage"]["primary"], coverage)
+
         extra = stored.parent / "extra.yaml"
         extra.write_bytes(job_manifest.read_bytes())
         with self.assertRaisesRegex(ValueError, "membership differs"):
