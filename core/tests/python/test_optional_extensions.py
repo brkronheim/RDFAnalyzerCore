@@ -288,7 +288,7 @@ def test_download_preserves_existing_directories(tmp_path):
     assert (destination / "user-work.txt").read_text() == "preserve me"
 
 
-def test_cms_fetch_tracks_main_and_preserves_local_work(tmp_path):
+def test_cms_fetch_uses_release_revision_and_preserves_local_work(tmp_path):
     origin = tmp_path / "origin"
     destination = tmp_path / "cms"
     run("git", "init", "--initial-branch=main", str(origin), check=True)
@@ -304,37 +304,36 @@ def test_cms_fetch_tracks_main_and_preserves_local_work(tmp_path):
         return git(origin, "rev-parse", "HEAD")
 
     initial = commit(1)
-    git(origin, "switch", "-c", "development")
-    commit(2)
-    fetch = (sys.executable, str(ROOT / "scripts/fetch_cms.py"), "--repository", str(origin))
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode == 0, result.stderr
-    assert git(destination, "branch", "--show-current") == "main"
-    assert git(destination, "rev-parse", "HEAD") == initial
-
-    git(origin, "switch", "main")
     updated = commit(1)
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode == 0, result.stderr
-    assert git(destination, "rev-parse", "HEAD") == updated
+    incompatible = commit(2)
 
-    commit(2)
+    # Run an isolated copy with a release pin reachable in the local fixture.
+    root = tmp_path / "core"
+    (root / "extensions").mkdir(parents=True)
+    (root / "scripts").mkdir()
+    script = root / "scripts/fetch_cms.py"
+    script.write_bytes((ROOT / "scripts/fetch_cms.py").read_bytes())
+    (root / "extensions/cms.lock.json").write_text(json.dumps({
+        "repository": str(origin), "revision": initial, "core_api_version": 1,
+    }))
+    fetch = (sys.executable, str(script), "--destination", str(destination))
+    for _ in range(2):
+        result = run(*fetch)
+        assert result.returncode == 0, result.stderr
+        assert git(destination, "rev-parse", "HEAD") == initial
+        assert git(destination, "branch", "--show-current") == ""
+
     local = destination / "user-work.txt"
     local.write_text("preserve me")
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode != 0 and "local changes" in result.stderr
+    result = run(*fetch, "--revision", updated)
+    assert result.returncode != 0 and "leaving it untouched" in result.stderr
     assert local.read_text() == "preserve me"
-    local.unlink()
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode != 0 and "incompatible framework API" in result.stderr
-    assert git(destination, "rev-parse", "HEAD") == updated
+    assert git(destination, "rev-parse", "HEAD") == initial
 
-    pinned = tmp_path / "pinned"
-    for _ in range(2):
-        result = run(*fetch, "--destination", str(pinned), "--revision", initial)
-        assert result.returncode == 0, result.stderr
-        assert git(pinned, "rev-parse", "HEAD") == initial
-        assert git(pinned, "branch", "--show-current") == ""
+    other = tmp_path / "incompatible"
+    result = run(sys.executable, str(script), "--revision", incompatible, "--destination", str(other))
+    assert result.returncode != 0 and "incompatible framework API" in result.stderr
+    assert not other.exists()
 
 
 def test_worker_scripts_embed_policy_without_extension_imports():
