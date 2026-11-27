@@ -87,6 +87,18 @@ class TestStructuralQueries(unittest.TestCase):
         self.assertEqual(report["axis_states"][0]["binding"], "pretransport_request")
         self.assertEqual([r["id"] for r in report["producers"]], ["p2", "p0"])
 
+    def test_two_logical_lanes_can_bind_the_same_value_and_weight(self):
+        plan = fixture()
+        # The two physical packs contain identical ID operands at indices 0 and 1.
+        packed_weight = next(r for r in plan["records"] if r["id"] == "p6")
+        packed_weight["input_ids"][1] = "p3"
+        plan["records"][-1]["roles"]["weight"] = "p3"
+        r = inspect(plan, output="bank_sumw", label="pdf")
+        m = r["lanes"][0]["members"]
+        self.assertEqual([s["producer_id"] for s in m], ["p1", "p3"])
+        self.assertTrue(all(s["nominal_comparison"] == "shared" for s in m))
+        self.assertEqual([s["path"] for s in m], [[0, 1], [1, 1]])
+
     def test_lane_cannot_claim_another_action_branch(self):
         plan = fixture()
         plan["records"][-1]["branch_id"] = "b2"
