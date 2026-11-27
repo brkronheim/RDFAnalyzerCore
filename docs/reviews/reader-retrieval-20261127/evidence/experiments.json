@@ -1,0 +1,741 @@
+{
+  "warm": {
+    "protocol": "Every 16384th eligible warm hit in a separate 1-slot worker, compare 128 noinline body calls with compiler barriers to 128 empty-loop iterations; alternate block order",
+    "sampled_trials": [
+      {
+        "run": "paired-0",
+        "readers": {
+          "define": {
+            "hits": 90139361,
+            "blocks": 5501,
+            "body_ns": 2160008,
+            "empty_ns": 487679,
+            "increment_ns_per_direct_body": 2.3750355049081984
+          },
+          "zero": {
+            "hits": 646089144,
+            "blocks": 39434,
+            "body_ns": 12487691,
+            "empty_ns": 3398910,
+            "increment_ns_per_direct_body": 1.8006314744256227
+          }
+        },
+        "receipt": {
+          "mode": "production",
+          "entry": null,
+          "command": [
+            "/tmp/rdf-reader-study/warm/sampled",
+            "/tmp/rdf-reader-study/warm/paired-0/worker.yaml"
+          ],
+          "cores": [
+            23
+          ],
+          "binary_sha256": "540ddba156b7f04128d6d3a8deca45ae56874f76f4d415aeef7444097e9f7ae0",
+          "cpu_s": 64.53901300000001,
+          "wall_s": 64.91845258325338,
+          "peak_rss_mib": 915.4765625,
+          "before_loop_wall_s": 9.963913902640343,
+          "before_loop_cpu_s": 9.788003,
+          "loop_wall_s": 54.53021169640124,
+          "loop_cpu_s": 54.329584,
+          "after_loop_wall_s": 0.4243269842118025,
+          "after_loop_cpu_s": 0.42142600000001096,
+          "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+          "evaluations_md5": "2741e42bdc7fcb9780f97904c0292513",
+          "matched_leaf": "b88a4d1b13dd2f91e0b3452cefa30c0a2edd692b6b75deee3536dc119dd115c4",
+          "event_loops": 1,
+          "slots": 1,
+          "evaluations": [
+            {
+              "producer_id": "p3547",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco_AbsoluteUp",
+              "logical": "vjet_ttbar_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p3639",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco_jerUp",
+              "logical": "vjet_ttbar_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p3641",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco",
+              "logical": "vjet_ttbar_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p13045",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco_AbsoluteUp",
+              "logical": "bkg_top_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13137",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco_jerUp",
+              "logical": "bkg_top_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13139",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco",
+              "logical": "bkg_top_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13200",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco_AbsoluteUp",
+              "logical": "bkg_zero_top_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13292",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco_jerUp",
+              "logical": "bkg_zero_top_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13294",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco",
+              "logical": "bkg_zero_top_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            }
+          ],
+          "reference_products": "/tmp/rdf-demand-study/production"
+        }
+      },
+      {
+        "run": "paired-1",
+        "readers": {
+          "define": {
+            "hits": 90139361,
+            "blocks": 5501,
+            "body_ns": 2155275,
+            "empty_ns": 482454,
+            "increment_ns_per_direct_body": 2.375734241501545
+          },
+          "zero": {
+            "hits": 646089144,
+            "blocks": 39434,
+            "body_ns": 12455609,
+            "empty_ns": 3444034,
+            "increment_ns_per_direct_body": 1.7853357429502459
+          }
+        },
+        "receipt": {
+          "mode": "production",
+          "entry": null,
+          "command": [
+            "/tmp/rdf-reader-study/warm/sampled",
+            "/tmp/rdf-reader-study/warm/paired-1/worker.yaml"
+          ],
+          "cores": [
+            23
+          ],
+          "binary_sha256": "540ddba156b7f04128d6d3a8deca45ae56874f76f4d415aeef7444097e9f7ae0",
+          "cpu_s": 63.974091,
+          "wall_s": 64.32255633175373,
+          "peak_rss_mib": 916.125,
+          "before_loop_wall_s": 9.895248375833035,
+          "before_loop_cpu_s": 9.780663,
+          "loop_wall_s": 54.0054538231343,
+          "loop_cpu_s": 53.775007,
+          "after_loop_wall_s": 0.42185413278639317,
+          "after_loop_cpu_s": 0.41842100000000215,
+          "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+          "evaluations_md5": "2741e42bdc7fcb9780f97904c0292513",
+          "matched_leaf": "8565508669041544382fa20a3fc8f95f8f79085e105e160da91302a546a9a263",
+          "event_loops": 1,
+          "slots": 1,
+          "evaluations": [
+            {
+              "producer_id": "p3547",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco_AbsoluteUp",
+              "logical": "vjet_ttbar_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p3639",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco_jerUp",
+              "logical": "vjet_ttbar_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p3641",
+              "branch_id": "b50",
+              "physical": "vjet_ttbar_reco",
+              "logical": "vjet_ttbar_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 60846
+                }
+              ],
+              "calls": 60846
+            },
+            {
+              "producer_id": "p13045",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco_AbsoluteUp",
+              "logical": "bkg_top_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13137",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco_jerUp",
+              "logical": "bkg_top_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13139",
+              "branch_id": "b54",
+              "physical": "bkg_top_reco",
+              "logical": "bkg_top_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13200",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco_AbsoluteUp",
+              "logical": "bkg_zero_top_reco",
+              "label": "AbsoluteUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13292",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco_jerUp",
+              "logical": "bkg_zero_top_reco",
+              "label": "jerUp",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            },
+            {
+              "producer_id": "p13294",
+              "branch_id": "b54",
+              "physical": "bkg_zero_top_reco",
+              "logical": "bkg_zero_top_reco",
+              "label": "Nominal",
+              "slots": [
+                {
+                  "slot": 0,
+                  "calls": 0
+                }
+              ],
+              "calls": 0
+            }
+          ],
+          "reference_products": "/tmp/rdf-demand-study/production"
+        }
+      },
+      {
+        "run": "sampled-disabled",
+        "readers": {
+          "define": {
+            "hits": 90139361,
+            "blocks": 5501,
+            "body_ns": 2155571,
+            "empty_ns": 504801,
+            "increment_ns_per_direct_body": 2.344417492274132
+          },
+          "zero": {
+            "hits": 646089144,
+            "blocks": 39434,
+            "body_ns": 12827595,
+            "empty_ns": 3600567,
+            "increment_ns_per_direct_body": 1.8280203948369427
+          }
+        },
+        "receipt": "exact"
+      }
+    ],
+    "whole_worker_affinity": [
+      26
+    ],
+    "whole_worker_extra_direct_bodies_per_initial_hit": 12,
+    "whole_worker_arms": [
+      {
+        "rep": 0,
+        "name": "base",
+        "cpu": 84.551891,
+        "user": 83.883004,
+        "wall": 84.96260238438845,
+        "rss_mib": 897.86328125,
+        "before_loop_wall_s": 10.858259730041027,
+        "before_loop_cpu_s": 10.739934,
+        "loop_wall_s": 73.5822095349431,
+        "loop_cpu_s": 73.292366,
+        "after_loop_wall_s": 0.522133119404316,
+        "after_loop_cpu_s": 0.5195909999999913,
+        "parity": true
+      },
+      {
+        "rep": 0,
+        "name": "zero",
+        "cpu": 113.72266599999999,
+        "user": 112.942439,
+        "wall": 114.53550943173468,
+        "rss_mib": 897.015625,
+        "before_loop_wall_s": 11.257723012939095,
+        "before_loop_cpu_s": 10.805104,
+        "loop_wall_s": 102.75211010314524,
+        "loop_cpu_s": 102.395001,
+        "after_loop_wall_s": 0.5256763156503439,
+        "after_loop_cpu_s": 0.5225609999999961,
+        "parity": true
+      },
+      {
+        "rep": 0,
+        "name": "define",
+        "cpu": 79.788456,
+        "user": 79.131085,
+        "wall": 80.33183389157057,
+        "rss_mib": 902.27734375,
+        "before_loop_wall_s": 10.75499976053834,
+        "before_loop_cpu_s": 10.641433,
+        "loop_wall_s": 69.11031980253756,
+        "loop_cpu_s": 68.68293600000001,
+        "after_loop_wall_s": 0.466514328494668,
+        "after_loop_cpu_s": 0.46408699999999214,
+        "parity": true
+      },
+      {
+        "rep": 1,
+        "name": "define",
+        "cpu": 86.36970099999999,
+        "user": 85.792127,
+        "wall": 86.75565388612449,
+        "rss_mib": 902.27734375,
+        "before_loop_wall_s": 10.154611947014928,
+        "before_loop_cpu_s": 10.048027,
+        "loop_wall_s": 76.13382543437183,
+        "loop_cpu_s": 75.8569,
+        "after_loop_wall_s": 0.4672165047377348,
+        "after_loop_cpu_s": 0.46477399999999136,
+        "parity": true
+      },
+      {
+        "rep": 1,
+        "name": "base",
+        "cpu": 64.479598,
+        "user": 63.993598,
+        "wall": 64.80565860308707,
+        "rss_mib": 902.5625,
+        "before_loop_wall_s": 10.150762079283595,
+        "before_loop_cpu_s": 10.0292,
+        "loop_wall_s": 54.240358896553516,
+        "loop_cpu_s": 54.038809,
+        "after_loop_wall_s": 0.41453762724995613,
+        "after_loop_cpu_s": 0.4115889999999922,
+        "parity": true
+      },
+      {
+        "rep": 1,
+        "name": "zero",
+        "cpu": 78.61344700000001,
+        "user": 78.136054,
+        "wall": 78.99303277023137,
+        "rss_mib": 900.375,
+        "before_loop_wall_s": 9.767693240195513,
+        "before_loop_cpu_s": 9.651957,
+        "loop_wall_s": 68.80690088123083,
+        "loop_cpu_s": 68.546493,
+        "after_loop_wall_s": 0.41843864880502224,
+        "after_loop_cpu_s": 0.4149970000000138,
+        "parity": true
+      },
+      {
+        "rep": 2,
+        "name": "zero",
+        "cpu": 77.979407,
+        "user": 77.542756,
+        "wall": 78.32640478387475,
+        "rss_mib": 903.5,
+        "before_loop_wall_s": 9.761794170364738,
+        "before_loop_cpu_s": 9.650546,
+        "loop_wall_s": 68.15641741640866,
+        "loop_cpu_s": 67.92276,
+        "after_loop_wall_s": 0.4081931971013546,
+        "after_loop_cpu_s": 0.4061009999999925,
+        "parity": true
+      },
+      {
+        "rep": 2,
+        "name": "define",
+        "cpu": 67.46696899999999,
+        "user": 67.000963,
+        "wall": 67.77820614352822,
+        "rss_mib": 899.37890625,
+        "before_loop_wall_s": 9.614266443997622,
+        "before_loop_cpu_s": 9.507629,
+        "loop_wall_s": 57.742670169100165,
+        "loop_cpu_s": 57.540175999999995,
+        "after_loop_wall_s": 0.42126953043043613,
+        "after_loop_cpu_s": 0.419163999999995,
+        "parity": true
+      },
+      {
+        "rep": 2,
+        "name": "base",
+        "cpu": 63.909751,
+        "user": 63.444786,
+        "wall": 64.33618314750493,
+        "rss_mib": 924.45703125,
+        "before_loop_wall_s": 9.713617255911231,
+        "before_loop_cpu_s": 9.507617,
+        "loop_wall_s": 54.22292488440871,
+        "loop_cpu_s": 54.004541,
+        "after_loop_wall_s": 0.3996410071849823,
+        "after_loop_cpu_s": 0.39759300000000053,
+        "parity": true
+      }
+    ],
+    "files": {
+      "/tmp/rdf-reader-study/warm/build.py": "c71b8c8b8eb6d69242785ab4d0f92a1a583c5e422e9ed54fa530ef0e0f23b5eb",
+      "/tmp/rdf-reader-study/warm/run.py": "de0ce071c1afcd56b597e4a17ea25954f75798dc4db1298792fc77f1de558838",
+      "/tmp/rdf-reader-study/warm/paired.py": "7726a3ee45a95787c947f68db247ea20b467148a346a0859da4bd4c340a92860",
+      "/tmp/rdf-reader-study/warm/disabled.py": "6037366af584ee65867dd5b3d59b3094033da9685a063aa9bf2beead088a9e14",
+      "/tmp/rdf-reader-study/warm/Root640PackedReader.cc": "a2b69bc218cbde9ad1c1d4dccc0f356b406680761ea23b65fd45a5267f3b3e86",
+      "/tmp/rdf-reader-study/warm/RootDefineReader.cc": "7cee7e1062aef2132c546b7573a07903e9d98b5eeef62b4ef38f908fe227f6ea",
+      "/tmp/rdf-reader-study/warm/sampled-Root640PackedReader.cc": "d64bf1b288d0e5d606910d3409523591685e213db4c84047f4615f9ca9b775a7",
+      "/tmp/rdf-reader-study/warm/sampled-RootDefineReader.cc": "473941a9508d791f4ae7a60f51b8682e7d48d96590ef93e901a31cf930ea02ae",
+      "/tmp/rdf-reader-study/warm/worker": "469fe7ba304c05ffe9e2bc71edab26a090690ae949bdeff526fdadeae1e8045f",
+      "/tmp/rdf-reader-study/warm/sampled": "540ddba156b7f04128d6d3a8deca45ae56874f76f4d415aeef7444097e9f7ae0"
+    }
+  },
+  "per_sample": {
+    "full_diagnostic": {
+      "mode": "production",
+      "entry": null,
+      "command": [
+        "/tmp/rdf-reader-study/persample/counted",
+        "/tmp/rdf-reader-study/persample/measured/worker.yaml"
+      ],
+      "cores": [
+        21
+      ],
+      "binary_sha256": "7824643d240d6e471ae3c8a69730379ede039b5837f57bd4c419f3e7d7b4f3ba",
+      "cpu_s": 64.56199500000001,
+      "wall_s": 64.88259313441813,
+      "peak_rss_mib": 911.3515625,
+      "before_loop_wall_s": 10.1568215303123,
+      "before_loop_cpu_s": 10.042434,
+      "loop_wall_s": 54.28988021798432,
+      "loop_cpu_s": 54.087569,
+      "after_loop_wall_s": 0.43589138612151146,
+      "after_loop_cpu_s": 0.43199200000000815,
+      "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805",
+      "evaluations_md5": "2741e42bdc7fcb9780f97904c0292513",
+      "matched_leaf": "afd68398b425461404238458892db0aa87efc72013b5cd4687ed00a08917bc09",
+      "event_loops": 1,
+      "slots": 1,
+      "evaluations": [
+        {
+          "producer_id": "p3547",
+          "branch_id": "b50",
+          "physical": "vjet_ttbar_reco_AbsoluteUp",
+          "logical": "vjet_ttbar_reco",
+          "label": "AbsoluteUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 60846
+            }
+          ],
+          "calls": 60846
+        },
+        {
+          "producer_id": "p3639",
+          "branch_id": "b50",
+          "physical": "vjet_ttbar_reco_jerUp",
+          "logical": "vjet_ttbar_reco",
+          "label": "jerUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 60846
+            }
+          ],
+          "calls": 60846
+        },
+        {
+          "producer_id": "p3641",
+          "branch_id": "b50",
+          "physical": "vjet_ttbar_reco",
+          "logical": "vjet_ttbar_reco",
+          "label": "Nominal",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 60846
+            }
+          ],
+          "calls": 60846
+        },
+        {
+          "producer_id": "p13045",
+          "branch_id": "b54",
+          "physical": "bkg_top_reco_AbsoluteUp",
+          "logical": "bkg_top_reco",
+          "label": "AbsoluteUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        },
+        {
+          "producer_id": "p13137",
+          "branch_id": "b54",
+          "physical": "bkg_top_reco_jerUp",
+          "logical": "bkg_top_reco",
+          "label": "jerUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        },
+        {
+          "producer_id": "p13139",
+          "branch_id": "b54",
+          "physical": "bkg_top_reco",
+          "logical": "bkg_top_reco",
+          "label": "Nominal",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        },
+        {
+          "producer_id": "p13200",
+          "branch_id": "b54",
+          "physical": "bkg_zero_top_reco_AbsoluteUp",
+          "logical": "bkg_zero_top_reco",
+          "label": "AbsoluteUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        },
+        {
+          "producer_id": "p13292",
+          "branch_id": "b54",
+          "physical": "bkg_zero_top_reco_jerUp",
+          "logical": "bkg_zero_top_reco",
+          "label": "jerUp",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        },
+        {
+          "producer_id": "p13294",
+          "branch_id": "b54",
+          "physical": "bkg_zero_top_reco",
+          "logical": "bkg_zero_top_reco",
+          "label": "Nominal",
+          "slots": [
+            {
+              "slot": 0,
+              "calls": 0
+            }
+          ],
+          "calls": 0
+        }
+      ],
+      "reference_products": "/tmp/rdf-demand-study/production"
+    },
+    "direct_reader_counter": "sample_probe bindings=88 calls=99532883",
+    "transition_trials": [
+      {
+        "setting": "check-1-0",
+        "bindings": 0,
+        "calls": 0,
+        "slots": 1,
+        "entries": 1024,
+        "mismatched": 0,
+        "sum": 2304,
+        "sumw2": 65280,
+        "loops": 1
+      },
+      {
+        "setting": "check-1-1",
+        "bindings": 1,
+        "calls": 2048,
+        "slots": 1,
+        "entries": 1024,
+        "mismatched": 0,
+        "sum": 2304,
+        "sumw2": 65280,
+        "loops": 1
+      },
+      {
+        "setting": "check-4-0",
+        "bindings": 0,
+        "calls": 0,
+        "slots": 4,
+        "entries": 1024,
+        "mismatched": 0,
+        "sum": 2304,
+        "sumw2": 65280,
+        "loops": 1
+      },
+      {
+        "setting": "check-4-1",
+        "bindings": 3,
+        "calls": 2048,
+        "slots": 4,
+        "entries": 1024,
+        "mismatched": 0,
+        "sum": 2304,
+        "sumw2": 65280,
+        "loops": 1
+      }
+    ],
+    "files": {
+      "/tmp/rdf-reader-study/persample/build.py": "2b0c3196bdfe951538503a2762afc1f92613018aaeb48c59c481131af18cbb88",
+      "/tmp/rdf-reader-study/persample/probe.py": "4d8a6231cb719b234244a047f8ae8643627d77f5d66e422cf0b3f7e3175c75d7",
+      "/tmp/rdf-reader-study/persample/transition.cc": "fb4576ba1118fa3c1c2615b89615bc06dfb95d5e56d483505b29eb5b90c9ca6b",
+      "/tmp/rdf-reader-study/persample/Root640PackedReader.cc": "643ec1080ca4750db7a6f4621ef66c5b1b78b23ac3a53dea766c5065d8f58718",
+      "/tmp/rdf-reader-study/persample/worker": "9f44130381db1a06837afcd2cfbc4af63b638e043b8c57139052ab3c1454afb3",
+      "/tmp/rdf-reader-study/persample/counted": "7824643d240d6e471ae3c8a69730379ede039b5837f57bd4c419f3e7d7b4f3ba",
+      "/tmp/rdf-reader-study/persample/double": "e934d2e74b1723a1c2b841efcde61c278e6ff614dbe36c8069b03bcfb0c0ef10"
+    }
+  }
+}

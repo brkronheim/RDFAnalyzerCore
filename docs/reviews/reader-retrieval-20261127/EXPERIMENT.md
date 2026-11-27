@@ -1,0 +1,30 @@
+# Cost of a repeated Get and decision on the per-sample prototype
+
+**Keep the existing production readers and packed routing.** Two experiments answer different questions. Repeating a known-hot getter quantifies immediate value retrieval. Removing a verified empty dispatch in the actual worker tests whether eliminating that specific cost justifies a production specialization.
+
+## Repeating the already-warm body
+
+In two physics-checked single-slot DY workers on CPU 23, the diagnostic selected every 16,384th equal-entry stamp, separately for each getter. It timed a block of 128 non-inlined calls to the existing body and an empty 128-iteration loop with compiler memory barriers. The order alternated per block. All artificial calls operated on an already-current, nonnegative entry in its own executing slot. The result pointer was consumed by a compiler barrier. The sampler neither repeated a miss nor timed individual event calls. The Zero body remained a 47-byte function in the probe. Taking a high-resolution clock for every release Get would materially distort this measurement.
+
+| Getter | Observed warm hits / worker | Timed blocks / worker | Incremental ns / warm Get, run 1 | Run 2 |
+|---|---:|---:|---:|---:|
+| ZeroReader | 646,089,144 | 39,434 | 1.801 | 1.785 |
+| RDefineReader | 90,139,361 | 5,501 | 2.375 | 2.376 |
+
+Repeating the calibration with the structural recorder disabled reproduced both hit counts and the exact ROOT products. The direct-body increments in that third run were 1.83 ns and 2.34 ns respectively.
+
+These are hot, direct, non-inlined body invocations in a tight loop, after subtracting the matched empty loop. They exclude the caller's virtual dispatch, cold producer/stamp lines, different consumer order and producer evaluation. On this scale the 28.19 million known redundant, nominal lepton-weight arguments correspond to about 0.05 s of immediately warm Zero getter bodies. Actual savings from a refactored weight calculation could differ. This calibration does not identify any safely removable fraction of the entire release profile. [Measurement receipts](evidence/experiments.json)
+
+A second probe used the same binary in every arm and amplified **all** pre-existing hits of one class by twelve extra body calls, with the full graph and normal outputs. Three interleaved triplets on CPU 26 all passed the complete product check. The loop-CPU differences per extra Zero call were 3.75, 1.87 and 1.80 ns. For fallback they were −4.26, 20.17 and 3.27 ns. The worker and host drift exceeded the smaller fallback signal, including one negative difference. All trials are retained. The within-process block calibration gives the more interpretable estimate for a hot body. None of these modified executables should be used for throughput claims. [All nine trial timings](evidence/experiments.json)
+
+## One narrowly scoped intervention
+
+The stock 6.40.04 header `include/ROOT/RDF/RDefinePerSample.hxx` defines a final class. Its `Update(unsigned,Long64_t)` has an empty body, while `Update(unsigned,const RSampleInfo&)` assigns the slot's value on a sample callback. The class allocates its slot storage when constructed, including stable element storage for bool, and ROOT's original reader already holds its address. On the real graph 81 consumed per-sample config columns produced 99,532,883 observed entry-update dispatches, all with a stale entry stamp. Their values still have to reach the event callables.
+
+The disposable prototype selected the exact Itanium-mangled native ROOT template at binding, under the existing release pin. The enabled path held the original slot/variation reader plus a small reader returning its original value address. The existing ROOT callback still wrote that location on a sample transition; the prototype never retained a TFile branch, a decoded basket or a copied sample value. Disabled used the original binding. A separate counted build saw **88 sample-reader bindings and precisely 99,532,883 direct Gets**. Entry-to-sample comparisons, sums and squares passed in each of eight files at one and four slots. The real worker retained the plan digest, migrations, signed counters, exact single-slot output and four-slot weighted output tolerance. Independent review identified an additional obligation if shipped: the new exact-class assumption would require maintaining another ROOT-private type contract and teaching diagnostics about the third reader. [Per-sample measurements and physics oracle](PERSAMPLE.md) · [Transition and call receipts](evidence/experiments.json)
+
+Four simultaneous, reversed-core treatment comparisons reduced whole-worker CPU by **0.56–1.26%**, geometric mean **0.87%**. Retired whole-worker instructions fell from 280.158 to 276.971 billion in the PMU check, approximately 32 instructions per targeted access. The four sequential one-core pairs ranged from a 1.83% improvement to a 2.78% regression. The crossover detects a small real effect, well below the requested 3–5% gate, without a substantial memory gain. The per-sample shortcut therefore stays in the experiment directory. Its benefit cannot justify another private-reader specialization on this evidence. [Paired and negative controls](PERSAMPLE.md)
+
+## Replay and boundaries
+
+The diagnostic probes live under `/tmp/rdf-reader-study/warm` and `/tmp/rdf-reader-study/persample`. The JSON records their source and binary hashes, input equivalence and all timed loops. `warm/build.py` starts from clean Core `2313f40e81`, compiles two scratch adapters and links the frozen worker objects. `warm/run.py` runs the interleaved whole-worker control. `warm/paired.py` builds the two-body sampler. `persample/build.py` compiles the one-candidate binary; `RDF_BENCH_PER_SAMPLE=0|1` controls the arm in that binary. `persample/probe.py` builds the separate counter and varying-file fixture. The exact unsampled release sequences, parity oracle and resource receipts are in the ablation and per-sample ledgers. None of these settings is an analysis API. The new committed diagnostic can report retrieval counts without using either experimental path.
