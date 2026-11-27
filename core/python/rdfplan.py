@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from rdfplan_structural import PRODUCT_STATES, format_graph, inspect_graph, structural_stats
+from rdfplan_structural import PRODUCT_STATES, format_demand, format_graph, inspect_graph, producer_demand, structural_stats
 
 
 PRODUCERS = {"define", "per_sample", "redefine", "mask"}
@@ -274,6 +274,7 @@ def main(argv=None):
     parser.add_argument("plan", type=Path)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--output", help="Exact recorded action name or persisted output key")
+    selection.add_argument("--demand", help="Show structural consumers and measured invocations for a producer ID")
     selection.add_argument("--producer", help="Inspect a structural producer ID")
     selection.add_argument("--branch", help="Inspect an RDF branch and the operations it owns")
     selection.add_argument("--lane", help="Trace an execution-derived lane ID")
@@ -289,6 +290,12 @@ def main(argv=None):
     if args.limit < 0:
         parser.error("--limit must be nonnegative")
     try:
+        if args.demand:
+            if args.label or args.stats or args.products:
+                parser.error("--demand takes one producer ID and no label, stats or product selection")
+            report = producer_demand(load_plan(args.plan, args.metadata), args.demand)
+            print(json.dumps(report, indent=2) if args.json else format_demand(report))
+            return
         if args.products:
             if args.output or args.column or args.producer or args.branch or args.lane or args.label or args.stats or args.metadata:
                 parser.error("--products reads per-job inventories and takes no graph selection")

@@ -278,3 +278,79 @@ def format_graph(report, limit=20):
             if limit and len(values) > limit:
                 rows.append(f"  … {len(values) - limit} more")
     return "\n".join(rows)
+
+
+def producer_demand(plan, producer_id):
+    """Downstream connections known at booking, plus a measured row if requested."""
+    if plan["schema"] != "rdf-observational-plan-v2" or plan["mode"] != "full":
+        raise ValueError("Producer demand requires a full structural v2 plan")
+    graph = Graph(plan)
+    producer = graph.node(producer_id)
+    if producer["kind"] in {"branch", "action", "lane"}:
+        raise ValueError(f"{producer_id} is not a producer")
+    consumers = defaultdict(list)
+    for child_id, child in graph.nodes.items():
+        for slot, parent_id in enumerate(child.get("input_ids", ())):
+            if parent_id:
+                consumers[parent_id].append((child_id, slot))
+
+    reachable = {producer_id}
+    pending = deque(reachable)
+    while pending:
+        for child_id, _ in consumers[pending.popleft()]:
+            if child_id not in reachable:
+                reachable.add(child_id)
+                pending.append(child_id)
+
+    actions = []
+    for action in graph.actions:
+        aid = action.get("id")
+        if not aid:
+            continue
+        gates = [b["filter_id"] for b in graph.branch_chain(action["branch_id"])
+                 if b.get("filter_id") in reachable]
+        if aid not in reachable and not gates:
+            continue
+        lanes = []
+        unresolved_lanes = []
+        for lane in graph.lanes[aid]:
+            members = [graph.member(lane, role, path) for role, path in lane["paths"].items()]
+            # Expanding a row or packet containing all lanes would ascribe every
+            # shape in its input to every label. Only expand terminal role values.
+            transport = {i for m in members for i in m["chain"][:-1]}
+            roles = [m["role"] for m in members if producer_id in m["chain"] or
+                     (m["producer_id"] not in transport and m["producer_id"] in reachable)]
+            if roles:
+                lanes.append({"lane_id": lane["id"], "label": lane["label"], "roles": roles})
+            if not members or any(not m["producer_id"] for m in members):
+                unresolved_lanes.append(lane["id"])
+        actions.append({"id": aid, "branch_id": action["branch_id"], "name": action["name"],
+                        "value_dependency": aid in reachable, "filter_ids": gates,
+                        "lanes": lanes, "unresolved_lanes": unresolved_lanes})
+    edges = [{"consumer_id": child, "operand": slot} for child, slot in consumers[producer_id]]
+    return {"producer": producer, "direct_edges": edges,
+            "direct_consumers": len({child for child, _ in consumers[producer_id]}),
+            "actions": actions, "evaluation": next((r for r in plan.get("evaluations", ())
+                                                   if r["producer_id"] == producer_id), None),
+            "unscoped_actions_in_worker": sum(not a.get("id") for a in graph.actions),
+            **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {})}
+
+
+def format_demand(report):
+    producer = report["producer"]
+    rows = [f"{producer['id']} {producer['name']} on {producer['branch_id']}",
+            f"Direct booking demand: {report['direct_consumers']} consumers, {len(report['direct_edges'])} operand positions"]
+    for a in report["actions"]:
+        labels = ", ".join(row["label"] for row in a["lanes"])
+        rows.append(f"{a['id']} {a['name']} on {a['branch_id']}: value dependency={a['value_dependency']}, "
+                    f"{len(a['filter_ids'])} dependent row gates, {len(a['lanes'])} mapped lanes")
+        if labels:
+            rows.append("  " + labels)
+        if a["unresolved_lanes"]:
+            rows.append(f"  {len(a['unresolved_lanes'])} lanes with unknown routing")
+    if report["unscoped_actions_in_worker"]:
+        rows.append(f"{report['unscoped_actions_in_worker']} unscoped actions in worker")
+    evaluation = report["evaluation"]
+    rows.append("Observed callable invocations: " +
+                (str(evaluation["calls"]) if evaluation is not None else "unmeasured"))
+    return "\n".join(rows)

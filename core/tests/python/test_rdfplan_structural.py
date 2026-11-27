@@ -4,7 +4,7 @@ from copy import deepcopy
 import unittest
 
 from rdfplan import inspect, format_plan
-from rdfplan_structural import structural_stats
+from rdfplan_structural import producer_demand, structural_stats
 
 
 def op(kind, ident, name="", inputs=(), branch="b0", **fields):
@@ -36,6 +36,30 @@ def fixture():
 
 
 class TestStructuralQueries(unittest.TestCase):
+    def test_demand_counts_edges_labels_and_union_gate_separately(self):
+        plan = fixture()
+        row = producer_demand(plan, "p1")
+        self.assertEqual(row["direct_consumers"], 1)
+        self.assertEqual(len(row["direct_edges"]), 2)
+        self.assertEqual([r["label"] for r in row["actions"][0]["lanes"]], ["Nominal", "pdf"])
+        self.assertIsNone(row["evaluation"])
+        shifted = producer_demand(plan, "p4")
+        self.assertEqual([r["label"] for r in shifted["actions"][0]["lanes"]], ["pdf"])
+        gate = producer_demand(plan, "px")["actions"]
+        self.assertEqual(len(gate), 1)
+        self.assertFalse(gate[0]["value_dependency"])
+        self.assertEqual(gate[0]["filter_ids"], ["pf"])
+        self.assertFalse(gate[0]["lanes"])
+
+    def test_wrapper_role_does_not_leak_another_lanes_inputs(self):
+        plan = fixture()
+        for row in plan["records"]:
+            if row["kind"] == "lane":
+                row["paths"]["weight_packet"] = [1]
+                row["roles"]["weight_packet"] = "p6"
+        lanes = producer_demand(plan, "p4")["actions"][0]["lanes"]
+        self.assertEqual(lanes, [{"lane_id": "l1", "label": "pdf", "roles": ["weight"]}])
+
     def test_member_slots_and_branch_gate_are_independent(self):
         result = inspect(fixture(), output="bank_sumw", label="pdf")
         members = {m["role"]: m for m in result["lanes"][0]["members"]}
