@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Prepare, inspect and explicitly launch a bounded HTCondor control-plane qualification."""
+import argparse
+import getpass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import uuid
+import zipapp
+
+REPO = Path(__file__).resolve().parents[2]
+LIB = REPO/"core/python"
+sys.path.insert(0,str(LIB))
+from rdfproduction.condor_window import QualificationDispatcher, command, configuration_digest
+from rdfproduction.control_fixture import moments
+from rdfproduction.partition_store import PartitionStore
+
+SIZES = {"cohort": (3,3,3), "large": (10000,64,16)}
+
+
+def save(path, data):
+    target=path.with_suffix(".tmp")
+    target.write_text(json.dumps(data,indent=2,sort_keys=True,allow_nan=False)+"\n")
+    os.replace(target,path)
+
+
+def prepare(root, args):
+    if not re.fullmatch(r"[/a-zA-Z0-9_.-]+",str(root)):
+        raise ValueError("Use a run path containing only letters, numbers, slash, period, dash and underscore")
+    if not all(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:@-]*",name) for name in (args.schedd,args.pool)):
+        raise ValueError("Supply a single explicit pool and schedd")
+    root.mkdir(parents=True,exist_ok=False)
+    (root/"outputs").mkdir()
+    src=root/"worker-source"
+    src.mkdir()
+    shutil.copyfile(Path(__file__).with_name("worker.py"),src/"__main__.py")
+    for name in ("control_fixture.py","partition_artifact.py"):
+        shutil.copyfile(LIB/"rdfproduction"/name,src/name)
+    zipapp.create_archive(src,root/"worker.pyz",interpreter="/usr/bin/python3")
+    n,window,batch=SIZES[args.size]
+    campaign_id=hashlib.sha256(f"signed-interval-fixture-v1:{n}:width=17".encode()).hexdigest()
+    store=PartitionStore.create(root/"state.sqlite",campaign_id,window=window,batch=batch,max_attempts=2)
+    store.plan(dict(sample="ScaleFixture",file_id="fixture-v1",start=i*17,stop=(i+1)*17)
+               for i in range(n))
+    plan=store.seal_plan()
+    cfg = dict(schema="rdf-condor-scale-qualification-v1",name=args.size,roots=n,window=window,
+               batch=batch,total_attempt_ceiling=2*n,owner=getpass.getuser(),pool=args.pool,
+               schedd=args.schedd,created=int(time.time()),instance=uuid.uuid4().hex,
+               worker_sha256=hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest(),
+               core_revision=command(["git","-C",str(REPO),"rev-parse","HEAD"]),
+               plan_digest=plan,campaign_id=campaign_id)
+    with store.transaction():
+        store.db.execute("INSERT INTO meta VALUES(?,?)",("condor_qualification",configuration_digest(cfg)))
+    store.close()
+    save(root/"config.json",cfg)
+    print(json.dumps(cfg,indent=2))
+
+
+def preflight(root,cfg):
+    if getpass.getuser()!=cfg["owner"]:
+        raise ValueError("Scheduler owner differs from prepared owner")
+    if hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest()!=cfg["worker_sha256"]:
+        raise ValueError("Worker transfer bytes changed")
+    disk = shutil.disk_usage(root)
+    if disk.free < 512*1024**2 or os.statvfs(root).f_favail < 4*cfg["roots"]:
+        raise ValueError("Need 512 MiB free and four usable inodes per logical partition")
+    fs=command(["stat","-f","-c","%T",str(root)])
+    if fs not in {"ext2/ext3","xfs","btrfs","zfs","tmpfs","overlayfs"}:
+        raise ValueError(f"Use an explicitly supported local SQLite filesystem, found {fs}")
+    result=command([str(root/"worker.pyz"),"attempt","test","test","test","0","1","0"])
+    if json.loads(result)["sumw"]!=2:
+        raise ValueError("Executable scratch/Python test failed")
+    target=["-pool",cfg["pool"]]
+    seen=command(["condor_status",*target,"-schedd","-constraint",f'Name == {json.dumps(cfg["schedd"])}',"-af","Name"])
+    if seen!=cfg["schedd"]:
+        raise ValueError("Pinned schedd is unavailable in selected pool")
+    auth=command(["condor_ping",*target,"-type","SCHEDD","-name",cfg["schedd"],"WRITE"])
+    slots=command(["condor_status",*target,"-constraint",'Arch == "X86_64" && OpSys == "LINUX" && Cpus >= 1 && Memory >= 128 && Disk >= 8192',"-limit","1","-af","Name"])
+    if not slots:
+        raise ValueError("No compatible advertised slots at preflight")
+    version=command(["condor_version"])
+    report=dict(status="READY",permission=auth,owner=cfg["owner"],version=version,pool=cfg["pool"],
+                schedd=seen,slot=slots,filesystem=fs,available_bytes=disk.free,
+                transfer="worker executable and stdout/stderr via schedd",cvmfs_required=False)
+    save(root/"preflight.json",report)
+    return report
+
+
+def launch(root,cfg,args):
+    if cfg["name"]=="large" and not args.confirm_large_condor_production:
+        raise ValueError("Large submission requires --confirm-large-condor-production")
+    if cfg["name"]=="cohort" and not args.confirm_small_condor_cohort:
+        raise ValueError("Small submission requires --confirm-small-condor-cohort")
+    preflight(root,cfg)
+    store=PartitionStore(root/"state.sqlite")
+    if (cfg["roots"],store.window,store.batch)!=SIZES[cfg["name"]] or store.max_attempts!=2 or \
+            cfg["campaign_id"]!=store.campaign_id or store.summary()["root_count"]!=cfg["roots"] or \
+            store.summary()["plan_digest"]!=cfg["plan_digest"]:
+        raise ValueError("Prepared state differs from qualification scope/limits")
+    d=QualificationDispatcher(root,cfg,store)
+    with d.locked() as guard:
+        d._drain_abort(guard.fileno())
+        store.pause(False)
+    start=time.monotonic()
+    def sample(label):
+        vmhwm = next(line for line in Path("/proc/self/status").read_text().splitlines()
+                     if line.startswith("VmHWM:"))
+        row=dict(**d.metrics,elapsed_s=round(time.monotonic()-start,3), phase=label,
+                 peak_rss_kib=int(vmhwm.split()[1]),observed=int(time.time()))
+        with (root/"dispatch.jsonl").open("a") as stream:
+            stream.write(json.dumps(row)+"\n")
+
+    try:
+        while True:
+            active,paused=d.tick(interrupt=args.stop_after_native_submit)
+            sample("poll")
+            terminal=store.db.execute("SELECT 1 FROM partitions WHERE status='failed' LIMIT 1").fetchone()
+            pending=store.db.execute("SELECT 1 FROM partitions WHERE status='pending' LIMIT 1").fetchone()
+            if terminal:
+                d.stop()
+                raise ValueError("Found permanent failure; paused dispatch before further refill")
+            if not active and (not pending or paused):
+                break
+            if paused and all(r["status"]=="reserved" for r in store.active()):
+                break
+            time.sleep(args.interval)
+    finally:
+        sample("controller_exit")
+        store.close()
+
+
+def verify(root,cfg,store):
+    from rdfproduction.partition_publication import publish_index,verify_publication
+    out=root/"publication"
+    def read(row):
+        return (root/row["artifact_uri"]).read_bytes()
+    report=publish_index(store,out,read,fan_in=32)
+    checked=verify_publication(out,expected_index_id=report["index_id"])
+    reduce=checked["reduction"]
+    if tuple(reduce[k] for k in ("events","sumw","sumw2")) != moments(0,17*cfg["roots"]):
+        raise ValueError("Campaign reduction differs from analytic signed event oracle")
+    state=store.summary()
+    if checked["status"]!="complete" or state["partitions"]!={"accepted":cfg["roots"]} or state["retries"]<1:
+        raise ValueError("Incomplete deterministic control-plane qualification")
+    ledger=root/"lineage.jsonl"
+    with ledger.open("w") as f:
+        for row in store.db.execute("SELECT * FROM attempts ORDER BY rowid"):
+            f.write(json.dumps(dict(row))+"\n")
+    save(root/"qualification.json",dict(status="REAL_CONDOR_FIXTURE_VERIFIED",state=state,
+                                      publication=checked,instance=cfg["instance"]))
+    with tarfile.open(root/"return.tar.gz","w:gz") as archive:
+        for name in ("config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl"):
+            archive.add(root/name,arcname=name)
+    print("REAL_CONDOR_FIXTURE_VERIFIED",cfg["roots"],report["index_id"],root/"return.tar.gz")
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("operation",choices=["prepare","show-plan","preflight","launch","resume","status","stop","abort","resolve-missing","verify"])
+    p.add_argument("run",type=Path)
+    p.add_argument("--size",choices=list(SIZES),default="cohort")
+    p.add_argument("--pool",default="")
+    p.add_argument("--schedd",default="")
+    p.add_argument("--confirm-large-condor-production",action="store_true")
+    p.add_argument("--confirm-small-condor-cohort",action="store_true")
+    p.add_argument("--stop-after-native-submit",action="store_true")
+    p.add_argument("--interval",type=int,default=15)
+    p.add_argument("--fenced-attempt")
+    p.add_argument("--fence-evidence")
+    args=p.parse_args()
+    root=args.run.resolve()
+    if args.operation=="prepare":
+        return prepare(root,args)
+    cfg=json.loads((root/"config.json").read_text())
+    store=PartitionStore(root/"state.sqlite")
+    try:
+        sealed=store.db.execute("SELECT value FROM meta WHERE key='condor_qualification'").fetchone()
+        if not sealed or sealed[0]!=configuration_digest(cfg):
+            raise ValueError("Scheduler selectors or prepared launch constraints changed")
+    finally:
+        store.close()
+    if args.operation=="show-plan":
+        return print(json.dumps(cfg,indent=2))
+    if args.operation=="preflight":
+        return print(json.dumps(preflight(root,cfg),indent=2))
+    if args.operation in {"launch","resume"}:
+        if not 5<=args.interval<=300:
+            raise ValueError("Use a poll interval between 5 and 300 seconds")
+        return launch(root,cfg,args)
+    store=PartitionStore(root/"state.sqlite")
+    try:
+        if args.operation=="status":
+            data=store.summary()
+            if store.db.execute("SELECT 1 FROM sqlite_master WHERE name='condor_missing'").fetchone():
+                data["orphan_observations"]=[dict(r) for r in store.db.execute(
+                    "SELECT m.attempt_id,m.since FROM condor_missing m JOIN attempts a USING(attempt_id) "
+                    "WHERE a.status IN ('running','submitting') LIMIT ?",(store.window,))]
+            if (root/"dispatch.jsonl").exists():
+                # The indexed ledger remains authoritative; history stays in the metrics file.
+                data["metrics_file"]=str(root/"dispatch.jsonl")
+            print(json.dumps(data,indent=2))
+        elif args.operation=="resolve-missing":
+            if not args.fenced_attempt or not args.fence_evidence:
+                raise ValueError("Need --fenced-attempt and --fence-evidence")
+            QualificationDispatcher(root,cfg,store).resolve_missing(args.fenced_attempt,args.fence_evidence)
+        elif args.operation=="verify":
+            verify(root,cfg,store)
+        else:
+            print(QualificationDispatcher(root,cfg,store).stop(abort=args.operation=="abort"))
+    finally:
+        store.close()
+
+
+if __name__=="__main__":
+    main()
