@@ -845,13 +845,10 @@ class SkimHTCondorWorkflowProxy(BaseWorkflowProxy):
         return self._delegate_task().complete()
 
     def requires(self):
-        return getattr(self.task, "htcondor_workflow_requires")()
+        return self.task.htcondor_workflow_requires()
 
     def output(self):
         return self._delegate_task().output()
-
-    def run(self):
-        super().run()
 
 
 class SkimHTCondorWorkflow(BaseWorkflow):
@@ -938,107 +935,6 @@ class SkimTask(AnalysisMixin, SkimMixin, BranchOperations, law.LocalWorkflow, Sk
         if len(reqs) == 1:
             return reqs[0]
         return reqs
-
-    def htcondor_output_directory(self):
-        """Directory for LAW's HTCondor job submission files."""
-        return law.LocalDirectoryTarget(
-            os.path.join(self._run_dir, "law_htcondor")
-        )
-
-    @property
-    def _htcondor_submit_file(self) -> str:
-        """Persistent HTCondor submit description used for debugging."""
-        return os.path.join(self._run_dir, "condor_submit.sub")
-
-    @property
-    def _htcondor_runscript_path(self) -> str:
-        """Persistent HTCondor worker wrapper used for debugging."""
-        return os.path.join(self._run_dir, "condor_runscript.sh")
-
-    def _ensure_htcondor_runscript(self) -> str:
-        """Write the static HTCondor runscript used by remote skim jobs."""
-        runscript_path = self._htcondor_runscript_path
-        Path(self._run_dir).mkdir(parents=True, exist_ok=True)
-
-        runscript = """#!/usr/bin/env bash
-set -euo pipefail
-
-export LAW_JOB_TASK_MODULE="$1"
-export LAW_JOB_TASK_CLASS="$2"
-export LAW_JOB_TASK_PARAMS="$( echo "$3" | base64 --decode )"
-export LAW_JOB_TASK_BRANCHES="$( echo "$4" | base64 --decode )"
-export LAW_JOB_TASK_BRANCHES_CSV="${LAW_JOB_TASK_BRANCHES// /,}"
-export LAW_JOB_TASK_N_BRANCHES="$( echo "${LAW_JOB_TASK_BRANCHES}" | tr " " "\n" | wc -l | tr -d " " )"
-export LAW_JOB_WORKERS="$5"
-export LAW_JOB_AUTO_RETRY="$6"
-export LAW_JOB_DASHBOARD_DATA="$( echo "$7" | base64 --decode )"
-
-export LAW_HTCONDOR_JOB_NUMBER="${LAW_HTCONDOR_JOB_PROCESS:-${_CONDOR_PROCNO:-0}}"
-LAW_HTCONDOR_JOB_NUMBER="$((LAW_HTCONDOR_JOB_NUMBER + 1))"
-
-branch_param="branch"
-workflow_param=""
-if [ "${LAW_JOB_TASK_N_BRANCHES}" != "1" ]; then
-    branch_param="branches"
-    workflow_param="--workflow=local"
-fi
-
-cmd="law run ${LAW_JOB_TASK_MODULE}.${LAW_JOB_TASK_CLASS} ${LAW_JOB_TASK_PARAMS} --${branch_param}=${LAW_JOB_TASK_BRANCHES_CSV} ${workflow_param} --workers=${LAW_JOB_WORKERS}"
-
-echo "running condor_runscript.sh for job number ${LAW_HTCONDOR_JOB_NUMBER}"
-echo "cmd: ${cmd}"
-eval "${cmd}"
-"""
-
-        current = None
-        if os.path.isfile(runscript_path):
-            with open(runscript_path) as fh:
-                current = fh.read()
-        if current != runscript:
-            with open(runscript_path, "w") as fh:
-                fh.write(runscript)
-        os.chmod(runscript_path, os.stat(runscript_path).st_mode | 0o110)
-        return runscript_path
-
-    def htcondor_create_job_file_factory(self, **kwargs):
-        raise RuntimeError(
-            "SkimTask does not use LAW remote HTCondor job factories. Use workflow-level "
-            "htcondor delegation via BuildSkimSubmission, SubmitSkimJobs, and MonitorSkimJobs."
-        )
-
-    def htcondor_group_wrapper_file(self):
-        raise RuntimeError(
-            "SkimTask does not use LAW remote HTCondor wrappers in delegated htcondor mode."
-        )
-
-    def htcondor_wrapper_file(self):
-        raise RuntimeError(
-            "SkimTask does not use LAW remote HTCondor wrappers in delegated htcondor mode."
-        )
-
-    def htcondor_job_file(self):
-        raise RuntimeError(
-            "SkimTask does not use LAW remote HTCondor job files in delegated htcondor mode."
-        )
-
-    def htcondor_log_directory(self):
-        """Directory for HTCondor log files."""
-        return law.LocalDirectoryTarget(
-            os.path.join(self._run_dir, "law_htcondor_logs")
-        )
-
-    def htcondor_bootstrap_file(self):
-        return None
-
-    def htcondor_stageout_file(self):
-        """Disable LAW stageout injection for skim HTCondor jobs."""
-        return None
-
-    def htcondor_job_config(self, config, job_num, branches):
-        raise RuntimeError(
-            "SkimTask branch-level LAW HTCondor execution is disabled. The workflow-level "
-            "htcondor mode delegates to the concrete skim submission chain instead."
-        )
 
     def htcondor_workflow_requires(self):
         """Mirror workflow requirements for compatibility with existing tests and callers."""

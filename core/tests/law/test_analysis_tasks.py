@@ -2583,39 +2583,6 @@ class TestPrepareSkimJobs(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
 
-    def test_htcondor_job_config_is_explicitly_unsupported(self):
-        import analysis_tasks
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run_dir = os.path.join(tmpdir, "skimRun_myRun")
-            job_dir = os.path.join(run_dir, "jobs", "sample", "job_0")
-            Path(job_dir).mkdir(parents=True)
-            Path(os.path.join(job_dir, "submit_config.txt")).write_text("saveFile=out.root\n")
-
-            manifest_path = _write_manifest(
-                tmpdir,
-                [{"name": "sample", "files": ["root://server/file.root"], "dtype": "mc"}],
-            )
-            task = analysis_tasks.SkimTask(
-                exe="/fake/exe",
-                submit_config="/fake/cfg.txt",
-                dataset_manifest=manifest_path,
-                name="myRun",
-                file_source="rucio",
-            )
-
-            orig_run_dir = analysis_tasks.SkimTask._run_dir.fget
-            analysis_tasks.SkimTask._run_dir = property(lambda self: run_dir)
-            try:
-                config = MagicMock()
-                config.input_files = {}
-                config.custom_content = []
-                with patch.object(task, "create_branch_map", return_value={0: {"job_dir": job_dir, "config_path": os.path.join(job_dir, "submit_config.txt")}}):
-                    with self.assertRaisesRegex(RuntimeError, "branch-level LAW HTCondor execution is disabled"):
-                        task.htcondor_job_config(config, job_num=0, branches=[0])
-            finally:
-                analysis_tasks.SkimTask._run_dir = property(orig_run_dir)
-
     def test_htcondor_workflow_delegates_to_monitor_task(self):
         import analysis_tasks
         import law as law_mod
@@ -2695,39 +2662,6 @@ class TestPrepareSkimJobs(unittest.TestCase):
             self.assertIs(task.htcondor_delegate_task(), delegate)
 
         self.assertEqual(req.call_args.kwargs["max_retries"], 50)
-
-    def test_htcondor_remote_helper_methods_are_disabled(self):
-        import analysis_tasks
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run_dir = os.path.join(tmpdir, "skimRun_myRun")
-            manifest_path = _write_manifest(
-                tmpdir,
-                [{"name": "sample", "files": ["root://server/file.root"], "dtype": "mc"}],
-            )
-            task = analysis_tasks.SkimTask(
-                exe="/fake/exe",
-                submit_config="/fake/cfg.txt",
-                dataset_manifest=manifest_path,
-                name="myRun",
-                file_source="rucio",
-            )
-
-            orig_run_dir = analysis_tasks.SkimTask._run_dir.fget
-            analysis_tasks.SkimTask._run_dir = property(lambda self: run_dir)
-            try:
-                with self.assertRaisesRegex(RuntimeError, "does not use LAW remote HTCondor job files"):
-                    task.htcondor_job_file()
-                with self.assertRaisesRegex(RuntimeError, "does not use LAW remote HTCondor wrappers"):
-                    task.htcondor_wrapper_file()
-                with self.assertRaisesRegex(RuntimeError, "does not use LAW remote HTCondor wrappers"):
-                    task.htcondor_group_wrapper_file()
-                with self.assertRaisesRegex(RuntimeError, "does not use LAW remote HTCondor job factories"):
-                    task.htcondor_create_job_file_factory()
-                self.assertIsNone(task.htcondor_bootstrap_file())
-                self.assertIsNone(task.htcondor_stageout_file())
-            finally:
-                analysis_tasks.SkimTask._run_dir = property(orig_run_dir)
 
     def test_build_skim_submission_writes_concrete_submit_files(self):
         import analysis_tasks

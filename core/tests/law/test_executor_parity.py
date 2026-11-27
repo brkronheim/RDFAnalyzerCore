@@ -18,8 +18,7 @@ representative workflows.  It verifies that:
 
 4. **Explicitly allowed differences** – only the ``workflow`` parameter
    value, Dask-specific scheduler/worker parameters, and the HTCondor
-   infrastructure helpers (``htcondor_output_directory``,
-   ``htcondor_job_config``) are legitimately executor-specific.
+   submission and monitoring tasks are legitimately executor-specific.
 
 Tests do **not** require a running HTCondor cluster, Dask scheduler,
 CMS/ATLAS software environment, or a VOMS proxy.

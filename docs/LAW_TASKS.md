@@ -8,6 +8,11 @@ This reference covers campaigns submitted under LAW and analysis wrappers that s
 
 ---
 
+Skim HTCondor execution uses the concrete submission and monitoring tasks.
+The former branch-worker hooks on `SkimTask` have been removed. Site workflows
+that implement LAW's remote job factory can inherit its own `HTCondorWorkflow`
+directly.
+
 ## Table of Contents
 
 1. [Overview](#1-overview)
