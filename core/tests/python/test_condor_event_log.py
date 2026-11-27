@@ -1,13 +1,10 @@
 """Expired-history recovery requires exact, complete scheduler evidence."""
 import os
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'python/law'),
-               str(Path(__file__).resolve().parents[2] / 'python')]
-from ingestion_utils import condor_event_log_exit
+from rdfproduction.transport import condor_event_log_exit
 
 
 def event(cluster=123, proc=0, code='005', body='\t(1) Normal termination (return value 0)\n', complete=True):

@@ -1352,13 +1352,6 @@ def _add_integrity_from_manifest(
                 _file_integrity(role, schema.output_file, check_files)
             )
 
-    for i, artifact in enumerate(manifest.law_artifacts):
-        role = f"law_artifacts[{i}]"
-        if artifact.path_pattern:
-            report.add_output_integrity(
-                _file_integrity(role, artifact.path_pattern, check_files)
-            )
-
     for i, artifact in enumerate(manifest.intermediate_artifacts):
         role = f"intermediate_artifacts[{i}]"
         if getattr(artifact, "output_file", ""):
@@ -1401,7 +1394,6 @@ def _add_version_mismatches_from_manifest(
             CUTFLOW_SCHEMA_VERSION,
             HISTOGRAM_SCHEMA_VERSION,
             INTERMEDIATE_ARTIFACT_SCHEMA_VERSION,
-            LAW_ARTIFACT_SCHEMA_VERSION,
             METADATA_SCHEMA_VERSION,
             OUTPUT_MANIFEST_VERSION,
             SKIM_SCHEMA_VERSION,
@@ -1420,15 +1412,6 @@ def _add_version_mismatches_from_manifest(
     ):
         if schema is not None:
             checks.append((role, expected_ver, schema.schema_version))
-
-    for i, artifact in enumerate(manifest.law_artifacts):
-        checks.append(
-            (
-                f"law_artifacts[{i}].schema_version",
-                LAW_ARTIFACT_SCHEMA_VERSION,
-                artifact.schema_version,
-            )
-        )
 
     for i, artifact in enumerate(manifest.intermediate_artifacts):
         checks.append(

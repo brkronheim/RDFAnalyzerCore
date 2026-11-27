@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from core.python.dataset_manifest import DatasetEntry
-from core.python.law.analysis_tasks import _write_job_config
-from core.python.submission_backend import read_config
+from dataset_manifest import DatasetEntry
+from rdfproduction.jobs.job_config import _write_job_config
+from submission_backend import read_config
 
 
 def test_write_job_config_prefers_explicit_redirector(tmp_path):

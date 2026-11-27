@@ -53,7 +53,6 @@ from output_schema import (
     CutflowSchema,
     HistogramSchema,
     IntermediateArtifactSchema,
-    LawArtifactSchema,
     MetadataSchema,
     NuisanceGroupDefinition,
     OutputManifest,
@@ -593,19 +592,6 @@ class TestGenerateReportFromManifest:
         roles = {e.artifact_role for e in report.output_integrity}
         assert roles == {"skim", "histograms", "metadata", "cutflow"}
 
-    def test_output_integrity_entries_from_law_artifact(self):
-        m = OutputManifest(
-            law_artifacts=[
-                LawArtifactSchema(
-                    artifact_type="run_job",
-                    path_pattern="outputs/*.root",
-                    format="root",
-                )
-            ]
-        )
-        report = generate_report_from_manifest(m, stage="law")
-        roles = [e.artifact_role for e in report.output_integrity]
-        assert "law_artifacts[0]" in roles
 
     def test_output_integrity_entries_from_intermediate_artifact(self):
         m = OutputManifest(

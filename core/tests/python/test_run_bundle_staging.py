@@ -2,18 +2,18 @@
 from pathlib import Path
 import tempfile
 import unittest
-import sys
 import yaml
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(ROOT/"core/python"), str(ROOT/"core/python/law")]
 from run_bundle import compile_config_bundle, verify_bundle
-from analysis_tasks import _write_job_config, read_config, _staged_copy_is_current
-import analysis_tasks
-from dataset_manifest import DatasetEntry
+from native_config_io import read_config
+from rdfproduction.jobs.job_config import _write_job_config
+from rdfproduction.jobs import staging
+from rdfproduction.jobs.staging import _staged_copy_is_current
+from rdfproduction.jobs.run import ProductionRun
+from dataset_manifest import DatasetEntry, DatasetManifest
 
 
-import production_jobs
+
 
 
 class ArchiveExtractionTests(unittest.TestCase):
@@ -27,29 +27,29 @@ class ArchiveExtractionTests(unittest.TestCase):
             bundle = root / "cfg.tar.gz"
             with tarfile.open(bundle, "w:gz") as archive:
                 archive.add(source, arcname="cfg/settings.txt")
-            analysis_tasks._extract_tar_archive(str(bundle), str(root / "worker"))
+            staging._extract_tar_archive(str(bundle), str(root / "worker"))
             self.assertEqual((root / "worker/cfg/settings.txt").read_bytes(), source.read_bytes())
 
     def test_missing_filter_reports_required_runtime_before_open(self):
         from unittest.mock import patch
 
-        with patch.object(analysis_tasks.tarfile, "data_filter", None, create=True), \
-                patch.object(analysis_tasks.tarfile, "open") as opened:
+        with patch.object(staging.tarfile, "data_filter", None, create=True), \
+                patch.object(staging.tarfile, "open") as opened:
             with self.assertRaisesRegex(RuntimeError, r"tarfile\.data_filter.*Python 3\.12"):
-                analysis_tasks._extract_tar_archive("bundle.tar.gz", "worker")
+                staging._extract_tar_archive("bundle.tar.gz", "worker")
             opened.assert_not_called()
 
     def test_extraction_type_error_propagates_without_retry(self):
         from unittest.mock import patch
 
-        with patch.object(analysis_tasks.tarfile, "open") as opened:
+        with patch.object(staging.tarfile, "open") as opened:
             extract = opened.return_value.__enter__.return_value.extractall
             failure = TypeError("fixture extraction failed")
             extract.side_effect = failure
             with self.assertRaises(TypeError) as caught:
-                analysis_tasks._extract_tar_archive("bundle.tar.gz", "worker")
+                staging._extract_tar_archive("bundle.tar.gz", "worker")
             self.assertIs(caught.exception, failure)
-            extract.assert_called_once_with("worker", filter=analysis_tasks.tarfile.data_filter)
+            extract.assert_called_once_with("worker", filter=staging.tarfile.data_filter)
 
 
 class BundleStagingTests(unittest.TestCase):
@@ -83,14 +83,13 @@ class BundleStagingTests(unittest.TestCase):
             manifest.write_text("datasets:\n- {name: data, dtype: data, files: [input.root]}\n")
             config = workspace / "submit.yaml"
             config.write_text("enableSkim: false\n")
-            with patch.object(analysis_tasks, "WORKSPACE", str(workspace)), \
-                    patch("rdfproduction.jobs.staging.REPOSITORY_ROOT", workspace), \
-                    patch("ingestion_utils.subprocess.check_output", return_value=dependencies):
-                task = analysis_tasks.PrepareSkimJobs(
+            with patch("rdfproduction.jobs.staging.REPOSITORY_ROOT", workspace), \
+                    patch("rdfproduction.transport.subprocess.check_output", return_value=dependencies):
+                task = ProductionRun(workspace=str(workspace),
                     name="external_onnx", exe=str(executable), submit_config=str(config),
                     dataset_manifest=str(manifest), make_test_job=False, partition="file",
                 )
-                task._run_impl()
+                task.prepare()
                 archive_path = task._shared_archive_path
             with tarfile.open(archive_path) as archive:
                 for name in (soname.name, runtime.name):
@@ -100,15 +99,15 @@ class BundleStagingTests(unittest.TestCase):
 
     def test_configured_cvmfs_onnx_stays_shared(self):
         from unittest.mock import patch
-        from ingestion_utils import collect_local_shared_libs
+        from rdfproduction.transport import collect_local_shared_libs
 
         with tempfile.TemporaryDirectory() as tmp:
             soname = Path(tmp) / "build/_rdf_onnx_link/configured/libonnxruntime.so.1"
             cvmfs_runtime = "/cvmfs/example.cern.ch/lib/libonnxruntime.so.1.24.1"
             dependencies = f"libonnxruntime.so.1 => {soname} (0x123)\n"
-            with patch("ingestion_utils.subprocess.check_output", return_value=dependencies), \
-                    patch("ingestion_utils.os.path.realpath", return_value=cvmfs_runtime), \
-                    patch("ingestion_utils.os.path.isfile", return_value=True):
+            with patch("rdfproduction.transport.subprocess.check_output", return_value=dependencies), \
+                    patch("rdfproduction.transport.os.path.realpath", return_value=cvmfs_runtime), \
+                    patch("rdfproduction.transport.os.path.isfile", return_value=True):
                 self.assertEqual(collect_local_shared_libs("analysis", tmp), {})
 
     def test_interrupted_archive_rebuild_preserves_published_inputs(self):
@@ -121,14 +120,14 @@ class BundleStagingTests(unittest.TestCase):
             payload = shared / "weights.json"
             payload.write_text("original")
             archive = Path(tmp) / "shared_inputs.tar.gz"
-            analysis_tasks._build_shared_inputs_archive(str(shared), str(archive))
+            staging._build_shared_inputs_archive(str(shared), str(archive))
             before = archive.read_bytes()
             payload.write_text("updated")
             with patch.object(tarfile.TarFile, "add", side_effect=OSError("disk full")):
                 with self.assertRaisesRegex(OSError, "disk full"):
-                    analysis_tasks._build_shared_inputs_archive(str(shared), str(archive))
+                    staging._build_shared_inputs_archive(str(shared), str(archive))
             self.assertEqual(archive.read_bytes(), before)
-            analysis_tasks._build_shared_inputs_archive(str(shared), str(archive))
+            staging._build_shared_inputs_archive(str(shared), str(archive))
             with tarfile.open(archive) as published:
                 self.assertEqual(published.extractfile("weights.json").read(), b"updated")
 
@@ -157,14 +156,13 @@ class BundleStagingTests(unittest.TestCase):
             executable = root/"analysis"
             executable.write_text('#!/bin/sh\nexit 0\n')
             executable.chmod(0o755)
-            with patch.object(analysis_tasks, "WORKSPACE", str(root)), \
-                 patch("rdfproduction.transport.collect_local_shared_libs", return_value={}), \
+            with patch("rdfproduction.transport.collect_local_shared_libs", return_value={}), \
                  patch("rdfproduction.jobs.staging._rewrite_staged_analysis_config",
-                              wraps=analysis_tasks._rewrite_staged_analysis_config) as rewrite:
-                task = analysis_tasks.PrepareSkimJobs(name="cached", exe=str(executable),
+                              wraps=staging._rewrite_staged_analysis_config) as rewrite:
+                task = ProductionRun(workspace=str(root), name="cached", exe=str(executable),
                     submit_config=template, dataset_manifest=str(bundle/"dataset_manifest.yaml"),
                     make_test_job=False, prepare_workers=3)
-                task._run_impl()
+                task.prepare()
                 # Every shared payload is rewritten once, before the parallel
                 # data/MC jobs are created, rather than once per job.
                 sources = [call.kwargs["source_config_path"] for call in rewrite.call_args_list]
@@ -174,7 +172,7 @@ class BundleStagingTests(unittest.TestCase):
                     archived = {Path(member.name).name: archive.extractfile(member).read()
                                 for member in archive.getmembers()
                                 if member.isfile() and member.name.startswith("cfg/")}
-                manifest = analysis_tasks.DatasetManifest.load(str(bundle/"dataset_manifest.yaml"))
+                manifest = DatasetManifest.load(str(bundle/"dataset_manifest.yaml"))
                 for dataset in manifest.datasets:
                     job = root/"skimRun_cached/jobs"/dataset.name
                     config = read_config(str(job/"submit_config.yaml"))
@@ -191,7 +189,7 @@ class BundleStagingTests(unittest.TestCase):
                     self.assertTrue((job/trigger[0]["file"]).is_file())
                 # A new preparation must build a fresh cache, even in the same process.
                 rewrite.reset_mock()
-                task._run_impl()
+                task.prepare()
                 self.assertEqual(len(sources), rewrite.call_count)
             verify_bundle(bundle)
 
@@ -206,18 +204,17 @@ class BundleStagingTests(unittest.TestCase):
             executable=root/"analysis"
             executable.write_text('#!/bin/sh\nexit 0\n')
             executable.chmod(0o755)
-            with patch.object(analysis_tasks,"WORKSPACE",str(root)), \
-                 patch("rdfproduction.transport.collect_local_shared_libs",return_value={}):
-                task=analysis_tasks.PrepareSkimJobs(name="sealed",exe=str(executable),
+            with patch("rdfproduction.transport.collect_local_shared_libs",return_value={}):
+                task=ProductionRun(workspace=str(root), name="sealed",exe=str(executable),
                     submit_config=str(bundle/"submit_config.yaml"),
                     dataset_manifest=str(bundle/"dataset_manifest.yaml"),make_test_job=False)
-                task._run_impl()
+                task.prepare()
                 self.assertTrue((root/"skimRun_sealed/execution_plan.json").is_file())
                 staged=root/"skimRun_sealed/shared_inputs/analysis"
                 before=staged.read_bytes()
                 executable.write_text('#!/bin/sh\nexit 1\n')
                 with self.assertRaisesRegex(ValueError, "new run name"):
-                    task._run_impl()
+                    task.prepare()
                 self.assertEqual(staged.read_bytes(),before)
 
     def test_nested_assets_and_bundle_identity_reach_workers(self):

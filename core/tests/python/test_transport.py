@@ -4,11 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-if _HERE not in sys.path:
-    sys.path.insert(0, _HERE)
-
-from ingestion_utils import append_unique_lines, normalize_config_paths, rechunk_urls, read_failed_job_error
+from rdfproduction.transport import append_unique_lines, normalize_config_paths, rechunk_urls, read_failed_job_error
 
 
 def test_append_unique_lines_deduplicates(tmp_path):

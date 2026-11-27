@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for the failure_handler module.
+Tests for the production retry policies.
 
 Tests cover:
   * FailureCategory enum values
@@ -19,15 +19,7 @@ import sys
 import unittest
 
 # ---------------------------------------------------------------------------
-# Path setup
-# ---------------------------------------------------------------------------
-_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-_LAW_DIR   = os.path.join(_REPO_ROOT, "core", "python", "law")
-for _p in (_LAW_DIR,):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
-from failure_handler import (
+from rdfproduction.retry import (
     DEFAULT_RETRY_POLICIES,
     DiagnosticSummary,
     FailureCategory,
@@ -523,36 +515,3 @@ class TestRunWithRetries(unittest.TestCase):
 
 # ===========================================================================
 # workflow_executors re-exports failure_handler symbols
-# ===========================================================================
-
-class TestWorkflowExecutorsExports(unittest.TestCase):
-    def test_failure_category_imported_in_executors(self):
-        import workflow_executors
-        self.assertTrue(hasattr(workflow_executors, "FailureCategory"))
-
-    def test_retry_policy_imported_in_executors(self):
-        import workflow_executors
-        self.assertTrue(hasattr(workflow_executors, "RetryPolicy"))
-
-    def test_diagnostic_summary_imported_in_executors(self):
-        import workflow_executors
-        self.assertTrue(hasattr(workflow_executors, "DiagnosticSummary"))
-
-    def test_default_retry_policies_imported_in_executors(self):
-        import workflow_executors
-        self.assertTrue(hasattr(workflow_executors, "DEFAULT_RETRY_POLICIES"))
-
-    def test_dask_workflow_has_retry_policies_attr(self):
-        import workflow_executors
-        self.assertTrue(hasattr(workflow_executors.DaskWorkflow, "dask_retry_policies"))
-
-    def test_dask_workflow_retry_policies_match_defaults(self):
-        import workflow_executors
-        self.assertIs(
-            workflow_executors.DaskWorkflow.dask_retry_policies,
-            DEFAULT_RETRY_POLICIES,
-        )
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)

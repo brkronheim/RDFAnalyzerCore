@@ -7,24 +7,25 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_merge_tasks import _LAW_AVAILABLE, _SKIP_MSG, _make_skim_manifest
+from output_schema import OutputManifest, SkimSchema
+from rdfproduction.manifest_merge import DEFAULT_MANIFEST_GLOB, _MergeRequest
 
 
-@unittest.skipUnless(_LAW_AVAILABLE, _SKIP_MSG)
 class SkimPublication(unittest.TestCase):
     def test_failure_and_retry_at_each_commit_boundary(self):
         import uproot
-        from merge_tasks import MergeSkims, OutputManifest
 
         for boundary in ("stage manifest", "b.root", "merge_skims.perf.json", "merged_skim_groups.json",
                          "output_manifest.yaml"):
             with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as directory:
                 inputs = Path(directory, "inputs")
-                task = MergeSkims(name="publication", input_dir=str(inputs), output_dir=directory)
-                manifest = Path(task.output().path)
+                task = _MergeRequest(str(inputs), directory, DEFAULT_MANIFEST_GLOB, False, "", "")
+                manifest = Path(task._manifest_path("skim"))
                 names = ("a.root", "b.root")
                 for name in names:
-                    _make_skim_manifest(str(inputs / name), output_file=name)
+                    (inputs / name).mkdir(parents=True)
+                    OutputManifest(skim=SkimSchema(output_file=name, tree_name="Events")).save_yaml(
+                        str(inputs / name / "output_manifest.yaml"))
 
                 def write_inputs(generation):
                     for name in names:
@@ -44,7 +45,7 @@ class SkimPublication(unittest.TestCase):
 
                 def inject(source, destination):
                     if Path(destination).parent == manifest.parent:
-                        self.assertFalse(task.complete())
+                        self.assertFalse(task._skim_merge_complete(str(manifest)))
                         if Path(destination).name == boundary:
                             raise OSError("injected publication failure")
                     return replace(source, destination)
@@ -54,25 +55,25 @@ class SkimPublication(unittest.TestCase):
 
                 with patch("rdfproduction.manifest_merge._run_hadd", side_effect=copy_group):
                     write_inputs(1)
-                    task.run()
-                    self.assertTrue(task.complete())
+                    task.merge_skims()
+                    self.assertTrue(task._skim_merge_complete(str(manifest)))
                     write_inputs(2)
                     if boundary == "stage manifest":
                         with patch.object(OutputManifest, "save_yaml", side_effect=OSError("stage")):
                             with self.assertRaisesRegex(OSError, "stage"):
-                                task.run()
-                        self.assertTrue(task.complete())
+                                task.merge_skims()
+                        self.assertTrue(task._skim_merge_complete(str(manifest)))
                         self.assertEqual(generations(), [1, 1])
                     else:
                         with patch("rdfproduction.manifest_merge.os.replace", side_effect=inject):
                             with self.assertRaisesRegex(OSError, "injected publication"):
-                                task.run()
+                                task.merge_skims()
                         self.assertFalse(manifest.exists())
-                        self.assertFalse(task.complete())
+                        self.assertFalse(task._skim_merge_complete(str(manifest)))
                         expected = [2, 1] if boundary == "b.root" else [2, 2]
                         self.assertEqual(generations(), expected)
-                    task.run()
-                    self.assertTrue(task.complete())
+                    task.merge_skims()
+                    self.assertTrue(task._skim_merge_complete(str(manifest)))
                     self.assertEqual(generations(), [2, 2])
                     index = manifest.with_name("merged_skim_groups.json")
                     self.assertEqual(json.loads(index.read_text()),

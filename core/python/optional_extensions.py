@@ -119,7 +119,7 @@ def environment_scripts():
 def render_environment_setup(setup_text: str) -> str:
     """Snapshot marked extension hooks before relocating a setup script.
 
-    LAW embeds setup text in local temporary scripts and Condor run scripts.
+    Production embeds setup text in local temporary scripts and Condor run scripts.
     Discover extension presets on the submit host so those scripts need no
     repository checkout or extension-discovery Python helper on the worker.
     Unmarked user setup scripts retain their original behavior.

@@ -1,18 +1,17 @@
 """Storage batches and restart-safe skim validation, without a live scheduler."""
 import json
-import sys
+from dataclasses import replace
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(ROOT / "core/python/law"), str(ROOT / "core/python")]
+from rdfproduction.transport import eos_file_info_batch, eos_files_exist_batch, eos_file_exists
 
-import production_jobs
 
-from ingestion_utils import eos_file_info_batch, eos_files_exist_batch, eos_file_exists
+from rdfproduction.jobs.run import ProductionRun
+from dataset_manifest import DatasetManifest
 
 
 class TestStorageBatches(unittest.TestCase):
@@ -25,7 +24,7 @@ class TestStorageBatches(unittest.TestCase):
                 "-rw-r--r-- user group 12 2026-11-09 08:46:55 /outputs/a.root\n"
                 "-rw-r--r-- 2026-11-09 08:46:56 34 /outputs/b.root\n"
                 "drwxr-xr-x user group 0 2026-11-09 08:46:56 /outputs/subdir\n"))
-        with patch("ingestion_utils.subprocess.run", side_effect=listing) as run:
+        with patch("rdfproduction.transport.subprocess.run", side_effect=listing) as run:
             info = eos_file_info_batch(paths + paths)
         self.assertEqual(run.call_count, 2)
         self.assertEqual(info[paths[0]]["size"], 12)
@@ -35,7 +34,7 @@ class TestStorageBatches(unittest.TestCase):
     def test_missing_paths_are_not_confirmed_by_another_entry(self):
         result = SimpleNamespace(returncode=0, stdout=(
             "-rw-r--r-- user group 12 2026-11-09 08:46:55 /outputs/a.root\n"))
-        with patch("ingestion_utils.subprocess.run", return_value=result):
+        with patch("rdfproduction.transport.subprocess.run", return_value=result):
             info = eos_files_exist_batch(["/outputs/a.root", "/outputs/b.root"])
         self.assertEqual(info, {"/outputs/a.root": True, "/outputs/b.root": False})
 
@@ -44,48 +43,37 @@ class TestStorageBatches(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout=(
                 "unsupported metadata /outputs/a.root\n" if "-l" in args
                 else "/outputs/a.root\n"))
-        with patch("ingestion_utils.subprocess.run", side_effect=listing) as run:
+        with patch("rdfproduction.transport.subprocess.run", side_effect=listing) as run:
             info = eos_file_info_batch(["/outputs/a.root", "/outputs/missing.root"])
         self.assertEqual(run.call_count, 2)
         self.assertEqual(info, {"/outputs/a.root": {}, "/outputs/missing.root": None})
 
     def test_failed_listing_stat_fallback_preserves_authority_and_is_uncacheable(self):
-        with patch("ingestion_utils.subprocess.run", side_effect=OSError("listing failed")), \
-             patch("ingestion_utils.eos_file_exists", return_value=True) as stat:
+        with patch("rdfproduction.transport.subprocess.run", side_effect=OSError("listing failed")), \
+             patch("rdfproduction.transport.eos_file_exists", return_value=True) as stat:
             self.assertEqual(eos_file_info_batch(["root://other//outputs/a.root"]),
                              {"root://other//outputs/a.root": {}})
         stat.assert_called_once_with("root://other//outputs/a.root", 60)
 
     def test_stat_fallback_uses_the_url_host(self):
-        with patch("ingestion_utils.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
+        with patch("rdfproduction.transport.subprocess.run", return_value=SimpleNamespace(returncode=0)) as run:
             self.assertTrue(eos_file_exists("root://other:1094//outputs/a.root"))
         self.assertEqual(run.call_args.args[0],
                          ["xrdfs", "root://other:1094/", "stat", "/outputs/a.root"])
 
 
-try:
-    import analysis_tasks as tasks
-    import law
-except ImportError:
-    tasks = None
-
-
-@unittest.skipIf(tasks is None, "LAW/Luigi dependencies unavailable")
 class TestValidationReceipts(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.patch = patch.object(tasks, "WORKSPACE", str(self.root))
-        self.patch.start()
-        self.addCleanup(self.patch.stop)
         self.manifest_path = self.root / "datasets.yaml"
         self.manifest_path.write_text("datasets:\n- name: sample\n  dtype: data\n  files: [input.root]\n")
         self.config = self.root / "submit_config.txt"
         self.config.write_text("enableSkim=true\nsaveTree=Events\n")
-        self.task = tasks.MonitorSkimJobs(exe="/fake/exe", name="receipts",
+        self.task = ProductionRun(workspace=str(self.root), exe="/fake/exe", name="receipts",
             submit_config=str(self.config), dataset_manifest=str(self.manifest_path))
-        self.manifest = tasks.DatasetManifest.load(str(self.manifest_path))
+        self.manifest = DatasetManifest.load(str(self.manifest_path))
         self.jobs, self.states, self.signatures = {}, {}, {}
         for index in range(2):
             key = ("sample", index)
@@ -115,10 +103,10 @@ class TestValidationReceipts(unittest.TestCase):
         (run / "all_outputs_verified.txt").write_text("done=2\nperm_fail=0\ntotal=2\n")
         (run / "monitor_state.json").write_text(json.dumps({"datasets": {
             "sample": {"jobs": {str(key[1]): value for key, value in self.states.items()}}}}))
-        restarted = self.task.clone()
+        restarted = replace(self.task)
         with patch.object(restarted, "publish_message"):
-            self.assertTrue(restarted.complete())
-            self.assertTrue(restarted.complete())
+            self.assertTrue(restarted.monitoring_complete())
+            self.assertTrue(restarted.monitoring_complete())
         self.assertEqual(self.validate.call_count, 2)
         self.assertEqual(self.batch.call_count, 4)  # fresh storage checks remain
 
@@ -142,14 +130,13 @@ class TestValidationReceipts(unittest.TestCase):
         submitted.write_text(json.dumps({"datasets": [{"dataset_name": "sample",
             "submission_dir": str(self.root), "cluster_id": "123"}]}))
         self.task.poll_interval = 0
-        with patch.object(self.task, "input", return_value=law.LocalFileTarget(str(submitted))), \
-             patch("rdfproduction.transport.condor_q_ads", side_effect=[{1: {"JobStatus": 2}}, {}]), \
+        with patch("rdfproduction.transport.condor_q_ads", side_effect=[{1: {"JobStatus": 2}}, {}]), \
              patch("rdfproduction.transport.condor_history_exit", side_effect=[{0: 0}, {0: 0, 1: 0}]), \
              patch.object(self.task, "_update_site_rankings"), \
              patch.object(self.task, "_update_job_sizing"):
-            self.task.run()
+            self.task.monitor(json.loads(submitted.read_text()))
         self.assertEqual(self.validate.call_count, 2)
-        self.assertTrue(self.task.complete())
+        self.assertTrue(self.task.monitoring_complete())
         self.assertEqual(self.validate.call_count, 2)
         self.assertEqual({j["status"] for j in self.task._load_state()["datasets"]["sample"]["jobs"].values()}, {"done"})
 
@@ -200,7 +187,7 @@ class TestValidationReceipts(unittest.TestCase):
 
     def test_cache_updates_merge_without_overwriting_other_validations(self):
         self.task._save_validation_updates({"first": {"validated": True}})
-        self.task.clone()._save_validation_updates({"second": {"validated": True}})
+        replace(self.task)._save_validation_updates({"second": {"validated": True}})
         self.assertEqual(set(self.task._read_validation_cache()), {"first", "second"})
 
     def test_unwritable_receipt_cache_does_not_fail_valid_physics_outputs(self):

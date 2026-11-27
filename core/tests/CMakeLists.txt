@@ -1,5 +1,4 @@
 # Test configuration for C++ and Python framework tests
-# C++ tests are in core/tests/cpp; Python tests for law and core/python are here
 
 add_subdirectory(cpp)
 
@@ -45,7 +44,6 @@ if(NOT EXISTS "${_PYTHON_EXECUTABLE}")
     return()
 endif()
 
-set(_LAW_DIR  "${CMAKE_SOURCE_DIR}/core/python/law")
 set(_CORE_PY  "${CMAKE_SOURCE_DIR}/core/python")
 set(_TEST_DIR "${CMAKE_SOURCE_DIR}/core/tests")
 
@@ -61,58 +59,12 @@ set_tests_properties(NativeRunResultInteropTest PROPERTIES
 
 # Add the repository source root so imports like `core.python.submission_backend`
 # can resolve when CTest runs from the build directory.
-set(_PYTHONPATH "${CMAKE_SOURCE_DIR}:${_LAW_DIR}:${_CORE_PY}:$ENV{PYTHONPATH}")
+set(_PYTHONPATH "${CMAKE_SOURCE_DIR}:${_CORE_PY}:$ENV{PYTHONPATH}")
 
 # Tests that execute temporary scripts or compiled fixtures need an
 # executable filesystem. Use the build tree when the system /tmp is noexec.
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/tmp")
 set(_EXEC_TMPDIR "TMPDIR=${CMAKE_BINARY_DIR}/tmp")
-
-# Tests that execute shell scripts from tmpdir need TMPDIR overridden.
-set(_EXEC_TESTS
-    LawWorkflowExecutorsTest
-    LawExecutorParityTest
-    LawPerformanceRecorderTest
-    LawAnalysisTasksTest
-    LawCombineTasksTest
-    LawMergeTasksTest
-)
-
-macro(add_law_unittest _test_name _file_stem)
-    add_test(
-        NAME    ${_test_name}
-        COMMAND ${_PYTHON_EXECUTABLE} -m pytest -q -p no:cacheprovider ${_TEST_DIR}/law/${_file_stem}.py
-    )
-    # Check if this test needs the TMPDIR override
-    list(FIND _EXEC_TESTS "${_test_name}" _idx)
-    if(_idx GREATER_EQUAL 0)
-        set_tests_properties(${_test_name} PROPERTIES
-            ENVIRONMENT "PYTHONPATH=${_PYTHONPATH};${_EXEC_TMPDIR};${RDF_EXTENSION_TEST_ENVIRONMENT}"
-        )
-    else()
-        set_tests_properties(${_test_name} PROPERTIES
-            ENVIRONMENT "PYTHONPATH=${_PYTHONPATH};${RDF_EXTENSION_TEST_ENVIRONMENT}"
-        )
-    endif()
-endmacro()
-
-# Law/workflow tests
-add_law_unittest(LawAnalysisTasksTest       test_analysis_tasks)
-add_law_unittest(LawBranchMapPolicyTest     test_branch_map_policy)
-add_law_unittest(LawCombineTasksTest        test_combine_tasks)
-add_law_unittest(LawDagTasksTest            test_dag_tasks)
-add_law_unittest(LawExecutorParityTest      test_executor_parity)
-add_law_unittest(LawFailureHandlerTest      test_failure_handler)
-add_law_unittest(LawIngestionUtilsTest      test_ingestion_utils)
-add_law_unittest(LawMergeTasksTest          test_merge_tasks)
-add_law_unittest(LawManifestPlotTasksTest   test_manifest_plot_tasks)
-add_law_unittest(LawOpenDataTasksTest       test_opendata_tasks)
-add_law_unittest(LawPlotTasksTest             test_plot_tasks)
-add_law_unittest(LawPerformanceRecorderTest test_performance_recorder)
-add_law_unittest(LawPartitionUtilsTest      test_partition_utils)
-add_law_unittest(LawRedirectorPrecedenceTest test_redirector_precedence)
-add_law_unittest(LawXRootDTasksTest         test_xrdfs_tasks)
-add_law_unittest(LawWorkflowExecutorsTest   test_workflow_executors)
 
 # Python framework tests (from core/python, now in core/tests/python).
 # Run through pytest so assertion-style tests are actually collected.
@@ -126,6 +78,16 @@ macro(add_python_unittest _test_name _file_stem)
     )
 endmacro()
 
+add_python_unittest(PythonCondorEventLogTest test_condor_event_log)
+add_python_unittest(PythonMonitorValidationTest test_monitor_validation)
+add_python_unittest(PythonPartitioningTest test_partitioning)
+add_python_unittest(PythonRedirectorPrecedenceTest test_redirector_precedence)
+add_python_unittest(PythonRetryTest test_retry)
+add_python_unittest(PythonTransportTest test_transport)
+add_python_unittest(PythonWorkerPerformanceTest test_worker_performance)
+add_python_unittest(PythonStitchingDerivationTest test_stitching_derivation)
+add_python_unittest(PythonRunBundleStagingTest test_run_bundle_staging)
+add_python_unittest(PythonSkimPublicationTest test_skim_publication)
 add_python_unittest(PythonAnalysisConfigValidationTest test_analysis_config_validation)
 add_python_unittest(PythonBenchmarkWorkerTest         test_benchmark_worker)
 add_python_unittest(PythonCppWrapperTest               test_cpp_wrapper)
@@ -137,7 +99,6 @@ add_python_unittest(PythonOutputSchemaTest             test_output_schema)
 add_python_unittest(PythonMetadataIOTest               test_metadata_io)
 set_tests_properties(PythonMetadataIOTest PROPERTIES SKIP_RETURN_CODE 5)
 add_python_unittest(PythonOptionalExtensionsTest       test_optional_extensions)
-add_python_unittest(PythonProductionManagerTest        test_production_manager)
 add_python_unittest(PythonRegionSchemaTest             test_region_schema)
 add_python_unittest(PythonReproducibilityReportTest    test_reproducibility_report)
 add_python_unittest(PythonSubmissionBackendTest        test_submission_backend)
@@ -148,10 +109,8 @@ add_python_unittest(PythonValidateConfigTest           test_validate_config)
 add_python_unittest(PythonValidationReportTest         test_validation_report)
 add_python_unittest(PythonVariationOrchestratorTest    test_variation_orchestrator)
 add_python_unittest(PythonVersionInfoTest             test_version_info)
-add_python_unittest(PythonProductionMonitorTest       test_production_monitor)
 add_python_unittest(PythonOpenDataDiscoveryTest        test_opendata_discovery)
 add_python_unittest(PythonConvertConfigTest            test_convert_config)
-add_python_unittest(PythonResubmitJobsTest             test_resubmit_jobs)
 add_python_unittest(PythonValidateDatacardGeneratorTest test_validate_datacard_generator)
 add_python_unittest(PythonSampleManifestConversionTest test_sample_manifest_conversion)
 add_python_unittest(PythonAnalysisPreflightTest test_analysis_preflight)
@@ -164,17 +123,9 @@ foreach(_suite IN ITEMS run_bundle analysis_inputs condor_submission rdf_product
         discover -s ${_TEST_DIR}/python -p test_${_suite}.py -q)
     set_tests_properties(Shared_${_suite} PROPERTIES ENVIRONMENT "PYTHONPATH=${_PYTHONPATH}")
 endforeach()
-set_property(TEST PythonBenchmarkWorkerTest PythonOptionalExtensionsTest PythonSubmissionBackendTest
+set_property(TEST PythonRunBundleStagingTest PythonWorkerPerformanceTest PythonBenchmarkWorkerTest PythonOptionalExtensionsTest PythonSubmissionBackendTest
     PythonYamlConfigTest Shared_rdf_production Shared_production_build Shared_production_python
     APPEND PROPERTY ENVIRONMENT "${_EXEC_TMPDIR}")
-foreach(_suite IN ITEMS output_merge_validation skim_publication)
-    add_test(NAME Law_${_suite} COMMAND ${_PYTHON_EXECUTABLE} -m unittest
-        discover -s ${_TEST_DIR}/law -p test_${_suite}.py -v)
-    set_tests_properties(Law_${_suite} PROPERTIES ENVIRONMENT "PYTHONPATH=${_PYTHONPATH}")
-endforeach()
-add_test(NAME Shared_BundleStaging COMMAND ${_PYTHON_EXECUTABLE} -m unittest
-    discover -s ${_TEST_DIR}/law -p test_run_bundle_staging.py -q)
-set_tests_properties(Shared_BundleStaging PROPERTIES ENVIRONMENT "PYTHONPATH=${_PYTHONPATH}")
 add_test(NAME PythonCompiledWorkflowTest COMMAND ${_PYTHON_EXECUTABLE} -m unittest
     discover -s ${_TEST_DIR}/python -p test_rdfworkflow.py -v)
 set_tests_properties(PythonCompiledWorkflowTest PROPERTIES ENVIRONMENT "PYTHONPATH=${_PYTHONPATH};${_EXEC_TMPDIR}")

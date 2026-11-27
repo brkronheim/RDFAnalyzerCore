@@ -23,10 +23,8 @@ histoprint==2.7.1
 idna==3.20
 iniconfig==2.3.1
 keras==3.15.1
-law==0.1.21
 libclang==18.1.1
 lockfile==0.12.2
-luigi==3.8.1
 lz4==4.4.5
 Markdown==3.11.2
 markdown-it-py==4.2.0
