@@ -1,0 +1,34 @@
+{
+  "schema": "rdf-campaign-runtime-v1",
+  "image": "/cvmfs/unpacked.cern.ch/.flat/16/1615182eacbdf99a33a79a0afccea9237f677d770cc7b46f9961bb3888202b1a",
+  "prefixes": {
+    "root": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt",
+    "Python": "/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt",
+    "Boost": "/cvmfs/sft.cern.ch/lcg/releases/Boost/1.88.0-7f2c3/x86_64-el9-gcc11-opt",
+    "fftw3": "/cvmfs/sft.cern.ch/lcg/releases/fftw3/3.3.10-33229/x86_64-el9-gcc11-opt",
+    "GSL": "/cvmfs/sft.cern.ch/lcg/releases/GSL/2.7-30ba4/x86_64-el9-gcc11-opt",
+    "tbb": "/cvmfs/sft.cern.ch/lcg/releases/tbb/2020_U2-2e3ca/x86_64-el9-gcc11-opt",
+    "xxHash": "/cvmfs/sft.cern.ch/lcg/releases/xxHash/0.8.2-cf6e8/x86_64-el9-gcc11-opt",
+    "vdt": "/cvmfs/sft.cern.ch/lcg/releases/vdt/0.4.4-f1a43/x86_64-el9-gcc11-opt",
+    "xrootd": "/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2"
+  },
+  "environment": {
+    "PATH": "/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt/bin:/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/bin:/usr/bin:/bin",
+    "HOME": "/home/runner",
+    "USER": "runner",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "TMPDIR": "/tmp",
+    "TZ": "UTC",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "ROOTSYS": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt",
+    "PYTHONPATH": "/work/environment/python:/campaign/environment/python:/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib",
+    "LD_LIBRARY_PATH": "/campaign/environment/lib:/campaign/environment/onnx/lib:/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2/lib64:/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/Boost/1.88.0-7f2c3/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/fftw3/3.3.10-33229/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/GSL/2.7-30ba4/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/tbb/2020_U2-2e3ca/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/xxHash/0.8.2-cf6e8/x86_64-el9-gcc11-opt/lib:/cvmfs/sft.cern.ch/lcg/releases/vdt/0.4.4-f1a43/x86_64-el9-gcc11-opt/lib:/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2/lib",
+    "XROOTD_ROOT": "/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2",
+    "CMAKE_PREFIX_PATH": "/cvmfs/sft.cern.ch/lcg/app/releases/ROOT/6.40.04/x86_64-almalinux9.8-gcc115-opt:/cvmfs/sft.cern.ch/lcg/releases/Python/3.12.11-531c6/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/Boost/1.88.0-7f2c3/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/fftw3/3.3.10-33229/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/GSL/2.7-30ba4/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/tbb/2020_U2-2e3ca/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/xxHash/0.8.2-cf6e8/x86_64-el9-gcc11-opt:/cvmfs/sft.cern.ch/lcg/releases/vdt/0.4.4-f1a43/x86_64-el9-gcc11-opt:/cvmfs/cms.cern.ch/el9_amd64_gcc11/external/xrootd/5.7.2-bdeecf35946e4279bb4e035d424d9ff2",
+    "CC": "/usr/bin/gcc",
+    "CXX": "/usr/bin/g++",
+    "SOURCE_DATE_EPOCH": "0"
+  }
+}
