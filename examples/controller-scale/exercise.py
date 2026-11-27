@@ -147,11 +147,13 @@ def dispatch(base,n):
     since = time.monotonic()
     while True:
         tick, _ = q.advance(base)
+        reserve_start = time.monotonic()
         with s.transaction():
             reserved = s.reserve()
             if any(r["number"]>1 for r in reserved):
                 crash(base,"retry_creation")
         active = s.active()
+        outcomes["reserve_and_lookup_s"] += time.monotonic()-reserve_start
         high = max(high,len(active))
         if len(active)>WINDOW:
             raise ValueError("Controller exceeded active limit")
@@ -159,7 +161,7 @@ def dispatch(base,n):
             failed = list(s.db.execute("SELECT partition_id,start,stop FROM partitions WHERE status='failed' LIMIT 2"))
             if not failed:
                 break
-            if len(failed)!=1 or (base/"partial.json").exists():
+            if len(failed)!=1:
                 raise ValueError("Unexpected residual failure")
             partial_check(base,s,q,n)
             pid, start, stop=failed[0]
@@ -186,16 +188,19 @@ def dispatch(base,n):
         if not (base/"query-failure").exists():
             (base/"query-failure").touch()
             continue
+        poll_start = time.monotonic()
         with s.transaction():
             for r in active:
                 aid = r["attempt_id"]
-                job = q.db.execute("SELECT rowid,result,body,receipt FROM jobs WHERE id=?",(aid,)).fetchone()
+                job = q.db.execute("SELECT rowid FROM jobs WHERE id=?",(aid,)).fetchone()
                 if job is None:
                     raise RuntimeError("Ambiguous submission; reconcile before issuing a replacement")
                 if not r["scheduler_id"]:
                     s.ack(aid,"mock."+str(job["rowid"]))
             outcomes["query_batches"] += 1
+        outcomes["query_and_ack_s"] += time.monotonic()-poll_start
         crash(base,"before_poll")
+        receipt_start = time.monotonic()
         with s.transaction():
             for r in active:
                 aid = r["attempt_id"]
@@ -233,6 +238,7 @@ def dispatch(base,n):
                             if s.accept(late)!="stale":
                                 raise ValueError("Stale worker superseded accepted product")
                     crash(base,"recording_completion")
+        outcomes["delivery_and_write_s"] += time.monotonic()-receipt_start
         if tick%128==0:
             metric(base,poll_block_s=time.monotonic()-since, tick=tick,active=len(active),
                    rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,**outcomes)

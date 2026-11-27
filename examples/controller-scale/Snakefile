@@ -1,0 +1,22 @@
+"""Verify one published interval campaign as a scientific dependency."""
+import json
+from pathlib import Path
+
+from rdfproduction.partition_publication import verify_publication
+
+PUBLICATION = Path(config["publication"])
+EXPECTED = config["expected_index_id"]
+
+
+rule verified:
+    input:
+        manifest=str(PUBLICATION / "manifest.json"),
+        records=str(PUBLICATION / "index.sqlite"),
+    output:
+        "verified-scientific-index.json"
+    run:
+        report = verify_publication(Path(input.manifest).parent, EXPECTED)
+        dest = Path(output[0])
+        tmp = dest.with_suffix(".tmp")
+        tmp.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        tmp.replace(dest)

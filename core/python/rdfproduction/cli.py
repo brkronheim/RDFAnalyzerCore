@@ -13,6 +13,16 @@ from .specs import inspect_spec
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="rdfproduction", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    interval = commands.add_parser("interval-plan", help="seal a bounded interval ledger without dispatching")
+    interval.add_argument("source",type=Path,help="JSONL of sample, file_sha256, tree, start, stop and optional resource_class")
+    interval.add_argument("destination",type=Path,help="new controller-local SQLite database")
+    interval.add_argument("--campaign-id",required=True,help="pinned scientific execution namespace")
+    interval.add_argument("--input-sha256",required=True)
+    interval.add_argument("--window",type=int,default=128)
+    interval.add_argument("--batch",type=int,default=32)
+    interval.add_argument("--max-attempts",type=int,default=3)
+    ledger = commands.add_parser("interval-status", help="inspect persisted partition and attempt counts")
+    ledger.add_argument("database",type=Path)
     inspect = commands.add_parser("inspect", help="resolve a spec and verify its local inputs")
     inspect.add_argument("spec", type=Path)
     inspect.add_argument("--format", choices=("text", "json"), default="text")
@@ -51,7 +61,16 @@ def main(argv=None):
     merge.add_argument("--semantic-config-compatibility", type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == "inspect":
+        if args.command == "interval-plan":
+            from .interval_plan import prepare_interval_store
+            print(json.dumps(prepare_interval_store(args.source,args.destination,args.campaign_id,args.input_sha256,
+                window=args.window,batch=args.batch,max_attempts=args.max_attempts),indent=2))
+        elif args.command == "interval-status":
+            from contextlib import closing
+            from .partition_store import PartitionStore
+            with closing(PartitionStore(args.database)) as store:
+                print(json.dumps(store.summary(),indent=2))
+        elif args.command == "inspect":
             plan = inspect_spec(args.spec)
             if args.format == "json":
                 print(json.dumps(plan, indent=2, sort_keys=True))
