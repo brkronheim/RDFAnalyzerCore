@@ -3,6 +3,8 @@
 #include <ValidationReport.h>
 #include <api/IConfigurationProvider.h>
 #include <api/IOutputSink.h>
+#include <api/IDataFrameProvider.h>
+#include <exception>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
@@ -233,8 +235,21 @@ std::unique_ptr<IAnalysisService> createObservationPlan(ManagerContext &context)
     }
     return std::make_unique<Plan>(context, mode->second, path->second);
 }
-void finishObservationPlan(const IDataFrameProvider &provider, unsigned loops, unsigned slots) {
-    if (auto *plan = findPlan(provider)) plan->write("completed", loops, slots, true);
+ObservationRunOutcome::ObservationRunOutcome(IDataFrameProvider &provider) noexcept
+    : provider_(observationPlanEnabled(provider) ? &provider : nullptr),
+      exceptions_(provider_ ? std::uncaught_exceptions() : 0) {}
+
+ObservationRunOutcome::~ObservationRunOutcome() noexcept(false) {
+    if (!provider_) return;
+    auto *plan = findPlan(*provider_);
+    if (!plan) return;
+    if (std::uncaught_exceptions() > exceptions_) {
+        try { plan->write("interrupted", 0, 0, false); }
+        catch (const std::exception &e) { std::cerr << e.what() << '\n'; }
+        return;
+    }
+    auto df = provider_->getDataFrame();
+    plan->write("completed", df.GetNRuns(), df.GetNSlots(), true);
 }
 }
 }

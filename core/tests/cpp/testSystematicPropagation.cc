@@ -745,3 +745,31 @@ TEST(ObservationPlanTest, RejectsUnrelatedFilesAndPreservesConstructionFailure) 
   EXPECT_TRUE(plan["event_loops"].IsNull());
   EXPECT_EQ(plan["counts"]["missing_required"].as<int>(), 1);
 }
+
+TEST(ObservationPlanTest, PublishesInterruptedRunWhileAnalyzerIsStillAlive) {
+  class FailingSink final : public NullOutputSink {
+    void writeDataFrame(ROOT::RDF::RNode &, const IConfigurationProvider &,
+                        const ISystematicManager *, OutputChannel) override {
+      throw std::runtime_error("test sink failed");
+    }
+  };
+  ChangeToTestSourceDir();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan", "full");
+  cfg->set("observationalPlanFile", "failed_run_plan.json");
+  cfg->set("enableSkim", "true");
+  Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(1), {},
+                    std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                    std::make_unique<FailingSink>(), std::make_unique<NullOutputSink>());
+  analyzer.DefineNominal("count_me", []() { return 1; });
+  try {
+    analyzer.run();
+    FAIL() << "expected sink failure";
+  } catch (const std::runtime_error &error) {
+    EXPECT_STREQ(error.what(), "test sink failed");
+  }
+  const auto outcome = YAML::LoadFile("failed_run_plan.json");
+  EXPECT_EQ(outcome["status"].as<std::string>(), "interrupted");
+  EXPECT_GE(outcome["counts"]["define"].as<int>(), 1);
+  EXPECT_TRUE(outcome["event_loops"].IsNull());
+}

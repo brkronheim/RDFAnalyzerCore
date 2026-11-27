@@ -458,6 +458,7 @@ Analyzer *Analyzer::run() {
             "re-triggered. Create a new Analyzer instance for a second run.");
     }
     eventLoopTriggered_m = true;
+    const rdf::detail::ObservationRunOutcome observation(*dataFrameProvider_m);
 
     const auto& cfgMap = configProvider_m->getConfigMap();
     const auto skim = cfgMap.find("enableSkim");
@@ -519,8 +520,6 @@ Analyzer *Analyzer::run() {
     // Collect structured provenance contributions from plugins and services,
     // then finalize ProvenanceService so it writes all collected entries.
     collectAndRegisterProvenance(df);
-    if (rdf::observationPlanEnabled(*dataFrameProvider_m))
-        rdf::detail::finishObservationPlan(*dataFrameProvider_m, df.GetNRuns(), df.GetNSlots());
 
     return this;
 }
