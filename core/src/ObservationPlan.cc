@@ -1,6 +1,7 @@
 #include <ObservationPlan.h>
 #include "ObservationPlanService.h"
 #include <ValidationReport.h>
+#include <ProvenanceService.h>
 #include <api/IConfigurationProvider.h>
 #include <api/IOutputSink.h>
 #include <api/IDataFrameProvider.h>
@@ -58,7 +59,7 @@ class Plan final : public IAnalysisService {
     const IDataFrameProvider &provider_;
     const ISystematicManager &systematics_;
     const std::string mode_, path_;
-    Strings context_;
+    Strings context_, provenance_;
     std::map<std::string, std::size_t> counts_;
     std::ostringstream records_;
     std::vector<std::string> products_;
@@ -99,7 +100,18 @@ public:
             if (productArray.size() > 1) productArray += ',';
             productArray += product;
         }
-        return {{"observation.products.v1", productArray + "]"}};
+        // Digest the exact compact JSON between the array brackets. This is a
+        // booking fingerprint for matching completed native outputs, not a file checksum.
+        return {{"observation.products.v1", productArray + "]"},
+                {"observation.records_md5", ProvenanceService::hashString(records_.str())}};
+    }
+    void recordWrittenProvenance(const std::unordered_map<std::string, std::string> &entries) {
+        for (auto key : {"job.logical_id", "job.attempt_id", "config.hash", "filelist.hash",
+                         "run.bundle_id", "run.execution_id", "service.counter.sample",
+                         "observation.records_md5"}) {
+            auto it = entries.find(key);
+            if (it != entries.end() && !it->second.empty()) provenance_.emplace(*it);
+        }
     }
     void product(const std::string &column, const std::string &role, const std::string &kind,
                  const std::string &detail, const Strings &attributes) {
@@ -150,6 +162,8 @@ public:
                 << (observed ? std::to_string(loops) : "null") << ",\"slots\":"
                 << (observed ? std::to_string(slots) : "null") << ",\"context\":";
             fields(out, context_);
+            out << ",\"provenance\":";
+            fields(out, provenance_);
             out << ",\"counts\":{";
             bool first = true;
             for (const auto &[kind, count] : counts_) {
@@ -191,6 +205,10 @@ void observeBooking(const IDataFrameProvider &provider, std::string_view kind, s
                     const std::vector<std::string> &labels, const Strings &attributes) {
     if (auto *plan = findPlan(provider))
         plan->add(kind, name, inputs, logical, label, role, detail, labels, attributes);
+}
+void observeWrittenProvenance(const IDataFrameProvider &provider,
+                             const std::unordered_map<std::string, std::string> &entries) {
+    if (auto *plan = findPlan(provider)) plan->recordWrittenProvenance(entries);
 }
 void observeVariationMapping(const ISystematicManager &manager, const std::string &variable,
                              const std::string &label, const std::string &physical) {

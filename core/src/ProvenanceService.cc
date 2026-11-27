@@ -1,3 +1,4 @@
+#include "ObservationPlanService.h"
 #include <ProvenanceService.h>
 #include <api/IConfigurationProvider.h>
 #include <api/ILogger.h>
@@ -201,6 +202,7 @@ void ProvenanceService::finalize(ROOT::RDF::RNode& /*df*/) {
         throw std::runtime_error("Failed to write job metadata to " + fileName);
 
     outFile.Close();
+    rdf::detail::observeWrittenProvenance(ctx_m->data, provenance_m);
 
     ctx_m->logger.log(ILogger::Level::Info,
         "ProvenanceService: wrote " + std::to_string(provenance_m.size()) +
