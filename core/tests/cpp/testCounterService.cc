@@ -60,6 +60,7 @@ TEST(CounterServiceTest, UsesPreFilterDataFrameForIntWeightHistogram) {
   ManagerContext ctx{config, dataManager, systematicManager, logger, skimSink, metaSink};
   CounterService service;
   service.initialize(ctx);
+  EXPECT_EQ(service.collectProvenanceEntries().count("service.counter.inclusive_events"), 0u);
 
   auto preFilterDf = dataManager.getDataFrame();
   service.onPreFilter(preFilterDf);
@@ -68,6 +69,10 @@ TEST(CounterServiceTest, UsesPreFilterDataFrameForIntWeightHistogram) {
 
   auto filteredDf = dataManager.getDataFrame();
   service.finalize(filteredDf);
+  const auto provenance = service.collectProvenanceEntries();
+  EXPECT_EQ(provenance.at("service.counter.inclusive_events"), "6");
+  EXPECT_EQ(provenance.at("service.counter.inclusive_gen_sum"), "9");
+  EXPECT_EQ(provenance.at("service.counter.inclusive_sign_sum"), "6");
 
   TFile file(metaPath.c_str(), "READ");
   ASSERT_FALSE(file.IsZombie());
