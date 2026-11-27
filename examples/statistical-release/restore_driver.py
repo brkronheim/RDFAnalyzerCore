@@ -39,6 +39,7 @@ def science(mode):
         run("build", ["bash", stage/"native/build_writer.sh",stage/"native/write_shapes.cc",writer])
     run("project", ["python3",stage/"model/build_model.py",stage,out])
     run("write", [writer,out/"shapes.tsv",out/"shapes.root"])
+    run("anchor", ["python3",stage/"model/check_anchor.py",stage])
     run("verify", ["python3",stage/"model/verify_model.py",stage,out])
     report = json.loads((out/"statistical-verification.json").read_text())
     if report.get("physics_match") is not True:

@@ -18,7 +18,7 @@ import tempfile
 
 FORMAT = "rdf-statistical-site-return-v1"
 CHECK = ("model_id","sample_count","process_count","channel_count","shape_count","nuisance_count",
-         "per_sample_coverage","card_sha256","shapes_semantic_sha256","physics_match")
+         "per_sample_coverage","card_sha256","shapes_semantic_sha256","shapes_file_sha256","physics_match")
 
 
 def sha(path):
@@ -248,7 +248,7 @@ def verify_return(args,base):
             run_logged([sys.executable,"-I",launch,"run",stage,local,"--","python3","/campaign/model/verify_model.py",
                         "/campaign","/work/model"],dest/(mode+"-physics.log"))
             checked=read(local/"model/statistical-verification.json")
-            if any(checked[k]!=validation[k] for k in (*CHECK,"shapes_file_sha256")):
+            if any(checked[k]!=validation[k] for k in CHECK):
                 raise ValueError("Independently recomputed statistical evidence differs")
         coverage=dict(Counter(s["status"] if isinstance(s,dict) else s for s in expected["per_sample_coverage"].values()))
         if result["coverage"]!=coverage or any(result[k]!=expected[k] for k in CHECK if k!="per_sample_coverage"):
