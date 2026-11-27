@@ -26,7 +26,7 @@ corrections.files = {"calibrated.root"};
 DataManager source(config, {corrections});
 ```
 
-In Python, pass `options={"friendConfig": "/path/to/friends.yaml"}` when constructing AnalysisConfig, or use the typed friends setting. Existing calls to `DataManager::attachFriendTree` and `registerFriendTrees` raise a logic error. Move them to construction before booking the graph. Both C++ symbols remain available to existing binaries.
+In Python, pass `options={"friendConfig": "/path/to/friends.yaml"}` when constructing AnalysisConfig, or use the typed friends setting.
 
 ### Boolean settings
 

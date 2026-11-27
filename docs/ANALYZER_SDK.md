@@ -49,6 +49,15 @@ component `NativeAuthoring`; it remains a separate header-only package. Python
 installation uses the existing `Python` component and requires building the
 matching `rdfanalyzer` target first.
 
+## Updating C++ consumers
+
+Recompile consumers with the release headers and archives. Analyzer constructors
+and `addPlugins` accept maps of `std::shared_ptr<IPluggableManager>`. Individual
+`addPlugin` calls accept a shared pointer or a moved unique pointer through the
+standard shared-pointer conversion. Include the correctionlib or FastForest
+header directly when using its types. Supply friends through `friendConfig` or
+`DataManager(config, friends)` before constructing the event graph.
+
 ## Run the installed example
 
 Build the consumer under `share/rdfanalyzer/examples/analyzer-sdk` in a separate build directory. Its [instructions](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/analyzer-sdk/README.md) cover direct C++, Python steering and Python-authored event processing. The CPU SDK bundles ONNX Runtime. Supply the matching ROOT, Boost and compiler runtime when relocating the prefix. [Acceptance checks](AUTHORING_ACCEPTANCE.md).

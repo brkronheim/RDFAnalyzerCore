@@ -130,14 +130,6 @@ public:
    */
   void registerOptionalBranches(const IConfigurationProvider &configProvider, const std::string& optionalBranchesConfigKey = "optionalBranchesConfig");
 
-  /// Legacy entry points retained for ABI compatibility. Friends must be supplied
-  /// at construction, before ROOT creates the source and any action captures it.
-  [[deprecated("Use friendConfig or DataManager(config, friends) at construction")]]
-  void registerFriendTrees(const IConfigurationProvider &configProvider,
-                           const std::string &friendConfigKey = "friendConfig");
-  [[deprecated("Pass FriendTreeSpec values to DataManager(config, friends)")]]
-  void attachFriendTree(const FriendTreeSpec &spec);
-
   /**
    * @brief Finalize setup after all configuration is loaded
    * @param configProvider Reference to the configuration provider

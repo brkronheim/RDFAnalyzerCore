@@ -870,17 +870,6 @@ void DataManager::attachSourceFriend(const FriendTreeSpec &spec) {
   friend_chains_m.push_back(std::move(friendChain));
 }
 
-void DataManager::registerFriendTrees(const IConfigurationProvider &, const std::string &) {
-  throw std::logic_error("DataManager::registerFriendTrees: the input source already exists. "
-                         "Set friendConfig before constructing the Analyzer/DataManager, or use "
-                         "DataManager(config, friends).");
-}
-
-void DataManager::attachFriendTree(const FriendTreeSpec &) {
-  throw std::logic_error("DataManager::attachFriendTree: the input source already exists. "
-                         "Pass FriendTreeSpec values to DataManager(config, friends) at construction.");
-}
-
 // Add virtual destructor for DataManager
 DataManager::~DataManager() = default;
 

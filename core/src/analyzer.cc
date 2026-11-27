@@ -145,102 +145,33 @@ Analyzer::Analyzer(
                        requireCoreDependency(metaSink_m, "metadata output sink")},
       plugins(std::move(plugins))
 {
-    verbosityLevel_m = 1;
-    configureSystematics(*configProvider_m, *systematicManager_m);
-    if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
-        dataManager->finalizeSetup(*configProvider_m);
-    }
-    initializeServices(managerContext_m);
-    wirePluginManagers();
-    registerPluginProvenance(provenanceService_m.get(), plugins);
-}
-
-// Dependency-injected constructor (unique_ptr plugin map — backward compat)
-Analyzer::Analyzer(
-    std::unique_ptr<IConfigurationProvider> configProvider,
-    std::unique_ptr<IDataFrameProvider> dataFrameProvider,
-    std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& uniquePlugins,
-    std::unique_ptr<ISystematicManager> systematicManager,
-    std::unique_ptr<ILogger> logger,
-    std::unique_ptr<IOutputSink> skimSink,
-    std::unique_ptr<IOutputSink> metaSink)
-    : configProvider_m(std::move(configProvider)),
-      dataFrameProvider_m(std::move(dataFrameProvider)),
-      systematicManager_m(std::move(systematicManager)),
-      logger_m(std::move(logger)),
-      skimSink_m(std::move(skimSink)),
-      metaSink_m(std::move(metaSink)),
-      managerContext_m{requireCoreDependency(configProvider_m, "configuration provider"),
-                       requireCoreDependency(dataFrameProvider_m, "dataframe provider"),
-                       requireCoreDependency(systematicManager_m, "systematic manager"),
-                       requireCoreDependency(logger_m, "logger"),
-                       requireCoreDependency(skimSink_m, "skim output sink"),
-                       requireCoreDependency(metaSink_m, "metadata output sink")}
-{
-    for (auto& kv : uniquePlugins) { plugins.emplace(kv.first, std::move(kv.second)); }
-    verbosityLevel_m = 1;
-    configureSystematics(*configProvider_m, *systematicManager_m);
-    if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
-        dataManager->finalizeSetup(*configProvider_m);
-    }
-    initializeServices(managerContext_m);
-    wirePluginManagers();
-    registerPluginProvenance(provenanceService_m.get(), plugins);
+    initialize();
 }
 
 Analyzer::Analyzer(std::string configFile,
-                                     std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>&& plugins)
-        : configProvider_m(ManagerFactory::createConfigurationManager(configFile)),
-            dataFrameProvider_m(ManagerFactory::createDataManager(*configProvider_m)),
-            systematicManager_m(ManagerFactory::createSystematicManager()),
-            logger_m(std::make_unique<DefaultLogger>()),
-    skimSink_m(std::make_unique<RootOutputSink>()),
-            metaSink_m(std::make_unique<RootOutputSink>()),            managerContext_m{*configProvider_m, *dataFrameProvider_m, *systematicManager_m, *logger_m, *skimSink_m, *metaSink_m},            plugins(std::move(plugins))
+                   std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>&& plugins)
+    : configProvider_m(ManagerFactory::createConfigurationManager(configFile)),
+      dataFrameProvider_m(ManagerFactory::createDataManager(*configProvider_m)),
+      systematicManager_m(ManagerFactory::createSystematicManager()),
+      logger_m(std::make_unique<DefaultLogger>()),
+      skimSink_m(std::make_unique<RootOutputSink>()),
+      metaSink_m(std::make_unique<RootOutputSink>()),
+      managerContext_m{*configProvider_m, *dataFrameProvider_m, *systematicManager_m,
+                       *logger_m, *skimSink_m, *metaSink_m},
+      plugins(std::move(plugins))
 {
-        if (!configProvider_m || !dataFrameProvider_m || !systematicManager_m) {
-        throw std::invalid_argument("Analyzer: Core dependencies must be non-null");
-    }
-    verbosityLevel_m = 1;
-    configureSystematics(*configProvider_m, *systematicManager_m);
-    if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
-        dataManager->finalizeSetup(*configProvider_m);
-    }
-    initializeServices(managerContext_m);
-    wirePluginManagers();
-    registerPluginProvenance(provenanceService_m.get(), plugins);
+    initialize();
 }
 
-// Config-file constructor (unique_ptr plugin map — backward compat)
-Analyzer::Analyzer(std::string configFile,
-                                     std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& uniquePlugins)
-        : configProvider_m(ManagerFactory::createConfigurationManager(configFile)),
-            dataFrameProvider_m(ManagerFactory::createDataManager(*configProvider_m)),
-            systematicManager_m(ManagerFactory::createSystematicManager()),
-            logger_m(std::make_unique<DefaultLogger>()),
-    skimSink_m(std::make_unique<RootOutputSink>()),
-            metaSink_m(std::make_unique<RootOutputSink>()),            managerContext_m{*configProvider_m, *dataFrameProvider_m, *systematicManager_m, *logger_m, *skimSink_m, *metaSink_m}
-{
-        if (!configProvider_m || !dataFrameProvider_m || !systematicManager_m) {
-        throw std::invalid_argument("Analyzer: Core dependencies must be non-null");
-    }
-    for (auto& kv : uniquePlugins) { plugins.emplace(kv.first, std::move(kv.second)); }
-    verbosityLevel_m = 1;
-    configureSystematics(*configProvider_m, *systematicManager_m);
-    if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
-        dataManager->finalizeSetup(*configProvider_m);
-    }
-    initializeServices(managerContext_m);
-    wirePluginManagers();
-    registerPluginProvenance(provenanceService_m.get(), plugins);
-}
-
-/*
 void Analyzer::initialize() {
-    if (verbosityLevel_m >= 1) {
-        std::cout << "Analyzer initialized." << std::endl;
+    configureSystematics(*configProvider_m, *systematicManager_m);
+    if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
+        dataManager->finalizeSetup(*configProvider_m);
     }
+    initializeServices(managerContext_m);
+    wirePluginManagers();
+    registerPluginProvenance(provenanceService_m.get(), plugins);
 }
-*/
 
 void Analyzer::wirePluginManagers() {
     reorderPlugins();
@@ -368,15 +299,6 @@ Analyzer *Analyzer::addPlugins(std::unordered_map<std::string, std::shared_ptr<I
     return this;
 }
 
-Analyzer *Analyzer::addPlugins(std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& newPlugins) {
-    std::unordered_map<std::string, std::shared_ptr<IPluggableManager>> sharedPlugins;
-    sharedPlugins.reserve(newPlugins.size());
-    for (auto& [role, plugin] : newPlugins) {
-        sharedPlugins.emplace(
-            role, std::shared_ptr<IPluggableManager>(std::move(plugin)));
-    }
-    return addPlugins(std::move(sharedPlugins));
-}
 
 void Analyzer::bookPreFilterActions() {
     if (preFilterNotified_m) return;

@@ -965,23 +965,6 @@ TEST(FriendTreeConfigTest, InvalidDocumentsIdentifyTheFileAndField) {
   std::filesystem::remove(path);
 }
 
-TEST_F(DataManagerTest, LateFriendsFailBeforeChangingTheGraph) {
-  auto& data = dynamic_cast<DataManager&>(*dataManager);
-  auto selected = data.getDataFrame()
-      .Define("prepared", [] { return 17; })
-      .Filter([](ULong64_t entry) { return entry > 0; }, {"rdfentry_"});
-  data.setDataFrame(selected);
-  auto before = selected.Count();
-  FriendTreeSpec spec;
-  spec.alias = "late";
-  EXPECT_THROW(data.attachFriendTree(spec), std::logic_error);
-  EXPECT_THROW(data.registerFriendTrees(*configManager), std::logic_error);
-  auto after = data.getDataFrame();
-  EXPECT_TRUE(after.HasColumn("prepared"));
-  EXPECT_EQ(*after.Count(), *before);
-  EXPECT_EQ(*before, 0u);
-}
-
 TEST_F(DataManagerTest, ProgrammaticFriendsAreAvailableAtSourceConstruction) {
   const auto directory = std::filesystem::temp_directory_path() /
       ("rdf-friends-" + std::to_string(getpid()));
