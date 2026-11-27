@@ -19,8 +19,16 @@ def command(argv, *, data=None, lock_fd=None):
     return result.stdout.strip()
 
 
+def mapped_owner(principal, owner):
+    return bool(re.fullmatch(re.escape(owner) + r"@[^@\s]+", principal))
+
+
 def configuration_digest(config):
     return hashlib.sha256(json.dumps(config,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
+
+HISTORY_FIELDS = ("RDFScaleRun,RDFAttempt,RDFPartition,Owner,ClusterId,ProcId,GlobalJobId,JobStatus,"
+                  "ExitCode,ExitBySignal,RemoteWallClockTime,RemoteUserCpu,RemoteSysCpu,BytesSent,BytesRecvd")
 
 
 class QualificationDispatcher:
@@ -38,6 +46,7 @@ class QualificationDispatcher:
                       f'RDFScaleRun =?= {json.dumps(config["instance"])}')
         self.metrics = dict(queue_queries=0, history_queries=0, submit_commands=0,
                             submitted_jobs=0, recovered_acks=0, peak_active=0)
+        self.store.db.execute("CREATE TABLE IF NOT EXISTS condor_history_ads(aid TEXT PRIMARY KEY, evidence TEXT NOT NULL)")
         self.store.db.execute("""CREATE TABLE IF NOT EXISTS condor_missing(
             attempt_id TEXT PRIMARY KEY, since INTEGER NOT NULL)""")
 
@@ -55,10 +64,11 @@ class QualificationDispatcher:
             return {}
         wanted = {row["attempt_id"] for row in rows}
         tokens = ",".join(json.dumps(aid) for aid in sorted(wanted))
-        constraint = f"{self.scope} && member(RDFAttempt, {{{tokens}}})"
-        fields = "RDFScaleRun,RDFAttempt,RDFPartition,Owner,ClusterId,ProcId,GlobalJobId,JobStatus,ExitCode,ExitBySignal,HoldReason"
+        # Find a schedd-side Owner rewrite and fail before refilling. Removal still requires the pinned Owner.
+        constraint = f'RDFScaleRun =?= {json.dumps(self.config["instance"])} && member(RDFAttempt, {{{tokens}}})'
+        fields = HISTORY_FIELDS
         opts = (["-scanlimit","4096","-since", f'CompletionDate > 0 && CompletionDate < {self.config["created"]-86400}']
-                if tool == "condor_history" else [])
+                if tool == "condor_history" else ["-allusers"])
         # Request one extra row so duplicate attempts cannot be hidden by the result cap.
         args = [tool, *self.target, "-constraint", constraint, "-attributes", fields,
                 "-limit", str(len(wanted)+1), *opts, "-json"]
@@ -133,6 +143,8 @@ queue aid,pid,sample,fileid,first,end,inject from (
 
     def _finish(self, row, ad, jobid):
         aid = row["attempt_id"]
+        self.store.db.execute("INSERT OR IGNORE INTO condor_history_ads VALUES(?,?)",
+                              (aid,json.dumps(ad,sort_keys=True,separators=(",",":"))))
         if ad["JobStatus"] == 3:
             self.store.fail(aid,"removed from scheduler")
             return

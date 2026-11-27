@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare, inspect and explicitly launch a bounded HTCondor control-plane qualification."""
 import argparse
-import getpass
+import pwd
 import hashlib
 import json
 import os
@@ -64,7 +64,7 @@ def prepare(root, args):
                for i in range(n))
     plan=store.seal_plan()
     cfg = dict(schema="rdf-condor-scale-qualification-v1",name=args.size,roots=n,window=window,
-               batch=batch,total_attempt_ceiling=2*n,owner=getpass.getuser(),pool=args.pool,
+               batch=batch,total_attempt_ceiling=2*n,owner=pwd.getpwuid(os.getuid()).pw_name,pool=args.pool,
                schedd=args.schedd,created=int(time.time()),instance=uuid.uuid4().hex,
                worker_sha256=hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest(),
                core_revision=source_revision(),
@@ -76,17 +76,20 @@ def prepare(root, args):
     print(json.dumps(cfg,indent=2))
 
 
+from rdfproduction.condor_window import mapped_owner
+
+
 def preflight(root,cfg):
-    if getpass.getuser()!=cfg["owner"]:
+    if pwd.getpwuid(os.getuid()).pw_name!=cfg["owner"]:
         raise ValueError("Scheduler owner differs from prepared owner")
     if hashlib.sha256((root/"worker.pyz").read_bytes()).hexdigest()!=cfg["worker_sha256"]:
         raise ValueError("Worker transfer bytes changed")
     disk = shutil.disk_usage(root)
     needed=(512 if cfg["name"]=="large" else 16)*1024**2
-    if disk.free < needed or os.statvfs(root).f_favail < 4*cfg["roots"]:
-        raise ValueError(f"Need {needed} available bytes and four usable inodes per logical partition")
+    if disk.free < needed or os.statvfs(root).f_favail < 5*cfg["roots"]+1024:
+        raise ValueError(f"Need {needed} available bytes and five usable inodes per logical partition plus 1,024 spare")
     fs=command(["stat","-f","-c","%T",str(root)])
-    if fs not in {"ext2/ext3","xfs","btrfs","zfs","tmpfs","overlayfs"}:
+    if fs not in {"ext2/ext3","xfs","btrfs","zfs"}:
         raise ValueError(f"Use an explicitly supported local SQLite filesystem, found {fs}")
     with tempfile.TemporaryFile(dir=root) as quota_probe:
         os.posix_fallocate(quota_probe.fileno(),0,needed)
@@ -97,12 +100,16 @@ def preflight(root,cfg):
     seen=command(["condor_status",*target,"-schedd","-constraint",f'Name == {json.dumps(cfg["schedd"])}',"-af","Name"])
     if seen!=cfg["schedd"]:
         raise ValueError("Pinned schedd is unavailable in selected pool")
-    auth=command(["condor_ping",*target,"-type","SCHEDD","-name",cfg["schedd"],"WRITE"])
+    ping=["condor_ping",*target,"-type","SCHEDD","-name",cfg["schedd"]]
+    auth=command(ping+["WRITE"])
+    principal=command(ping+["-format","%s","MyRemoteUserName","WRITE"])
+    if not mapped_owner(principal,cfg["owner"]):
+        raise ValueError(f"Mapped schedd identity {principal!r} differs from pinned Owner {cfg['owner']!r}")
     slots=command(["condor_status",*target,"-constraint",'Arch == "X86_64" && OpSys == "LINUX" && Cpus >= 1 && Memory >= 128 && Disk >= 8192',"-limit","1","-af","Name"])
     if not slots:
         raise ValueError("No compatible advertised slots at preflight")
     version=command(["condor_version"])
-    report=dict(status="READY",permission=auth,owner=cfg["owner"],version=version,pool=cfg["pool"],
+    report=dict(status="READY",permission=auth,authenticated_principal=principal,owner=cfg["owner"],version=version,pool=cfg["pool"],
                 schedd=seen,slot=slots,filesystem=fs,available_bytes=disk.free,quota_allocation_test_bytes=needed,
                 transfer="worker executable and stdout/stderr via schedd",cvmfs_required=False)
     save(root/"preflight.json",report)
@@ -129,12 +136,26 @@ def launch(root,cfg,args):
                 raise ValueError(state + "; repeat abort or resume after scheduler reconciliation")
         store.pause(False)
     start=time.monotonic()
+    previous={}
+    store.db.execute("CREATE TABLE IF NOT EXISTS condor_totals(key TEXT PRIMARY KEY,value INTEGER NOT NULL)")
     def sample(label):
         vmhwm = next(line for line in Path("/proc/self/status").read_text().splitlines()
                      if line.startswith("VmHWM:"))
         row=dict(**d.metrics,elapsed_s=round(time.monotonic()-start,3), phase=label,
                  peak_rss_kib=int(vmhwm.split()[1]),observed=int(time.time()))
-        with (root/"dispatch.jsonl").open("a") as stream:
+        with store.transaction():
+            for key in ("queue_queries","history_queries","submit_commands","submitted_jobs","recovered_acks"):
+                delta=row[key]-previous.get(key,0)
+                store.db.execute("INSERT INTO condor_totals VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=value+excluded.value",
+                                 (key,delta))
+                previous[key]=row[key]
+            for key in ("peak_rss_kib","peak_active"):
+                store.db.execute("INSERT INTO condor_totals VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=max(value,excluded.value)",
+                                 (key,row[key]))
+        path=root/"dispatch.jsonl"
+        if path.exists() and path.stat().st_size>=1024*1024:
+            os.replace(path,root/"dispatch.previous.jsonl")
+        with path.open("a") as stream:
             stream.write(json.dumps(row)+"\n")
 
     try:
@@ -173,12 +194,21 @@ def verify(root,cfg,store):
     with ledger.open("w") as f:
         for row in store.db.execute("SELECT * FROM attempts ORDER BY attempt_id"):
             f.write(json.dumps(dict(row))+"\n")
-    save(root/"qualification.json",dict(status="REAL_CONDOR_FIXTURE_VERIFIED",state=state,
+    with (root/"terminal.jsonl").open("w") as f:
+        for row in store.db.execute("SELECT evidence FROM condor_history_ads ORDER BY aid"):
+            f.write(row[0]+"\n")
+    totals=dict(store.db.execute("SELECT key,value FROM condor_totals"))
+    save(root/"qualification.json",dict(controller_totals=totals,status="REAL_CONDOR_FIXTURE_VERIFIED",state=state,
                                       publication=checked,instance=cfg["instance"]))
-    with tarfile.open(root/"return.tar.gz","w:gz") as archive:
-        for name in ("config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl",
+    candidate=root/"return.candidate.tar.gz"
+    with tarfile.open(candidate,"w:gz") as archive:
+        for name in ("config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl","terminal.jsonl",
                      "publication/manifest.json","publication/index.sqlite"):
             archive.add(root/name,arcname=name)
+        if (root/"dispatch.previous.jsonl").exists():
+            archive.add(root/"dispatch.previous.jsonl",arcname="dispatch.previous.jsonl")
+    audit_return(candidate,root/"config.json")
+    os.replace(candidate,root/"return.tar.gz")
     print("REAL_CONDOR_FIXTURE_VERIFIED",cfg["roots"],report["index_id"],root/"return.tar.gz")
 
 
@@ -187,7 +217,7 @@ def audit_return(archive, prepared):
     if prepared is None:
         raise ValueError("Supply the independently retained --prepared-config")
     expected=json.loads(prepared.read_text())
-    names={"config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl",
+    names={"config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl","terminal.jsonl","dispatch.previous.jsonl",
            "publication/manifest.json","publication/index.sqlite"}
     with tempfile.TemporaryDirectory() as directory, tarfile.open(archive,"r:gz") as tar:
         root=Path(directory)
@@ -201,6 +231,7 @@ def audit_return(archive, prepared):
             dest.parent.mkdir(exist_ok=True)
             with dest.open("xb") as out:
                 shutil.copyfileobj(tar.extractfile(member),out)
+        names.discard("dispatch.previous.jsonl")
         if names or json.loads((root/"config.json").read_text())!=expected:
             raise ValueError("Run identity or returned inventory differs")
         result=json.loads((root/"qualification.json").read_text())
@@ -220,7 +251,38 @@ def audit_return(archive, prepared):
                         raise ValueError("Scheduler lineage export differs from the published attempts")
                 if records.readline():
                     raise ValueError("Extra lineage record")
+            db.execute("CREATE TEMP TABLE checked_terminals(aid TEXT PRIMARY KEY)")
+            special=db.execute("SELECT partition_id FROM partitions WHERE start=0 AND parent_id IS NULL").fetchone()[0]
+            injected=False
+            with (root/"terminal.jsonl").open() as history:
+                last_aid=""
+                for line in history:
+                    ad=json.loads(line)
+                    aid=ad["RDFAttempt"]
+                    row=db.execute("SELECT * FROM attempts WHERE attempt_id=?",(aid,)).fetchone()
+                    job=f"{ad['ClusterId']}.{ad['ProcId']}"
+                    if (aid<=last_aid or row is None or row["scheduler_id"]!=job or row["partition_id"]!=ad["RDFPartition"]
+                        or ad["Owner"]!=expected["owner"] or ad["RDFScaleRun"]!=expected["instance"]
+                        or not ad["GlobalJobId"].startswith(expected["schedd"]+"#"+job+"#") or ad["JobStatus"] not in (3,4)):
+                        raise ValueError("Terminal scheduler evidence differs from pinned attempt and site")
+                    if row["status"]=="accepted" and (ad["JobStatus"]!=4 or ad.get("ExitBySignal") or ad.get("ExitCode")!=0):
+                        raise ValueError("Successful product bound to unsuccessful scheduler job")
+                    if row["partition_id"]==special and row["number"]==1:
+                        injected=row["status"]=="failed" and ad["JobStatus"]==4 and ad.get("ExitCode")==42 and ad.get("ExitBySignal") is False
+                    db.execute("INSERT INTO temp.checked_terminals VALUES(?)",(aid,))
+                    last_aid=aid
+            missing=db.execute("SELECT 1 FROM attempts LEFT JOIN temp.checked_terminals c ON c.aid=attempt_id "
+                               "WHERE status='accepted' AND c.aid IS NULL LIMIT 1").fetchone()
+            if not injected or missing or not db.execute("SELECT 1 FROM accepted a JOIN attempts t USING(attempt_id) "
+                    "WHERE a.partition_id=? AND t.number=2",(special,)).fetchone():
+                raise ValueError("Missing expected injected exit 42, its successful retry, or terminal receipt")
+            for row in db.execute("SELECT start,stop,events,sumw,sumw2 FROM partitions JOIN accepted USING(partition_id)"):
+                if tuple(row)[2:]!=moments(row["start"],row["stop"]):
+                    raise ValueError("Leaf signed moments differ from intended interval")
             counts=dict(db.execute("SELECT status,COUNT(*) FROM attempts GROUP BY status"))
+            if sum(counts.values())>expected["total_attempt_ceiling"] or db.execute(
+                    "SELECT 1 FROM attempts WHERE number>2 LIMIT 1").fetchone():
+                raise ValueError("Attempt budget exceeded")
             invalid=db.execute("SELECT 1 FROM attempts WHERE scheduler_id IS NULL AND status='accepted' LIMIT 1").fetchone()
             state=result["state"]
             repeats=db.execute("SELECT COALESCE(SUM(attempts-1),0) FROM partitions WHERE attempts>1").fetchone()[0]
@@ -231,6 +293,11 @@ def audit_return(archive, prepared):
                                window=expected["window"],batch=expected["batch"])
             if invalid or counts.get("failed",0)<1 or any(state[k]!=v for k,v in authoritative.items()):
                 raise ValueError("Scheduler state summary differs from immutable lineage and prepared limits")
+        totals=result["controller_totals"]
+        if (not all(isinstance(totals.get(k),int) and totals[k]>=0 for k in
+                    ("queue_queries","history_queries","submitted_jobs","submit_commands","peak_active","peak_rss_kib","recovered_acks"))
+            or totals["peak_active"]>expected["window"] or totals["submitted_jobs"]>expected["total_attempt_ceiling"]):
+            raise ValueError("Controller totals outside configured bounds")
         with (root/"dispatch.jsonl").open() as records:
             samples=0
             for line in records:
@@ -242,7 +309,8 @@ def audit_return(archive, prepared):
             if not samples:
                 raise ValueError("Missing controller observations")
         pre=json.loads((root/"preflight.json").read_text())
-        if pre["status"]!="READY" or any(pre[k]!=expected[k] for k in ("owner","schedd","pool")):
+        if (pre["status"]!="READY" or any(pre[k]!=expected[k] for k in ("owner","schedd","pool"))
+            or not mapped_owner(pre.get("authenticated_principal",""),expected["owner"])):
             raise ValueError("Returned execution site differs from prepared site")
         print("RETURNED_CONDOR_INDEX_VERIFIED",expected["instance"],checked["index_id"])
 

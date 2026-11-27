@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import tempfile
 from pathlib import Path
@@ -77,6 +78,20 @@ class CondorWindow(TestCase):
             self.dispatch.tick()
         self.assertTrue(any(c[0]=="condor_rm" for c in calls))
         self.assertTrue(self.store.summary()["paused"])
+
+    def test_effective_schedd_owner_and_closed_launch_gate(self):
+        from rdfproduction.condor_window import mapped_owner
+        from types import SimpleNamespace
+        self.assertTrue(mapped_owner("physicist@site","physicist"))
+        for identity in ("", "other@site", "physicist", "physicist@site@other"):
+            self.assertFalse(mapped_owner(identity,"physicist"))
+        path=Path(__file__).resolve().parents[3]/"examples/condor-scale/qualify.py"
+        spec=importlib.util.spec_from_file_location("condor_fixture_cli",path)
+        cli=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        with patch.object(cli,"preflight",side_effect=AssertionError("must stop before scheduler")):
+            with self.assertRaisesRegex(ValueError,"confirm-large"):
+                cli.launch(self.root,{"name":"large"},SimpleNamespace(confirm_large_condor_production=False))
 
     def test_terminal_failure_stops_refill(self):
         a,=self.store.reserve()
