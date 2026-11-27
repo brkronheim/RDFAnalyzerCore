@@ -290,15 +290,40 @@ def main(argv=None):
     selection.add_argument("--column", help="Logical or physical producer name")
     parser.add_argument("--label", help="Select a recorded systematic label")
     parser.add_argument("--metadata", type=Path, help="Match original plan to a worker or merged ROOT leaf")
-    parser.add_argument("--stats", action="store_true", help="Summarize observed histogram lane bindings")
-    parser.add_argument("--products", action="store_true",
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument("--models", action="store_true", help="Inspect bound models, ordered features and resource identity")
+    view.add_argument("--decisions", action="store_true", help="Inspect applied, disabled and fallback product decisions")
+    parser.add_argument("--model-bundle", type=Path, help="With --models, verify model bytes against this staged bundle")
+    view.add_argument("--normalization", nargs="?", const="", metavar="RECEIPT",
+                      help="Explain an --output in --metadata ROOT, optionally through a published normalization receipt")
+    view.add_argument("--stats", action="store_true", help="Summarize observed histogram lane bindings")
+    view.add_argument("--products", action="store_true",
                         help="Read per-job CMS product inventories from worker or merged ROOT metadata")
     parser.add_argument("--json", action="store_true", help="Print machine-readable observations")
     parser.add_argument("--limit", type=int, default=20, help="Maximum rows per text section (0 for all)")
     args = parser.parse_args(argv)
     if args.limit < 0:
         parser.error("--limit must be nonnegative")
+    if args.model_bundle and not args.models:
+        parser.error("--model-bundle requires --models")
     try:
+        if args.normalization is not None:
+            if not args.output or not args.metadata or args.label:
+                parser.error("--normalization requires --output KEY and --metadata ROOT and takes no lane label")
+            from rdf_normalization import format_normalization, inspect_normalization
+            result = inspect_normalization(load_plan(args.plan, args.metadata), args.metadata,
+                                           Path(args.normalization) if args.normalization else None, args.output)
+            print(json.dumps(result, indent=2) if args.json else format_normalization(result))
+            return
+        if args.models or args.decisions:
+            if args.demand or args.branch:
+                parser.error("Select an output, lane, column or producer for a physics query")
+            from rdfplan_physics import format_physics, physics_query
+            result = physics_query(load_plan(args.plan, args.metadata), "models" if args.models else "decisions",
+                                   bundle=args.model_bundle, output=args.output, label=args.label, lane=args.lane,
+                                   column=args.column, producer=args.producer)
+            print(json.dumps(result, indent=2) if args.json else format_physics(result, args.limit))
+            return
         if args.demand:
             if args.label or args.stats or args.products:
                 parser.error("--demand takes one producer ID and no label, stats or product selection")
