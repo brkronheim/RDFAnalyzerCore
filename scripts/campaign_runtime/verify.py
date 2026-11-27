@@ -58,6 +58,40 @@ def tree_identity(root):
     return {"sha256": tree.hexdigest(), "regular_files": files, "bytes": size}
 
 
+def image_file(image, name):
+    """Resolve an anchor as it is opened inside the immutable image namespace."""
+    member = Path(name)
+    if member.is_absolute() or ".." in member.parts or not member.parts:
+        raise ValueError(f"Invalid image anchor: {name}")
+    pending = deque(member.parts)
+    current = image
+    links = 0
+    while pending:
+        part = pending.popleft()
+        if part == "..":
+            if current != image:
+                current = current.parent
+            continue
+        entry = current / part
+        mode = entry.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            links += 1
+            if links > 40:
+                raise ValueError(f"Too many symlinks resolving image anchor: {name}")
+            target = Path(os.readlink(entry))
+            if target.is_absolute():
+                current = image
+                target = target.relative_to(target.anchor)
+            pending.extendleft(reversed(target.parts))
+        else:
+            if pending and not stat.S_ISDIR(mode):
+                raise NotADirectoryError(entry)
+            current = entry
+    if not stat.S_ISREG(current.lstat().st_mode):
+        raise ValueError(f"Image anchor is not a regular file: {name}")
+    return current
+
+
 def verify(stage):
     doc = json.loads((stage / "environment/runtime.json").read_text())
     image = Path(doc["image"])
@@ -65,8 +99,14 @@ def verify(stage):
     if receipts["image"]["object"] != image.name or image.resolve() != image:
         raise ValueError("Wrong or missing immutable operating-system image")
     for name, expected in receipts["image"]["file_checks"].items():
-        if hashlib.sha256((image / name).read_bytes()).hexdigest() != expected:
-            raise ValueError(f"Operating-system image content differs: {name}")
+        try:
+            anchor = image_file(image, name)
+            observed = hashlib.sha256(anchor.read_bytes()).hexdigest()
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Unable to read operating-system image anchor {name}: {exc}") from exc
+        if observed != expected:
+            raise ValueError(f"Operating-system image content differs: {name} -> "
+                             f"{anchor.relative_to(image)}; expected {expected}, observed {observed}")
     if set(doc["prefixes"]) != set(receipts["packages"]):
         raise ValueError("Software release package inventory differs")
     for name, path in doc["prefixes"].items():
