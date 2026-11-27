@@ -15,7 +15,7 @@ from metadata_io import (JOB_KEY, REFERENCE_KEY, canonical, build_bundle,
 
 
 def job(path, identity, *, sample="sample", norm=2., regions=None, audit=None,
-        legacy=False, cut_label="selected", revision="abc", semantic_hash=None):
+        legacy=False, cut_label="selected", revision="abc", semantic_hash=None, products=None):
     path = Path(path)
     f = ROOT.TFile.Open(str(path), "RECREATE")
     h = ROOT.TH1D("observable", "observable", 2, 0., 2.)
@@ -34,6 +34,8 @@ def job(path, identity, *, sample="sample", norm=2., regions=None, audit=None,
             "framework.git_hash": revision, "config.hash": str(identity)}
     if semantic_hash is not None:
         prov["config.semantic_hash"] = semantic_hash
+    if products is not None:
+        prov["observation.products.v1"] = canonical(products)
     document = {"schema_version": 1, "format": "rdf-job-metadata", "provenance": prov,
                 "regions": regions or {}, "normalizations": {"weight_norm_total": norm},
                 "weight_audits": {"weight_audit_w": audit} if audit is not None else {}}
@@ -59,6 +61,21 @@ def job(path, identity, *, sample="sample", norm=2., regions=None, audit=None,
 def audit(n, total, low, high):
     return {"n": n, "sum_w": total, "min_w": low, "max_w": high,
             "n_negative": 0, "n_zero": 0}
+
+
+def test_product_resolution_stays_per_leaf_after_merge(tmp_path):
+    fallback = [{"name": "trig_sf_nominal", "role": "cms.trigger", "kind": "fallback"}]
+    paths = [job(tmp_path / "historical.root", 1),
+             job(tmp_path / "empty.root", 2, products=[]),
+             job(tmp_path / "fallback.root", 3, products=fallback)]
+    output = tmp_path / "merged.root"
+    merge_root_files(output, paths)
+    provenance = {record["provenance"]["job.logical_id"]: record["provenance"]
+                  for record in validate_metadata_bundle(output)}
+    key = "observation.products.v1"
+    assert key not in provenance["1"]
+    assert json.loads(provenance["2"][key]) == []
+    assert json.loads(provenance["3"][key]) == fallback
 
 
 def test_new_and_legacy_roundtrip_and_correct_audits(tmp_path):
