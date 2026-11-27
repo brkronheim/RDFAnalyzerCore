@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -170,7 +171,7 @@ def verify(root,cfg,store):
         raise ValueError("Incomplete deterministic control-plane qualification")
     ledger=root/"lineage.jsonl"
     with ledger.open("w") as f:
-        for row in store.db.execute("SELECT * FROM attempts ORDER BY rowid"):
+        for row in store.db.execute("SELECT * FROM attempts ORDER BY attempt_id"):
             f.write(json.dumps(dict(row))+"\n")
     save(root/"qualification.json",dict(status="REAL_CONDOR_FIXTURE_VERIFIED",state=state,
                                       publication=checked,instance=cfg["instance"]))
@@ -181,9 +182,57 @@ def verify(root,cfg,store):
     print("REAL_CONDOR_FIXTURE_VERIFIED",cfg["roots"],report["index_id"],root/"return.tar.gz")
 
 
+def audit_return(archive, prepared):
+    from rdfproduction.partition_publication import verify_publication
+    if prepared is None:
+        raise ValueError("Supply the independently retained --prepared-config")
+    expected=json.loads(prepared.read_text())
+    names={"config.json","preflight.json","dispatch.jsonl","qualification.json","lineage.jsonl",
+           "publication/manifest.json","publication/index.sqlite"}
+    with tempfile.TemporaryDirectory() as directory, tarfile.open(archive,"r:gz") as tar:
+        root=Path(directory)
+        total=0
+        for member in tar:
+            total+=member.size
+            if member.name not in names or not member.isfile() or total>256*1024**2:
+                raise ValueError("Unexpected return member or oversized transfer")
+            names.remove(member.name)
+            dest=root/member.name
+            dest.parent.mkdir(exist_ok=True)
+            with dest.open("xb") as out:
+                shutil.copyfileobj(tar.extractfile(member),out)
+        if names or json.loads((root/"config.json").read_text())!=expected:
+            raise ValueError("Run identity or returned inventory differs")
+        result=json.loads((root/"qualification.json").read_text())
+        checked=verify_publication(root/"publication",expected_index_id=result["publication"]["index_id"])
+        coverage,red=checked["coverage"],checked["reduction"]
+        if (result["status"]!="REAL_CONDOR_FIXTURE_VERIFIED" or checked!=result["publication"]
+                or result["instance"]!=expected["instance"] or checked["campaign_id"]!=expected["campaign_id"]
+                or checked["status"]!="complete" or coverage["plan_id"]!=expected["plan_digest"]
+                or coverage["accepted"]!=expected["roots"] or red["fan_in"]!=32
+                or tuple(red[k] for k in ("events","sumw","sumw2"))!=moments(0,17*expected["roots"])):
+            raise ValueError("Returned scientific publication does not qualify the prepared cohort")
+        with sqlite3.connect((root/"publication/index.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+            db.row_factory=sqlite3.Row
+            with (root/"lineage.jsonl").open() as records:
+                for row in db.execute("SELECT * FROM attempts ORDER BY attempt_id"):
+                    if json.loads(next(records))!=dict(row):
+                        raise ValueError("Scheduler lineage export differs from the published attempts")
+                if records.readline():
+                    raise ValueError("Extra lineage record")
+            counts=dict(db.execute("SELECT status,COUNT(*) FROM attempts GROUP BY status"))
+            invalid=db.execute("SELECT 1 FROM attempts WHERE scheduler_id IS NULL AND status='accepted' LIMIT 1").fetchone()
+            if invalid or counts!=result["state"]["attempts"] or counts.get("failed",0)<1:
+                raise ValueError("Successful scheduler bindings or controlled failures missing")
+        pre=json.loads((root/"preflight.json").read_text())
+        if pre["status"]!="READY" or any(pre[k]!=expected[k] for k in ("owner","schedd","pool")):
+            raise ValueError("Returned execution site differs from prepared site")
+        print("RETURNED_CONDOR_INDEX_VERIFIED",expected["instance"],checked["index_id"])
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("operation",choices=["prepare","show-plan","preflight","dry-run","launch","resume","status","stop","abort","resolve-missing","verify"])
+    p.add_argument("operation",choices=["prepare","show-plan","preflight","dry-run","launch","resume","status","stop","abort","resolve-missing","verify","audit-return"])
     p.add_argument("run",type=Path)
     p.add_argument("--size",choices=list(SIZES),default="cohort")
     p.add_argument("--pool",default="")
@@ -192,10 +241,13 @@ def main():
     p.add_argument("--confirm-small-condor-cohort",action="store_true")
     p.add_argument("--stop-after-native-submit",action="store_true")
     p.add_argument("--interval",type=int,default=15)
+    p.add_argument("--prepared-config",type=Path)
     p.add_argument("--fenced-attempt")
     p.add_argument("--fence-evidence")
     args=p.parse_args()
     root=args.run.resolve()
+    if args.operation=="audit-return":
+        return audit_return(root,args.prepared_config)
     if args.operation=="prepare":
         return prepare(root,args)
     cfg=json.loads((root/"config.json").read_text())
