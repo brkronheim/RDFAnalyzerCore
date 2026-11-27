@@ -776,7 +776,7 @@ For MC datasets, the manifest field `generator_weight_mode` selects the raw
 generator-weight factor and normalization denominator. It defaults to `sign`:
 the event factor is `sign(genWeight)` and the denominator is
 `sum(sign(genWeight))`. Set it to `full` to use `genWeight` and
-`sum(genWeight)` instead. The LAW skim workflow writes the selected mode to
+`sum(genWeight)` instead. Job preparation writes the selected mode to
 `genWeightMode` in each MC job config. Downstream consumers calculate the
 normalization from the counters in their input files; skim monitoring does not
 collect a separate normalization result. Keep `counterWeightBranch=genWeight`

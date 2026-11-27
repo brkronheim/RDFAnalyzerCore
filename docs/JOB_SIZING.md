@@ -2,7 +2,7 @@
 
 The default `--partition auto` learns job sizes without manual profile files.
 On the first run it uses ordinary file grouping and the configured file/byte
-limits. After `MonitorSkimJobs` verifies every output, it learns CPU/event rates
+limits. After the monitor verifies every output, it learns CPU/event rates
 and file entry counts from returned stdout and HTCondor event logs. A future
 submission with a matching workload uses learned event budgets for measured
 datasets; unmeasured datasets keep ordinary file grouping. Small runs can
@@ -16,12 +16,13 @@ CPU cost per event also varies by process, jet/pT bin, era, uncertainty setup an
 worker. A workload profile converts a target runtime into a dataset event budget.
 An explicit `--partition-profile` takes precedence over automatic lookup.
 
-```bash
-law run analysis_tasks.SkimTask ... \
-  --partition events --entries-per-job 500000 \
-  --partition-profile partition_profile.json \
-  --input-metadata-cache input_metadata.json \
-  --entry-range-mode source
+```yaml
+options:
+  partition: events
+  entries_per_job: 500000
+  partition_profile: partition_profile.json
+  input_metadata_cache: input_metadata.json
+  entry_range_mode: source
 ```
 
 `events` keeps the file-count limit and packs within existing discovery groups,
@@ -105,22 +106,24 @@ apply. A cache-write failure warns without retrying verified physics jobs.
 
 Enable a calibration phase when starting a run with missing speed estimates:
 
-```bash
-law run analysis_tasks.SkimTask ... \
-  --partition auto --sizing-pilots true \
-  --sizing-pilot-parallel 8 \
-  --sizing-pilot-prefix-entries 10000 \
-  --sizing-pilot-safety-factor 1.5 \
-  --sizing-pilot-target-seconds 1800 \
-  --sizing-target-seconds 3600 --max-runtime 7200
+```yaml
+options:
+  partition: auto
+  sizing_pilots: true
+  sizing_pilot_parallel: 8
+  sizing_pilot_prefix_entries: 10000
+  sizing_pilot_safety_factor: 1.5
+  sizing_pilot_target_seconds: 1800
+  sizing_target_seconds: 3600
+  max_runtime: 7200
 ```
 
-`RunSkimSizingPilots` depends on discovery. It chooses the first sorted file for
+Pilot calibration runs after discovery. It chooses the first sorted file for
 each manifest dataset without a matching profile/budget. Already-profiled
 datasets are skipped. It submits and verifies batches of at most
 `--sizing-pilot-parallel` Condor jobs before preparing any bulk partitions.
 The default is four pilot jobs at once; each runs its two measurements
-sequentially. This limit is per LAW run: independently launched era workflows
+sequentially. This limit is per production run: independently launched era workflows
 each have their own limit. Batches wait for their slowest job before advancing.
 Pilot jobs use the normal CPU/memory/environment and `--max-runtime` settings.
 

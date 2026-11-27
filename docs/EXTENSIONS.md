@@ -100,7 +100,7 @@ See [module composition](MODULES_AND_PLUGINS.md) and the
 [external example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/authoring-extension/README.md). Native manager
 metadata remains optional and does not change C++ plugin contracts.
 
-LAW snapshots the marked extension-environment block in the framework
+Job preparation snapshots the marked extension-environment block in the framework
 `env.sh` before embedding it in local or Condor setup scripts. Enabled hook
 contents travel with the setup, so relocated scripts do not invoke the
 repository's discovery helper on workers. Presets used this way should be

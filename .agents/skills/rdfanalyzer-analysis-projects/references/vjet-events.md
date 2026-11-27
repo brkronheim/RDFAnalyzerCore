@@ -12,7 +12,7 @@ Optional checkout: `analyses/vjet-njetpt`. Read [CMakeLists](../../../../analyse
 | V+jets LHE-njets and event products | [EventWeights.cc](../../../../analyses/vjet-njetpt/src/EventWeights.cc) plus analysis main |
 | Response/flat index layout | [TemplateIndex.cc](../../../../analyses/vjet-njetpt/src/TemplateIndex.cc) and histogram booking in main |
 | Generated configs | [compile_config.py](../../../../analyses/vjet-njetpt/aux/compile_config.py), [cfg](../../../../analyses/vjet-njetpt/cfg) |
-| Multi-era production | [submit_condor.sh](../../../../analyses/vjet-njetpt/scripts/submit_condor.sh), [submit_eras.py](../../../../analyses/vjet-njetpt/scripts/submit_eras.py), [run_condor.sh](../../../../analyses/vjet-njetpt/scripts/run_condor.sh) |
+| Multi-era production | [submit_condor.sh](../../../../analyses/vjet-njetpt/scripts/submit_condor.sh), [submit_campaign.py](../../../../analyses/vjet-njetpt/scripts/submit_campaign.py) |
 
 Trace `cfg/design.yaml`, `cfg/study_defaults.yaml`, production/era inputs, samples, and generated constants/histograms into the actual submitted config. Defaults and saved bundles can diverge. Numeric selection, channel codes, template index order, and reader decode must agree; changing event behavior requires reprocessing.
 

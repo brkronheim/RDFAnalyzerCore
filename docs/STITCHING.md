@@ -164,7 +164,7 @@ The reusable renderer is `core/python/stitching_plotting.py`. It provides the
 three-panel comparison used by `StitchingValidationTask`, including weighted
 statistical error bars, independent numerator/denominator ratio uncertainties,
 and a statistical pull panel. V+jets process labels, year grouping, pT
-boundaries, and output names remain in `core/python/law/analysis_tasks.py`. The
+boundaries, and output names remain in `the analysis validation adapter`. The
 old exploratory files under `analyses/rdfAnalyzerStitch/oldPlot` are not runtime
 dependencies.
 
@@ -183,88 +183,3 @@ derives weights from the verified counter output index and stages them into
 the application pass after derivation. Validation uses the verified
 application output index. Use `stitch_counters`, `stitch_weights`, or
 `stitch` to request a particular milestone.
-
-## Historical LAW workflow
-
-These commands and text filenames describe existing LAW campaigns. For a new stitching campaign, use the Snakemake workflow above.
-
-`StitchingApplyTask` runs the counter pass, derivation, and application pass in
-one dependency graph. A direct local example is:
-
-```bash
-source core/python/law/env.sh
-law run StitchingApplyTask \
-  --module analysis_tasks \
-  --local-scheduler \
-  --workers 1 \
-  --workflow local \
-  --submit-config analyses/rdfAnalyzerStitch/cfg/cfg_22.yaml \
-  --stitch-config analyses/rdfAnalyzerStitch/cfg/stitch_config.yaml \
-  --dataset-manifest analyses/rdfAnalyzerStitch/cfg/samples_22.yaml \
-  --exe build/analyses/rdfAnalyzerStitch/vjetStitch \
-  --name vjetStitch22
-```
-
-The counter-only task can be run separately when its metadata already exists:
-
-```bash
-law run StitchingDerivationTask \
-  --module analysis_tasks \
-  --stitch-config analyses/rdfAnalyzerStitch/cfg/stitch_config.yaml \
-  --name vjetStitch22 \
-  --source-skim-name vjetStitch22_counts \
-  --source-submit-config analyses/rdfAnalyzerStitch/cfg/cfg_22.yaml \
-  --source-exe build/analyses/rdfAnalyzerStitch/vjetStitch \
-  --source-dataset-manifest analyses/rdfAnalyzerStitch/cfg/samples_22.yaml
-```
-
-Validate an application run with:
-
-```bash
-law run StitchingValidationTask \
-  --module analysis_tasks \
-  --local-scheduler \
-  --name vjetStitch22 \
-  --stitch-config analyses/rdfAnalyzerStitch/cfg/stitch_config.yaml \
-  --submit-config analyses/rdfAnalyzerStitch/cfg/cfg_22.yaml \
-  --dataset-manifest analyses/rdfAnalyzerStitch/cfg/samples_22.yaml
-```
-
-Use `--workflow dask` with `--dask-scheduler` and `--dask-workers`, or
-`--workflow htcondor` with `--x509`, `--root-setup`, and `--container-setup`.
-For remote file discovery, add `--file-source xrdfs` or `--file-source rucio`
-and a matching `--file-source-name`; `PrepareSkimJobs` then materializes the
-discovered file lists before partitioning jobs. Common tuning parameters are
-`--files-per-job`, `--partition`, `--entries-per-job`, `--stage-in`,
-`--max-runtime`, and `--max-retries`.
-
-The standard outputs are:
-
-* `skimRun_<name>_counts/` – counter-pass jobs and metadata;
-* `stitchWeights_<name>/stitch_weights.json` – correctionlib factors;
-* `stitchWeights_<name>/stitch_cross_sections.json` – optional binned cross sections;
-* `skimRun_<name>/` – application jobs and stitched metadata;
-* `stitchValidation_<name>/` – validation report and comparison plots.
-
-The V+jets campaign wrappers in
-`analyses/rdfAnalyzerStitch/submit_run2.sh` and
-`analyses/rdfAnalyzerStitch/submit_run3.sh` select the correct campaign
-manifests and stitch configuration, use Rucio discovery, and run validation
-after application. Set `RDF_STITCH_X509`, `RDF_STITCH_EXE`,
-`RDF_STITCH_CONTAINER`, `RDF_STITCH_FILES_PER_JOB`, and
-`RDF_STITCH_WORKERS` to override their defaults. `RDF_STITCH_ROOT_SETUP`,
-`RDF_STITCH_MAX_RETRIES`, and `RDF_STITCH_LAW` override the ROOT setup,
-Condor retry limit, and LAW executable respectively. Set
-`RDF_STITCH_RESET_APPLICATION=1` to remove local application and validation
-state before resubmitting with a rebuilt executable; counter and derived-weight
-directories are preserved. The default is `0`, which preserves resumable
-application state. The wrappers require a valid VOMS proxy and
-`voms-proxy-info`; set `RDF_STITCH_X509` to the proxy path when the repository-
-local `x509` path is not appropriate. Pass `--print-deps 1` to inspect all
-campaign task graphs without submitting analysis jobs; this mode does not
-remove state. After a
-Condor run, validation refuses to consume partial application output when
-`skimRun_<name>/all_outputs_verified.txt` reports permanent failures. Inspect
-that summary and the per-dataset Condor logs, then rerun the wrapper after
-repairing the failed inputs or increasing `RDF_STITCH_MAX_RETRIES`.
-VOMS proxy and `voms-proxy-info`.

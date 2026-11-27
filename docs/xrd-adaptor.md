@@ -130,7 +130,7 @@ updated library; it does not change already staged archives.
 attempts use `role=ranked-primary`. Location advertisements do not establish
 current read throughput; actual reads continue to refine the ranking.
 
-To update an active LAW campaign's **idle, never-started jobs only**, preview:
+To update an active HTCondor campaign's **idle, never-started jobs only**, preview:
 
 ```sh
 python3 core/python/update_queued_xrd_runtime.py \
@@ -250,7 +250,7 @@ warning/receipt without invalidating verified physics outputs. Completion
 checks are read-only; existing completed targets are not backfilled or rerun.
 Runs with no site measurements leave the user cache untouched. This completion
 hook runs in newly started Condor skim and stitching monitors, including
-ones launched by `rdf_production execute`.
+ones launched by `rdfproduction execute`.
 
 Controls:
 

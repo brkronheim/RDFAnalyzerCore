@@ -149,7 +149,7 @@ endif()
 
 if(ROOT_CORE_LOCATION)
 	get_filename_component(ROOT_LIB_DIR "${ROOT_CORE_LOCATION}" DIRECTORY)
-	# Cache so subdirectory CMakeLists (core/test, law) can use it for
+	# Cache so subdirectory CMakeLists (including the framework tests) can use it for
 	# setting PYTHONPATH to include ROOT Python bindings.
 	set(ROOT_LIB_DIR "${ROOT_LIB_DIR}" CACHE INTERNAL "ROOT library directory")
 	set(CMAKE_BUILD_RPATH "${ROOT_LIB_DIR}")

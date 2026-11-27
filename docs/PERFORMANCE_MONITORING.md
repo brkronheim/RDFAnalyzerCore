@@ -1,6 +1,6 @@
 # Performance Monitoring and Failure Handling
 
-RDFAnalyzerCore automatically records execution metrics and classifies failures for every branch task in a LAW workflow.  This gives operators a quick way to identify slow jobs, memory-hungry samples, and systematic failure patterns without diving into individual log files.
+RDFAnalyzerCore automatically records execution metrics and classifies failures for local and Dask worker processes.  This gives operators a quick way to identify slow jobs, memory-hungry samples, and systematic failure patterns without diving into individual log files.
 
 For CPU hotspot analysis of direct RDF jobs, prefer Linux `perf` over ad hoc wall-time measurements. The framework has non-trivial startup overhead from configuration parsing, plugin setup, histogram booking, and RDataFrame graph construction, so sampling should target the steady-state event loop rather than process startup.
 
@@ -19,7 +19,7 @@ Two complementary systems work together:
 - **`PerformanceRecorder`** (in `core/python/rdfproduction/performance.py`) – a context manager that measures wall-clock time, peak subprocess RSS and data throughput, writing the results to a `.perf.json` sidecar file co-located with the branch output.
 - **Failure handler** (in `core/python/rdfproduction/retry.py`) – classifies each exception into a `FailureCategory`, consults a per-category `RetryPolicy`, and accumulates all failure events in a `DiagnosticSummary` that is printed at the end of the run.
 
-Both systems are integrated transparently into `DaskWorkflowProxy` (`core/python/law/workflow_executors.py`).  Task authors typically do not need to call them directly.
+The production executors use these services when running prepared partitions.
 
 ---
 
@@ -147,7 +147,7 @@ Each `.perf.json` file is a single JSON object with the following fields:
 
 ## Automatic Recording in Framework Tasks
 
-`_run_analysis_job()` in `workflow_executors.py` wraps every branch execution in a `PerformanceRecorder` and writes `job.perf.json` inside the job directory on the worker node:
+`_run_analysis_job()` in `rdfproduction/executors.py` wraps every branch execution in a `PerformanceRecorder` and writes `job.perf.json` inside the job directory on the worker node:
 
 ```python
 with PerformanceRecorder(task_label) as rec:
@@ -157,21 +157,6 @@ with PerformanceRecorder(task_label) as rec:
     rec.set_throughput(input_bytes)
 rec.save(os.path.join(job_dir, "job.perf.json"))
 ```
-
-After `law run` completes, the `DaskWorkflowProxy` copies `job.perf.json` from the job directory to the branch output directory (alongside the `.done` file) using `perf_path_for()`.  This means performance data is available at a **consistent location for all execution backends** (local, HTCondor, Dask):
-
-```
-job_outputs/
-  job_0.done          ← LAW branch output marker
-  job_0.perf.json     ← performance sidecar (copied by DaskWorkflowProxy)
-  job_1.done
-  job_1.perf.json
-  ...
-```
-
-If `performance_recorder.py` cannot be imported on a worker (e.g. the module is not on the worker's `sys.path`), recording is silently skipped and the analysis job continues normally.
-
----
 
 ## Profiling With `perf`
 
@@ -410,60 +395,3 @@ Individual failure events:
 ```
 
 ---
-
-## Integration with the Dask Executor
-
-`DaskWorkflowProxy.run()` (in `workflow_executors.py`) integrates both systems transparently:
-
-1. Each branch future is submitted to the Dask cluster.
-2. When a future fails, `classify_failure()` determines the category and `run_with_retries()` re-submits new futures for subsequent attempts.
-3. The first failure of each branch is recorded manually (before retries) and its category is announced via `task.publish_message()`.
-4. All retry failures are recorded automatically by `run_with_retries()`.
-5. After all futures have settled, `summary.report()` is printed if any failures were recorded.
-6. If any branch ultimately fails (retries exhausted), a `RuntimeError` is raised listing all failed branches.
-
-```python
-# Simplified from DaskWorkflowProxy.run():
-summary = DiagnosticSummary()
-for future in dask_ac(futures):
-    try:
-        result = future.result()
-    except Exception as first_exc:
-        # Re-submit with smart retry
-        result = run_with_retries(fn=_submit_and_wait, ..., summary=summary)
-        category = classify_failure(first_exc, stderr=...)
-        task.publish_message(f"classified as {category.value!r}; retrying…")
-
-if summary.total_failures() > 0:
-    task.publish_message(summary.report())
-```
-
----
-
-## Custom Retry Policies
-
-Override the `dask_retry_policies` **class attribute** in your task to customise retry behaviour per category:
-
-```python
-from failure_handler import DEFAULT_RETRY_POLICIES, FailureCategory, RetryPolicy
-from workflow_executors import DaskWorkflow
-import law
-
-class RunMyJobs(MyMixin, law.LocalWorkflow, DaskWorkflow):
-
-    # Increase TRANSIENT_IO retries to 10 with a shorter base delay;
-    # keep defaults for all other categories.
-    dask_retry_policies = {
-        **DEFAULT_RETRY_POLICIES,
-        FailureCategory.TRANSIENT_IO: RetryPolicy(
-            max_retries=10,
-            base_delay=5.0,
-            backoff_factor=2.0,
-        ),
-    }
-
-    def get_dask_work(self, branch_num, branch_data):
-        ...
-```
-
-`dask_retry_policies` must be a plain dict (not a method); the proxy reads it with `getattr(task, "dask_retry_policies", DEFAULT_RETRY_POLICIES)`.

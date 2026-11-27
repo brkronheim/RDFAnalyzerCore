@@ -6,7 +6,7 @@ and CUDA dependencies in [the lock file](https://github.com/brkronheim/RDFAnalyz
 
 ## Completed checks
 
-* Central statistics, datacard, nuisance-group, LAW and vjet-adapter suite:
+* Central statistics, datacard, nuisance-group, workflow and vjet-adapter suite:
   **187 passed, 8 skipped**. Optional native tests were exercised separately.
 * Native suite: **3 passed in 136.34 seconds**. This checks an analytic Poisson
   model on CPU, one GPU and four GPUs; normalized V+jets polynomial and ttbar

@@ -13,7 +13,7 @@ their existing ROOT JIT costs.
 
 The direct C++ CLI, Python/Numba frontend, legacy `cpp_wrapper` and production
 workflows remain available. The new interface currently covers local building,
-description/validation and launching; it does not replace worker staging or LAW.
+description/validation and launching; it does not replace worker staging or Snakemake orchestration.
 
 `CommandResult.to_run_result()` offers the additive [common result envelope](RUN_RESULTS.md),
 with explicit process/build completion scope, timings and recorded artifact

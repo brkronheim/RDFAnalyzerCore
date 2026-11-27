@@ -149,7 +149,7 @@ them with an otherwise identical job.
 the current one. It is single-threaded and opt-in; it does not preload the next
 file's event data.
 
-LAW's `PrepareSkimJobs` copies these keys from the submit config template into
+The job preparation stage copies these keys from the submit config template into
 each job's `submit_config.yaml`, including its test job. Its worker setup copies
 that per-job config into the runtime sandbox, where the executable applies the
 settings before opening input files.
@@ -315,15 +315,15 @@ The Analyzer provides methods to define new DataFrame columns:
 #### Simple Scalar Variable
 
 ```cpp
-analyzer.Define("weight", []() { 
-    return 1.0; 
+analyzer.Define("weight", []() {
+    return 1.0;
 }, {});
 ```
 
 #### Derived Variable
 
 ```cpp
-analyzer.Define("jet_pt_gev", 
+analyzer.Define("jet_pt_gev",
     [](float pt_mev) { return pt_mev / 1000.0; },
     {"jet_pt"}
 );
@@ -347,7 +347,7 @@ analyzer.Define("delta_phi",
 
 ```cpp
 analyzer.Define("good_jets",
-    [](const ROOT::VecOps::RVec<float>& pt, 
+    [](const ROOT::VecOps::RVec<float>& pt,
        const ROOT::VecOps::RVec<float>& eta) {
         ROOT::VecOps::RVec<int> indices;
         for (size_t i = 0; i < pt.size(); i++) {
@@ -416,7 +416,7 @@ analyzer.Filter("lepton_selection",
 Named filters appear in cut flow reports:
 
 ```cpp
-analyzer.Filter("trigger_passed", 
+analyzer.Filter("trigger_passed",
     [](bool trigger) { return trigger; },
     {"HLT_Mu24"}
 );
@@ -478,7 +478,7 @@ onnxConfig: cfg/onnx_models.yaml
 analyzer.Define("jet_pt", /*...*/);
 analyzer.Define("jet_eta", /*...*/);
 analyzer.Define("jet_btag", /*...*/);
-analyzer.Define("has_jets", 
+analyzer.Define("has_jets",
     [](int n_jets) { return n_jets > 0; },
     {"n_jets"}
 );
@@ -1133,8 +1133,7 @@ this:
    wm->addScaleFactor("stitchSF", "stitch_weight_col");
    ```
 
-See [LAW_TASKS.md — StitchingDerivationTask](LAW_TASKS.md#5-stitchingderivationtask) for
-details on deriving these weights from LAW.
+See [stitching](STITCHING.md) for the two-pass derivation workflow.
 
 ### Registering WeightManager
 
@@ -1520,7 +1519,7 @@ ROOT::VecOps::RVec<int> selectGoodJets(
     const ROOT::VecOps::RVec<float>& pt,
     const ROOT::VecOps::RVec<float>& eta,
     const ROOT::VecOps::RVec<float>& btag) {
-    
+
     ROOT::VecOps::RVec<int> indices;
     for (size_t i = 0; i < pt.size(); i++) {
         if (pt[i] > 25.0 && std::abs(eta[i]) < 2.5 && btag[i] > 0.5) {
@@ -1554,64 +1553,64 @@ int main(int argc, char **argv) {
     auto histMgr = NDHistogramManager::create(analyzer);
 
     // ===== Define Variables =====
-    
+
     // Good jets selection
     analyzer.Define("good_jet_indices", selectGoodJets,
         {"jet_pt", "jet_eta", "jet_btag"});
-    
+
     analyzer.Define("n_good_jets",
-        [](const ROOT::VecOps::RVec<int>& indices) { 
-            return static_cast<int>(indices.size()); 
+        [](const ROOT::VecOps::RVec<int>& indices) {
+            return static_cast<int>(indices.size());
         },
         {"good_jet_indices"});
-    
+
     // Leading jet properties
     analyzer.Define("leading_jet_pt",
-        [](const ROOT::VecOps::RVec<float>& pt, 
+        [](const ROOT::VecOps::RVec<float>& pt,
            const ROOT::VecOps::RVec<int>& indices) {
             return indices.size() > 0 ? pt[indices[0]] : -1.0f;
         },
         {"jet_pt", "good_jet_indices"});
-    
+
     // Transverse mass
     analyzer.Define("mt_w", calculateMT,
         {"lepton_pt", "lepton_phi", "met", "met_phi"});
 
     // ===== Event Selection =====
-    
+
     analyzer.Filter("trigger",
         [](bool trig) { return trig; },
         {"HLT_IsoMu24"});
-    
+
     analyzer.Filter("one_lepton",
         [](int n_lep) { return n_lep == 1; },
         {"n_leptons"});
-    
+
     analyzer.Filter("lepton_pt_cut",
         [](float pt) { return pt > 30.0; },
         {"lepton_pt"});
-    
+
     analyzer.Filter("at_least_4_jets",
         [](int n_jets) { return n_jets >= 4; },
         {"n_good_jets"});
 
     // ===== Apply ML Models =====
-    
+
     if (!onnxMgr->getAllModelNames().empty()) {
         onnxMgr->applyAllModels();
-        
+
         // Use ML score
         analyzer.Define("pass_ml_cut",
             [](float score) { return score > 0.7; },
             {"ml_score"});
-        
+
         analyzer.Filter("ml_selection",
             [](bool pass) { return pass; },
             {"pass_ml_cut"});
     }
 
     // ===== Apply Corrections =====
-    
+
     analyzer.Define("event_weight",
         [](float gen_weight, float lep_sf, float btag_sf) {
             return gen_weight * lep_sf * btag_sf;
@@ -1619,7 +1618,7 @@ int main(int argc, char **argv) {
         {"genWeight", "lepton_sf", "btag_sf"});
 
     // ===== Define Regions =====
-    
+
     analyzer.Define("region",
         [](float mt, int n_bjets) {
             if (mt > 50 && n_bjets >= 2) return 0;  // Signal region
@@ -1629,7 +1628,7 @@ int main(int argc, char **argv) {
         {"mt_w", "n_bjets"});
 
     // ===== Book Histograms =====
-    
+
     std::vector<histInfo> hists = {
         histInfo("h_njets", "n_good_jets", "N_{jets}", "event_weight", 10, 0, 10),
         histInfo("h_leading_jet_pt", "leading_jet_pt", "Leading Jet p_{T}",

@@ -5,7 +5,7 @@ description: Trace or change skim/meta sinks, counters, provenance, validation/r
 
 # Outputs, provenance, and artifact schemas
 
-For generated validation/reproducibility artifacts, read [reports and evidence limits](references/reports.md). For concrete merge tasks and `CollectHistogramsTask`, read [LAW merges](references/law-merges.md).
+For generated validation/reproducibility artifacts, read [reports and evidence limits](references/reports.md). For manifest merging, read [the production merger](../../../core/python/rdfproduction/manifest_merge.py).
 
 For optional analysis-owned result JSON, use [RunResult.h](../../../core/interface/RunResult.h)
 and its [value/serialization contract](../../../docs/NATIVE_RUN_RESULTS.md). It
@@ -50,4 +50,4 @@ These counters describe metadata construction, not live memory or event yields.
 
 Follow `validate_merge_inputs` and `merge_manifests` in the actual merge task. Compatible schemas do not alone prove every declared ROOT object exists or has equal axes. Check embedded schema and physical files, then update merged output paths. Provenance changes can mark cached artifacts stale independently of format-version incompatibility.
 
-Closest tests: [RootOutputSink](../../../core/tests/cpp/testRootOutputSink.cc), [CounterService](../../../core/tests/cpp/testCounterService.cc), [ProvenanceService](../../../core/tests/cpp/testProvenanceService.cc), [output schemas](../../../core/tests/python/test_output_schema.py), and [merge tasks](../../../core/tests/law/test_merge_tasks.py). Use [histograms](../rdfanalyzer-histograms/SKILL.md) for object naming/axes and [production](../rdfanalyzer-production/SKILL.md) for staged artifacts.
+Closest tests: [RootOutputSink](../../../core/tests/cpp/testRootOutputSink.cc), [CounterService](../../../core/tests/cpp/testCounterService.cc), [ProvenanceService](../../../core/tests/cpp/testProvenanceService.cc), [output schemas](../../../core/tests/python/test_output_schema.py), and [skim publication](../../../core/tests/python/test_skim_publication.py). Use [histograms](../rdfanalyzer-histograms/SKILL.md) for object naming/axes and [production](../rdfanalyzer-production/SKILL.md) for staged artifacts.

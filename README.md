@@ -160,11 +160,6 @@ The docs are intentionally layered: `GETTING_STARTED` and `ANALYSIS_GUIDE` show 
 
 **For Snakemake production:** Install `requirements-snakemake.txt`. The [workflow guide](examples/snakemake/README.md) describes controller setup and worker dependencies.
 
-**For legacy LAW / Luigi workflows:**
-- Create and activate the repository-local virtualenv, then install the production requirements: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements-production.txt`
-- After that, `source core/python/law/env.sh` will reuse `.venv` automatically when it exists.
-- `xrdfs` must be available on `PATH` for XRootD file discovery workflows.
-
 **Self-hosted CI runner Dockerfile**
 - A ready-to-build runner image including ROOT, Python, `numpy` and `numba` is provided at `docker/gh-runner.Dockerfile`.
 - See `docs/CI_DOCKERFILE.md` for build/run instructions and details.
@@ -343,10 +338,10 @@ export PYTHONPATH="$ROOTSYS/lib${PYTHONPATH:+:$PYTHONPATH}"
 ctest --test-dir build --output-on-failure
 ```
 
-To run the Python and LAW test directories directly:
+To run the Python test directory directly:
 
 ```bash
-PYTHONPATH="core/python:core/python/law:$PYTHONPATH" python -m pytest core/tests/python/ core/tests/law/ -q
+PYTHONPATH="core/python:$PYTHONPATH" python -m pytest core/tests/python/ -q
 ```
 
 The C++ suite and native Python binding smoke tests live under `core/tests/cpp/`.
@@ -429,7 +424,7 @@ Here's a minimal analysis using the framework:
 int main(int argc, char **argv) {
     // Create analyzer from config file
     Analyzer analyzer(argv[1]);
-    
+
     // Define variables
     analyzer.Define("good_jets",
         [](const RVec<float>& pt, const RVec<float>& eta) {
@@ -437,25 +432,25 @@ int main(int argc, char **argv) {
         },
         {"jet_pt", "jet_eta"}
     );
-    
+
     analyzer.Define("n_good_jets",
         [](const RVec<bool>& good) { return Sum(good); },
         {"good_jets"}
     );
-    
+
     // Apply selection
     analyzer.Filter("jet_selection",
         [](int n_jets) { return n_jets >= 4; },
         {"n_good_jets"}
     );
-    
+
     // Register the optional ONNX manager, then apply configured models.
     auto onnxMgr = OnnxManager::create(analyzer);
     onnxMgr->applyAllModels();
-    
+
     // Save outputs
     analyzer.run();
-    
+
     return 0;
 }
 ```
@@ -485,7 +480,7 @@ analyzer = rdfanalyzer.Analyzer("config.yaml")
 
 # Define variables using C++ expressions (ROOT JIT)
 analyzer.Define("pt_gev", "pt / 1000.0", ["pt"])
-analyzer.Define("delta_r", 
+analyzer.Define("delta_r",
                    "sqrt(delta_eta*delta_eta + delta_phi*delta_phi)",
                    ["delta_eta", "delta_phi"])
 
@@ -579,7 +574,7 @@ Features:
 - Automatic systematic variation reading from input files
 - Full Combine and CombineHarvester integration
 
-**See**: 
+**See**:
 - [Datacard Generator Guide](docs/DATACARD_GENERATOR.md) for complete documentation
 - [Systematics Example](docs/DATACARD_SYSTEMATICS_EXAMPLE.md) for creating histograms with systematic variations
 - [Combine Integration](docs/COMBINE_INTEGRATION.md) for complete statistical analysis workflow
@@ -595,7 +590,6 @@ snakemake -s examples/snakemake/Snakefile --configfile campaign.yaml --cores 4 p
 
 Local, Dask and HTCondor workers share the partition planner and verified output index. For completed inputs, use `examples/snakemake/DownstreamSnakefile` to run plotting, datacards, fits or diagnostics independently. The [Snakemake guide](examples/snakemake/README.md) covers stage targets, saved products, site settings and examples.
 
-Existing LAW campaigns remain under their original controller through completion. Follow the [batch compatibility guide](docs/BATCH_SUBMISSION.md#legacy-law-workflows) for those runs.
 
 ### Custom ROOT Dictionaries
 

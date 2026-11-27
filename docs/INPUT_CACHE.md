@@ -1,7 +1,7 @@
 # ROOT input caching
 
 Enable the single-threaded input policy in the executable's normal text or flat
-YAML configuration (including a LAW submit-config template):
+YAML configuration (including a production submit-config template):
 
 ```yaml
 threads: 1

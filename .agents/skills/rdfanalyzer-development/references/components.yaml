@@ -401,9 +401,6 @@ components:
 - path: core/interface/HistogramAccumulators.h
   kind: component
   skill: rdfanalyzer-histograms
-- path: core/python/plot_config.py
-  kind: component
-  skill: rdfanalyzer-plotting
 - path: core/python/stitching_plotting.py
   kind: component
   skill: rdfanalyzer-weights
@@ -431,12 +428,6 @@ components:
 - path: core/python/validate_datacard_generator.py
   kind: component
   skill: rdfanalyzer-statistics
-- path: core/python/production_manager.py
-  kind: component
-  skill: rdfanalyzer-production
-- path: core/python/production_monitor.py
-  kind: component
-  skill: rdfanalyzer-production
 - path: core/python/submission_backend.py
   kind: component
   skill: rdfanalyzer-production
@@ -444,9 +435,6 @@ components:
   kind: component
   skill: rdfanalyzer-production
 - path: core/python/refresh_xrootd_runtime.py
-  kind: component
-  skill: rdfanalyzer-production
-- path: core/python/law
   kind: component
   skill: rdfanalyzer-production
 - path: core/python/derivation_correctionlib.py
@@ -522,117 +510,37 @@ components:
 - path: core/plugins/StxsManager/stxs
   kind: component
   skill: rdfanalyzer-stxs
-- path: core/python/rucio_discovery.py
-  kind: component
-  skill: rdfanalyzer-production
 - path: core/python/opendata_discovery.py
   kind: component
   skill: rdfanalyzer-production
 - path: core/python/xrootd_site_selector.py
   kind: component
   skill: rdfanalyzer-production
-- path: core/python/resubmit_jobs.py
-  kind: component
-  skill: rdfanalyzer-production
 - path: core/python/convert_samples_to_manifest.py
   kind: component
   skill: rdfanalyzer-config-data
-- path: core/python/law/env.sh
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/law.cfg
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/setup_python_env.sh
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/startJobManager.sh
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/htcondor_bootstrap.sh
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
 - path: core/python/rdfproduction/transport.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/workflow_executors.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-environment.md
-- path: core/python/law/analysis_tasks.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/xrdfs_tasks.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/rucio_tasks.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/opendata_tasks.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/branch_map_policy.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/rdfproduction/partitioning.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/job_sizing.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/job_sizing_worker.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/rdfproduction/retry.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/rdfproduction/performance.py
   kind: component
   skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/dag_tasks.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
 - path: core/python/rdfproduction/filelist_manifest.py
   kind: component
   skill: rdfanalyzer-production
   reference: rdfanalyzer-production/references/task-graph.md
-- path: core/python/law/build_manifest_from_filelist_dir.py
-  kind: component
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- path: core/python/law/plot_tasks.py
-  kind: component
-  skill: rdfanalyzer-plotting
-  reference: rdfanalyzer-plotting/references/law-plots.md
-- path: core/python/law/manifest_plot_tasks.py
-  kind: component
-  skill: rdfanalyzer-plotting
-  reference: rdfanalyzer-plotting/references/law-plots.md
-- path: core/python/law/combine_tasks.py
-  kind: component
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- path: core/python/law/merge_tasks.py
-  kind: component
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
 - path: examples/example_string_expressions.py
   kind: component
   skill: rdfanalyzer-python
@@ -721,7 +629,7 @@ components:
   kind: component
   skill: rdfanalyzer-build
   reference: rdfanalyzer-build/references/wrappers-dependencies.md
-- path: requirements-production.txt
+- path: requirements-snakemake.txt
   kind: component
   skill: rdfanalyzer-build
   reference: rdfanalyzer-build/references/wrappers-dependencies.md
@@ -878,132 +786,3 @@ components:
   kind: component
   skill: rdfanalyzer-production
   reference: rdfanalyzer-production/references/task-graph.md
-
-law_tasks:
-- module: core/python/law/analysis_tasks.py
-  class: PrepareSkimJobs
-  contract: Copied and submitted X509 proxies require at least 48 hours of remaining validity.
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: RunSkimTestJob
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: RunSkimSizingPilots
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: BuildSkimSubmission
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: SubmitSkimJobs
-  contract: Validate staged proxy lifetime and worker executable SHA256 against the current --exe binary before dispatch.
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: MonitorSkimJobs
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: SkimTask
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: HistFillTask
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/analysis_tasks.py
-  class: StitchingDerivationTask
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/stitching.md
-- module: core/python/law/analysis_tasks.py
-  class: StitchingApplySubmitJobs
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/stitching.md
-- module: core/python/law/analysis_tasks.py
-  class: StitchingApplyMonitorJobs
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/stitching.md
-- module: core/python/law/analysis_tasks.py
-  class: StitchingApplyTask
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/stitching.md
-- module: core/python/law/analysis_tasks.py
-  class: StitchingValidationTask
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/stitching.md
-- module: core/python/law/analysis_tasks.py
-  class: CollectHistogramsTask
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/combine_tasks.py
-  class: CreateDatacard
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- module: core/python/law/combine_tasks.py
-  class: RunCombine
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- module: core/python/law/combine_tasks.py
-  class: ManifestDatacardTask
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- module: core/python/law/combine_tasks.py
-  class: ManifestFitTask
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- module: core/python/law/combine_tasks.py
-  class: AnalyticWorkspaceFitTask
-  skill: rdfanalyzer-statistics
-  reference: rdfanalyzer-statistics/references/law-fits.md
-- module: core/python/law/dag_tasks.py
-  class: FullAnalysisDAG
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/manifest_plot_tasks.py
-  class: ManifestPlotTask
-  skill: rdfanalyzer-plotting
-  reference: rdfanalyzer-plotting/references/law-plots.md
-- module: core/python/law/merge_tasks.py
-  class: MergeSkims
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/merge_tasks.py
-  class: MergeHistograms
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/merge_tasks.py
-  class: MergeCutflows
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/merge_tasks.py
-  class: MergeMetadata
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/merge_tasks.py
-  class: MergeAll
-  skill: rdfanalyzer-outputs
-  reference: rdfanalyzer-outputs/references/law-merges.md
-- module: core/python/law/opendata_tasks.py
-  class: GetOpenDataFileList
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/plot_tasks.py
-  class: MakePlot
-  skill: rdfanalyzer-plotting
-  reference: rdfanalyzer-plotting/references/law-plots.md
-- module: core/python/law/plot_tasks.py
-  class: MakePlots
-  skill: rdfanalyzer-plotting
-  reference: rdfanalyzer-plotting/references/law-plots.md
-- module: extensions/cms/python/rdfanalyzer_cms/rucio_tasks.py
-  optional: true
-  class: GetRucioFileList
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
-- module: core/python/law/xrdfs_tasks.py
-  class: GetXRDFSFileList
-  skill: rdfanalyzer-production
-  reference: rdfanalyzer-production/references/law-tasks.md
