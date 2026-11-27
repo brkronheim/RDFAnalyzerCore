@@ -2,7 +2,6 @@ import base64
 import hashlib
 import os
 import shlex
-import warnings
 from pathlib import Path
 
 import yaml
@@ -175,23 +174,11 @@ RDFINPUT
 """
 
 
-def _warn_ignored_option(value, name):
-    if value:
-        warnings.warn(
-            f"{name} is deprecated and has no effect; remove this argument. "
-            "Nondefault values will be rejected at a future compatibility boundary.",
-            FutureWarning,
-            stacklevel=3,
-        )
-
-
-def stage_inputs_block(eos_sched=False, config_file="submit_config.yaml"):
-    _warn_ignored_option(eos_sched, 'eos_sched')
+def stage_inputs_block(*, config_file="submit_config.yaml"):
     return _worker_input_block(config_file, stage_inputs=True)
 
 
-def stage_outputs_blocks(eos_sched=False, config_file="submit_config.yaml"):
-    _warn_ignored_option(eos_sched, 'eos_sched')
+def stage_outputs_blocks(*, config_file="submit_config.yaml"):
     pre_block = f"""
 run_helper_python - << 'PY'
 import os
@@ -379,14 +366,8 @@ PY
     return pre_block, post_block
 
 
-def xrootd_optimize_block(config_file="submit_config.yaml", blacklisted_sites=None):
-    """Compatibility entry point: global URL routing, without site probing.
-
-    Site quality and blacklisting are handled by the input adaptor. The legacy
-    ``blacklisted_sites`` argument is accepted for source compatibility only;
-    nonempty requests warn because they have no effect in this helper.
-    """
-    _warn_ignored_option(blacklisted_sites, 'blacklisted_sites')
+def xrootd_optimize_block(config_file="submit_config.yaml"):
+    """Route unstaged worker inputs through the configured global redirector."""
     return _worker_input_block(config_file, stage_inputs=False)
 
 
@@ -466,7 +447,7 @@ def generate_condor_runscript(
     x509loc=None,
     pre_setup_lines="",
     use_shared_inputs=False,
-    eos_sched=False,
+    *,
     shared_dir_name=None,
     config_file="submit_config.yaml",
     python_env_tarball=None,
@@ -476,7 +457,6 @@ def generate_condor_runscript(
     site_ranking_file=None,
     sizing_pilot_entries=0,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     request_cpus = int(request_cpus)
     if request_cpus < 1:
         raise ValueError("request_cpus must be positive")
@@ -860,7 +840,7 @@ def generate_condor_submit(
     extra_transfer_files=None,
     use_shared_inputs=False,
     stream_logs=False,
-    eos_sched=False,
+    *,
     include_aux=True,
     shared_dir_name=None,
     shared_archive_name=None,
@@ -871,7 +851,6 @@ def generate_condor_submit(
     job_indices=None,
     runscript_path=None,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     Path(main_dir + "/condor_logs").mkdir(parents=True, exist_ok=True)
     job_selector = "$(Process)"
     queue = f"queue {jobs}"
@@ -1128,7 +1107,7 @@ def write_submit_files(
     extra_transfer_files=None,
     use_shared_inputs=False,
     stream_logs=False,
-    eos_sched=False,
+    *,
     include_aux=True,
     shared_dir_name=None,
     config_file=None,
@@ -1142,7 +1121,6 @@ def write_submit_files(
     job_indices=None,
     launch_dir=None,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     config_file = config_file or _config_io.job_config_path(Path(main_dir) / "job_0").name
     launch_dir = launch_dir or main_dir
     submit_path = os.path.join(launch_dir, "condor_submit.sub")

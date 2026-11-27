@@ -160,7 +160,6 @@ class SubmissionOperations(SkimPaths):
                 extra_transfer_files=submission_transfer_files,
                 include_aux=False,
                 shared_dir_name=None,
-                eos_sched=False,
                 config_file=config_name,
                 container_setup=self.container_setup,
                 want_os=self.want_os,

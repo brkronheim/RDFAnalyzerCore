@@ -86,7 +86,7 @@ def test_generate_condor_submit_sets_x86_v2_requirements(tmp_path, monkeypatch):
 
 
 def test_stage_outputs_preblock_contains_condor_proc_handling():
-    pre, post = stage_outputs_blocks(eos_sched=False, config_file="submit_config.txt")
+    pre, post = stage_outputs_blocks(config_file="submit_config.txt")
     # ensure pre-block reads CONDOR_PROC and will append process id to filenames
     assert "CONDOR_PROC" in pre
     assert "_proc" not in pre  # we don't hardcode a literal suffix, but proc-aware logic exists
