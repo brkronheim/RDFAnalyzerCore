@@ -135,6 +135,14 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"child coverage"):
             self.publish()
 
+    def test_artifact_event_count_cannot_exceed_sealed_input_width(self):
+        with self.assertRaisesRegex(ValueError,"worker count"):
+            artifact_bytes("p","sample","file",0,1,10,0.,0.,attempt_id="a")
+        self.finish()
+        self.store.db.execute("UPDATE accepted SET events=10")
+        with self.assertRaisesRegex(ValueError,"worker count"):
+            self.publish()
+
     def test_relabelled_retried_artifact_cannot_win(self):
         self.finish()
         row = self.store.db.execute("SELECT * FROM accepted LIMIT 1").fetchone()
