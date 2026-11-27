@@ -138,34 +138,21 @@ C++ (via CorrectionManager) or Python::
 from __future__ import annotations
 
 import datetime
-import hashlib
-import fcntl
 import stat
 import json
-import math
 import os
-import re
-import shlex
-import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from pathlib import Path
-from fnmatch import fnmatch
-from typing import TYPE_CHECKING, Any, Optional, Union, cast
+from typing import Any
 
 import luigi  # type: ignore
 import law  # type: ignore
 import yaml
 from law.util import DotDict  # type: ignore
 from law.workflow.base import BaseWorkflow, BaseWorkflowProxy  # type: ignore
-
-if TYPE_CHECKING:
-    import correctionlib.schemav2
 
 # ---------------------------------------------------------------------------
 # Make sure core/python and law/ are importable regardless of invocation path
@@ -177,58 +164,18 @@ for _p in (_HERE, _CORE_PYTHON):
         sys.path.insert(0, _p)
 
 from rdfproduction.performance import PerformanceRecorder, perf_path_for  # noqa: E402
-from rdfproduction.condor_submission import submit_skim_batches  # noqa: E402
 from optional_extensions import render_environment_setup  # noqa: E402
 from extract_nd_histograms import extract_nd_histograms  # noqa: E402
 from dataset_manifest import (  # noqa: E402
     DatasetManifest,
     DatasetEntry,
 )
-from derivation_correctionlib import (  # noqa: E402
-    _build_correctionlib_cset as _shared_build_correctionlib_cset,
-    _derive_stitch_cross_sections as _shared_derive_stitch_cross_sections,
-    _derive_stitch_weights as _shared_derive_stitch_weights,
-    _normalize_sample_names as _shared_normalize_sample_names,
-    _read_intweight_sign_hist as _shared_read_intweight_sign_hist,
-    _read_weight_sum as _shared_read_weight_sum,
-    _read_weight_sign_sum as _shared_read_weight_sign_sum,
-)
-from stitching_plotting import plot_ratio_comparison as _plot_ratio_comparison  # noqa: E402
-from submission_backend import (  # noqa: E402
-    condor_config_return_remap,
-    ensure_condor_machine_exclusion,
-    ensure_xrootd_redirector,
-    get_copy_file_list,
-    read_config,
-    write_config,
-    write_submit_files,
-)
+from submission_backend import read_config  # noqa: E402
 import io_policy as _io_policy
-from xrd_site_rankings import update_after_run as _update_xrd_site_rankings
-from run_bundle import (find_bundle, verify_config_bundle, rewrite_references,
-                        file_digest, execution_identity, record_execution)
-from workflow_executors import DaskWorkflow, HTCondorWorkflow, _run_analysis_job  # noqa: E402
-from rdfproduction.partitioning import _make_partitions  # noqa: E402
-from job_sizing import EntryCache, event_budget, load_profile  # noqa: E402
-from job_sizing import (profile_matches, select_sizing, sizing_context,
-                        update_sizing_after_run as _update_job_sizing)  # noqa: E402
-from job_sizing import atomic_json, condor_event_ads, collect_log, fit_pilot, seed_pilot_sizing, pilot_inputs  # noqa: E402
+from workflow_executors import DaskWorkflow, _run_analysis_job  # noqa: E402
+from job_sizing import update_sizing_after_run as _update_job_sizing
 from rdfproduction.partitioning import _query_tree_entries  # noqa: E402
-from output_schema import (  # noqa: E402
-    ArtifactResolutionStatus,
-    CutflowSchema,
-    DatasetManifestProvenance,
-    HistogramAxisSpec,
-    HistogramSchema,
-    IntermediateArtifactSchema,
-    MetadataSchema,
-    OutputManifest,
-    ProvenanceRecord,
-    RegionDefinition,
-    SkimSchema,
-    check_cache_validity,
-    write_cache_sidecar,
-)
+from output_schema import ArtifactResolutionStatus, check_cache_validity  # noqa: E402
 
 WORKSPACE = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
 
@@ -258,33 +205,48 @@ def _job_sizing_kwargs(task, *, input_prefix="", output_prefix=""):
 # Shared production operations also serve the standalone campaign controller.
 from native_config_io import job_config_path as prepared_config_path
 from production_jobs import (
-    AnalysisPaths, SkimPaths, PreparationOperations, PilotOperations, SmokeOperations,
-    SubmissionOperations, MonitorOperations, BranchOperations,
-    _stream_analysis_output, _remove_mc_generator_config_for_data, _find_dataset_entry,
-    _manifest_lumi_for_dataset, _resolve_analysis_config_path, _analysis_config_payload_sources,
-    _copy_analysis_config_files, _analysis_aux_dir, _copy_analysis_aux_dir, _bundle_analysis_aux_dir,
-    _bundle_analysis_config_files, _symlink_or_copy_path, _staged_copy_is_current,
-    _local_shared_libs_with_signature, _ensure_local_analysis_runtime_layout,
-    _shared_inputs_archive_name, _validate_staged_skim_executable, _validate_x509_proxy,
-    _validate_staged_skim_proxy, _build_shared_inputs_archive, _normalize_shared_config_references,
-    _resolve_runtime_transfer_path, _runtime_loose_cfg_files, _copy_runtime_loose_cfg_files,
-    _materialize_runtime_staged_inputs, _skim_shared_loose_input_files, _shared_archive_top_level_files,
-    _copy_job_submission_files, _copy_tree_contents, _extract_tar_archive, _python_environment_setup,
-    _materialize_file_source_runtime_job, _run_prepared_skim_job, _rewrite_submit_transfer_files,
-    _skim_shared_input_files, _output_files_exist_batch, _output_file_info_batch, _root_file_tree_error,
-    _config_enables_skim, _skim_job_output_errors, _run_skim_job_with_output_contract,
-    _safe_dataset_submission_name, _dataset_submission_dir, _group_prepared_skim_jobs_by_dataset,
-    _discover_jobs_in_submission_dir, _skim_job_file_list, _split_skim_file_list, _split_skim_partition,
-    _append_output_part_suffix, _prepare_split_skim_job, _condor_job_elapsed_runtime,
-    _condor_job_exceeded_runtime, _submit_single_skim_job, _rewrite_staged_analysis_config,
-    _build_task_provenance, _build_skim_manifest, _read_histogram_config_entries,
-    _read_root_histogram_metadata, _read_root_histogram_names, _histogram_axis_labels_from_entries,
-    _infer_region_definitions, _initial_sample_metadata, _augment_sample_metadata_with_axis_labels,
-    _matches_manifest_selector, _resolve_manifest_samples, _resolve_manifest_fit_metadata,
-    _make_meta_output_name, _build_histfill_manifest, _dataset_job_metadata,
-    _resolve_output_destination_base, _rewrite_job_output_destinations, _stitch_job_overrides,
-    _write_job_config, _extract_lfn_for_redirect, _select_test_input_url, _write_config_file,
-    _plan_file_source_jobs, _MC_GENERATOR_CONFIG_KEYS,
+    AnalysisPaths,
+    SkimPaths,
+    PreparationOperations,
+    PilotOperations,
+    SmokeOperations,
+    SubmissionOperations,
+    MonitorOperations,
+    BranchOperations,
+    _stream_analysis_output,
+    _remove_mc_generator_config_for_data,
+    _manifest_lumi_for_dataset,
+    _bundle_analysis_config_files,
+    _staged_copy_is_current,
+    _ensure_local_analysis_runtime_layout,
+    _validate_staged_skim_executable,
+    _validate_x509_proxy,
+    _validate_staged_skim_proxy,
+    _build_shared_inputs_archive,
+    _extract_tar_archive,
+    _materialize_file_source_runtime_job,
+    _run_prepared_skim_job,
+    _output_files_exist_batch,
+    _output_file_info_batch,
+    _root_file_tree_error,
+    _skim_job_output_errors,
+    _run_skim_job_with_output_contract,
+    _skim_job_file_list,
+    _split_skim_partition,
+    _prepare_split_skim_job,
+    _condor_job_exceeded_runtime,
+    _submit_single_skim_job,
+    _rewrite_staged_analysis_config,
+    _build_task_provenance,
+    _build_skim_manifest,
+    _read_root_histogram_names,
+    _build_histfill_manifest,
+    _dataset_job_metadata,
+    _resolve_output_destination_base,
+    _rewrite_job_output_destinations,
+    _write_job_config,
+    _select_test_input_url,
+    _plan_file_source_jobs,
 )
 
 class AnalysisMixin(AnalysisPaths):
@@ -1180,23 +1142,29 @@ class HistFillTask(AnalysisMixin, law.LocalWorkflow):
 # ===========================================================================
 
 from rdfproduction.stitching_derivation import (
-    _read_intweight_sign_hist, _read_weight_sign_sum, _derive_stitch_weights,
-    _derive_stitch_cross_sections, _normalize_stitch_cross_section_era,
-    _resolve_stitch_cross_section_era, _resolve_stitch_inclusive_sample,
-    _resolve_stitch_inclusive_cross_section, _build_correctionlib_cset, _stitch_meta_read_path,
-    _stitch_meta_files_for_sample, _resolve_stitch_meta_files, StitchingDerivationOperations,
+    _read_intweight_sign_hist,
+    _read_weight_sign_sum,
+    _derive_stitch_weights,
+    _derive_stitch_cross_sections,
+    _resolve_stitch_cross_section_era,
+    _resolve_stitch_inclusive_sample,
+    _resolve_stitch_inclusive_cross_section,
+    _build_correctionlib_cset,
+    _resolve_stitch_meta_files,
+    StitchingDerivationOperations,
 )
 from rdfproduction.stitching_validation import (
-    _validate_stitch_monitor_summary, _stitch_output_meta_files, _root_key_basename,
-    _load_stitch_validation_adapter, _stitch_validation_boundaries,
-    _stitch_validation_boundaries_by_process, _load_stitch_cross_section_report,
-    _stitch_validation_sample_groups, _stitch_validation_process_label,
-    _stitch_validation_year_set, _stitch_validation_sample_scale,
-    _stitch_validation_sample_factors, _stitch_validation_configured_weight_scale,
-    _find_stitch_histogram_key, _stitch_validation_variable_boundaries,
-    _stitch_validation_histogram_specs, _stitch_validation_histogram_data,
-    _stitch_validation_excluded_bins, _write_stitch_validation_plots,
-    _validate_stitch_meta_file, StitchingValidationOperations,
+    _stitch_output_meta_files,
+    _load_stitch_validation_adapter,
+    _stitch_validation_process_label,
+    _stitch_validation_year_set,
+    _stitch_validation_sample_scale,
+    _stitch_validation_configured_weight_scale,
+    _stitch_validation_variable_boundaries,
+    _stitch_validation_histogram_specs,
+    _stitch_validation_excluded_bins,
+    _validate_stitch_meta_file,
+    StitchingValidationOperations,
 )
 
 

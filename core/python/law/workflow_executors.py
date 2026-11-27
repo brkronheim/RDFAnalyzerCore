@@ -53,32 +53,25 @@ Usage in a task file
 
 from __future__ import annotations
 
-import os
-import re
-import shlex
-import shutil
-import subprocess
 import sys
-import tempfile
-import threading
-import time
-import warnings
-import traceback
 from pathlib import Path
-from typing import Optional
 
 import luigi  # type: ignore
-import law  # type: ignore
 from law.workflow.base import BaseWorkflow, BaseWorkflowProxy
-from law.contrib.htcondor import HTCondorWorkflow  # noqa: F401  – re-exported for callers
+from law.contrib.htcondor import HTCondorWorkflow  # noqa: F401 - public re-export
 
 # Direct LAW users import this file from the law directory.
 _core_python = str(Path(__file__).resolve().parents[1])
 if _core_python not in sys.path:
     sys.path.insert(0, _core_python)
 
-from rdfproduction.executors import _IOThroughputMonitor, _optimize_job_config_xrootd, _run_analysis_job, dispatch_dask
-from rdfproduction.retry import DEFAULT_RETRY_POLICIES, DiagnosticSummary, FailureCategory, FailureRecord, RetryPolicy
+from rdfproduction.executors import _optimize_job_config_xrootd, _run_analysis_job, dispatch_dask
+from rdfproduction.retry import (
+    DEFAULT_RETRY_POLICIES,
+    DiagnosticSummary,
+    FailureCategory,
+    RetryPolicy,
+)
 
 
 # ---------------------------------------------------------------------------
