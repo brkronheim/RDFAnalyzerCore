@@ -27,7 +27,6 @@ target_include_directories(core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/BDTManager
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/CorrectionManager
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/NDHistogramManager
-    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/SystematicManager
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/TriggerManager
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/NamedObjectManager
     ${CMAKE_BINARY_DIR}/include  # for generated GitVersion.h
@@ -54,7 +53,3 @@ if(RDF_ENABLE_XRD_ADAPTOR)
     target_link_libraries(core PUBLIC RDFXrdAdaptor)
     target_compile_definitions(core PRIVATE RDF_HAS_XRD_ADAPTOR)
 endif()
-
-set(SOURCES
-    # ... existing sources ...
-)
