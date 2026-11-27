@@ -62,6 +62,28 @@ class Graph:
             raise ValueError(f"Lane endpoint disagrees with its input path: {lane['id']} {role}")
         return {"role": role, "path": path, "chain": chain, "producer_id": ident}
 
+    def evaluation(self, producer):
+        matches = [r for r in self.plan.get("evaluations", ())
+                   if r["producer_id"] == producer["id"]]
+        if not matches:
+            return None
+        if len(matches) != 1 or self.plan["status"] != "completed":
+            raise ValueError(f"Expected one completed measurement for {producer['id']}")
+        row = matches[0]
+        if any(row[field] != producer[key] for field, key in
+               (("branch_id", "branch_id"), ("physical", "name"), ("logical", "logical"), ("label", "label"))):
+            raise ValueError(f"Evaluation does not match booking {producer['id']}")
+        slots = row["slots"]
+        if [v["slot"] for v in slots] != list(range(self.plan["slots"])):
+            raise ValueError(f"Unaligned evaluation slots for {producer['id']}")
+        for field in ("calls", "elapsed_ns"):
+            if field == "elapsed_ns" and field not in row and all(field not in v for v in slots):
+                continue
+            if (any(type(v.get(field)) is not int or v[field] < 0 for v in slots)
+                    or type(row.get(field)) is not int or sum(v[field] for v in slots) != row[field]):
+                raise ValueError(f"Invalid per-slot {field} for {producer['id']}")
+        return row
+
     def branch_chain(self, ident):
         rows = []
         seen = set()
@@ -330,8 +352,7 @@ def producer_demand(plan, producer_id):
     edges = [{"consumer_id": child, "operand": slot} for child, slot in consumers[producer_id]]
     return {"producer": producer, "direct_edges": edges,
             "direct_consumers": len({child for child, _ in consumers[producer_id]}),
-            "actions": actions, "evaluation": next((r for r in plan.get("evaluations", ())
-                                                   if r["producer_id"] == producer_id), None),
+            "actions": actions, "evaluation": graph.evaluation(producer),
             "unscoped_actions_in_worker": sum(not a.get("id") for a in graph.actions),
             **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {})}
 

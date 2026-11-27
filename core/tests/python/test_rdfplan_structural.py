@@ -60,6 +60,23 @@ class TestStructuralQueries(unittest.TestCase):
         lanes = producer_demand(plan, "p4")["actions"][0]["lanes"]
         self.assertEqual(lanes, [{"lane_id": "l1", "label": "pdf", "roles": ["weight"]}])
 
+    def test_measured_calls_must_belong_to_this_booking_and_sum_across_slots(self):
+        plan = fixture()
+        row = dict(producer_id="p1", branch_id="b0", physical="selected", logical="selected",
+                   label="", calls=0, slots=[{"slot": 0, "calls": 0}])
+        plan["evaluations"] = [row]
+        self.assertEqual(producer_demand(plan, "p1")["evaluation"]["calls"], 0)
+        row["calls"] = 3
+        with self.assertRaisesRegex(ValueError, "per-slot"):
+            producer_demand(plan, "p1")
+        row["calls"] = 0
+        row["branch_id"] = "b2"
+        with self.assertRaisesRegex(ValueError, "booking"):
+            producer_demand(plan, "p1")
+        plan["evaluations"].append(dict(row))
+        with self.assertRaisesRegex(ValueError, "one completed"):
+            producer_demand(plan, "p1")
+
     def test_member_slots_and_branch_gate_are_independent(self):
         result = inspect(fixture(), output="bank_sumw", label="pdf")
         members = {m["role"]: m for m in result["lanes"][0]["members"]}
