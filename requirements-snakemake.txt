@@ -1,4 +1,9 @@
--r requirements-workflow.txt
 snakemake>=9,<10
+pyyaml>=5.4
+matplotlib>=3.5
+uproot>=5.0.0
+fsspec-xrootd>=0.2.0
+correctionlib>=2.0.0
+requests>=2.28.0
 
 # For Dask production, install dask[distributed] on the controller and workers.

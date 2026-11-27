@@ -46,6 +46,6 @@ function(rdf_install_snakemake_controller)
         PATTERN "__pycache__" EXCLUDE)
     install(DIRECTORY "${_root}/examples/snakemake/" DESTINATION share/rdfanalyzer/snakemake
         COMPONENT SnakemakeController PATTERN ".snakemake" EXCLUDE)
-    install(FILES "${_root}/requirements-snakemake.txt" "${_root}/requirements-workflow.txt"
+    install(FILES "${_root}/requirements-snakemake.txt"
         DESTINATION share/rdfanalyzer COMPONENT SnakemakeController)
 endfunction()

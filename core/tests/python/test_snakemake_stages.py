@@ -89,8 +89,8 @@ class TestWorkflowInstallation(unittest.TestCase):
                 installed = MODULES / script.relative_to(source_python)
                 self.assertTrue(installed.is_file(), installed)
                 self.assertEqual(script.read_bytes(), installed.read_bytes(), installed)
-        for name in ("requirements-workflow.txt", "requirements-snakemake.txt"):
-            self.assertEqual((REPO / name).read_bytes(), (WORKFLOWS.parent / name).read_bytes())
+        requirements = "requirements-snakemake.txt"
+        self.assertEqual((REPO / requirements).read_bytes(), (WORKFLOWS.parent / requirements).read_bytes())
         for script in sorted(MODULES.rglob("*.py")):
             for node in ast.walk(ast.parse(script.read_text())):
                 names = []
