@@ -114,6 +114,25 @@ class TestPlanInspection(unittest.TestCase):
             self.assertEqual([j["products"] for j in read_products("merged.root")],
                              [None, [], [{"kind": "fallback"}]])
 
+    def test_bound_run_summary_cannot_be_removed_or_reinterpreted(self):
+        data = plan([])
+        data.update(schema="rdf-observational-plan-v3", mode="full", event_loops=1, slots=1)
+        keys = {"job.logical_id": "a", "observation.records_md5": hashlib.md5(b"").hexdigest(),
+                "observation.run_summary": "rdf-observational-plan-v3/full/1/1"}
+        data["provenance"] = keys
+        data["records"] = data.pop("records")
+        raw = json.dumps(data, separators=(",", ":")).encode()
+        leaf = {"provenance": keys.copy(), "sample": "DY", "id": "1"}
+        mocks = types.SimpleNamespace(load_metadata_records=lambda path: [leaf])
+        with patch.dict(sys.modules, {"metadata_io": mocks}):
+            self.assertTrue(verify_leaf(data, raw, "x")["run_summary_bound"])
+            for field, value in [("schema", "rdf-observational-plan-v2"), ("event_loops", 8)]:
+                with self.assertRaisesRegex(ValueError, "run summary"):
+                    verify_leaf(dict(data, **{field: value}), raw, "x")
+            del keys["observation.run_summary"]
+            with self.assertRaisesRegex(ValueError, "matching metadata leaf"):
+                verify_leaf(data, raw, "x")
+
     def test_execution_counts_have_their_own_root_digest(self):
         data = plan([])
         data.pop("records")

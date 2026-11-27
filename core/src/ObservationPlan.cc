@@ -77,7 +77,8 @@ Plan *findPlan(const IDataFrameProvider &provider) noexcept {
 // Graph construction has one author per provider. Distinct analyzers can
 // construct their independent graphs concurrently.
 class Plan final : public IAnalysisService {
-    const IDataFrameProvider &provider_;
+    IDataFrameProvider &provider_;
+    static constexpr const char *schema = "rdf-observational-plan-v3";
     const ISystematicManager &systematics_;
     const std::string mode_, path_;
     Strings context_, provenance_;
@@ -299,6 +300,9 @@ public:
         std::unordered_map<std::string, std::string> entries{
             {"observation.products.v1", productArray + "]"},
             {"observation.records_md5", ProvenanceService::hashString(records_.str())}};
+        auto node = provider_.getDataFrame();
+        entries.emplace("observation.run_summary", std::string(schema) + "/" + mode_ + "/" +
+                        std::to_string(node.GetNRuns()) + "/" + std::to_string(node.GetNSlots()));
         if (!evaluationNames_.empty())
             entries.emplace("observation.evaluations_md5", ProvenanceService::hashString(evaluationFields()));
         return entries;
@@ -306,7 +310,7 @@ public:
     void recordWrittenProvenance(const std::unordered_map<std::string, std::string> &entries) {
         for (auto key : {"job.logical_id", "job.attempt_id", "config.hash", "filelist.hash",
                          "run.bundle_id", "run.execution_id", "service.counter.sample",
-                         "observation.records_md5", "observation.evaluations_md5"}) {
+                         "observation.records_md5", "observation.evaluations_md5", "observation.run_summary"}) {
             auto it = entries.find(key);
             if (it != entries.end() && !it->second.empty()) provenance_.emplace(*it);
         }
@@ -460,7 +464,7 @@ public:
             std::ofstream out;
             out.exceptions(std::ios::failbit | std::ios::badbit);
             out.open(temp);
-            out << "{\"schema\":\"rdf-observational-plan-v3\",\"mode\":" << jsonString(mode_)
+            out << "{\"schema\":" << jsonString(schema) << ",\"mode\":" << jsonString(mode_)
                 << ",\"coverage\":\"partial\",\"stage_semantics\":\"booking order; use structural IDs when present\""
                 << ",\"status\":" << jsonString(status) << ",\"event_loops\":"
                 << (observed ? std::to_string(loops) : "null") << ",\"slots\":"

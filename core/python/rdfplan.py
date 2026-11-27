@@ -28,7 +28,7 @@ def load_plan(path, metadata=None):
 
 
 def verify_leaf(plan, raw, metadata):
-    """Bind native plan bytes to one verified worker or merged ROOT leaf."""
+    """Match recorded booking bytes and available run evidence to one ROOT leaf."""
     from metadata_io import load_metadata_records
 
     keys = plan.get("provenance", {})
@@ -53,13 +53,20 @@ def verify_leaf(plan, raw, metadata):
                 raise ValueError("Expected the original native evaluation serialization")
             if hashlib.md5(prefix + fields).hexdigest() != evaluation_hash:
                 raise ValueError("Plan evaluations differ from the recorded digest")
+    summary = keys.get("observation.run_summary")
+    if summary is not None:
+        observed = "/".join(str(plan.get(k)) for k in ("schema", "mode", "event_loops", "slots"))
+        if observed != summary:
+            raise ValueError("Plan schema, mode, loop count or slots differ from the recorded run summary")
     matches = [leaf for leaf in load_metadata_records(str(metadata))
                if all(leaf["provenance"].get(k) == v for k, v in keys.items())
+               and leaf["provenance"].get("observation.run_summary") == summary
                and leaf["provenance"].get("observation.records_md5") == record_hash
                and leaf["provenance"].get("observation.evaluations_md5") == keys.get("observation.evaluations_md5")]
     if len(matches) != 1:
         raise ValueError(f"Expected one matching metadata leaf, found {len(matches)}")
-    return {"job": matches[0]["id"], "sample": matches[0]["sample"], "records_md5": record_hash}
+    return {"job": matches[0]["id"], "sample": matches[0]["sample"], "records_md5": record_hash,
+            "run_summary_bound": summary is not None}
 
 
 def inspect(plan, *, output=None, column=None, label=None, producer=None, branch=None, lane=None):
