@@ -1,0 +1,573 @@
+{
+  "file": "/home/bkronhei/RDFAnalyzerCore/DYto2L-2Jets_MLL-50_2J_2022pre_large.root",
+  "entries": 281121,
+  "input_sha256": "07976e27b0bb2d4c5a6af468c83cafbb712e423354057bd4c276a7e42b67a0c1",
+  "command": "taskset -c 27-30 /tmp/rdf-demand-study/worker worker.yaml",
+  "worker_sha256": "7de3665c3ead36960633ecabc0e237b93ee1544fcdbdf0190a2c22ba39a0cc9b",
+  "original_range": "With the original full-file firstEntry=0,lastEntry=281121 the four-slot ROOT Range configuration exits 2 before graph construction. The four-slot runs omit these redundant keys after checking Events.GetEntries() on the same file.",
+  "receipts": {
+    "production": {
+      "loops": 1,
+      "slots": 1,
+      "leaf": {
+        "job": "0e6ee2ebfffb91c4b00c06540460d356945311b62e352592763ded22dff655ef",
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805"
+      },
+      "timings": {
+        "cpu_s": 63.606673,
+        "loop_wall_s": 52.739258255809546,
+        "loop_cpu_s": 52.525701999999995
+      },
+      "evaluations": {
+        "p3547": {
+          "physical": "vjet_ttbar_reco_AbsoluteUp",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            60846
+          ]
+        },
+        "p3639": {
+          "physical": "vjet_ttbar_reco_jerUp",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            60846
+          ]
+        },
+        "p3641": {
+          "physical": "vjet_ttbar_reco",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            60846
+          ]
+        },
+        "p13045": {
+          "physical": "bkg_top_reco_AbsoluteUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        },
+        "p13137": {
+          "physical": "bkg_top_reco_jerUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        },
+        "p13139": {
+          "physical": "bkg_top_reco",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        },
+        "p13200": {
+          "physical": "bkg_zero_top_reco_AbsoluteUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        },
+        "p13292": {
+          "physical": "bkg_zero_top_reco_jerUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        },
+        "p13294": {
+          "physical": "bkg_zero_top_reco",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0
+          ]
+        }
+      }
+    },
+    "imt-fullfile-measured": {
+      "loops": 1,
+      "slots": 4,
+      "leaf": {
+        "job": "fd218d542b05b993b7abb860c642f2d6b3714a77af3fce792d1b29863cf403c8",
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805"
+      },
+      "timings": {
+        "exit": 0,
+        "cpu_s": 86.876159,
+        "elapsed_s": 32.7425100505352,
+        "maxrss_mib": 977.77734375,
+        "loop_wall_s": 22.350046578794718,
+        "loop_cpu_s": 76.555558
+      },
+      "evaluations": {
+        "p3547": {
+          "physical": "vjet_ttbar_reco_AbsoluteUp",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            16787,
+            16058,
+            13956,
+            14045
+          ]
+        },
+        "p3639": {
+          "physical": "vjet_ttbar_reco_jerUp",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            16787,
+            16058,
+            13956,
+            14045
+          ]
+        },
+        "p3641": {
+          "physical": "vjet_ttbar_reco",
+          "branch": "b50",
+          "calls": 60846,
+          "slot_calls": [
+            16787,
+            16058,
+            13956,
+            14045
+          ]
+        },
+        "p13045": {
+          "physical": "bkg_top_reco_AbsoluteUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "p13137": {
+          "physical": "bkg_top_reco_jerUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "p13139": {
+          "physical": "bkg_top_reco",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "p13200": {
+          "physical": "bkg_zero_top_reco_AbsoluteUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "p13292": {
+          "physical": "bkg_zero_top_reco_jerUp",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "p13294": {
+          "physical": "bkg_zero_top_reco",
+          "branch": "b54",
+          "calls": 0,
+          "slot_calls": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "imt-fullfile-ordinary-control": {
+      "loops": 1,
+      "slots": 4,
+      "leaf": {
+        "job": "0ac684bfa5ea2a11b4a0e62cb601dfc17c4cbf51bfc97d5dc76af19af2dc64c5",
+        "sample": "DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE",
+        "records_md5": "456da64ddbcde9aab5e6af6fa2ed4805"
+      },
+      "timings": {
+        "exit": 0,
+        "cpu_s": 88.12717599999999,
+        "elapsed_s": 35.023982118815184,
+        "maxrss_mib": 983.68359375,
+        "loop_wall_s": 24.56906458735466,
+        "loop_cpu_s": 77.755736
+      },
+      "evaluations": {}
+    }
+  },
+  "comparisons": {
+    "production vs imt-fullfile-measured": {
+      "all_axes_and_occupied_coordinates_exact": true,
+      "exact_job_and_schema_objects": [
+        "__vjet_joint_schema_v1",
+        "__vjet_tnp_schema_v1",
+        "__vjet_validation_schema_v1",
+        "__rdf_job_metadata_v1"
+      ],
+      "hist": {
+        "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+          "cells": 3,
+          "entries": 1.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+          "cells": 3,
+          "entries": 1.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_joint_sumw": {
+          "cells": 267971,
+          "entries": 2982609.0,
+          "changed_sumw_sumw2": [
+            19752,
+            26332
+          ],
+          "max_abs_sumw_sumw2": [
+            3.725290298461914e-09,
+            0.004638671875
+          ],
+          "max_rel_sumw_sumw2": [
+            1.3310448923827325e-13,
+            6.00171720426538e-15
+          ],
+          "max_delta_sumw_over_ref_sigma": 1.1969293689521923e-14,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_joint_count": {
+          "cells": 267971,
+          "entries": 2982609.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_tnp_sumw": {
+          "cells": 11265,
+          "entries": 90513.0,
+          "changed_sumw_sumw2": [
+            1130,
+            1369
+          ],
+          "max_abs_sumw_sumw2": [
+            2.3283064365386963e-09,
+            8.392333984375e-05
+          ],
+          "max_rel_sumw_sumw2": [
+            7.487059478126459e-14,
+            2.3086614802188336e-15
+          ],
+          "max_delta_sumw_over_ref_sigma": 9.214803647431998e-15,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_tnp_count": {
+          "cells": 11265,
+          "entries": 90513.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_validation_sumw": {
+          "cells": 24429,
+          "entries": 92468.0,
+          "changed_sumw_sumw2": [
+            821,
+            1030
+          ],
+          "max_abs_sumw_sumw2": [
+            1.1641532182693481e-09,
+            0.000640869140625
+          ],
+          "max_rel_sumw_sumw2": [
+            4.032790529595522e-13,
+            5.435990447709308e-15
+          ],
+          "max_delta_sumw_over_ref_sigma": 5.065411787880765e-15,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_validation_count": {
+          "cells": 24429,
+          "entries": 92468.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        }
+      },
+      "qualification": {
+        "max_delta_sumw_over_reference_bin_sqrt_sumw2": 1.1969293689521923e-14,
+        "limit": 1e-12,
+        "max_relative_delta_sumw2": 6.00171720426538e-15,
+        "variance_limit": 1e-12,
+        "bin_count_schemas_cells_axes_flow_exact": true
+      }
+    },
+    "imt-fullfile-measured vs imt-fullfile-ordinary-control": {
+      "all_axes_and_occupied_coordinates_exact": true,
+      "exact_job_and_schema_objects": [
+        "__vjet_joint_schema_v1",
+        "__vjet_tnp_schema_v1",
+        "__vjet_validation_schema_v1",
+        "__rdf_job_metadata_v1"
+      ],
+      "hist": {
+        "counter_weightSignSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+          "cells": 3,
+          "entries": 1.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "counter_weightSum_DYto2L-2Jets_MLL-50_2J_FxFx_2022_preEE": {
+          "cells": 3,
+          "entries": 1.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_joint_sumw": {
+          "cells": 267971,
+          "entries": 2982609.0,
+          "changed_sumw_sumw2": [
+            17549,
+            16751
+          ],
+          "max_abs_sumw_sumw2": [
+            6.984919309616089e-10,
+            0.00146484375
+          ],
+          "max_rel_sumw_sumw2": [
+            7.488812863841359e-14,
+            1.8952791171364437e-15
+          ],
+          "max_delta_sumw_over_ref_sigma": 2.690615354267938e-15,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_joint_count": {
+          "cells": 267971,
+          "entries": 2982609.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_tnp_sumw": {
+          "cells": 11265,
+          "entries": 90513.0,
+          "changed_sumw_sumw2": [
+            950,
+            1108
+          ],
+          "max_abs_sumw_sumw2": [
+            9.313225746154785e-10,
+            0.0001220703125
+          ],
+          "max_rel_sumw_sumw2": [
+            1.24784324635441e-13,
+            8.172909961164113e-16
+          ],
+          "max_delta_sumw_over_ref_sigma": 3.882360633557401e-15,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_tnp_count": {
+          "cells": 11265,
+          "entries": 90513.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_validation_sumw": {
+          "cells": 24429,
+          "entries": 92468.0,
+          "changed_sumw_sumw2": [
+            721,
+            761
+          ],
+          "max_abs_sumw_sumw2": [
+            2.3283064365386963e-10,
+            0.0001220703125
+          ],
+          "max_rel_sumw_sumw2": [
+            1.6131162118362572e-12,
+            6.359193281625934e-16
+          ],
+          "max_delta_sumw_over_ref_sigma": 1.356404658181437e-15,
+          "aggregate_stats_max_abs_delta": 0.0
+        },
+        "vjet_validation_count": {
+          "cells": 24429,
+          "entries": 92468.0,
+          "changed_sumw_sumw2": [
+            0,
+            0
+          ],
+          "max_abs_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_rel_sumw_sumw2": [
+            0.0,
+            0.0
+          ],
+          "max_delta_sumw_over_ref_sigma": 0.0,
+          "aggregate_stats_max_abs_delta": 0.0
+        }
+      },
+      "qualification": {
+        "max_delta_sumw_over_reference_bin_sqrt_sumw2": 3.882360633557401e-15,
+        "limit": 1e-12,
+        "max_relative_delta_sumw2": 1.8952791171364437e-15,
+        "variance_limit": 1e-12,
+        "bin_count_schemas_cells_axes_flow_exact": true
+      }
+    }
+  },
+  "validation_scope": "All count-bank bins, histogram entry counts, inventories, axes, occupied sparse coordinates and schemas are exact. Weighted sums are compared in persisted units without normalization. A scale of 1e-12 bin standard deviations accommodates changed parallel addition order; the corresponding sumw2 relative tolerance is 1e-12. No selected-event ID list is persisted by this full worker.",
+  "setup_attempts": [
+    {
+      "name": "imt-measured / imt-ordinary",
+      "exit": 2,
+      "reason": "ROOT rejects Range under implicit multithreading; failure occurs before event processing."
+    },
+    {
+      "name": "imt-fullfile-ordinary",
+      "exit": 2,
+      "reason": "Removed selector but left its paired timing option in the first control config. Dropped both optional settings in the final successful fullfile ordinary control."
+    }
+  ]
+}
