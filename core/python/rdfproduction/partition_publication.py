@@ -169,10 +169,23 @@ def _geometry(db):
         OR p.attempts!=COALESCE((SELECT max(t.number) FROM attempts t WHERE t.partition_id=p.partition_id),0)
         LIMIT 1""").fetchone()
     _require(bad is None, "Accepted leaf or attempt count differs from durable lineage")
-    for aid, pid, n, status, winner in db.execute("""SELECT t.attempt_id,t.partition_id,t.number,t.status,
-                  a.attempt_id FROM attempts t LEFT JOIN accepted a USING(attempt_id)"""):
+    for aid, pid, n, status, reason, winner in db.execute("""SELECT t.attempt_id,t.partition_id,t.number,t.status,
+                  t.reason,a.attempt_id FROM attempts t LEFT JOIN accepted a USING(attempt_id)"""):
         _require(aid == attempt_id(pid,n) and status in ("failed","accepted") and
                  (status == "accepted") == bool(winner), "Attempt identity or winning status differs")
+        _require((status=="failed" and isinstance(reason,str) and reason.strip()) or
+                 (status=="accepted" and reason is None), "Attempt disposition disagrees with failure reason")
+    for row in db.execute("""SELECT p.partition_id,p.sample,p.file_id,p.start,p.stop,a.status,l.*
+                             FROM late_outputs l JOIN attempts a USING(attempt_id)
+                             JOIN partitions p USING(partition_id)"""):
+        _require(row["status"]=="failed" and isinstance(row["artifact_uri"],str) and
+                 row["artifact_uri"] and "\x00" not in row["artifact_uri"], "Invalid late attempt evidence")
+        # Late bodies never enter the scientific index. Check that the recorded
+        # digest could identify the reported moments for this physical attempt.
+        expected = artifact_bytes(*(row[k] for k in FIELDS),attempt_id=row["attempt_id"])
+        _require(hashlib.sha256(expected).hexdigest()==row["artifact_digest"],
+                 "Late evidence disagrees with its partition, physical attempt or signed moments")
+
 
 
 def _product(row, data):

@@ -177,6 +177,13 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Coverage summary differs"):
             verify_publication(self.root/"release")
 
+    def test_winning_attempt_cannot_appear_as_late(self):
+        self.finish()
+        self.store.db.execute("""INSERT INTO late_outputs
+            SELECT attempt_id,artifact_digest,artifact_uri,events,sumw,sumw2 FROM accepted LIMIT 1""")
+        with self.assertRaisesRegex(ValueError,"late attempt evidence"):
+            self.publish()
+
     def test_pending_is_distinct_from_approved_missing(self):
         with self.assertRaisesRegex(ValueError,"Unresolved"):
             self.publish(approval={"missing_id":coverage_summary(self.store)["missing_id"],"reason":"premature"})
