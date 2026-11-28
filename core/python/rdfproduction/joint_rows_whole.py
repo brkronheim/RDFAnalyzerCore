@@ -137,6 +137,8 @@ def _verify_request_set(plan, local, sources, expected_upstream):
             requested = local[member["partition_id"]]
             with leaf.open_request(requested["request"]) as (spec, config, scope, lease):
                 _check_scope(scope, member, scope_context, plan["controller_plan_digest"])
+                leaf.required(config.get("threads") == "1" and config.get("normalizationMode") == "post_job",
+                              "Whole-source datasets require one slot and post-job normalization")
                 settings = {k: v for k, v in config.items()
                             if k not in native.FILE_ID_KEYS and k not in native.DOWNSTREAM_KEYS}
                 key = spec["stage"], spec["worker"], content_digest(settings)
