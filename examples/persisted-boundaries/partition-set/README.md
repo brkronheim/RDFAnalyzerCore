@@ -40,3 +40,48 @@ The Snakemake example accepts configuration keys `ledger`, `plan_id`, `requests`
 Withdraw the exact accepted product with `joint_rows_dataset withdraw "$ledger" "$partition_id" --expect-plan "$plan_id" --expect-product "$old_product_id" --reason "$reason"`. This keeps the old acceptance and reason as history and reopens that partition. Dispatch, capture and publish a new immutable generation. An old accepted attempt or withdrawn artifact cannot come back through re-delivery. Other accepted generations remain unchanged. A global physics dependency change invalidates all consuming products. A different sealed plan (including a replaced source or range) needs new authority. Cross-plan carry-forward is outside this version.
 
 Seal release intermediates by archiving the index, accepted product members, executable and runtime identities, terminal edit, replay receipt, and its independent reference. An index may identify read-only recovery copies elsewhere. It does not make a mutable URL an archive. Development captures can be evicted and repaired. For the first release, use one TTree per accepted partition on local storage. CERN EOS distinct-object measurements are a separate transport qualification. See the [qualification report](REPORT.md).
+
+## Reuse verified sources across ranges
+
+Import the file once with `python3 -m rdfproduction.prepared_input import-source FILE STORE SCOPE SCOPE_ID`.
+Retain the returned source attestation pin. `bind-range STORE SOURCE_PIN RANGE_SCOPE RANGE_SCOPE_ID LEASE.json`
+checks the live file and writes a compact lease. Use the controller's `ledger_inputs` helper to derive
+all range scopes in two streaming passes over one pinned ledger snapshot. The scope for an individual
+lease must be an independently pinned, sealed controller root. A shared capture request uses
+`rdf-vjet-joint-request-v2` and replaces `store_id` with the absolute `lease` path and its `lease_id`.
+The source path and attestations remain local to one boot and filesystem. Reimport a restored source to
+mint new local attestation pins. Content-identical copies keep the same scientific source ID.
+
+[PreparedSource.snakefile](PreparedSource.snakefile) accepts a `prepare_plan` with `root`, optional
+`source_root`, `sources` and `partitions`. Key sources by prepared source ID with the source replica,
+a scope file, and its SHA pin (`replica`, `scope`, `scope_id`). Use a stable file-level declaration for
+each source. Key partitions by controller partition ID with `source`, `scope`, `scope_id`, `stage`,
+`worker`, and `template`. The workflow emits requests for the existing dataset capture workflow.
+For a revised plan, change the request output `root` and keep the pinned `source_root` and its
+source declarations. A missing or changed physical store fails validation. Import a new immutable
+store and pin instead of editing the existing proof.
+
+A shared-source artifact can be carried into a revised plan within the same controller campaign
+when the partition ID, source, range, and live dependencies match. Accept the artifact in the new
+controller ledger and publish the revised index. The artifact still records its original plan, and
+the revised index binds the checked request. Partition IDs stay source-scoped. Join physical event
+keys via the witness's partition ID and the index's `file_id` (`SHA256#tree`) or prepared source ID.
+Do not infer global uniqueness from a bare event triple.
+
+For a bounded group of disjoint captures using the same shared source and one-slot `post_job`
+settings, use the V+jets worker with sequence support:
+
+```bash
+python3 -m rdfproduction.joint_rows_batch requests.json result.json
+```
+
+Supply a JSON array of `request`, independently computed `request_id`, and `destination` records.
+The runner sorts the ranges for processing and verifies each completed capture. A failure leaves
+verified earlier outputs available. Use the per-member report to admit successful attempts and retry
+failed or unfinished ones. Run single-piece repairs through the ordinary capture command. The batch
+limit is ten, with one RDF graph and one exact output per range. The controller continues to own
+attempts and acceptance.
+
+For repeated remote full-set replay, the [verified transport package](../../../docs/reviews/joint-row-product-20261128/TRANSPORT-POLICY.md)
+can carry unchanged partition TTrees in ZIP_STORED objects. Keep scientific products and their
+attestations independently addressable. See the [shared-source qualification](SHARED-SOURCE-REPORT.md).
