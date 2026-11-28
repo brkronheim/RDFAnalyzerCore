@@ -85,4 +85,6 @@ sha256sum "$F/umd-local-results.tar.gz"
 test -s "$F/umd-local-results.tar.gz" && rm -r -- "$F/run/raw"
 ```
 
-UMD_FACILITY_QUALIFICATION = PREPARED_NOT_RUN
+The operator completed this exact plan. See the [verified results](UMD-results.md).
+
+UMD_FACILITY_QUALIFICATION = UMD_LOCAL_DATA_VERIFIED
