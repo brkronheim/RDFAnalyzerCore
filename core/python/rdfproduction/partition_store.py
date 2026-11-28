@@ -317,8 +317,10 @@ class PartitionStore:
             if fields[4] < 0:
                 raise ValueError("Negative sum of squared weights")
             if a["status"] == "accepted":
-                old=self.db.execute("SELECT artifact_digest,artifact_uri,events,sumw,sumw2 FROM accepted WHERE partition_id=?",
-                                    (pid,)).fetchone()
+                old=self.db.execute("""SELECT artifact_digest,artifact_uri,events,sumw,sumw2 FROM accepted
+                                       WHERE partition_id=? AND attempt_id=?""", (pid, aid)).fetchone()
+                if old is None:
+                    raise ValueError("Attempt belongs to a superseded accepted generation")
                 if tuple(old)!=fields:
                     raise ValueError("Conflicting receipt for accepted attempt")
                 return "duplicate"
@@ -333,6 +335,11 @@ class PartitionStore:
                 return "stale"
             if a["status"] == "reserved":
                 raise ValueError("Attempt has not been dispatched")
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='joint_row_withdrawals' AND type='table'").fetchone():
+                withdrawn = self.db.execute("""SELECT 1 FROM joint_row_withdrawals
+                                                WHERE partition_id=? AND artifact_digest=?""", (pid, digest)).fetchone()
+                if withdrawn:
+                    raise ValueError("A withdrawn joint-row product cannot be accepted again")
             self.db.execute("INSERT INTO accepted VALUES(?,?,?,?,?,?,?)",(pid,aid,*fields))
             self.db.execute("UPDATE attempts SET status='accepted' WHERE attempt_id=?",(aid,))
             self.db.execute("UPDATE partitions SET status='accepted' WHERE partition_id=?",(pid,))

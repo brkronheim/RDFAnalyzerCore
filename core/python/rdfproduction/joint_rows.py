@@ -176,7 +176,8 @@ def _verify_members(root, record):
                  file_digest(path) == digest(wanted, name), f"Persisted product member changed: {name}")
 
 
-def verify(directory, *, expected=None, dependency=None, request=None, expected_request=None):
+def verify_files(directory, *, expected=None, dependency=None):
+    """Verify the exact product bytes without re-deriving the physics attestation."""
     root = Path(directory).resolve()
     record = _manifest(root)
     if expected is not None:
@@ -187,7 +188,12 @@ def verify(directory, *, expected=None, dependency=None, request=None, expected_
                  "Upstream dependency identity changed")
     required(set(record["files"]) == FILE_SET, "Incomplete product member inventory")
     _verify_members(root, record)
+    return record
 
+
+def verify(directory, *, expected=None, dependency=None, request=None, expected_request=None):
+    root = Path(directory).resolve()
+    record = verify_files(root, expected=expected, dependency=dependency)
     raw, attest = root / "native", root / "attestation"
     scope = read(attest / "prepared.json")
     required(identity(scope) == record["scope_id"], "Prepared scope identity changed")
