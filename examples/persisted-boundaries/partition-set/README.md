@@ -33,7 +33,7 @@ The Snakemake example accepts configuration keys `ledger`, `plan_id`, `requests`
 - Publication streams the controller's sealed roots in canonical order. It rejects ambiguous claims, overlaps, changed scopes, incompatible schema/lanes or physics contracts, and missing required roots. A deliberately disjoint prepared set is supported within the pinned declared scope. A missing interval inside that scope can be published only once it is terminal and has an explicit approval binding the controller's exact omission digest and reason. The receipt preserves the omission. It applies no renormalization.
 - The dataset ID includes the pinned plan, request pins, canonical scientific membership, accepted product IDs, coverage and reduction contract. The transport index ID additionally protects member order, relative locators and accepted attempt evidence. Copying an unchanged directory layout to a new product root preserves both.
 - The projector visits each file once in canonical file/entry-range order, reads its rows in capture order and accumulates count, signed sum and sumw2 per fill into one bank. This avoids rounding from independently reduced shard histograms. The optional witness exposes physical `(run,lumi,event)` keys with their partition identity. The default replay retains one open TTree and the accumulated cells. The native reader retains linear-sized file-index metadata. Event witness mode additionally retains event keys for the audit.
-- Split descendants are refused until prepared-input authority exists for them. Multiple files require a common `post_job` normalization contract and a separate sample denominator. Real qualification covered multiple ranges of one file, using deferred normalization. The captured scope sets `sample_complete` to unknown. No conclusion about full sample coverage follows from a complete prepared subset.
+- Split descendants are refused until prepared-input authority exists for them. Multiple files require a common `post_job` normalization contract and a separate sample denominator. Real qualification covered multiple ranges across two source files, using deferred normalization. The captured scope sets `sample_complete` to unknown. No conclusion about full sample coverage follows from a complete prepared subset.
 
 ## Recapture and release
 
@@ -131,3 +131,33 @@ The input uses the same records as bounded process capture. The
 It emits timings and publishes no product.
 
 See the [shared-graph qualification](SHARED-GRAPH-REPORT.md).
+
+## Run terminal replay in batches
+
+Use [ReplayBatches.snakefile](ReplayBatches.snakefile) for local parallel replay of a
+single accepted sample. Supply a JSON or YAML config with:
+
+- `index` and externally pinned `index_id`
+- `products_root`, `projector`, and its pinned `projector_sha256`
+- `edit`, using the same terminal-edit syntax as aggregate replay
+- new `plan` and `output` directories for each terminal request, and a `partials` directory
+- optional `max_shards` and `target_bytes`, defaulting to 5 and 6,000,000
+
+```bash
+snakemake --cores 2 --snakefile examples/persisted-boundaries/partition-set/ReplayBatches.snakefile \
+  --configfile replay.yaml
+```
+
+The checkpoint verifies the pinned index and greedily packs its accepted
+partitions in canonical source/range order. An oversized shard runs alone.
+A batch may cross source files within a sample. Each task verifies just its own
+product bytes and emits ordered edited contributions. Rerunning an interrupted
+workflow with the same config retains valid completed batches. The final replay
+checks the task pins and reduces in canonical partition, event and lane order.
+The replay science ID is stable under batch layout changes. The execution plan
+and partial receipts identify the concrete batches.
+
+Ordered contributions reproduce sequential signed bin contents and sumw2 exactly.
+Their size follows selected fills and can exceed the input size for broad edits.
+Use direct dataset replay for a small local dataset when one task is sufficient.
+See the [shard sizing and replay qualification](REPLAY-GRANULARITY-REPORT.md).
