@@ -2,7 +2,7 @@
 
 **SERIAL_GROUPED_EOS_VERIFIED.** The ten-shard native stream spent 11.02 s inside ten sequential `TFile::Open` calls. This experiment retained the same ten row files and replay order, and changed their physical placement. Two five-member ZIP_STORED files and one ten-member ZIP_STORED file represented two alternative layouts of precisely the same logical data. Each trial downloaded its complete group(s) serially over XRootD, verified the group checksum, extracted only the pinned ordered entries into bounded local temporary storage, verified each extracted row SHA-256, and ran the same native one-slot projector on CPU 27. Temporary downloads and extracted copies were removed after each trial. [Native EOS control](DISTINCT-EOS.md)
 
-| Layout for all ten members | Timed remote transfers | App payload, B | Download, s | Verify and extract, s | Local projection worker, s | Through fit-bank output, s | Including physics checks, s |
+| Layout for all ten members | Timed remote transfers | App payload, B | Download, s | Verify and extract, s | Local projection worker, s | Through joint-bank output, s | Including physics checks, s |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Native, one TFile per remote member | 10 XrdCl opens | 712,780 | — | — | — | 16.137 | — |
 | Two stored groups of five | 2 whole-file copies | 718,051 | 4.968 | 0.016 | 0.615 | 5.601 | 5.755 |
