@@ -211,3 +211,78 @@ accepted indexes, independent fresh results and repair evidence. `dy-holdout/`,
 and independent audit records. `GIT.txt` links the revisions and evidence
 archive. Large sources, captured TTrees, partial products and raw logs stay
 outside Git.
+
+## GATED CERN EOS BATCHED-REPLAY QUALIFICATION
+
+The remaining question is whether parallel replay of two realistic shards per
+task offsets distinct-object open latency once both tasks and the local ordered
+reducer are charged. This compares one serial four-shard worker with two
+simultaneous two-shard workers, all one-slot, on physical Rubin CPUs 30/31.
+Each arm applies the same event-ID holdout and compares the complete bank to
+the same fresh reference. Serial runs first after placement/readback. This is
+a warm repeated-read comparison, with possible ordering effects.
+
+The scope is DY dataset
+`0a01546892597de327191179e7cd880e5e2ee44ec596b90aba7742366cc57d72`
+with index `fcb2c7e083d3ce0e85825a22427a217a2b959e7371c56e9e8ca9f2dd9cdae627`.
+The four shard sizes are 2,294,727, 2,387,098, 2,349,597 and 2,391,452 bytes.
+They contain 24,727 admitted rows; 6,149 are in the holdout with 739,173
+signed fills. The 6 MB plan yields two batches of two shards. The single
+serial worker is a control. The test requests eight timed ROOT remote opens.
+Expected XrdCl payload is 18,845,748 bytes across the two arms, plus
+9,422,874 bytes uploaded once and 9,422,874 read back once for SHA-256
+verification. Combined expected application bytes are 37.69 MB, excluding
+protocol overhead. The 28,268,622-byte observed timed-payload acceptance
+threshold is checked after transfer. With placement and readback it
+corresponds to 47.11 MB of application data at acceptance, before protocol
+overhead. It is not an in-flight traffic limiter. The plan bounds workers and
+requests. Estimate 3.5 worker CPU seconds, 20–60 seconds total wall, and under
+100 MB of local temporary/evidence storage. Each worker has a 45-second timeout.
+The 240-second session target stops new phases; an active placement operation
+can run to its own timeout.
+
+Endpoint `eoshome-b.cern.ch:1094`, dedicated namespace
+`/eos/user/b/bkronhei/rdf-boundary-d-batched-70bfae8740df651c19e9`.
+Each object name contains its partition and byte hash. Preflight lists the
+exact four URLs and validates the local plan and fixture without network
+calls. The approved launch requires a valid CERN EOS proxy with at least
+seven minutes remaining. It creates the dedicated namespace, transfers the
+four TTrees, verifies them, measures both arms and writes local evidence
+under `$D/eos-batched/run`. No NanoAOD is transferred. Both preflight and
+dry-run passed locally with zero remote calls and zero workers. A local
+transport stub passed the end-to-end protocol. The true remote run remains
+pending approval.
+
+```bash
+P=/data/users/bkronhei/rdf-boundary-product-qualification
+D="$P/replay-granularity"
+Q=/tmp/rdfproduct-replay/examples/persisted-boundaries/partition-set/qualify_eos_replay_batches.py
+ID=70bfae8740df651c19e9c13f6615724be6b334f1a0ab35629ef0d44e59ef444d
+q() { /usr/bin/python3 "$P/facility/env.py" python3 "$Q" "$@"; }
+
+# The pinned plan already exists. The one-time 'prepare' command creates a new local area.
+q preflight --expect "$ID"
+q dry-run --expect "$ID"
+
+# Approved launch only.
+q launch --expect "$ID" --approve "RUN-CERN-EOS-BATCHED/$ID"
+
+# In a second terminal, with the same variables and function declared.
+q status --expect "$ID"
+q stop --expect "$ID"       # Finish the active cohort, skip later phases.
+q abort --expect "$ID"      # Signal only this run's verified active workers.
+
+# After the run finishes, package evidence before cleanup.
+q package --expect "$ID" | tee "$D/eos-batched/evidence.sha256"
+sha256sum -c "$D/eos-batched/evidence.sha256"
+read -r DIGEST ARCHIVE < "$D/eos-batched/evidence.sha256"
+q cleanup --expect "$ID" --approve "CLEAN-CERN-EOS-BATCHED/$ID" --sha256 "$DIGEST"
+```
+
+Expect `CERN_EOS_BATCHED_REPLAY_VERIFIED` with exact event and bank
+comparisons, and `CERN_EOS_BATCHED_REPLAY_OUTPUTS_CLEANED` after archive
+verification and cleanup. If interruption races creation of the EOS directory
+before its ownership receipt is written, inspect that exact directory before
+manual cleanup. Other EOS paths remain outside this gate.
+
+`CERN_EOS_BATCHED_REPLAY_QUALIFICATION = PREPARED_NOT_RUN`
