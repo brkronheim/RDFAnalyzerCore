@@ -161,3 +161,49 @@ Ordered contributions reproduce sequential signed bin contents and sumw2 exactly
 Their size follows selected fills and can exceed the input size for broad edits.
 Use direct dataset replay for a small local dataset when one task is sufficient.
 See the [shard sizing and replay qualification](REPLAY-GRANULARITY-REPORT.md).
+
+## Plan and capture production shards from whole sources
+
+Use [WholeSources.snakefile](WholeSources.snakefile) to group complete immutable
+prepared files for one sample and era. Each capture builds one single-slot
+graph over its accepted source chain and publishes one independently attested
+TTree. The scientific shard lists every accepted file and controller range.
+A file already covered by several accepted controller intervals can still
+enter one whole-source shard. Explicit exceptional ranges use the existing
+range capture path.
+
+The workflow config supplies:
+
+- `controller` and `controller_plan_id` for the accepted SQLite interval plan.
+- `inventory` and `inventory_id` for the path-independent source inventory.
+- `requests` and `requests_id` for the map from accepted controller partition
+  ID to `{request, request_id}`. Use the existing prepared-source requests.
+- `upstream_id` from the current verified request lock, computed by
+  `joint_rows_whole.upstream_id(lock)`.
+- `policy`, a fresh `run` directory, and a persistent `products_root`.
+- Optional `previous_plan` and `previous_dataset` records with `path` and
+  independently retained `id`. Stable membership keeps unchanged accepted
+  generations. Supply `recapture_shards` to rebuild named shards in a new run.
+
+A hard interruption can leave the original destination's publication lock.
+Keep that incomplete generation separate. Retry its pinned task with
+`python3 -m rdfproduction.joint_rows_whole capture TASK TASK_ID NEW_GENERATION`,
+then publish an explicit generation selection with the completed siblings
+and the newly verified product.
+
+```bash
+snakemake --cores 2 --snakefile examples/persisted-boundaries/partition-set/WholeSources.snakefile \
+  --configfile whole-sources.yaml
+```
+
+Use the published index pin for direct replay with
+`python3 -m rdfproduction.joint_rows_whole_dataset replay INDEX INDEX_ID PRODUCTS PROJECTOR PROJECTOR_SHA256 EDIT DESTINATION`,
+or supply that same accepted index to [ReplayBatches.snakefile](ReplayBatches.snakefile)
+for parallel tasks. Direct replay is preferred for a small local dataset.
+The scientific reduction order is the sealed shard order, then file digest
+and entry order within each shard. Operational replay batching preserves
+that order. Compare a revised scientific packing plan with fresh execution in
+its declared order to preserve exact binary64 arithmetic.
+
+See the [planner contract](WHOLE-FILE-SHARD-PLANNING.md) and
+[whole-source production qualification](WHOLE-SOURCE-PRODUCTION-REPORT.md).
