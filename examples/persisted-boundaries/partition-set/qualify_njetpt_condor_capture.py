@@ -118,6 +118,19 @@ def read_task(path):
     return task
 
 
+def core_manifest():
+    # Pin the Python modules eligible for capture imports, independent of caches
+    # and documentation changes in the worktree on the shared host.
+    files = sorted(path for path in CORE.rglob("*.py") if "__pycache__" not in path.parts)
+    require(files and all(path.is_file() and not path.is_symlink() for path in files),
+            "Core capture module inventory is missing or ambiguous")
+    return {str(path.relative_to(CORE)): digest(path) for path in files}
+
+
+def verify_core(plan):
+    require(core_manifest() == plan["core_python_manifest"], "Pinned Core capture modules changed")
+
+
 def capture_metrics(path):
     log = Path(path).read_text().splitlines()
     names = ("vjet_capture_timing", "vjet_whole_timing")
@@ -165,7 +178,7 @@ def prepare(path, runtime, jobs, dry_fixture):
     plan = {"schema": SCHEMA, "run_tag": uuid.uuid4().hex, "owner": owner(), "uid": os.getuid(),
             "host": HOST, "pool": POOL, "schedd": SCHEDD,
             "runtime": str(runtime), "runtime_sha256": digest(runtime),
-            "tool_sha256": digest(__file__), "core": str(CORE),
+            "tool_sha256": digest(__file__), "core": str(CORE), "core_python_manifest": core_manifest(),
             "core_revision": command(["/usr/bin/git", "-C", str(CORE.parents[1]), "rev-parse", "HEAD"]),
             "created_s": now(), "slots": MAX_ACTIVE, "retry_budget": MAX_RETRIES, "dry_only": bool(dry_fixture),
             "request_memory_mb": MEMORY_MB, "request_disk_mb": DISK_MB, "job_runtime_limit_s": MAX_RUNTIME,
@@ -223,6 +236,7 @@ def env_child(root, plan, name, *more):
 def worker_preflight(plan):
     """Verify prior reference and hold all prepared source descriptors without copying them."""
     stable_host(plan)
+    verify_core(plan)
     sys.path.insert(0, plan["core"])
     from rdfproduction import joint_rows_whole as whole
     from rdfproduction import joint_rows_capture as native
@@ -306,6 +320,7 @@ queue
 
 def worker(root, plan, job_ordinal, attempt):
     stable_host(plan)
+    verify_core(plan)
     require(not plan["dry_only"], "Offline smoke plans cannot execute scheduled work")
     require(type(job_ordinal) is int and 1 <= job_ordinal <= len(plan["jobs"]) and attempt in (1, 2),
             "Unexpected worker attempt")
@@ -592,6 +607,7 @@ def cleanup(root, plan, archive_sha256):
     for a in state["attempts"]:
         require(a["token"] == attempt_token(plan, a["job"], a["attempt"]), "Unsafe attempt directory")
         d = root / a["token"]
+        require(d.resolve() == d, "Refusing a symbolic attempt directory")
         for product in [d / "product", *d.glob(".product.*")]:
             if product.exists():
                 require(product.is_dir() and not product.is_symlink(), "Refusing ambiguous trial output")
