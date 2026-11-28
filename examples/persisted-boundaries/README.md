@@ -66,6 +66,14 @@ Verified existing products become inputs to the workflow. A stale product emits 
 
 For a development run, the directory can be evicted and regenerated. For a sealed result, archive all members enumerated in `product.json`, retain the external product pin, and seal the chosen terminal request, executable/runtime requirements, final joint bank and replay receipt through campaign closure. The capture-time source scope remains part of the release evidence even for source-free replay.
 
-For a small periodic smoke check, run `verify` and the same pinned terminal replay under `/usr/bin/time -v` against a retained fixture. Compare row and product bytes, wall, CPU and RSS, and compare the output's axes, counts, signed contents and sumw2 with an independent fresh joint bank. The facility runner is a separate opt-in qualification.
+For a periodic smoke check, use a small prepared fixture with the capture/verify/replay benchmark. It records row bytes and phase CPU, wall and RSS. The optional limits file accepts `capture_cpu_s`, `verify_cpu_s`, `replay_cpu_s` and `rows_bytes` maximums. The benchmark exits nonzero if a recorded value is above its limit.
+
+```bash
+python3 examples/persisted-boundaries/benchmark_product.py \
+  --request "$FIXTURE_REQUEST" --projector "$PROJECTOR" --work "$NEW_BENCHMARK_DIR" \
+  --edit='2,1,1,*,3' --limits "$FIXTURE_LIMITS"
+```
+
+Compare the output's axes, counts, signed contents and sumw2 with an independent fresh joint bank when qualifying a new fixture. The facility runner is a separate opt-in qualification.
 
 The earlier `Capture.snakefile` and pilot scripts remain available for reproducing the original measurements.

@@ -26,6 +26,13 @@ def write(path, value):
 
 
 CAPTURE_OUTPUTS = ("rows.root", "meta.root", "plan.json", "worker.yaml")
+ROW_TYPES = {
+    "rdfvjet_iteration_entry": "uint64_t",
+    "run": "uint32_t",
+    "luminosityBlock": "uint32_t",
+    "event": "uint64_t",
+    "joint_hist_fills": "RVec<double>",
+}
 RUNTIME_KEYS = ("PATH", "LD_LIBRARY_PATH", "ROOTSYS", "PYTHONPATH", "RDF_ANALYSIS_ROOT",
                 "RDF_DATA_DIR", "RDFANALYZER_CMS_PAYLOAD_ROOT", "RDF_JIT_CXXFLAGS")
 
@@ -221,9 +228,8 @@ def prepare(run, stage, worker, output, prepared=None):
         stop = int(config.get("lastEntry", tree.num_entries))
         saved = persisted["JointIterationRows"]
         layout = saved.typenames()
-        if set(layout) != {"rdfvjet_iteration_entry", "run", "luminosityBlock",
-                           "event", "joint_hist_fills"}:
-            raise ValueError("Unexpected persisted row schema")
+        if saved.classname != "TTree" or layout != ROW_TYPES:
+            raise ValueError("Unexpected persisted TTree or typed row schema")
         entries = saved["rdfvjet_iteration_entry"].array(library="np")
         if len(set(entries)) != len(entries):
             raise ValueError("Invalid persisted row-token inventory")
