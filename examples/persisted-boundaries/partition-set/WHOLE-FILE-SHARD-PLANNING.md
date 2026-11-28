@@ -44,9 +44,10 @@ To revise a plan use a fresh destination and pass `--previous` and
 `--expect-previous` for the sealed prior plan of the same sample and
 campaign. Removed files affect only their former shards. A replacement
 with a stable key affects that key's shard. Additions are packed into
-new shards, leaving all existing shards reusable. Size targets guide new
-packing. A valid carried shard keeps its membership even when the target
-or estimates change. An intentional full repack starts without a prior
+new shards, leaving all existing shards reusable. A traditional target guides new packing. Explicit `ceilings` also apply
+inside an affected carried bucket, so a replacement above a limit is isolated
+and reported for operator review instead of being grouped automatically.
+Limits are evaluated independently inside each prior bucket. An intentional full repack starts without a prior
 plan. Repeated single-file additions can leave undersized shards, so
 batch known additions when practical.
 

@@ -174,3 +174,14 @@ def test_multimetric_ceiling_and_indivisible_outlier(tmp_path):
     with pytest.raises(ValueError, match="Duplicate shard work limit"):
         build(tmp_path, "duplicate-metric", files,
               {"metric": "capture_ms", "target": 30, "ceilings": {"capture_ms": 35}})
+
+
+def test_replacement_above_hybrid_ceiling_leaves_unrelated_shards(tmp_path):
+    files = [source(n, key=f"source-{n}") for n in (1, 2, 3, 4)]
+    policy = {"max_files": 2, "ceilings": {"bytes": 2_000}}
+    base = build(tmp_path, "before", files, policy)
+    changed = source(20, key="source-1")
+    result = build(tmp_path, "after", [changed, *files[1:]], policy, previous=base)
+    assert member_count(result) == [1, 2, 1]
+    assert group_ids(base) & group_ids(result) == {base["shards"][1]["shard_id"]}
+    assert result["shards"][-1]["members"][0]["file_id"] == changed["sha256"] + "#Events"

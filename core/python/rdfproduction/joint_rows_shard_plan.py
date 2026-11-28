@@ -273,6 +273,13 @@ def plan(ledger, expected_plan_digest, inventory, expected_inventory_id, policy,
         require((campaign, sample, era) == (old["campaign"], old["sample"], old["era"]),
                 "Prior plan scope differs from current accepted roots")
         buckets, remaining = _carry_previous(old, units)
+        # Apply explicit ceilings independently within each carried bucket so
+        # a source replacement cannot silently create an over-limit group.
+        # The traditional target and file-cap remain new-packing controls.
+        if policy.get("ceilings"):
+            buckets = [bounded for bucket in buckets
+                       for bounded in bounded_groups(bucket, max_files=None, ceilings=policy["ceilings"],
+                             weight=lambda key, metric: sources[units[key][0]["file_id"]][metric])]
     buckets.extend(_pack_pending(remaining, sources, policy))
     shards = sorted((_shard(campaign, sample, era, keys, units) for keys in buckets), key=_shard_key)
     result = {"schema": PLAN_SCHEMA, "campaign": campaign, "sample": sample, "era": era,

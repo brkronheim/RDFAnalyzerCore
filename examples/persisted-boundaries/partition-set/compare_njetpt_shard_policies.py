@@ -165,7 +165,7 @@ def canonical(records):
     return {rec.key: rec for rec in sorted(records, key=lambda rec: rec.key)}
 
 
-def group_files(records, ceilings, cap, *, previous=None):
+def group_files(records, ceilings, cap, *, previous=None, carry_limits=None):
     current = canonical(records)
     if previous is None:
         kept, remaining = [], current
@@ -174,6 +174,9 @@ def group_files(records, ceilings, cap, *, previous=None):
             [[(file.key, file.token) for file in group] for group in previous],
             {key: file.token for key, file in current.items()})
     kept = [[current[key] for key in group] for group in kept]
+    if carry_limits:
+        kept = [bounded for group in kept for bounded in bounded_groups(
+            group, max_files=None, ceilings=carry_limits, weight=File.weight)]
     ordered = (current[key] for key in current if key in remaining)
     added = bounded_groups(ordered, max_files=cap, ceilings=ceilings, weight=File.weight)
     return sorted([*kept, *added], key=lambda group: min(file.key for file in group))
@@ -270,7 +273,8 @@ def compare_policy(records, limits, cap, startup_ms, *, total):
     assessment.update(summarize(initial, limits, startup_ms))
     changes = {}
     for name, (modified, necessary, num) in perturb(modeled).items():
-        stable = group_files(modified, limits, cap, previous=initial)
+        carry_limits = {field: n for field, n in limits.items() if field != "capture_ms"}
+        stable = group_files(modified, limits, cap, previous=initial, carry_limits=carry_limits)
         cold = group_files(modified, limits, cap)
         changes[name] = {"changed_sources": num, "stable": churn(initial, stable, necessary, startup_ms, limits),
                          "cold_repack": churn(initial, cold, necessary, startup_ms, limits)}
