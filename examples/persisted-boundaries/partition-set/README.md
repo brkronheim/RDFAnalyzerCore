@@ -85,3 +85,49 @@ attempts and acceptance.
 For repeated remote full-set replay, the [verified transport package](../../../docs/reviews/joint-row-product-20261128/TRANSPORT-POLICY.md)
 can carry unchanged partition TTrees in ZIP_STORED objects. Keep scientific products and their
 attestations independently addressable. See the [shared-source qualification](SHARED-SOURCE-REPORT.md).
+
+## Capture compatible ranges in one graph
+
+Set `shared_capture: true` in the dataset workflow to use the V+jets worker
+built with `--capture-shared` support. The workflow groups its existing
+dispatched requests by prepared source, sample, era, worker, staged resources,
+and physics settings. Every request still pins its exact range and full
+dependency lock. Only groups of two to ten adjacent, single-slot,
+post-job ranges share a graph. Gapped compatible groups use bounded process
+reuse. A single range uses the ordinary independent path. Each workflow
+receipt records the mode and reason.
+
+The shared worker books the original joint physics action, one executable
+half-open entry gate for each partition, and the corresponding lazy TTree
+Snapshot, count and signed moment aggregation. A leaf independently binds
+the requested partition to that Snapshot's actual action, its gate and
+operator inputs, and the original physics producer. Capture checks the
+physical event keys at the recorded absolute entry positions and the number
+of saved rows against the completed gated count. The scoped histogram is
+produced on that same gate. The common span's configuration and metadata
+are kept with the execution proof. The per-range worker configuration
+records the effective independent request.
+
+Replay verifies the partition's scientific closure, byte inventory and
+recorded execution proof. The immutable product ID identifies the exact
+files including operational evidence. The decoded scientific ID binds the
+source, partition, range, scoped dependency digest, schema and decoded rows
+without the execution grouping. Source and dependency changes still invalidate
+the affected partition. The common compressed plan and execution metadata
+can share a physical inode. Each product owns a reference for independent
+restoration and a campaign stores identical objects once.
+
+If the shared event loop fails, none of its outputs qualify. If an output
+fails after the loop completed, other independently validated leaves can be
+admitted. Snakemake tracks the group receipt and avoids owning the individual
+output directories as disposable outputs of that job. Resume via the controller
+with a fresh attempt for each missing or rejected leaf. Existing accepted
+partitions remain addressable.
+
+For directed local qualification the same wrapper is available as
+`python3 -m rdfproduction.joint_rows_shared REQUESTS.json REPORT.json`.
+The input uses the same records as bounded process capture. The
+`--allow-sparse` investigation switches on a diagnostic span scan.
+It emits timings and publishes no product.
+
+See the [shared-graph qualification](SHARED-GRAPH-REPORT.md).
