@@ -21,7 +21,7 @@ from model_njetpt_capture_waves import (
 
 LEGACY = ((65, 4), (300, 64), (600, 64), (900, 64), (1800, 64))
 TARGETS = (600, 900, 1800)
-SLOTS = (64, 128, 256)
+SLOTS = (32, 64, 128, 256)
 REMATCH = 15
 WINDOW = 1800
 DEFAULT_SEEDS = 256
@@ -159,7 +159,7 @@ def reproduce(models, previous):
             selected = {name: jobs for name, jobs in grouped.items() if samples[name][0] in SELECTED}
             ordered, metrics = summarize(selected)
             catalogue = list(chain.from_iterable(selected.values()))
-            lpt = {str(slot): schedule(ordered, slot)["wall_s"] for slot in (16, 32, *SLOTS)}
+            lpt = {str(slot): schedule(ordered, slot)["wall_s"] for slot in (16, *SLOTS)}
             canonical = schedule(catalogue, 256)["wall_s"]
             prior = previous["policies"][key][label]
             require(prior["all"]["jobs"] == all_jobs and prior["selective"]["jobs"] == len(ordered),
