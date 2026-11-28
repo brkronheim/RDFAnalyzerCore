@@ -19,7 +19,11 @@ when using a capture target. Other available targets are `entries`,
 Use `--max-files` alone for fixed counts or alongside the target to cap
 new shards. Include the intended graph startup allowance when
 translating an end-to-end budget into an additive per-source target.
-An indivisible input larger than the target is planned alone.
+To compare or enforce several work limits, supply repeated
+`--ceiling METRIC=LIMIT` flags or a `ceilings` map in the workflow policy.
+For example, combine `--ceiling bytes=2000000000` and
+`--ceiling retained_bytes=64000000` with a capture target. An indivisible
+input larger than any target is planned alone.
 
 ```bash
 python3 -m rdfproduction.joint_rows_shard_plan inventory-id inventory.json

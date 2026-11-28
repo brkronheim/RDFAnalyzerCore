@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from run_bundle import content_digest, write_json
 
+from .joint_rows_packing import bounded_groups, preserve_groups
 from .partition_store import partition_id
 from .prepared_input import digest_value, ledger_inputs, require, source_identity
 
@@ -77,15 +78,28 @@ def inventory_identity(inventory):
     return content_digest(canonical_inventory(inventory))
 
 
+def _ceilings(policy):
+    ceilings = dict(policy.get("ceilings", {}))
+    if "metric" in policy:
+        ceilings[policy["metric"]] = policy["target"]
+    return ceilings
+
+
 def _policy(policy, files):
     require(isinstance(policy, dict) and bool(policy) and
-            set(policy) <= {"max_files", "metric", "target"}, "Unexpected shard policy")
+            set(policy) <= {"max_files", "metric", "target", "ceilings"}, "Unexpected shard policy")
     if "max_files" in policy:
         require(_positive(policy["max_files"]), "Expected a positive file cap")
+    ceilings = policy.get("ceilings", {})
+    require(isinstance(ceilings, dict) and all(
+        metric in METRICS and _positive(limit) for metric, limit in ceilings.items()), "Invalid packing ceilings")
     if "metric" in policy or "target" in policy:
         metric = policy.get("metric")
         require(metric in METRICS and _positive(policy.get("target")), "Expected a supported metric and positive target")
+        require(metric not in ceilings, "Duplicate shard work limit")
+    for metric in _ceilings(policy):
         require(all(metric in item for item in files), f"Missing source planning metadata for {metric}")
+    require("max_files" in policy or _ceilings(policy), "Expected a file cap or work limit")
     return dict(policy)
 
 
@@ -125,33 +139,17 @@ def _group_units(by_source, sources):
 
 def _carry_previous(previous, units):
     old_sources = {_file_id(item): item for item in previous["sources"]}
-    buckets, unmatched = [], []
-    # Keep exact immutable matches even when a catalog key changes.
-    current_ids = {(members[0]["file_id"], *key[1:]): key for key, members in units.items()}
-    remaining = dict(units)
+    old_buckets = []
     for shard in previous["shards"]:
-        carried, missing = [], []
-        visited = set()
+        former = {}
         for member in shard["members"]:
             fid = member["file_id"]
             key = _unit_key(old_sources[fid], member)
-            if key in visited:
-                continue
-            visited.add(key)
-            exact = current_ids.get((fid, *key[1:]))
-            if exact is None:
-                missing.append(key)
-            else:
-                carried.append(exact)
-                del remaining[exact]
-        buckets.append(carried)
-        unmatched.append(missing)
-    for carried, missing in zip(buckets, unmatched, strict=True):
-        for key in missing:
-            if key in remaining:
-                carried.append(key)
-                del remaining[key]
-    return [bucket for bucket in buckets if bucket], remaining
+            former[key] = (fid, *key[1:])
+        old_buckets.append(former.items())
+    current = {key: (members[0]["file_id"], *key[1:]) for key, members in units.items()}
+    buckets, remaining = preserve_groups(old_buckets, current)
+    return buckets, {key: units[key] for key in remaining}
 
 
 def _shard(campaign, sample, era, keys, units):
@@ -226,22 +224,15 @@ def write_plan(path, document):
 
 
 def _pack_pending(units, sources, policy):
-    current, work = [], 0
+    normal = []
     for key, members in sorted(units.items(), key=lambda item: min(map(_member_order, item[1]))):
         if key[1] is not None:
             # An exceptional range uses the existing range capture path.
             yield [key]
-            continue
-        metric = policy.get("metric")
-        weight = sources[members[0]["file_id"]][metric] if metric is not None else 0
-        if current and (len(current) == policy.get("max_files") or
-                        (metric is not None and work + weight > policy["target"])):
-            yield current
-            current, work = [], 0
-        current.append(key)
-        work += weight
-    if current:
-        yield current
+        else:
+            normal.append(key)
+    yield from bounded_groups(normal, max_files=policy.get("max_files"), ceilings=_ceilings(policy),
+                              weight=lambda key, metric: sources[units[key][0]["file_id"]][metric])
 
 
 def plan(ledger, expected_plan_digest, inventory, expected_inventory_id, policy, *, previous=None, expected_previous_id=None):
@@ -303,6 +294,7 @@ def main(argv=None):
     build.add_argument("--max-files", type=int)
     build.add_argument("--metric", choices=sorted(METRICS))
     build.add_argument("--target", type=int)
+    build.add_argument("--ceiling", action="append", default=[], metavar="METRIC=LIMIT")
     build.add_argument("--previous", type=Path)
     build.add_argument("--expect-previous")
     inventory_pin = commands.add_parser("inventory-id")
@@ -322,6 +314,13 @@ def main(argv=None):
             previous = json.loads(args.previous.read_bytes()) if args.previous else None
             policy = {key: getattr(args, key) for key in ("max_files", "metric", "target")
                       if getattr(args, key) is not None}
+            if args.ceiling:
+                ceilings = {}
+                for pair in args.ceiling:
+                    metric, sep, limit = pair.partition("=")
+                    require(sep and metric not in ceilings, "Expected a unique METRIC=LIMIT ceiling")
+                    ceilings[metric] = int(limit)
+                policy["ceilings"] = ceilings
             result = plan(args.ledger, args.expect_controller, inventory, args.expect_inventory, policy,
                           previous=previous, expected_previous_id=args.expect_previous)
             write_plan(args.destination, result)

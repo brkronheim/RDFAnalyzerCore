@@ -157,3 +157,20 @@ def test_restore_rejects_changed_pin_and_checks_source_and_coverage_without_ledg
     refresh_recipe(duplicate, duplicate["shards"][0])
     with pytest.raises(ValueError, match="overlapping or leave gaps"):
         shards.verify_plan(duplicate, duplicate["plan_id"])
+
+
+def test_multimetric_ceiling_and_indivisible_outlier(tmp_path):
+    files = [source(i) for i in (1, 2, 3, 4, 5)]
+    policy = {"metric": "capture_ms", "target": 56, "ceilings": {"bytes": 1_000, "retained_bytes": 20}}
+    plan = build(tmp_path, "hybrid", files, policy)
+    assert member_count(plan) == [2, 1, 1, 1]
+    assert plan["policy"] == policy
+    # A whole file of 1,000 bytes / 40 ms is legal at the exact boundary.
+    exact = build(tmp_path, "exact", files, {"ceilings": {"capture_ms": 40, "bytes": 1_000}})
+    assert member_count(exact) == [2, 1, 1, 1]
+    # An indivisible source exceeding all targets still remains explicit.
+    small = build(tmp_path, "undersized-target", files, {"ceilings": {"capture_ms": 3, "bytes": 100}})
+    assert member_count(small) == [1, 1, 1, 1, 1]
+    with pytest.raises(ValueError, match="Duplicate shard work limit"):
+        build(tmp_path, "duplicate-metric", files,
+              {"metric": "capture_ms", "target": 30, "ceilings": {"capture_ms": 35}})
