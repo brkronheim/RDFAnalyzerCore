@@ -30,6 +30,7 @@ checkpoint plan_terminal_replay:
         members=INDEX + "/members.jsonl",
         labels=INDEX + "/labels.txt",
         schema=INDEX + "/schema.json",
+        source_plan=[INDEX + "/controller-plan.json"] if (Path(INDEX) / "controller-plan.json").is_file() else [],
     output: protected(directory(PLAN))
     params:
         index=INDEX_ID,

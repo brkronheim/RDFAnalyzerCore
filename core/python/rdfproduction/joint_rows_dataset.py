@@ -127,10 +127,10 @@ def product_info(directory, product_id, root, campaign, plan, current=None):
 
 
 @contextmanager
-def pinned_rows(path, expected):
+def pinned_rows(path, expected, *, scratch=None):
     """Freeze an intake manifest before it can change controller state."""
     digest = hashlib.sha256()
-    with tempfile.TemporaryFile(dir=Path(path).resolve().parent) as frozen, Path(path).open("rb") as source:
+    with tempfile.TemporaryFile(dir=scratch or Path(path).resolve().parent) as frozen, Path(path).open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
             frozen.write(chunk)

@@ -193,10 +193,63 @@ def checked_capture(run, stage, worker, config, prepared=None, *, verified_lock=
     return receipt
 
 
+def observe_bank(plan, meta, output, scope):
+    """Record the schema of the actual native bank and ordered observed lanes."""
+    import ROOT
+
+    action = next(row for row in plan["records"]
+                  if row["kind"] == "action" and row["name"] == "vjet_joint")
+    with ROOT.TFile.Open(str(meta)) as root:
+        schema = json.loads(str(root.Get("__vjet_joint_schema_v1").GetString()))
+    if scope is not None:
+        for key in ("sample", "era"):
+            if plan["context"].get(key) != scope[key]:
+                raise ValueError(f"Worker observation {key} differs from the prepared scope")
+    expected_labels = [r["label"] for r in sorted(
+        (item for item in plan["records"]
+         if item["kind"] == "lane" and item["action_id"] == action["id"]),
+        key=lambda row: int(row["attributes"]["index"]))]
+    if schema["labels"] != expected_labels or len(set(expected_labels)) != len(expected_labels):
+        raise ValueError("Snapshot lane schema differs from the observed execution")
+    (output / "labels.txt").write_text("\n".join(expected_labels) + "\n")
+    write(output / "schema.json", schema)
+
+    return action, schema
+
+
+def write_attestation(run, output, plan, action, schema, layout, upstream, inputs, approval, rows):
+    """Bind recorded native execution, typed packets, sources and dependencies."""
+    components, resources, settings = (upstream[k] for k in ("components", "resources", "settings"))
+    capsule = {"scope": "native joint-packet flattening and event identity",
+               "components": components, "settings": settings,
+               "row_columns": layout, "layout": "row,component,lane,signed double weight",
+               "bank_schema_sha256": identity(schema)}
+    evidence = {
+        "schema": "rdf-boundary-evidence-v1", "inputs": inputs,
+        "columns": [{"name": name, "type": action["attributes"][f"producer.input_type.{i}"]}
+                    for i, name in enumerate(action["inputs"])],
+        "components": components, "resources": resources, "settings": capsule,
+        "coverage": {"status": "approved_partial",
+                     "partition_manifest_sha256": identity(inputs),
+                     "approval_sha256": identity(approval)},
+        "opaque": {"policy": "sealed-upstream-capsule", "sha256": identity(capsule)},
+    }
+    analytical_identity = resolve(plan, action["name"], evidence)
+    receipt = artifact_receipt(run / "rows.root", analytical_identity["dependency_sha256"])
+    write(output / "evidence.json", evidence)
+    write(output / "closure.json", {key: analytical_identity[key] for key in
+                                    ("schema", "dependency_sha256", "diagnostics")})
+    write(output / "receipt.json", receipt)
+    write(output / "bindings.json", {"persisted_rows": rows, "schema_sha256": file_sha256(output / "schema.json"),
+          "labels_sha256": file_sha256(output / "labels.txt"), "snapshot_scope": approval,
+          "recorded_plan_sha256": file_sha256(run / "plan.json"), "metadata_sha256": file_sha256(run / "meta.root"),
+          "capture_sha256": file_sha256(run / "capture.json")})
+    return receipt
+
+
 def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, observed=None):
     import awkward as ak
     import numpy as np
-    import ROOT
     import uproot
 
     config = json.loads((run / "worker.yaml").read_text())
@@ -212,23 +265,7 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, ob
     plan_path = run / "plan.json"
     meta = run / "meta.root"
     plan = load_plan(plan_path, meta) if observed is None else observed[0]
-    action = next(row for row in plan["records"]
-                  if row["kind"] == "action" and row["name"] == "vjet_joint")
-    with ROOT.TFile.Open(str(meta)) as root:
-        schema = json.loads(str(root.Get("__vjet_joint_schema_v1").GetString()))
-    if prepared is not None:
-        scope = prepared[1]
-        for key in ("sample", "era"):
-            if plan["context"].get(key) != scope[key]:
-                raise ValueError(f"Worker observation {key} differs from the prepared scope")
-    expected_labels = [r["label"] for r in sorted(
-        (item for item in plan["records"]
-         if item["kind"] == "lane" and item["action_id"] == action["id"]),
-        key=lambda row: int(row["attributes"]["index"]))]
-    if schema["labels"] != expected_labels or len(set(expected_labels)) != len(expected_labels):
-        raise ValueError("Snapshot lane schema differs from the observed execution")
-    (output / "labels.txt").write_text("\n".join(expected_labels) + "\n")
-    write(output / "schema.json", schema)
+    action, schema = observe_bank(plan, meta, output, None if prepared is None else prepared[1])
 
     # Compare each saved event key to the actual source entry, without requiring
     # slot order. There is at most one row per physical source entry.
@@ -274,41 +311,13 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, ob
             "ranges": [[start, stop]], "entries": tree.num_entries,
         }
 
-    # Byte-lock the native implementation and its sealed runtime. The action
-    # graph supplies the packet ancestry. The flattening and source IDs have no
-    # corresponding Snapshot record, so the pilot scopes them conservatively.
-    components = upstream["components"]
-    resources = upstream["resources"]
-    settings = upstream["settings"]
-    capsule = {"scope": "native joint-packet flattening and event identity",
-               "components": components, "settings": settings,
-               "row_columns": layout, "layout": "row,component,lane,signed double weight",
-               "bank_schema_sha256": identity(schema)}
     authority = None if prepared is None else prepared[1]
     if authority is not None and authority["input"] != input_identity:
         raise ValueError("Worker tree, source count or entry range differs from prepared scope")
     approval = {"scope": "explicit single-file development or release partition",
                 "input": input_identity, "authority": authority}
-    evidence = {
-        "schema": "rdf-boundary-evidence-v1", "inputs": [input_identity],
-        "columns": [{"name": name, "type": action["attributes"][f"producer.input_type.{i}"]}
-                    for i, name in enumerate(action["inputs"])],
-        "components": components, "resources": resources, "settings": capsule,
-        "coverage": {"status": "approved_partial",
-                     "partition_manifest_sha256": identity([input_identity]),
-                     "approval_sha256": identity(approval)},
-        "opaque": {"policy": "sealed-upstream-capsule", "sha256": identity(capsule)},
-    }
-    analytical_identity = resolve(plan, action["name"], evidence)
-    receipt = artifact_receipt(rows, analytical_identity["dependency_sha256"])
-    write(output / "evidence.json", evidence)
-    write(output / "closure.json", {key: analytical_identity[key] for key in
-                                    ("schema", "dependency_sha256", "diagnostics")})
-    write(output / "receipt.json", receipt)
-    write(output / "bindings.json", {"persisted_rows": len(entries), "schema_sha256": file_sha256(output / "schema.json"),
-          "labels_sha256": file_sha256(output / "labels.txt"), "snapshot_scope": approval,
-          "recorded_plan_sha256": file_sha256(plan_path), "metadata_sha256": file_sha256(meta),
-          "capture_sha256": file_sha256(run / "capture.json")})
+    receipt = write_attestation(run, output, plan, action, schema, layout, upstream,
+                                [input_identity], approval, len(entries))
     print(json.dumps(receipt, sort_keys=True))
     return None if observed is None else decoded_digest
 

@@ -65,7 +65,9 @@ def accept_specs(root, base):
 def plan(index, index_id, products_root, projector, edit, destination, *, expected_projector,
          max_shards=DEFAULT_SHARDS, target_bytes=DEFAULT_BYTES):
     """Publish per-task input pins once from the accepted, portable index."""
-    root, base, accepted = dataset.open_dataset(index, index_id, products_root, destination=destination)
+    from . import joint_rows_whole_dataset as whole
+    source = whole if joint_rows.read(Path(index) / "index.json")["schema"] == whole.SCHEMA else dataset
+    root, base, accepted = source.open_dataset(index, index_id, products_root, destination=destination)
     projector_sha = file_digest(Path(projector).resolve(strict=True))
     require(projector_sha == stamp(expected_projector), "Projector differs from its external pin")
     science = {k: accepted[k] for k in ("index_id", "dataset_id", "science_sha256", "coverage", "reduction")}
@@ -75,8 +77,10 @@ def plan(index, index_id, products_root, projector, edit, destination, *, expect
     batches = []
     with atomic_directory(destination) as out:
         (out / "batches").mkdir()
+        members = (whole.member_specs(root, base, accepted["files"]["members.jsonl"], out)
+                   if source == whole else accept_specs(root, base))
         with (out / "membership.jsonl").open("wb") as table:
-            for selected in greedy(accept_specs(root, base), max_shards, target_bytes):
+            for selected in greedy(members, max_shards, target_bytes):
                 group = _assign({"schema": BATCH_SCHEMA, "science_id": science_id, "science": science,
                                  "members": selected}, "batch_id")
                 bid = group["batch_id"]
@@ -105,10 +109,12 @@ def _check_tools(science, root, projector):
     require(file_digest(projector) == stamp(science["projector_sha256"]), "Projector changed")
 
 
-def _run_projector(projector, flag, input_file, root, edit, target, logfile, *, batch_id=None):
+def _run_projector(projector, flag, input_file, root, edit, target, logfile, *, batch_id=None, witness=None):
     env = dict(os.environ)
     env.pop("RDF_VJET_EVENT_WITNESS", None)
     env.pop("RDF_VJET_REPLAY_BATCH", None)
+    if witness is not None:
+        env["RDF_VJET_EVENT_WITNESS"] = str(witness)
     if batch_id is not None:
         env["RDF_VJET_REPLAY_BATCH"] = batch_id
     with logfile.open("w") as log:
@@ -125,6 +131,19 @@ def _ordinary_path(path):
 def _disjoint(destination, path):
     require(not (destination.is_relative_to(path) or path.is_relative_to(destination)),
             "Replay output overlaps a pinned input")
+
+
+def _verify_member(product, record):
+    from . import joint_rows_whole as whole
+    if record.get("artifact_schema") == whole.SCHEMA:
+        manifest = whole.verify_files(product, record["product_id"], dependency=record["dependency_sha256"])
+    else:
+        manifest = joint_rows.verify_files(product, expected=record["product_id"], dependency=record["dependency_sha256"])
+    rows = _ordinary_path(product / "native/rows.root")
+    require(manifest["files"]["native/rows.root"] == record["rows_sha256"] and
+            manifest["rows"] == record["rows"] and rows.stat().st_size == record["size"],
+            "Partial would read a different D member")
+    return rows
 
 
 def task(batch_file, batch_id, index, products_root, projector, destination):
@@ -149,11 +168,7 @@ def task(batch_file, batch_id, index, products_root, projector, destination):
         ids.add(pid)
         product = dataset.folder(base, record["locator"])
         _disjoint(dest, product)
-        manifest = joint_rows.verify_files(product, expected=record["product_id"], dependency=record["dependency_sha256"])
-        rows = _ordinary_path(product / "native/rows.root")
-        require(manifest["files"]["native/rows.root"] == record["rows_sha256"] and
-                manifest["rows"] == record["rows"] and rows.stat().st_size == record["size"],
-                "Partial would read a different D member")
+        rows = _verify_member(product, record)
         paths.append((pid, rows))
     require(paths, "Empty replay batch")
     verified = time.monotonic()

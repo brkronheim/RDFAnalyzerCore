@@ -18,6 +18,7 @@ def test_ordered_dual_limit():
 def sample(tmp_path, monkeypatch):
     index, products = tmp_path / "index", tmp_path / "products"
     index.mkdir()
+    (index / "index.json").write_text('{"schema":"rdf-vjet-joint-dataset-v1"}')
     products.mkdir()
     executable = tmp_path / "projector"
     executable.write_bytes(b"locked binary")
