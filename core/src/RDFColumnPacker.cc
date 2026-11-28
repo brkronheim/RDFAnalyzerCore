@@ -40,7 +40,8 @@ ROOT::RDF::RNode definePairProduct(ROOT::RDF::RNode df, const std::string &name,
 enum class Reduction { None, Product, All };
 
 using VectorPackingFactory = ROOT::RDF::RNode (*)(
-    ROOT::RDF::RNode, const std::string &, const std::vector<std::string> &, double);
+    ROOT::RDF::RNode, const std::string &, const std::vector<std::string> &, double,
+    std::size_t);
 
 // Compile a typed, one-node Define once per packing signature. The generated
 // function takes column names as arguments rather than embedding them in C++:
@@ -52,31 +53,40 @@ ROOT::RDF::RNode defineKernel(
     Reduction reduction, double normalization) {
   const bool product = reduction == Reduction::Product;
   const bool logicalAll = reduction == Reduction::All;
-  std::vector<std::string> columnTypes;
-  for (const auto &column : columns) columnTypes.push_back(df.GetColumnType(column));
   std::unordered_map<std::string, std::size_t> positions;
   std::vector<std::string> uniqueColumns, uniqueTypes;
   std::vector<std::size_t> indices;
-  for (std::size_t i = 0; i < columns.size(); ++i) {
-    if (columnTypes[i].find("CLING_UNKNOWN_TYPE_") != std::string::npos) {
-      throw std::runtime_error(
-          "DefineVector: input '" + columns[i] + "' has interpreter-unknown type '" +
-          columnTypes[i] + "'; register its C++ type with ROOT before packing.");
+  indices.reserve(columns.size());
+  for (const auto &column : columns) {
+    const auto [position, inserted] = positions.emplace(column, uniqueColumns.size());
+    if (inserted) {
+      auto type = df.GetColumnType(column);
+      if (type.find("CLING_UNKNOWN_TYPE_") != std::string::npos) {
+        throw std::runtime_error(
+            "DefineVector: input '" + column + "' has interpreter-unknown type '" +
+            type + "'; register its C++ type with ROOT before packing.");
+      }
+      uniqueColumns.push_back(column);
+      uniqueTypes.push_back(std::move(type));
     }
-    const auto inserted = positions.emplace(columns[i], uniqueColumns.size());
-    if (inserted.second) {
-      uniqueColumns.push_back(columns[i]);
-      uniqueTypes.push_back(columnTypes[i]);
-    }
-    indices.push_back(inserted.first->second);
+    indices.push_back(position->second);
   }
 
+  // Wide systematic axes can broadcast one nominal scalar thousands of
+  // times. Pass the width as data so that one factory serves every width for
+  // the same types. Keep the per-position casts for custom input types.
+  const bool broadcast = reduction == Reduction::None &&
+      layout == PackingLayout::Scalars && indices.size() >= 128 &&
+      uniqueColumns.size() == 1 &&
+      tokenizeInputType(uniqueTypes.front()) != InputTypeToken::Unsupported &&
+      tokenizeInputType(targetType) != InputTypeToken::Unsupported;
   std::ostringstream signature;
   signature << targetType << ":" << static_cast<int>(layout) << ":" << static_cast<int>(reduction) << ":";
   for (const auto &inputType : uniqueTypes)
     signature << inputType.size() << ':' << inputType << ';';
   signature << '/';
-  for (const auto index : indices) signature << index << ',';
+  if (broadcast) signature << "broadcast";
+  else for (const auto index : indices) signature << index << ',';
   const auto cacheKey = signature.str();
 
   static std::mutex factoryMutex;
@@ -99,8 +109,11 @@ ROOT::RDF::RNode defineKernel(
               "namespace RDFAnalyzerVectorPackingJit {\n"
               "ROOT::RDF::RNode " << factoryName
            << "(ROOT::RDF::RNode node, const std::string& name, "
-              "const std::vector<std::string>& columns, double normalization) {\n"
-              "return node.Define(name, [normalization, columns, name](";
+              "const std::vector<std::string>& columns, double normalization, "
+              "std::size_t width) {\n"
+              "return node.Define(name, [normalization, columns, name";
+      if (broadcast) code << ", width";
+      code << "](";
       for (std::size_t i = 0; i < uniqueTypes.size(); ++i) {
         if (i) code << ',';
         code << "const " << uniqueTypes[i] << "& arg" << i;
@@ -119,6 +132,9 @@ ROOT::RDF::RNode defineKernel(
             code << "value *= static_cast<double>(arg" << indices[i] << ");\n";
           code << "return value * normalization;\n";
         }
+      } else if (broadcast) {
+        code << "return ROOT::VecOps::RVec<" << targetType
+             << ">(width, static_cast<" << targetType << ">(arg0));\n";
       } else if (layout == PackingLayout::Scalars) {
         code << "return ROOT::VecOps::RVec<" << targetType << ">{";
         for (std::size_t i = 0; i < indices.size(); ++i) {
@@ -187,7 +203,7 @@ ROOT::RDF::RNode defineKernel(
       factories.emplace(cacheKey, factory);
     }
   }
-  return factory(std::move(df), name, uniqueColumns, normalization);
+  return factory(std::move(df), name, uniqueColumns, normalization, indices.size());
 }
 
 } // namespace

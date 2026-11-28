@@ -476,6 +476,32 @@ TEST_F(DataManagerTest, CachedPackingBindsNewColumnNamesAndPreservesNumericTypes
   }
 }
 
+TEST_F(DataManagerTest, WideScalarBroadcastKeepsWidthTypeAndInputPerGraph) {
+  for (const std::size_t width : {127u, 128u, 257u}) {
+    DataManager local(3);
+    const auto input = "signed_value_" + std::to_string(width);
+    local.Define(input, [](ULong64_t entry) { return static_cast<double>(entry) - 1.0; },
+                 {"rdfentry_"}, *systematicManager);
+    const std::vector<std::string> columns(width, input);
+    local.DefineVectorNominal("floats", columns, "float", *systematicManager);
+    local.DefineVectorNominal("bits", columns, "Bool_t", *systematicManager);
+    auto frame = local.getDataFrame();
+    auto floats = frame.Take<ROOT::VecOps::RVec<float>>("floats");
+    auto bits = frame.Take<ROOT::VecOps::RVec<bool>>("bits");
+    ASSERT_EQ(floats->size(), 3u);
+    ASSERT_EQ(bits->size(), 3u);
+    for (std::size_t entry = 0; entry < 3; ++entry) {
+      const float expected = static_cast<float>(entry) - 1.0f;
+      ASSERT_EQ(floats->at(entry).size(), width);
+      ASSERT_EQ(bits->at(entry).size(), width);
+      for (std::size_t lane = 0; lane < width; ++lane) {
+        EXPECT_EQ(floats->at(entry)[lane], expected);
+        EXPECT_EQ(bits->at(entry)[lane], expected != 0.0f);
+      }
+    }
+  }
+}
+
 TEST_F(DataManagerTest, VectorPackingConcatenatesRepeatedAndEmptyVectorsPerEvent) {
   DataManager local(3);
   local.Define("a", [](ULong64_t entry) { return ROOT::VecOps::RVec<int>(entry, int(entry)); },
