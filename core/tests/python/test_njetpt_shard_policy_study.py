@@ -86,7 +86,7 @@ def test_historical_fallback_is_separate_and_has_no_d_projection(tmp_path):
                     "DY2022\tpreEE\tDY\t1000\t16",
                     "DY2022\tpreEE\tDY\t1000\t2"):
             print(row, file=stream)
-    results = STUDY.historical_profiles(archived, pool, 4, 2)
+    results = STUDY.historical_profiles(archived.read_bytes(), pool, 4, 2)
     assert len(results) == 2
     assert all(p["capture_ms_per_entry"] == 10 for p in results)
     assert all("retained_bytes_per_entry" not in p and p["support"] == "extrapolation" for p in results)

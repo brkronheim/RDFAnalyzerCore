@@ -11,6 +11,8 @@ import argparse
 from dataclasses import dataclass, replace
 import csv
 import gzip
+import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -19,7 +21,7 @@ import sys
 CORE = Path(__file__).resolve().parents[3] / "core/python"
 sys.path.insert(0, str(CORE))
 from rdfproduction.joint_rows_packing import bounded_groups, preserve_groups
-from run_bundle import content_digest, file_digest, write_json
+from run_bundle import content_digest, write_json
 
 SCHEMA = "rdf-vjet-d-catalogue-sizing-study-v1"
 FIELDS = ("entries", "bytes", "capture_ms", "retained_bytes", "admitted")
@@ -115,10 +117,10 @@ def select_profile(profiles, dataset):
     return profile
 
 
-def historical_profiles(path, samples, startup, minimum):
+def historical_profiles(archive, samples, startup, minimum):
     """Project historical CPU only, with no inferred D payload or admissions."""
     by_sample, by_category = {}, {}
-    with gzip.open(path, "rt") as stream:
+    with io.TextIOWrapper(gzip.GzipFile(fileobj=io.BytesIO(archive))) as stream:
         jobs = csv.DictReader(stream, delimiter="\t")
         for row in jobs:
             entries = int(row["entries"])
@@ -359,6 +361,11 @@ def _aggregate(samples, group):
     return output
 
 
+def pinned_json(path):
+    exact_bytes = path.read_bytes()
+    return json.loads(exact_bytes), hashlib.sha256(exact_bytes).hexdigest()
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("catalogue", type=Path)
@@ -386,15 +393,16 @@ def main(argv=None):
                 "Historical timing requires an explicit setup assumption")
         if history_path:
             require(args.report.resolve() != history_path.resolve(), "Report may not replace historical evidence")
-        catalogue = json.loads(args.catalogue.read_bytes())
-        profiles = load_profiles(json.loads(args.profiles.read_bytes()))
+        catalogue, catalogue_digest = pinned_json(args.catalogue)
+        profile_document, profile_digest = pinned_json(args.profiles)
+        profiles = load_profiles(profile_document)
         samples = sorted(catalogue["samples"], key=lambda row: (row["era"], row["sample"]))
         require(len({(row["era"], row["sample"]) for row in samples}) == len(samples),
                 "Duplicate sample in an era")
         rows = [compare_sample(sample, profiles, target, args.source_ceiling_bytes, args.d_ceiling_bytes, step)
                 for sample in samples]
-        report = {"schema": SCHEMA, "catalogue_sha256": file_digest(args.catalogue),
-                  "profiles_sha256": file_digest(args.profiles),
+        report = {"schema": SCHEMA, "catalogue_sha256": catalogue_digest,
+                  "profiles_sha256": profile_digest,
                   "status": "metadata_and_projected_estimates_only",
                   "catalogue_order_key": "LFN; production prepared-content order can differ",
                   "unique_catalogue_lfns": len({r["lfn"] for s in samples for r in s["sources"]}),
@@ -407,11 +415,13 @@ def main(argv=None):
         if history_path:
             startup = _positive_rate(args.historical_startup_seconds, "historical setup", allow_zero=True)
             require(args.minimum_historical_jobs > 0, "Historical support cutoff must be positive")
-            historical = historical_profiles(history_path, samples, startup, args.minimum_historical_jobs)
+            archive = history_path.read_bytes()
+            historical = historical_profiles(archive, samples, startup, args.minimum_historical_jobs)
             observed = [compare_sample(s, historical, target, args.source_ceiling_bytes, args.d_ceiling_bytes, step)
                         for s in samples]
             report["historical_sensitivity"] = {
-                "timing_sha256": file_digest(history_path), "proxy_status": "not_current_capture_calibration",
+                "timing_sha256": hashlib.sha256(archive).hexdigest(),
+                "proxy_status": "not_current_capture_calibration",
                 "startup_assumed_seconds": startup, "minimum_historical_jobs": args.minimum_historical_jobs,
                 "totals": _aggregate(observed, None)["all"], "eras": _aggregate(observed, "era"),
                 "categories": _aggregate(observed, "category"), "samples": observed}
