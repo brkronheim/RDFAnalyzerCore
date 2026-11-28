@@ -59,3 +59,27 @@ def test_slot_time_hazard_uses_elapsed_worker_duration_and_bounds_loss():
     assert first["extra_cpu_s_immediate_detection"] < second["extra_cpu_s_immediate_detection"]
     assert first["extra_cpu_s_full_attempt_lost"] < second["extra_cpu_s_full_attempt_lost"]
     assert second["extra_cpu_s_full_attempt_lost"] == pytest.approx(1800 * (.95 ** (-.525) - 1))
+
+
+def test_current_profile_population_is_independent_of_catalogue_order():
+    from model_njetpt_capture_waves import campaign_inputs
+
+    names = ("DY-first", "DY-second", "DY-inferred")
+    catalogue = [{"sample": name, "category": "DY", "era": "preEE", "files": 1,
+                 "sources": [{"lfn": "/" + name, "entries": 1000, "bytes": 4096}]}
+                 for name in names]
+    previous = {"samples": [
+        {"sample": names[0], "profile": {"capture_ms_per_entry": 2, "startup_seconds": 10,
+                                        "admitted_fraction": .5, "retained_bytes_per_entry": .5}},
+        {"sample": names[1], "profile": {"capture_ms_per_entry": 4, "startup_seconds": 12,
+                                        "admitted_fraction": .5, "retained_bytes_per_entry": 1.5}},
+    ]}
+    archives = {name: {"catalogue_entries": "1000", "strongest_lane_lower_bound_on_union": "100",
+                       "lane_fill_upper_bound_on_union": "200", "nominal_selected_historical_snapshot": "100"}
+                for name in names}
+    timings = {("class-era", "DY", "preEE"): (.001, 25)}
+    samples, summary = campaign_inputs(catalogue, previous, timings, archives)
+    assert campaign_inputs(catalogue[::-1], previous, timings, archives) == (samples, summary)
+    job = samples["local-scaled"][names[2]][2][0]
+    assert job.work == pytest.approx(3)
+    assert job.output == pytest.approx(200)

@@ -75,14 +75,18 @@ def prior(dataset, timings):
 
 def campaign_inputs(catalogue, earlier, timings, archived):
     direct = {s["sample"]: s["profile"] for s in earlier["samples"] if s["profile"]}
-    ratio, bytes_per_row = {}, {}
+    class_ratios, class_bytes = {}, {}
     for dataset in catalogue:
         if (profile := direct.get(dataset["sample"])) is None:
             continue
         kind = dataset["category"]
-        ratio[kind] = profile["capture_ms_per_entry"] / 1000 / prior(dataset, timings)[0]
+        local_to_archive = profile["capture_ms_per_entry"] / 1000 / prior(dataset, timings)[0]
+        class_ratios.setdefault(kind, []).append(local_to_archive)
         if profile.get("admitted_fraction"):
-            bytes_per_row[kind] = profile["retained_bytes_per_entry"] / profile["admitted_fraction"]
+            row_bytes = profile["retained_bytes_per_entry"] / profile["admitted_fraction"]
+            class_bytes.setdefault(kind, []).append(row_bytes)
+    ratio = {kind: median(values) for kind, values in class_ratios.items()}
+    bytes_per_row = {kind: median(values) for kind, values in class_bytes.items()}
     default_ratio = median(v for k, v in ratio.items() if k != "Data")
     default_d_bytes = median(bytes_per_row.values())
     models, report = {"archive": {}, "local-scaled": {}}, {}
