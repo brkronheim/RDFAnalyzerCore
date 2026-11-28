@@ -1,5 +1,11 @@
 # Boundary D capture under bounded concurrency
 
+The [dispatch and target-scale follow-up](NJETPT-TARGET-SCALE.md)
+distinguishes operational order from scientific shard formation. At 256
+slots the headline table used longest-first dispatch (2.87 h at ten minutes
+and 2.82 h at thirty). The catalogue-order stress case used the same shards
+and gave 2.90 h and 3.06 h.
+
 ## Production decision
 
 Use **600 seconds of estimated useful CPU per shard** and a **64-source
