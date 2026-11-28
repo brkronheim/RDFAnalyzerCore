@@ -1,10 +1,12 @@
-"""Pin one prepared tree interval and stage verified ROOT bytes once on local Linux storage.
+"""Stage verified ROOT bytes once and bind prepared tree intervals on local Linux storage.
 
 Trust an independently accepted scope digest and import attestation. The stage belongs to
 one cooperating controller account on a trusted local kernel/filesystem. Privileged actors,
 malicious same-UID writers, storage bit rot and network filesystems are outside the
 metadata-only lease guarantee. Reimport after relocation, reboot, or metadata changes.
 """
+from __future__ import annotations
+
 import argparse
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -82,30 +84,47 @@ def operator_input(sha256,sample,era,tree,entries,size,ranges,authority_id):
                   dict(kind="operator-pin",id=digest_value(authority_id)))
 
 
-def ledger_input(ledger, expected_plan_digest, partition, *, era, entries, size):
-    """Check a root partition against the independently pinned scientific plan, without trusting mutable ledger metadata.
-
-    The sealed plan supplies sample, file, tree and range. The separately accepted scope
-    pins the supplied era, byte size and tree entry count; staging measures size and entries.
-    """
-    pin=digest_value(expected_plan_digest)
-    with closing(sqlite3.connect(Path(ledger).resolve().as_uri()+"?mode=ro",uri=True)) as db:
+@contextmanager
+def _pinned_ledger(ledger, expected_plan_digest):
+    pin = digest_value(expected_plan_digest)
+    with closing(sqlite3.connect(Path(ledger).resolve().as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
-        require(db.execute("PRAGMA user_version").fetchone()[0]==VERSION,"Unknown partition ledger")
-        meta=dict(db.execute("SELECT key,value FROM meta"))
-        h=hashlib.sha256()
-        match=None
-        for r in db.execute(ROOT_SELECT):
-            h.update(_encode(list(r))+b"\n")
-            if r[0]==partition:
-                match=r
-        require(h.hexdigest()==meta.get("plan_digest")==pin,"Ledger partitions differ from accepted sealed plan")
-        require(match is not None,"Missing prepared root partition")
-        pid,sample,file_id,start,stop,_=match
-        require(pid==partition_id(meta["campaign_id"],sample,file_id,start,stop),"Wrong partition identity")
-        sha,tree=file_id.split("#",1)
-    return _scope(sample,era,tree,sha,entries,size,[[start,stop]],
-                  dict(kind="sealed-partition-plan",id=pin,partition=partition,campaign=meta["campaign_id"]))
+        require(db.execute("PRAGMA user_version").fetchone()[0] == VERSION, "Unknown partition ledger")
+        meta = dict(db.execute("SELECT key,value FROM meta"))
+        h = hashlib.sha256()
+        for row in db.execute(ROOT_SELECT):
+            h.update(_encode(list(row)) + b"\n")
+        require(h.hexdigest() == meta.get("plan_digest") == pin,
+                "Ledger partitions differ from accepted sealed plan")
+        yield db, meta["campaign_id"]
+
+
+def _ledger_scope(row, campaign, pin, *, era, entries, size):
+    pid, sample, file_id, start, stop, _ = row
+    require(pid == partition_id(campaign, sample, file_id, start, stop), "Wrong partition identity")
+    sha, tree = file_id.split("#", 1)
+    return _scope(sample, era, tree, sha, entries, size, [[start, stop]],
+                  dict(kind="sealed-partition-plan", id=pin, partition=pid, campaign=campaign))
+
+
+def ledger_input(ledger, expected_plan_digest, partition, *, era, entries, size):
+    """Resolve one root from an independently pinned sealed plan."""
+    with _pinned_ledger(ledger, expected_plan_digest) as (db, campaign):
+        row = db.execute("""SELECT partition_id,sample,file_id,start,stop,resource_class FROM partitions
+                            WHERE parent_id IS NULL AND partition_id=?""", (partition,)).fetchone()
+        require(row is not None, "Missing prepared root partition")
+        return _ledger_scope(row, campaign, expected_plan_digest, era=era, entries=entries, size=size)
+
+
+def ledger_inputs(ledger, expected_plan_digest, files):
+    """Stream all root scopes after one plan verification.
+
+    Map the controller's sha256#tree file ID to independently pinned era,
+    size, and entries. The import subsequently checks the bytes and tree.
+    """
+    with _pinned_ledger(ledger, expected_plan_digest) as (db, campaign):
+        for row in db.execute(ROOT_SELECT):
+            yield _ledger_scope(row, campaign, expected_plan_digest, **files[row[2]])
 
 
 def _validate_scope(scope):
@@ -177,9 +196,7 @@ def _tree_entries(path,tree):
         return int(source[tree].num_entries)
 
 
-def prepare_input(source,store,scope,*,tree_entries=None):
-    """Copy and SHA-256 the original exactly once while importing. Return the attestation digest for independent retention."""
-    _validate_scope(scope)
+def _import_input(source, store, scope, tree_entries, binding):
     source,store=_location(source),_location(store)
     with atomic_directory(store) as stage:
         dir_identity=_check_dir(stage)
@@ -204,10 +221,34 @@ def prepare_input(source,store,scope,*,tree_entries=None):
             count=(tree_entries or _tree_entries)(staged,expected["tree"])
             require(type(count) is int and count==expected["entries"],"Observed tree entry count differs from accepted scope")
             require(_staged_file(stream.fileno())==token,"Staged input changed during tree verification")
-        record=dict(schema="rdf-local-prepared-input-v1",scope_sha256=content_digest(scope),mount=mount,
+        record=dict(**binding,mount=mount,
                     directory=dir_identity,file=token,source_hash_passes=1,source_bytes_hashed=scope["bytes"])
         write_json(stage/"attestation.json",record)
     return content_digest(record)
+
+
+def prepare_input(source, store, scope, *, tree_entries=None):
+    """Import a legacy range-scoped input. New partition sets use prepare_source."""
+    _validate_scope(scope)
+    return _import_input(source, store, scope, tree_entries, {
+        "schema": "rdf-local-prepared-input-v1", "scope_sha256": content_digest(scope),
+    })
+
+
+def source_identity(scope):
+    """Stable file/tree identity, independent of ranges, replicas and import location."""
+    return {"schema": "rdf-prepared-source-v1", "bytes": scope["bytes"],
+            **{name: scope["input"][name] for name in ("sha256", "tree", "entries")}}
+
+
+def prepare_source(source, store, scope, *, tree_entries=None):
+    """Copy and verify one input file/tree. Retain the returned local attestation pin."""
+    _validate_scope(scope)
+    descriptor = source_identity(scope)
+    return _import_input(source, store, scope, tree_entries, {
+        "schema": "rdf-local-prepared-source-v1", "source": descriptor,
+        "prepared_source_id": content_digest(descriptor),
+    })
 
 
 @dataclass(frozen=True)
@@ -215,14 +256,16 @@ class InputLease:
     path: Path
     fd: int
     record: dict
+    source_record: dict | None = None
 
     @property
     def fd_path(self):
         return f"/proc/self/fd/{self.fd}"
 
     def check(self):
-        require(_check_dir(self.path.parent)==self.record["directory"],"Prepared store directory replaced")
-        require(_staged_file(self.fd)==self.record["file"]==_snapshot(self.path.lstat()),
+        guard = self.record if self.source_record is None else self.source_record
+        require(_check_dir(self.path.parent)==guard["directory"],"Prepared store directory replaced")
+        require(_staged_file(self.fd)==guard["file"]==_snapshot(self.path.lstat()),
                 "Prepared input inode, contents or timestamps changed")
 
 
@@ -249,6 +292,78 @@ def open_prepared(store, expected_attestation, scope):
             lease.check()
     finally:
         os.close(fd)
+
+
+def _range_record(scope, source_record):
+    # The full scope, including plan authority, is pinned independently in
+    # each request and artifact. Surviving roots can retain this range lease.
+    authority = {k: v for k, v in scope["authority"].items() if k != "id"}
+    return {"schema": "rdf-prepared-range-lease-v2",
+            "range_scope_sha256": content_digest(dict(scope, authority=authority)),
+            "prepared_source_id": source_record["prepared_source_id"],
+            "source_attestation_id": content_digest(source_record)}
+
+
+def verify_range_record(record, source_record, scope):
+    """Check the portable part of the lease chain, including archived captures."""
+    _validate_scope(scope)
+    require(scope["authority"]["kind"] == "sealed-partition-plan" and len(scope["input"]["ranges"]) == 1,
+            "Shared source requires one controller root range")
+    descriptor = source_identity(scope)
+    authority = scope["authority"]
+    start, stop = scope["input"]["ranges"][0]
+    file_id = f"{descriptor['sha256']}#{descriptor['tree']}"
+    require(authority["partition"] == partition_id(authority["campaign"], scope["sample"], file_id, start, stop),
+            "Range lease partition does not match its source and interval")
+    require(source_record["schema"] == "rdf-local-prepared-source-v1"
+            and source_record["source"] == descriptor
+            and source_record["prepared_source_id"] == content_digest(descriptor)
+            and source_record["file"]["size"] == source_record["source_bytes_hashed"] == scope["bytes"]
+            and source_record["source_hash_passes"] == 1,
+            "Prepared source differs from the accepted file and tree")
+    expected = _range_record(scope, source_record)
+    if record.get("schema") == "rdf-prepared-range-lease-v1":
+        # Support captures from the first shared-source receipt format.
+        expected.pop("range_scope_sha256")
+        expected.update(schema="rdf-prepared-range-lease-v1", scope_sha256=content_digest(scope))
+    require(record == expected, "Range lease does not bind this source and scope")
+
+
+@contextmanager
+def _open_shared_source(store, source_pin, scope, record=None):
+    store = _location(store)
+    directory = _check_dir(store)
+    proof = json.loads(_location(store / "attestation.json").read_bytes())
+    require(content_digest(proof) == digest_value(source_pin) and proof["directory"] == directory,
+            "Prepared source attestation differs from its pin or location")
+    if record is None:
+        record = _range_record(scope, proof)
+    verify_range_record(record, proof, scope)
+    path = store / "input.root"
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        require(proof["mount"] == _local_identity(fd), "Prepared source filesystem or boot changed; reimport source")
+        lease = InputLease(path, fd, record, proof)
+        lease.check()
+        try:
+            yield lease
+        finally:
+            lease.check()
+    finally:
+        os.close(fd)
+
+
+def create_range_lease(store, source_pin, scope):
+    """Bind one independently authorized range to a live verified source, without reading its bytes."""
+    with _open_shared_source(store, source_pin, scope) as held:
+        return held.record
+
+
+@contextmanager
+def open_range_lease(store, record, expected_lease, scope):
+    require(content_digest(record) == digest_value(expected_lease), "Range lease differs from its pin")
+    with _open_shared_source(store, record["source_attestation_id"], scope, record=record) as held:
+        yield held
 
 
 @contextmanager
@@ -283,13 +398,23 @@ def main(argv=None):
     ledger.add_argument("entries",type=int)
     ledger.add_argument("bytes",type=int)
     ledger.add_argument("out")
-    stage=sub.add_parser("import",help="Stage verified source bytes in a new private local store")
-    for key in ("source","store","scope","scope_id"):
-        stage.add_argument(key)
+    for command in ("import", "import-source"):
+        stage = sub.add_parser(command, help="Stage verified input bytes in a private local store")
+        for key in ("source", "store", "scope", "scope_id"):
+            stage.add_argument(key)
+    bind = sub.add_parser("bind-range", help="Bind a pinned controller range to a verified source")
+    for key in ("store", "source_pin", "scope", "scope_id", "out"):
+        bind.add_argument(key)
     args=parser.parse_args(argv)
-    if args.command=="import":
-        scope=verify_scope(args.scope,args.scope_id)
-        print(prepare_input(args.source,args.store,scope))
+    if args.command in ("import", "import-source", "bind-range"):
+        scope = verify_scope(args.scope, args.scope_id)
+        if args.command == "bind-range":
+            record = create_range_lease(args.store, args.source_pin, scope)
+            write_json(args.out, record)
+            print(content_digest(record))
+        else:
+            prepare = prepare_source if args.command == "import-source" else prepare_input
+            print(prepare(args.source, args.store, scope))
         return
     if args.command=="campaign-scope":
         scope=campaign_input(args.campaign,args.release_id,args.member,ranges=args.ranges)

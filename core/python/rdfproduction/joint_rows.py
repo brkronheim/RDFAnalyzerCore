@@ -19,6 +19,9 @@ from . import joint_rows_replay as projection
 
 PRODUCT_SCHEMA = "rdf-vjet-joint-rows-v1"
 REQUEST_SCHEMA = "rdf-vjet-joint-request-v1"
+SHARED_REQUEST_SCHEMA = "rdf-vjet-joint-request-v2"
+SHARED_PRODUCT_SCHEMA = "rdf-vjet-joint-rows-v2"
+SOURCE_PROOF = "attestation/source-import.json"
 BOUNDARY = "vjet-joint-rows"
 FILE_SET = {
     "native/rows.root", "native/meta.root", "native/worker.yaml", "native/capture.json",
@@ -51,7 +54,7 @@ def _manifest(root):
     required(set(manifest) == {"schema", "format", "dependency_sha256", "scope_id",
                                "coverage", "lanes", "rows", "files"},
              "Unsupported joint-row manifest fields")
-    required(manifest["schema"] == PRODUCT_SCHEMA and manifest["format"] == "root-ttree",
+    required(manifest["schema"] in (PRODUCT_SCHEMA, SHARED_PRODUCT_SCHEMA) and manifest["format"] == "root-ttree",
              "Unsupported joint-row product/schema")
     required(record.get("product_id") == identity(manifest), "Joint-row manifest identity changed")
     return record
@@ -83,19 +86,27 @@ def _validate_config(config, source_locator, scope):
 
 @contextmanager
 def open_request(path):
-    from .prepared_input import open_prepared, verify_scope
+    from .prepared_input import open_prepared, open_range_lease, verify_scope
 
     request = read(path)
-    required(set(request) == {"schema", "stage", "worker", "template", "source_locator",
-                              "scope", "scope_id", "store", "store_id"},
-             "Malformed joint-row capture request")
-    required(request["schema"] == REQUEST_SCHEMA, "Unsupported joint-row request schema")
+    common = {"schema", "stage", "worker", "template", "source_locator", "scope", "scope_id", "store"}
+    schema = request["schema"]
+    if schema == REQUEST_SCHEMA:
+        required(set(request) == common | {"store_id"}, "Malformed joint-row capture request")
+    else:
+        required(schema == SHARED_REQUEST_SCHEMA and set(request) == common | {"lease", "lease_id"},
+                 "Malformed shared-source capture request")
+        required(Path(request["lease"]).is_absolute(), "Expected an absolute lease path")
     for name in ("stage", "worker", "template", "scope", "store"):
         required(Path(request[name]).is_absolute(), f"Expected an absolute request path for {name}")
     scope = verify_scope(request["scope"], request["scope_id"])
     cfg = read(request["template"])
     _validate_config(cfg, request["source_locator"], scope)
-    with open_prepared(request["store"], request["store_id"], scope) as lease:
+    if schema == REQUEST_SCHEMA:
+        prepared = open_prepared(request["store"], request["store_id"], scope)
+    else:
+        prepared = open_range_lease(request["store"], read(request["lease"]), request["lease_id"], scope)
+    with prepared as lease:
         yield request, cfg, scope, lease
         lease.check()
 
@@ -113,35 +124,48 @@ def capture(request, destination, *, expected_request=None):
             digest(expected_request, "expected request")
         native.capture(raw, stage, worker, cfg, prepared, expected_request=expected_request)
         native.prepare(raw, stage, worker, product / "attestation", prepared)
-        attestation = product / "attestation"
-        capture_receipt = read(raw / "capture.json")
-        capture_receipt["prepared_store_id"] = spec["store_id"]
-        write_json(raw / "capture.json", capture_receipt)
-        binding_path = attestation / "bindings.json"
-        bindings = read(binding_path)
-        bindings["capture_sha256"] = file_digest(raw / "capture.json")
-        write_json(binding_path, bindings)
-        write_json(attestation / "prepared.json", scope)
-        write_json(attestation / "input-import.json", lease.record)
-        with (raw / "plan.json").open("rb") as original, (attestation / "plan.json.gz").open("wb") as compressed:
-            with gzip.GzipFile(filename="", mode="wb", fileobj=compressed, mtime=0) as stream:
-                shutil.copyfileobj(original, stream)
-        (raw / "plan.json").unlink()
-        lease.check()
-        evidence = read(attestation / "evidence.json")
-        receipt = read(attestation / "receipt.json")
-        record = {
-            "schema": PRODUCT_SCHEMA, "format": "root-ttree", "scope_id": spec["scope_id"],
-            "coverage": evidence["coverage"], "dependency_sha256": receipt["dependency_sha256"],
-            "lanes": read(attestation / "schema.json")["labels"], "rows": bindings["persisted_rows"],
-            "files": {name: file_digest(product / name) for name in sorted(FILE_SET)},
-        }
-        record["product_id"] = identity(record)
-        write_json(product / "product.json", record)
-        verify(product, expected=record["product_id"])
+        record = seal_capture(product, spec, scope, lease)
     return {"operation": "capture", "persisted_boundary": BOUNDARY, "validation": "MATCH",
             "reused": False, "product_id": record["product_id"], "rows": record["rows"],
             "full_source_hashes": 0, "wall_s": time.monotonic() - start}
+
+
+def seal_capture(product, spec, scope, lease):
+    """Seal one completed and independently checked native capture."""
+    raw = product / "native"
+    attestation = product / "attestation"
+    capture_receipt = read(raw / "capture.json")
+    capture_receipt["prepared_store_id"] = identity(lease.record)
+    write_json(raw / "capture.json", capture_receipt)
+    binding_path = attestation / "bindings.json"
+    bindings = read(binding_path)
+    bindings["capture_sha256"] = file_digest(raw / "capture.json")
+    write_json(binding_path, bindings)
+    write_json(attestation / "prepared.json", scope)
+    write_json(attestation / "input-import.json", lease.record)
+    members = FILE_SET
+    schema = PRODUCT_SCHEMA
+    if lease.source_record is not None:
+        write_json(product / SOURCE_PROOF, lease.source_record)
+        members = members | {SOURCE_PROOF}
+        schema = SHARED_PRODUCT_SCHEMA
+    with (raw / "plan.json").open("rb") as original, (attestation / "plan.json.gz").open("wb") as compressed:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=compressed, mtime=0) as stream:
+            shutil.copyfileobj(original, stream)
+    (raw / "plan.json").unlink()
+    lease.check()
+    evidence = read(attestation / "evidence.json")
+    receipt = read(attestation / "receipt.json")
+    record = {
+        "schema": schema, "format": "root-ttree", "scope_id": spec["scope_id"],
+        "coverage": evidence["coverage"], "dependency_sha256": receipt["dependency_sha256"],
+        "lanes": read(attestation / "schema.json")["labels"], "rows": bindings["persisted_rows"],
+        "files": {name: file_digest(product / name) for name in sorted(members)},
+    }
+    record["product_id"] = identity(record)
+    write_json(product / "product.json", record)
+    verify(product, expected=record["product_id"])
+    return record
 
 
 def request_dependencies(request_path):
@@ -186,7 +210,8 @@ def verify_files(directory, *, expected=None, dependency=None):
     if dependency is not None:
         required(record["dependency_sha256"] == digest(dependency, "requested dependency"),
                  "Upstream dependency identity changed")
-    required(set(record["files"]) == FILE_SET, "Incomplete product member inventory")
+    members = FILE_SET if record["schema"] == PRODUCT_SCHEMA else FILE_SET | {SOURCE_PROOF}
+    required(set(record["files"]) == members, "Incomplete product member inventory")
     _verify_members(root, record)
     return record
 
@@ -200,8 +225,13 @@ def verify(directory, *, expected=None, dependency=None, request=None, expected_
     native = read(raw / "capture.json")
     evidence = read(attest / "evidence.json")
     imported = read(attest / "input-import.json")
-    required(identity(imported) == native["prepared_store_id"]
-             and imported["scope_sha256"] == record["scope_id"], "Source import receipt changed")
+    required(identity(imported) == native["prepared_store_id"], "Source import receipt changed")
+    if record["schema"] == SHARED_PRODUCT_SCHEMA:
+        from .prepared_input import verify_range_record
+
+        verify_range_record(imported, read(root / SOURCE_PROOF), scope)
+    else:
+        required(imported["scope_sha256"] == record["scope_id"], "Source import scope changed")
     required(evidence["inputs"] == [scope["input"]] and
              native["lock"]["input"] == scope["input"]["sha256"], "Capture input identity changed")
     for key in ("rows.root", "meta.root", "worker.yaml"):

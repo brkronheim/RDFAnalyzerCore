@@ -15,7 +15,9 @@ import campaign_closure as cc
 from rdfproduction.interval_plan import prepare_interval_store
 from rdfproduction.partition_store import partition_id
 from rdfproduction.prepared_input import (campaign_input,ledger_input,open_prepared,operator_input,
-                                          prepare_input,verify_scope,verify_source)
+                                          create_range_lease, ledger_inputs, open_range_lease,
+                                          prepare_input, prepare_source, source_identity,
+                                          verify_scope, verify_source)
 from run_bundle import content_digest,write_json
 
 
@@ -124,6 +126,50 @@ class PreparedInputTest(unittest.TestCase):
             conn.commit()
         with self.assertRaisesRegex(ValueError,"sealed plan"):
             ledger_input(db,plan,pid,era="preEE",entries=20,size=self.scope["bytes"])
+
+    def test_one_source_many_ranges_with_independent_live_pins(self):
+        lines = self.root / "ranges.jsonl"
+        rows = [dict(sample="DY", tree="Events", file_sha256=self.sha, start=i, stop=i + 5)
+                for i in (0, 5, 10, 15)]
+        lines.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        db = self.root / "roots.sqlite"
+        plan = prepare_interval_store(lines, db, "run", hashlib.sha256(lines.read_bytes()).hexdigest(), window=4, batch=4, max_attempts=2)["plan_digest"]
+        scopes = list(ledger_inputs(db, plan, {self.sha + "#Events": {
+            "era": "preEE", "entries": 20, "size": self.scope["bytes"],
+        }}))
+        self.assertEqual(len({content_digest(source_identity(scope)) for scope in scopes}), 1)
+        with patch("rdfproduction.prepared_input._tree_entries", return_value=20) as tree:
+            source_pin = prepare_source(self.src, self.stage, scopes[0])
+        tree.assert_called_once()
+        self.src.unlink()
+        original_hash = hashlib.sha256
+
+        def no_stream(*args, **kwargs):
+            self.assertTrue(args, "A range lease attempted streaming source verification")
+            return original_hash(*args, **kwargs)
+
+        with patch("rdfproduction.prepared_input.hashlib.sha256", side_effect=no_stream):
+            leases = [create_range_lease(self.stage, source_pin, scope) for scope in scopes]
+            self.assertEqual(len({content_digest(lease) for lease in leases}), 4)
+            self.assertEqual({lease["source_attestation_id"] for lease in leases}, {source_pin})
+            revised = dict(scopes[0], authority=dict(scopes[0]["authority"], id="a" * 64))
+            self.assertEqual(create_range_lease(self.stage, source_pin, revised), leases[0])
+            with open_range_lease(self.stage, leases[0], content_digest(leases[0]), revised):
+                pass
+            for scope, lease in zip(scopes, leases, strict=True):
+                with open_range_lease(self.stage, lease, content_digest(lease), scope) as held:
+                    self.assertEqual(held.source_record["source_hash_passes"], 1)
+            with self.assertRaisesRegex(ValueError, "does not bind"):
+                with open_range_lease(self.stage, leases[0], content_digest(leases[0]), scopes[1]):
+                    pass
+        staged = self.stage / "input.root"
+        staged.chmod(0o600)
+        staged.write_bytes(b"!" * self.scope["bytes"])
+        staged.chmod(0o400)
+        for scope, lease in zip(scopes, leases, strict=True):
+            with self.assertRaisesRegex(ValueError, "timestamps"):
+                with open_range_lease(self.stage, lease, content_digest(lease), scope):
+                    pass
 
     def test_campaign_scope_is_bound_to_external_id_and_half_open_authorized_ranges(self):
         stage=self.root/"campaign-input"

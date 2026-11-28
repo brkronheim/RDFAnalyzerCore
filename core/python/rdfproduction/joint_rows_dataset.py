@@ -94,17 +94,25 @@ def product_info(directory, product_id, root, campaign, plan, current=None):
     source = scope["input"]
     require(scope["sample"] == sample and source["sha256"] + "#" + source["tree"] == fileid and
             source["ranges"] == [[start, stop]], "Product sample, source or range differs from the prepared partition")
-    require(scope["authority"] == {"kind": "sealed-partition-plan", "partition": pid, "id": plan, "campaign": campaign},
-            "Product authority is not the accepted root and sealed plan")
+    authority = {"kind": "sealed-partition-plan", "partition": pid, "id": plan, "campaign": campaign}
+    captured_authority = scope["authority"]
+    if captured_authority != authority:
+        # Revising a plan does not change surviving root identities within the
+        # same controller campaign. Rebind only the plan attestation. The old
+        # product continues to carry its exact capture-time evidence.
+        require(manifest.get("schema") == joint_rows.SHARED_PRODUCT_SCHEMA and
+                {**captured_authority, "id": plan} == authority,
+                "Product authority is not the accepted root and sealed plan")
     require(manifest["rows"] <= stop - start, "Admitted row count exceeds coverage")
-    requested = content_digest({"scope": scope, "lock": capture["lock"]})
+    authorized_scope = dict(scope, authority=authority)
+    requested = content_digest({"scope": authorized_scope, "lock": capture["lock"]})
     if current is not None:
         declared = joint_rows.request_dependencies(current["request"])
         require(content_digest(declared) == stamp(current["request_id"]), "Current request changed after preparation")
         require(requested == current["request_id"], "Stale product for the current partition request")
     lock = capture["lock"]
     contract = {
-        "era": scope["era"], "schema": manifest["schema"], "format": manifest["format"],
+        "era": scope["era"], "schema": joint_rows.PRODUCT_SCHEMA, "format": manifest["format"],
         "bank_schema": manifest["files"]["attestation/schema.json"],
         "ordered_labels": manifest["files"]["attestation/labels.txt"],
         "upstream": content_digest({k: lock[k] for k in ("components", "resources", "settings")}),
