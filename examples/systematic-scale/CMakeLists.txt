@@ -3,3 +3,8 @@ project(RDFSystematicScale LANGUAGES CXX)
 find_package(RDFAnalyzerCore CONFIG REQUIRED)
 add_executable(rdf-native-systematic-scale native.cc)
 target_link_libraries(rdf-native-systematic-scale PRIVATE RDFAnalyzer::Core)
+
+foreach(fixture IN ITEMS nd broadcast booking)
+  add_executable(rdf-systematic-scale-${fixture} ${fixture}.cc)
+  target_link_libraries(rdf-systematic-scale-${fixture} PRIVATE RDFAnalyzer::Core)
+endforeach()
