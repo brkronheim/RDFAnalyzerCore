@@ -94,3 +94,70 @@ def test_submit_and_abort_are_host_owner_and_run_scoped(tmp_path, monkeypatch):
     GATE.stop_or_abort(tmp_path, p, True)
     assert calls == [("condor_rm", "-constraint",
                       f'Owner =?= "analyst" && RDFBoundaryDRun =?= "{p["run_tag"]}" && member(JobStatus, {{1,2,5,6,7}})')]
+
+
+def test_two_waves_one_positive_retry_and_evidence_package(tmp_path, monkeypatch):
+    p = plan()
+    active, history = {}, {}
+    peak = 0
+    scheduler_clock = 100
+    attempts = 0
+    GATE.write(tmp_path / "run.json", {"status": "RUNNING", "plan_id": p["plan_id"], "started_s": 100,
+                                     "attempts": [], "peak_sampled_running": 0, "polls": []})
+
+    def fake_condor(name, *args, **kwargs):
+        nonlocal attempts, peak
+        assert name == "condor_submit"
+        assert args[:4] == ("-terse", "-single-cluster", "-maxjobs", "1")
+        record = GATE.read(tmp_path / "run.json")["attempts"][-1]
+        assert record["status"] == "intent"
+        token = record["token"]
+        attempts += 1
+        active[token] = {
+            "ClusterId": attempts, "ProcId": 0, "GlobalJobId": f"{GATE.SCHEDD}#{attempts}.0#1",
+            "JobStatus": 2, "RDFBoundaryDTask": p["jobs"][record["job"]-1]["task_id"],
+            "QDate": scheduler_clock, "JobCurrentStartExecutingDate": scheduler_clock + 1,
+            "ExitCode": 1 if record["job"] == 1 and record["attempt"] == 1 else 0,
+        }
+        peak = max(peak, len(active))
+        return f"{attempts}.0 - {attempts}.0"
+
+    def tick(_):
+        nonlocal scheduler_clock
+        scheduler_clock += 20
+        for token, ad in active.items():
+            if ad["ExitCode"] == 0:
+                out = tmp_path / token
+                (out / "product").mkdir()
+                (out / "product/rows.root").write_bytes(b"trial-only")
+                GATE.write(out / "receipt.json", {"status": "verified", "science_id": "c" * 64,
+                                                  "token": token, "task_id": ad["RDFBoundaryDTask"]})
+            history[token] = dict(ad, JobStatus=4, CompletionDate=scheduler_clock)
+        active.clear()
+
+    monkeypatch.setattr(GATE, "now", lambda: scheduler_clock)
+    monkeypatch.setattr(GATE.time, "sleep", tick)
+    monkeypatch.setattr(GATE, "condor", fake_condor)
+    monkeypatch.setattr(GATE, "scheduler_ads", lambda name, _: dict(active if name == "condor_q" else history))
+    state = GATE.watch(tmp_path, p, permitted_dispatch=True)
+    assert state["status"] == GATE.SUCCESS
+    assert peak == 2 and attempts == 5
+    assert sum(a["status"] == "verified" for a in state["attempts"]) == 4
+    stamp, archive = GATE.package(tmp_path, p).split()
+    assert GATE.digest(archive) == stamp
+    with GATE.tarfile.open(archive) as bundle:
+        assert "summary.json" in bundle.getnames()
+        assert not any(name.endswith(".root") for name in bundle.getnames())
+    assert GATE.cleanup(tmp_path, p, stamp) == "HTCONDOR_BOUNDARY_D_CAPTURE_OUTPUTS_CLEANED"
+    assert not list(tmp_path.glob("*/product"))
+
+
+def test_core_python_inventory_pins_live_worker_imports(tmp_path, monkeypatch):
+    monkeypatch.setattr(GATE, "CORE", tmp_path)
+    module = tmp_path / "example.py"
+    module.write_text("VALUE = 1\n")
+    p = {"core_python_manifest": GATE.core_manifest()}
+    GATE.verify_core(p)
+    module.write_text("VALUE = 2\n")
+    with pytest.raises(ValueError, match="Core capture modules changed"):
+        GATE.verify_core(p)
