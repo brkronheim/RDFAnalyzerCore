@@ -61,8 +61,8 @@ rule project_verified_rows:
         requested_slots=SLOTS,
     threads: SLOTS
     shell:
+        "test {threads} -eq {params.requested_slots} && "
         "python3 {input.cli:q} --rows {input.rows:q} --receipt {input.receipt:q} "
         "--schema {input.schema:q} --labels {input.labels:q} --request-plan {input.plan:q} "
         "--request-evidence {input.request:q} --projector {input.projector:q} "
         "--slots {params.requested_slots} {params.edit_arg:q} --target {output.root:q} --usage {output.provenance:q}"
-

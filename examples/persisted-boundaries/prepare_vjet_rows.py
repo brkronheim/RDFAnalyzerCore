@@ -21,7 +21,7 @@ from rdfplan_boundary import artifact_receipt, file_sha256, fingerprint, identit
 DOWNSTREAM_KEYS = {
     "histogramConfig", "observationalPlan", "observationalPlanFile",
     "saveDirectory", "saveFile", "metaFile", "vjetJointIterationRowsFile",
-    "threads", "saveConfig", "vjetJointIterationEdits", "treeCachePrefetchNextFile",
+    "threads", "saveConfig", "vjetJointIterationEdits",
 }
 FILE_ID_KEYS = {"fileList", "treeList", "firstEntry", "lastEntry"}
 
@@ -54,7 +54,8 @@ def lock_upstream(stage, worker, config, runtime):
         if isinstance(value, str) and value:
             here = resource_root / "bundle" / value
             path = here if here.exists() else Path(value)
-            if path.is_absolute() or key.lower().endswith(("file", "config", "path")):
+            file_setting = key.lower().endswith(("file", "config", "path")) and key != "treeCachePrefetchNextFile"
+            if path.is_absolute() or file_setting:
                 if not path.is_absolute():
                     raise ValueError(f"Resolve relative resource {key} to its immutable staged path")
                 path = path.resolve()

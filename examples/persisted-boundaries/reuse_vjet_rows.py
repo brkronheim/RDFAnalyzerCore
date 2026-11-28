@@ -82,4 +82,3 @@ if __name__ == "__main__":
         project(**vars(parser.parse_args()))
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as failure:
         parser.exit(1, f"persisted_boundary=vjet-joint-rows validation=INVALIDATED: {failure}\n")
-
