@@ -1,6 +1,6 @@
 # GATED CERN EOS XROOTD QUALIFICATION
 
-**Justified and prepared for approval.** The serial pair established exact transport and physics parity on both arms. The remaining question is whether reduced payload and CPU improve the makespan and tail as multiple processes read the same staged inputs. This plan tests repeated analyst iteration pressure on these objects. It does not measure a distribution of disjoint files, backend disk bandwidth, or a facility service rating.
+**Approved and completed.** See the [verified results](CERN-EOS-CONCURRENCY-RESULTS.md). This page records the preparation and exact scope. The serial pair established exact transport and physics parity on both arms. The remaining question is whether reduced payload and CPU improve the makespan and tail as multiple processes read the same staged inputs. This plan tests repeated analyst iteration pressure on these objects. It does not measure a distribution of disjoint files, backend disk bandwidth, or a facility service rating.
 
 ## Exact approval scope
 
@@ -122,4 +122,4 @@ Core development worktree `/tmp/rdfproduct-eos-gate` on `feature/joint-row-eos-g
 
 `UMD_XROOTD_QUALIFICATION = BLOCKED_SITE_ACCESS`
 
-CERN_EOS_CONCURRENCY_QUALIFICATION = PREPARED_NOT_RUN
+CERN_EOS_CONCURRENCY_QUALIFICATION = CERN_EOS_CONCURRENT_DATA_VERIFIED
