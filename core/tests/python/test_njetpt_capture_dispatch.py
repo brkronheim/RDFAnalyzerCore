@@ -83,3 +83,17 @@ def test_current_profile_population_is_independent_of_catalogue_order():
     job = samples["local-scaled"][names[2]][2][0]
     assert job.work == pytest.approx(3)
     assert job.output == pytest.approx(200)
+
+
+def test_uncapped_lane_ranking_is_separately_bound(tmp_path):
+    from audit_njetpt_capture_dispatch import read_replay_work
+
+    path = tmp_path / "fills.tsv"
+    headers = "sample\tinput_entries\tsource_files\tactual_fill_count_all_lanes\n"
+    path.write_text(headers + "DY\t30\t3\t220\n")
+    catalogue = {"DY": {"entries": 30, "files": 3}}
+    admission = {"DY": {"lane_fill_upper_bound_on_union": "30"}}
+    assert read_replay_work(path, catalogue, admission) == {"DY": 220}
+    path.write_text(headers + "DY\t30\t3\t22\n")
+    with pytest.raises(ValueError, match="coverage differs"):
+        read_replay_work(path, catalogue, admission)

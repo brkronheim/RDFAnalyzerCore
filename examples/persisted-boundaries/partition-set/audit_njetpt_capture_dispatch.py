@@ -232,7 +232,26 @@ def binding(samples):
     return output
 
 
-def plan_inventory(samples, per_sample, archive_counts, target, cap):
+def read_replay_work(path, per_sample, archived_counts):
+    """Use uncapped lane fills only from the separately verified ledger."""
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    by_sample = {row["sample"]: row for row in rows}
+    require(len(by_sample) == len(rows) and by_sample.keys() == per_sample.keys(),
+            "Archived lane ledger sample coverage differs")
+    fills = {}
+    for name, row in by_sample.items():
+        planned = per_sample[name]
+        count = int(row["actual_fill_count_all_lanes"])
+        require(int(row["input_entries"]) == planned["entries"] and
+                int(row["source_files"]) == planned["files"] and
+                min(planned["entries"], count) == int(archived_counts[name]["lane_fill_upper_bound_on_union"]),
+                f"Archived lane ledger coverage differs for {name}")
+        fills[name] = count
+    return fills
+
+
+def plan_inventory(samples, per_sample, archive_counts, replay_work, target, cap):
     """Return projected queue, sample summaries and class totals."""
     jobs = []
     rows = {}
@@ -247,7 +266,8 @@ def plan_inventory(samples, per_sample, archive_counts, target, cap):
             "source_bytes_per_shard": quantiles(job.size for job in groups),
             "D_bytes_per_shard": quantiles(job.output for job in groups),
             "useful_cpu_s_per_shard": quantiles(job.work for job in groups),
-            "archived_replay_fills": int(archive_counts[name]["lane_fill_upper_bound_on_union"]),
+            "archived_distinct_admitted_upper_bound": int(archive_counts[name]["lane_fill_upper_bound_on_union"]),
+            "archived_replay_fills": replay_work.get(name),
         }
         class_groups.setdefault(kind, []).extend(groups)
         offset = 0
@@ -274,6 +294,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seeds", type=int, default=DEFAULT_SEEDS)
     parser.add_argument("--profiles", type=Path, help="Measured overrides by exact sample, applied after reproduction")
+    parser.add_argument("--archived-fill-work", type=Path, help="Independently verified uncapped lane-fill ledger")
     parser.add_argument("--target-seconds", type=int, default=600)
     parser.add_argument("--max-files", type=int, default=64)
     args = parser.parse_args(argv)
@@ -291,13 +312,21 @@ def main(argv=None):
     main_queue = models["local-scaled"]
     main_audit = study(main_queue, args.seeds, scopes=("selective", "dy-z"))
     archive_audit = study(archive_queue, args.seeds, scopes=("selective",))
-    plan = plan_inventory(main_queue, per_sample, archived, args.target_seconds, args.max_files)
+    fill_pin = None
+    replay_work = {}
+    if args.archived_fill_work:
+        lane_ledger = args.archived_fill_work
+        fill_pin = {"path": str(lane_ledger), "sha256": file_digest(lane_ledger)}
+        replay_work = read_replay_work(lane_ledger, per_sample, archived)
+        require(file_digest(lane_ledger) == fill_pin["sha256"], "Archived lane ledger changed while reading")
+    plan = plan_inventory(main_queue, per_sample, archived, replay_work, args.target_seconds, args.max_files)
     require(file_digest(args.previous) == previous_hash, "Previous model changed while reading")
     write_json(args.output, {
         "schema": "rdf-vjet-d-dispatch-uncertainty-v1",
         "inputs": previous["inputs"],
         "previous": {"path": str(args.previous), "sha256": previous_hash},
         "profile_overlay": profile_pin,
+        "archived_fill_work": fill_pin,
         "reproduction": reproduction,
         "assumptions": {
             "dispatch_is_hypothetical": True, "all_ready_at_start": True,
