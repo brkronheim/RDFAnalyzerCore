@@ -1,5 +1,9 @@
 # Boundary D policy for the V+jets njet/pt inventory
 
+See the [bounded-concurrency follow-up](NJETPT-CAPTURE-WAVES.md) for the
+current campaign capture default. The 65-second policy below records the
+earlier pilot decision and its replay evidence.
+
 **Release recommendation.** Keep the 65 CPU-second planned capture target and
 a four-source default cap for qualified profiles. Estimate fixed setup once
 per shard and deduct it from the additive per-source work budget when fitting
