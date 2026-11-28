@@ -193,7 +193,7 @@ def checked_capture(run, stage, worker, config, prepared=None, *, verified_lock=
     return receipt
 
 
-def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None):
+def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, observed=None):
     import awkward as ak
     import numpy as np
     import ROOT
@@ -211,7 +211,7 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None):
         raise ValueError("Incomplete source interval")
     plan_path = run / "plan.json"
     meta = run / "meta.root"
-    plan = load_plan(plan_path, meta)
+    plan = load_plan(plan_path, meta) if observed is None else observed[0]
     action = next(row for row in plan["records"]
                   if row["kind"] == "action" and row["name"] == "vjet_joint")
     with ROOT.TFile.Open(str(meta)) as root:
@@ -241,25 +241,30 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None):
         layout = saved.typenames()
         if saved.classname != "TTree" or layout != ROW_TYPES:
             raise ValueError("Unexpected persisted TTree or typed row schema")
+        if observed is not None:
+            from .joint_rows_scope import check_rows, decoded_rows_digest
+            check_rows(tree, saved, start, stop, observed[1]["admitted"])
+            decoded_digest = decoded_rows_digest(saved)
         entries = saved["rdfvjet_iteration_entry"].array(library="np")
-        if len(set(entries)) != len(entries):
-            raise ValueError("Invalid persisted row-token inventory")
-        event_fields = ("run", "luminosityBlock", "event")
-        persisted_keys = set(zip(*(saved[column].array(library="np") for column in event_fields)))
-        if len(persisted_keys) != len(entries):
-            raise ValueError("Nonunique persisted physical event keys")
-        # Count membership of admitted keys in bounded source chunks. A
-        # duplicate source key for an admitted row is ambiguous under IMT.
-        matched = set()
-        for chunk in tree.iterate(event_fields, entry_start=start, entry_stop=stop,
-                                  step_size=100_000, library="np"):
-            for key in zip(*(chunk[column] for column in event_fields)):
-                if key in persisted_keys:
-                    if key in matched:
-                        raise ValueError("Ambiguous physical event key in source range")
-                    matched.add(key)
-        if matched != persisted_keys:
-            raise ValueError("Persisted event outside the prepared range")
+        if observed is None:
+            if len(set(entries)) != len(entries):
+                raise ValueError("Invalid persisted row-token inventory")
+            event_fields = ("run", "luminosityBlock", "event")
+            persisted_keys = set(zip(*(saved[column].array(library="np") for column in event_fields)))
+            if len(persisted_keys) != len(entries):
+                raise ValueError("Nonunique persisted physical event keys")
+            # Count membership of admitted keys in bounded source chunks. A
+            # duplicate source key for an admitted row is ambiguous under IMT.
+            matched = set()
+            for chunk in tree.iterate(event_fields, entry_start=start, entry_stop=stop,
+                                      step_size=100_000, library="np"):
+                for key in zip(*(chunk[column] for column in event_fields)):
+                    if key in persisted_keys:
+                        if key in matched:
+                            raise ValueError("Ambiguous physical event key in source range")
+                        matched.add(key)
+            if matched != persisted_keys:
+                raise ValueError("Persisted event outside the prepared range")
         packets = saved["joint_hist_fills"].array()
         sizes = ak.to_numpy(ak.num(packets))
         if np.any((sizes == 0) | (sizes % 4 != 0)) or not np.isfinite(ak.to_numpy(ak.flatten(packets))).all():
@@ -305,6 +310,7 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None):
           "recorded_plan_sha256": file_sha256(plan_path), "metadata_sha256": file_sha256(meta),
           "capture_sha256": file_sha256(run / "capture.json")})
     print(json.dumps(receipt, sort_keys=True))
+    return None if observed is None else decoded_digest
 
 
 def main():

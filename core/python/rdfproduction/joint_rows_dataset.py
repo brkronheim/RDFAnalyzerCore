@@ -100,7 +100,7 @@ def product_info(directory, product_id, root, campaign, plan, current=None):
         # Revising a plan does not change surviving root identities within the
         # same controller campaign. Rebind only the plan attestation. The old
         # product continues to carry its exact capture-time evidence.
-        require(manifest.get("schema") == joint_rows.SHARED_PRODUCT_SCHEMA and
+        require(manifest.get("schema") in (joint_rows.SHARED_PRODUCT_SCHEMA, joint_rows.GRAPH_PRODUCT_SCHEMA) and
                 {**captured_authority, "id": plan} == authority,
                 "Product authority is not the accepted root and sealed plan")
     require(manifest["rows"] <= stop - start, "Admitted row count exceeds coverage")

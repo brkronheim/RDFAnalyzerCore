@@ -22,6 +22,11 @@ REQUEST_SCHEMA = "rdf-vjet-joint-request-v1"
 SHARED_REQUEST_SCHEMA = "rdf-vjet-joint-request-v2"
 SHARED_PRODUCT_SCHEMA = "rdf-vjet-joint-rows-v2"
 SOURCE_PROOF = "attestation/source-import.json"
+GRAPH_PRODUCT_SCHEMA = "rdf-vjet-joint-rows-v3"
+GRAPH_EXECUTION = "attestation/execution.json"
+GRAPH_META = "attestation/execution-meta.root"
+GRAPH_CONFIG = "attestation/execution-config.json"
+GRAPH_FILES = {GRAPH_EXECUTION, GRAPH_META, GRAPH_CONFIG}
 BOUNDARY = "vjet-joint-rows"
 FILE_SET = {
     "native/rows.root", "native/meta.root", "native/worker.yaml", "native/capture.json",
@@ -54,7 +59,7 @@ def _manifest(root):
     required(set(manifest) == {"schema", "format", "dependency_sha256", "scope_id",
                                "coverage", "lanes", "rows", "files"},
              "Unsupported joint-row manifest fields")
-    required(manifest["schema"] in (PRODUCT_SCHEMA, SHARED_PRODUCT_SCHEMA) and manifest["format"] == "root-ttree",
+    required(manifest["schema"] in (PRODUCT_SCHEMA, SHARED_PRODUCT_SCHEMA, GRAPH_PRODUCT_SCHEMA) and manifest["format"] == "root-ttree",
              "Unsupported joint-row product/schema")
     required(record.get("product_id") == identity(manifest), "Joint-row manifest identity changed")
     return record
@@ -130,7 +135,7 @@ def capture(request, destination, *, expected_request=None):
             "full_source_hashes": 0, "wall_s": time.monotonic() - start}
 
 
-def seal_capture(product, spec, scope, lease):
+def seal_capture(product, spec, scope, lease, *, compressed_plan=None):
     """Seal one completed and independently checked native capture."""
     raw = product / "native"
     attestation = product / "attestation"
@@ -149,9 +154,18 @@ def seal_capture(product, spec, scope, lease):
         write_json(product / SOURCE_PROOF, lease.source_record)
         members = members | {SOURCE_PROOF}
         schema = SHARED_PRODUCT_SCHEMA
-    with (raw / "plan.json").open("rb") as original, (attestation / "plan.json.gz").open("wb") as compressed:
-        with gzip.GzipFile(filename="", mode="wb", fileobj=compressed, mtime=0) as stream:
-            shutil.copyfileobj(original, stream)
+    if (product / GRAPH_EXECUTION).is_file():
+        required(lease.source_record is not None, "Shared graph requires prepared source evidence")
+        members = members | GRAPH_FILES
+        schema = GRAPH_PRODUCT_SCHEMA
+    target_plan = attestation / "plan.json.gz"
+    if compressed_plan is None:
+        with (raw / "plan.json").open("rb") as original, (target_plan).open("wb") as compressed:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=compressed, mtime=0) as stream:
+                shutil.copyfileobj(original, stream)
+    else:
+        from .joint_rows_shared import share_member
+        share_member(compressed_plan, target_plan)
     (raw / "plan.json").unlink()
     lease.check()
     evidence = read(attestation / "evidence.json")
@@ -211,6 +225,8 @@ def verify_files(directory, *, expected=None, dependency=None):
         required(record["dependency_sha256"] == digest(dependency, "requested dependency"),
                  "Upstream dependency identity changed")
     members = FILE_SET if record["schema"] == PRODUCT_SCHEMA else FILE_SET | {SOURCE_PROOF}
+    if record["schema"] == GRAPH_PRODUCT_SCHEMA:
+        members |= GRAPH_FILES
     required(set(record["files"]) == members, "Incomplete product member inventory")
     _verify_members(root, record)
     return record
@@ -226,7 +242,7 @@ def verify(directory, *, expected=None, dependency=None, request=None, expected_
     evidence = read(attest / "evidence.json")
     imported = read(attest / "input-import.json")
     required(identity(imported) == native["prepared_store_id"], "Source import receipt changed")
-    if record["schema"] == SHARED_PRODUCT_SCHEMA:
+    if record["schema"] in (SHARED_PRODUCT_SCHEMA, GRAPH_PRODUCT_SCHEMA):
         from .prepared_input import verify_range_record
 
         verify_range_record(imported, read(root / SOURCE_PROOF), scope)
@@ -257,6 +273,9 @@ def verify(directory, *, expected=None, dependency=None, request=None, expected_
                                         attest / "plan.json.gz", attest / "evidence.json")
     required(verified["dependency_sha256"] == record["dependency_sha256"],
              "Product differs from verified dependency closure")
+    if record["schema"] == GRAPH_PRODUCT_SCHEMA:
+        from .joint_rows_shared import verify_execution
+        verify_execution(root, record, scope, native)
     if request is not None:
         _verify_current_request(root, request, scope, expected_request)
     return record
