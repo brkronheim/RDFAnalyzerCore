@@ -128,7 +128,7 @@ def lock_upstream(stage, worker, config, runtime, prepared=None):
             "input": source_digest}
 
 
-def capture(run, stage, worker, template, prepared=None, *, expected_request=None):
+def resolve_config(run, template, prepared=None):
     run.mkdir(parents=True)
     config = dict(template) if isinstance(template, dict) else json.loads(template.read_text())
     if prepared is not None:
@@ -139,6 +139,23 @@ def capture(run, stage, worker, template, prepared=None, *, expected_request=Non
                   vjetJointIterationRowsFile=str(run / "rows.root"))
     config.pop("vjetJointIterationEdits", None)
     write(run / "worker.yaml", config)
+    return config
+
+
+def record_capture(run, lock, runtime, wall, cpu, **measurements):
+    write(run / "capture.json", {
+        "schema": "rdf-joint-capture-v1",
+        "lock": lock,
+        "runtime": runtime,
+        "outputs": {name: file_sha256(run / name) for name in CAPTURE_OUTPUTS},
+        "worker_wall_s": wall,
+        "worker_cpu_s": cpu,
+        **measurements,
+    })
+
+
+def capture(run, stage, worker, template, prepared=None, *, expected_request=None):
+    config = resolve_config(run, template, prepared)
     runtime = locked_runtime()
     runtime["HOME"] = str(run)
     # The private HOME pathname has no reusable configuration content.
@@ -158,38 +175,32 @@ def capture(run, stage, worker, template, prepared=None, *, expected_request=Non
     after = lock_upstream(stage, worker, config, scope, prepared)
     if before != after or json.loads((run / "worker.yaml").read_text()) != config:
         raise ValueError("Upstream inputs or effective configuration changed during capture")
-    receipt = {
-        "schema": "rdf-joint-capture-v1",
-        "lock": before,
-        "runtime": scope,
-        "outputs": {name: file_sha256(run / name) for name in CAPTURE_OUTPUTS},
-        "worker_wall_s": worker_wall,
-        "worker_cpu_s": (end_cpu.children_user - start_cpu.children_user
-                         + end_cpu.children_system - start_cpu.children_system),
-    }
-    write(run / "capture.json", receipt)
+    record_capture(run, before, scope, worker_wall,
+                   end_cpu.children_user - start_cpu.children_user
+                   + end_cpu.children_system - start_cpu.children_system)
 
 
-def checked_capture(run, stage, worker, config, prepared=None):
+def checked_capture(run, stage, worker, config, prepared=None, *, verified_lock=None):
     receipt = json.loads((run / "capture.json").read_text())
     if receipt["schema"] != "rdf-joint-capture-v1" or set(receipt["outputs"]) != set(CAPTURE_OUTPUTS):
         raise ValueError("Missing capture-time receipt for this product")
     for name, digest in receipt["outputs"].items():
         if file_sha256(run / name) != digest:
             raise ValueError(f"Capture product changed after execution: {name}")
-    if receipt["lock"] != lock_upstream(stage, worker, config, receipt["runtime"], prepared):
+    lock = lock_upstream(stage, worker, config, receipt["runtime"], prepared) if verified_lock is None else verified_lock
+    if receipt["lock"] != lock:
         raise ValueError("Input or upstream bytes differ from the capture-time lock")
     return receipt
 
 
-def prepare(run, stage, worker, output, prepared=None):
+def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None):
     import awkward as ak
     import numpy as np
     import ROOT
     import uproot
 
     config = json.loads((run / "worker.yaml").read_text())
-    upstream = checked_capture(run, stage, worker, config, prepared)["lock"]
+    upstream = checked_capture(run, stage, worker, config, prepared, verified_lock=verified_lock)["lock"]
     output.mkdir(parents=True)
     source = Path(config["fileList"])
     if config["treeList"] != "Events" or not source.is_file():
