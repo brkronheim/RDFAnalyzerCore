@@ -276,8 +276,14 @@ def artifact_receipt(path, dependency):
 
 
 def verify_artifact(path, expected, dependency):
+    _sha(dependency)
+    _require(set(expected)=={"schema","dependency_sha256","size","sha256"}
+             and expected["schema"]=="rdf-persisted-artifact-v1","Unexpected persisted artifact receipt schema")
+    _require(expected["dependency_sha256"]==dependency,
+             f"Upstream dependency identity changed: stored {expected['dependency_sha256']}, requested {dependency}")
+    _require(Path(path).stat().st_size==expected["size"], f"Persisted artifact size changed: {path}")
     observed=artifact_receipt(path,dependency)
-    _require(observed==expected,"Artifact identity, bytes, or dependency/coverage identity changed")
+    _require(observed==expected, f"Persisted artifact bytes changed: {path}")
     return observed
 
 
