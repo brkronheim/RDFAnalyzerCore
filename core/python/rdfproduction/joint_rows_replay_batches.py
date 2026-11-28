@@ -117,9 +117,18 @@ def _run_projector(projector, flag, input_file, root, edit, target, logfile, *, 
         env["RDF_VJET_EVENT_WITNESS"] = str(witness)
     if batch_id is not None:
         env["RDF_VJET_REPLAY_BATCH"] = batch_id
-    with logfile.open("w") as log:
-        subprocess.run([projector, flag, input_file, root / "labels.txt", root / "schema.json", "1", edit, target],
-                       env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    with logfile.open("w+b") as log:
+        try:
+            subprocess.run([projector, flag, input_file, root / "labels.txt", root / "schema.json", "1", edit, target],
+                           env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+        except subprocess.CalledProcessError as error:
+            # The atomic staging directory is removed on failure. Report a
+            # bounded tail before its native diagnostic disappears.
+            log.seek(max(0, log.tell() - 4096))
+            detail = log.read().decode(errors="replace").strip()
+            if detail:
+                raise ValueError(f"Projector {flag} exited {error.returncode}: {detail}") from error
+            raise
 
 
 def _ordinary_path(path):

@@ -94,3 +94,12 @@ def test_regrouping_retry_and_mutated_partial(tmp_path, sample):
             replay.reduce(planned, spec["plan_id"], index, executable, root, tmp_path / f"bad-{n}")
     assert len({spec["plan_id"] for spec in plans}) == 3
     assert len({spec["science_id"] for spec in plans}) == 1
+
+
+def test_native_failure_surfaces_diagnostic_before_atomic_cleanup(tmp_path):
+    projector = tmp_path / "failing-projector"
+    projector.write_text("#!/bin/sh\nprintf 'native projector failure\\n' >&2\nexit 2\n")
+    projector.chmod(0o700)
+    with pytest.raises(ValueError, match="Projector --reduce-partials exited 2: native projector failure"):
+        replay._run_projector(projector, "--reduce-partials", tmp_path / "input", tmp_path,
+                              "", tmp_path / "output", tmp_path / "worker.log")
