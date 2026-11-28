@@ -77,3 +77,5 @@ python3 examples/persisted-boundaries/benchmark_product.py \
 Compare the output's axes, counts, signed contents and sumw2 with an independent fresh joint bank when qualifying a new fixture. The facility runner is a separate opt-in qualification.
 
 The earlier `Capture.snakefile` and pilot scripts remain available for reproducing the original measurements.
+
+For an opt-in dataset composed of several independently prepared Boundary D products, see [prepared partition sets](partition-set/README.md). The per-partition capture format remains the same.
