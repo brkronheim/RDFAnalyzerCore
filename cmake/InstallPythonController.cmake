@@ -8,7 +8,7 @@ function(rdf_install_python_controller)
     endif()
     get_filename_component(_controller_source
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../core/python" ABSOLUTE)
-    set(_controller_files rdfplan.py rdfplan_structural.py rdfplan_resources.py rdfplan_physics.py rdf_normalization.py campaign_closure.py analysis_inputs.py metadata_io.py _rdfjson.py rdfworkflow.py rdfworkflow.pyi rdfresults.py rdfresults.pyi
+    set(_controller_files rdfplan.py rdfplan_structural.py rdfplan_boundary.py rdfplan_resources.py rdfplan_physics.py rdf_normalization.py campaign_closure.py analysis_inputs.py metadata_io.py _rdfjson.py rdfworkflow.py rdfworkflow.pyi rdfresults.py rdfresults.pyi
         rdfschema.py rdfschema.pyi
         native_config_io.py sample_config.py dataset_manifest.py run_bundle.py run_collection.py)
     foreach(_controller_file IN LISTS _controller_files)
