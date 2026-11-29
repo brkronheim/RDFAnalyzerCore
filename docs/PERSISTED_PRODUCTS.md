@@ -96,10 +96,21 @@ Preflight verifies task scope, source leases, the native executable and
 its linked libraries, staged resources, and a create/write/rename probe at
 the output location. It refuses a task or required runtime file resolved
 through submit-side /tmp or /var/tmp. Successful probe receipts report zero
-full-source hashes and the checked upstream identity. Run *capture* with
-the same arguments to recheck the deployment and execute the job. Use the
-site's normal job controls to monitor its attempt and diagnose scheduler
-holds or worker exit errors. The scientific product is admitted only after
+full-source hashes and the checked upstream identity. Use the following
+worker command in the site-approved scheduler launcher.
+
+~~~bash
+python -m rdfproduction.joint_rows_whole capture-shared "$TASK" "$TASK_ID" "$DESTINATION" \
+  --shared-root /data --shared-root /usr --shared-root /cvmfs \
+  --mount-origins "$MOUNT_ORIGINS" --mount-origins-id "$MOUNT_ORIGINS_ID"
+~~~
+
+The worker command requires explicit shared roots and runs preflight inside
+the execute environment before capture. It includes the successful preflight
+receipt in its completion record. The local Snakemake rule continues to use
+the local *capture* command. Supply site-specific job submission separately.
+Use the site's normal job controls to monitor the attempt and identify
+scheduler holds or worker exit errors. Admit the scientific product after
 capture verification.
 
 The measured same-host scheduler deployment is the bounded Rubin

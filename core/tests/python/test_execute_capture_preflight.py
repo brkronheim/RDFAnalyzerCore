@@ -131,6 +131,49 @@ def test_failed_capture_reports_the_native_exit_and_last_log(tmp_path):
         native.run_worker(command, stage=tmp_path, log=log, runtime={}, pass_fds=())
 
 
+def test_worker_command_requires_explicit_roots_and_runs_preflight_first(monkeypatch, capsys):
+    calls = []
+    inputs = ("task", "a" * 64, "product")
+
+    def check(*args, **kwargs):
+        calls.append(("preflight", args, kwargs))
+        raise ValueError("prepared store missing")
+
+    def save(*args, **kwargs):
+        calls.append(("capture", args, kwargs))
+        return {"result": "captured"}
+
+    monkeypatch.setattr(whole, "preflight", check)
+    monkeypatch.setattr(whole, "capture", save)
+    for mode in ("preflight", "capture-shared"):
+        with pytest.raises(SystemExit) as error:
+            whole.main([mode, *inputs])
+        assert error.value.code == 2
+        assert "--shared-root" in capsys.readouterr().err
+    assert calls == []
+
+    with pytest.raises(SystemExit) as error:
+        whole.main(["capture-shared", *inputs, "--shared-root", "/data"])
+    assert error.value.code == 1
+    assert "prepared store missing" in capsys.readouterr().err
+    assert [entry[0] for entry in calls] == ["preflight"]
+    calls.clear()
+
+    def proceed(*args, **kwargs):
+        calls.append(("preflight", args, kwargs))
+        return {"sources": 2}
+
+    monkeypatch.setattr(whole, "preflight", proceed)
+    whole.main(["capture-shared", *inputs, "--shared-root", "/data"])
+    assert json.loads(capsys.readouterr().out) == {"result": "captured", "execute_preflight": {"sources": 2}}
+    assert calls == [(mode, inputs, {"mount_origins": None, "execute_roots": ["/data"]})
+                     for mode in ("preflight", "capture")]
+
+    calls.clear()
+    whole.main(["capture", *inputs])
+    assert calls == [("capture", inputs, {})]
+
+
 def test_installed_preflight_in_private_scratch(tmp_path, monkeypatch):
     install = os.environ.get("RDF_INSTALLED_EXECUTE_PREFLIGHT")
     if not install or not shutil.which("bwrap") or tmp_path.is_relative_to("/tmp"):

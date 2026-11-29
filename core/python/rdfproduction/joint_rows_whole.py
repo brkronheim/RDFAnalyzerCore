@@ -521,13 +521,15 @@ def main(argv=None):
     for argument in ("plan", "plan_id", "requests", "requests_id", "destination"):
         p.add_argument(argument)
     p.add_argument("--expected-upstream")
-    for command in ("capture", "preflight"):
+    for command in ("capture", "preflight", "capture-shared"):
         p = commands.add_parser(command)
         for argument in ("task", "task_id", "destination"):
             p.add_argument(argument)
-        p.add_argument("--shared-root", action="append", default=[], help="Declared execute-visible filesystem root")
-        p.add_argument("--mount-origins", help="Pinned same-host source origin manifest")
-        p.add_argument("--mount-origins-id", help="Independent SHA-256 content pin for the source origin manifest")
+        if command != "capture":
+            p.add_argument("--shared-root", action="append", required=True,
+                           help="Declared execute-visible filesystem root")
+            p.add_argument("--mount-origins", help="Pinned same-host source origin manifest")
+            p.add_argument("--mount-origins-id", help="Independent SHA-256 content pin for the source origin manifest")
     p = commands.add_parser("verify")
     p.add_argument("directory")
     p.add_argument("product_id")
@@ -535,21 +537,25 @@ def main(argv=None):
     if args.command == "recipes":
         recipes(args.plan, args.plan_id, args.requests, args.requests_id, args.destination,
                 expected_upstream=args.expected_upstream)
-    elif args.command in ("capture", "preflight"):
-        operation = preflight if args.command == "preflight" else capture
+    elif args.command in ("capture", "preflight", "capture-shared"):
         try:
-            origins = None
-            if args.mount_origins or args.mount_origins_id:
-                from .prepared_input import open_mount_origins
+            inputs = (args.task, args.task_id, args.destination)
+            if args.command == "capture":
+                report = capture(*inputs)
+            else:
+                origins = None
+                if args.mount_origins or args.mount_origins_id:
+                    from .prepared_input import open_mount_origins
 
-                if not (args.mount_origins and args.mount_origins_id):
-                    raise ValueError("Both --mount-origins and --mount-origins-id are required")
-                if args.shared_root:
+                    if not (args.mount_origins and args.mount_origins_id):
+                        raise ValueError("Both --mount-origins and --mount-origins-id are required")
                     roots = execute_preflight.shared_roots(args.shared_root)
                     execute_preflight.visible_path(args.mount_origins, "Prepared source mount origins", roots)
-                origins = open_mount_origins(args.mount_origins, args.mount_origins_id)
-            report = operation(args.task, args.task_id, args.destination, mount_origins=origins,
-                               execute_roots=args.shared_root)
+                    origins = open_mount_origins(args.mount_origins, args.mount_origins_id)
+                options = {"mount_origins": origins, "execute_roots": args.shared_root}
+                report = preflight(*inputs, **options)
+                if args.command == "capture-shared":
+                    report = capture(*inputs, **options) | {"execute_preflight": report}
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             parser.exit(1, f"Boundary D {args.command}: {error}\n")
         print(json.dumps(report, sort_keys=True))
