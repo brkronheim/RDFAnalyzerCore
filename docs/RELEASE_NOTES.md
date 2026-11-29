@@ -49,8 +49,8 @@ observations bind configuration, physical inputs, resource and model choices,
 and action metadata to the worker's ROOT leaf. Observation is disabled by
 default. Plan-local record IDs refer to one recorded graph. Campaign closure
 and artifact admission use content and dependency identities for reuse and
-relocation. The inspector reads v1 and v2 plans with their original evidence
-strength and emits v3 for current workers.
+relocation. Current workers emit v3. The inspector reads v1 and v2 plans at their
+original evidence strength.
 
 Logical systematic labels, physical reconstruction and selection states, and
 persisted output lanes have distinct roles. Multiple labels can refer to the
