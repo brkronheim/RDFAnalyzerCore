@@ -197,4 +197,3 @@ class TestPlanInspection(unittest.TestCase):
             path.write_text("{}")
             with self.assertRaisesRegex(ValueError, "schema|rdf-observational"):
                 load_plan(path)
-
