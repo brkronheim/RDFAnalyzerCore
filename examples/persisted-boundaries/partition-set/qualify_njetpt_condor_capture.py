@@ -34,7 +34,7 @@ MAX_JOBS = 4
 MAX_RETRIES = 1
 MAX_RUNTIME = 2700
 DEADLINE = 14400
-PRIVATE_ALIASES = ("rdfseal", "rdfproduct-core")
+PRIVATE_ALIASES = ("rdfseal", "rdfproduct-core", "rdfseal-final-rebuild")
 MEMORY_MB = 3000
 DISK_MB = 4096
 ATTRS = ("Owner,RDFBoundaryDRun,RDFBoundaryDAttempt,RDFBoundaryDTask,ClusterId,ProcId,GlobalJobId,"
@@ -202,7 +202,8 @@ def prepare(path, runtime, jobs, dry_fixture, capsule):
         source_paths = [read(row["request"])["source_locator"] for row in task["requests"].values()]
         for source in source_paths:
             origin = local_mount_origin(source)
-            mount_origins[origin["mount_id"]] = origin
+            require(mount_origins.setdefault(origin["mount_id"], origin) == origin,
+                    "Conflicting prepared-source mount origin")
         targets.append({
             "ordinal": i + 1, "task": str(task_path), "task_sha256": digest(task_path), "task_id": task["task_id"],
             "reference": str(ref_path), "reference_product_id": ref["product_id"], "science_id": ref["science_id"],
@@ -319,15 +320,13 @@ def worker_preflight(plan):
 
 def preflight(root, plan):
     # Simulate the starter's fresh /tmp with a private mount namespace.
-    with tempfile.TemporaryDirectory(prefix="namespace-preflight-", dir=root) as scratch:
-        entry = ["/usr/bin/python3", str(Path(__file__).resolve()), "_preflight_entry", str(root),
-                 "--expect", plan["plan_id"]]
-        argv = ["/usr/bin/unshare", "--user", "--map-current-user", "--mount", "--propagation", "private",
-                "/bin/sh", "-c", 'mount --bind "$1" /tmp && shift && exec "$@"', "namespace-preflight",
-                scratch, *entry]
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=240)
-        require(proc.returncode == 0, f"Private mount namespace preflight failed: {proc.stderr.strip()}")
-        report = json.loads(proc.stdout)
+    entry = ["/usr/bin/python3", str(Path(__file__).resolve()), "_preflight_entry", str(root),
+             "--expect", plan["plan_id"]]
+    argv = ["/usr/bin/bwrap", "--unshare-user", "--uid", str(os.getuid()), "--gid", str(os.getgid()),
+            "--ro-bind", "/", "/", "--tmpfs", "/tmp", "--chdir", str(root), "--", *entry]
+    proc = subprocess.run(argv, capture_output=True, text=True, timeout=240)
+    require(proc.returncode == 0, f"Private mount namespace preflight failed: {proc.stderr.strip()}")
+    report = json.loads(proc.stdout)
     require(shutil.disk_usage(root).free >= (MAX_ACTIVE * DISK_MB + 8192) * 1024**2, "Inadequate local scratch")
     return report | {"submission_commands": 0, "scheduler_queries": 0,
                      "upper_bound_source_bytes_all_attempts":
