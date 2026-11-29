@@ -84,9 +84,14 @@ class TestWorkflowInstallation(unittest.TestCase):
                     self.assertTrue(installed.is_file(), installed)
                     self.assertEqual(path.read_bytes(), installed.read_bytes(), installed)
         source_python = REPO / "core/python"
+        qualification_only = {"rdfproduction/condor_window.py", "rdfproduction/control_fixture.py"}
         for package in ("rdfproduction", "statistical_inference"):
             for script in (source_python / package).rglob("*.py"):
-                installed = MODULES / script.relative_to(source_python)
+                relative = script.relative_to(source_python)
+                installed = MODULES / relative
+                if relative.as_posix() in qualification_only:
+                    self.assertFalse(installed.exists(), installed)
+                    continue
                 self.assertTrue(installed.is_file(), installed)
                 self.assertEqual(script.read_bytes(), installed.read_bytes(), installed)
         requirements = "requirements-snakemake.txt"

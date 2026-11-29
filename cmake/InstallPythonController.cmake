@@ -41,8 +41,11 @@ function(rdf_install_snakemake_controller)
     install(FILES "${_src}/rdfworkflow.pyi" "${_src}/rdfresults.pyi" "${_src}/rdfschema.pyi"
         DESTINATION python COMPONENT SnakemakeController)
     install(PROGRAMS "${_src}/setup_python_env.sh" DESTINATION python COMPONENT SnakemakeController)
+    # The scale qualification packages its synthetic worker and scheduler
+    # adapter separately. The supported workflow uses condor_submission.
     install(DIRECTORY "${_src}/rdfproduction" "${_src}/statistical_inference"
         DESTINATION python COMPONENT SnakemakeController FILES_MATCHING PATTERN "*.py"
+        PATTERN "condor_window.py" EXCLUDE PATTERN "control_fixture.py" EXCLUDE
         PATTERN "__pycache__" EXCLUDE)
     install(DIRECTORY "${_root}/examples/snakemake/" DESTINATION share/rdfanalyzer/snakemake
         COMPONENT SnakemakeController PATTERN ".snakemake" EXCLUDE)
