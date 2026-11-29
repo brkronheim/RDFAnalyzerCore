@@ -93,7 +93,7 @@ runbook.
 | LAW or Luigi production entrypoint | Create a YAML campaign and use Snakemake. |
 | Historical worker text settings or sample lists | Convert explicitly, or read the original settings to inspect an existing sealed product. New worker configs are YAML. |
 | Historical ROOT histogram and plotting inputs | Use the maintained ROOT and manifest readers. Receipt-backed results retain supplied coverage and normalization evidence. |
-| Existing statistical ROOT shapes and cards | Use the maintained plotting, shape and card tools; keep channel, process and nuisance settings with the products. |
+| Existing statistical ROOT shapes and cards | Use the maintained plotting, shape and card tools with the original channel, process and nuisance settings. |
 | Trained model files and archived NLO analysis products | Keep the model and training formats consumed by their analysis tools. Execution uses the maintained standalone or Snakemake path. |
 | Worker plans v1/v2 | Read with the current inspector at their original evidence strength. |
 | Boundary D whole-shard TTree v1 or prepared-range TTree v2 | Use the corresponding verifier and replay compatibility checks. |
