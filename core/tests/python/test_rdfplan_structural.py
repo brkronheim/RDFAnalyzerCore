@@ -4,7 +4,7 @@ from copy import deepcopy
 import unittest
 
 from rdfplan import inspect, format_plan
-from rdfplan_structural import producer_demand, structural_stats
+from rdfplan_structural import format_demand, producer_demand, structural_stats
 
 
 def op(kind, ident, name="", inputs=(), branch="b0", **fields):
@@ -50,6 +50,34 @@ class TestStructuralQueries(unittest.TestCase):
         self.assertFalse(gate[0]["value_dependency"])
         self.assertEqual(gate[0]["filter_ids"], ["pf"])
         self.assertFalse(gate[0]["lanes"])
+
+    def test_named_demand_resolves_recorded_mapping_and_rejects_ambiguous_branches(self):
+        plan = fixture()
+        plan["records"].extend([
+            op("mapping", None, "weight_shift", logical="weight", label="pdf", producer_id="p4"),
+            op("mapping", None, "weight_shift", logical="weight", label="replica", producer_id="p4"),
+            op("mapping", None, "weight_shift", logical="pdf_alias", label="pdf", producer_id="p4"),
+            op("mapping", None, "packed_weight", logical="weight_shift", label="pdf", producer_id="p6"),
+            op("mapping", None, "unknown", logical="unbound", label="pdf"),
+            op("alias", "p7", "weight_alias", ["p3"]),
+        ])
+        report = producer_demand(plan, "weight", label="pdf")
+        self.assertEqual(report["producer"], producer_demand(plan, "p4")["producer"])
+        self.assertEqual(report["mapped_labels"], ["pdf", "replica"])
+        self.assertEqual(report["products"][0]["role"], "calibration")
+        self.assertEqual(producer_demand(plan, "weight")["producer"]["id"], "p3")
+        self.assertEqual(producer_demand(plan, "weight_shift")["producer"]["id"], "p4")
+        self.assertEqual(producer_demand(plan, "weight_shift", label="pdf")["producer"]["id"], "p4")
+        self.assertEqual(producer_demand(plan, "pdf_alias")["producer"]["id"], "p4")
+        self.assertIn("unmeasured", format_demand(report, limit=1))
+        with self.assertRaisesRegex(ValueError, "matches 2 bookings"):
+            producer_demand(plan, "selected")
+        with self.assertRaisesRegex(ValueError, "No recorded producer"):
+            producer_demand(plan, "weight", label="missing")
+        with self.assertRaisesRegex(ValueError, "without producer ownership"):
+            producer_demand(plan, "unbound", label="pdf")
+        with self.assertRaisesRegex(ValueError, "resolve differently on each branch"):
+            producer_demand(plan, "weight_alias")
 
     def test_wrapper_role_does_not_leak_another_lanes_inputs(self):
         plan = fixture()

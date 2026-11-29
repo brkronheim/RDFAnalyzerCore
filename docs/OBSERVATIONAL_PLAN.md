@@ -66,4 +66,17 @@ Read the top-level `evaluations` array on a completed full plan. Each row record
 
 The existing structural-record digest remains independent of the measurements. A separate `observation.evaluations_md5` binds the two execution fields to the completed worker's ROOT provenance. `rdfplan --metadata` verifies both digests for measured runs. Retain the native sidecar and matching ROOT metadata together.
 
+Start from the name used in the analysis. For V+jets, for example:
+
+```sh
+python -m rdfplan plan.json --metadata meta.root --demand vjet_ttbar_reco
+python -m rdfplan plan.json --metadata meta.root --demand vjet_ttbar_reco --label AbsoluteUp
+python -m rdfplan plan.json --metadata meta.root --output vjet_joint_sumw --label pileupUp
+```
+
+Demand reports the resolved physical booking, its inputs and known consumers.
+Select an exact physical name or recorded producer ID if more than one branch
+owns the matching booking. The label lookup uses recorded mappings. The output
+query follows the actual packed lane and compares its endpoints to nominal.
+
 Use `python -m rdfplan plan.json --metadata meta.root --demand p3641` to inspect a selected producer's direct consumer operations and operand positions, transitive action dependencies, branch gates and known packed labels alongside its measured calls. A booked operand can belong to an unused producer. A gate can demand a value on an entry subsequently rejected by the action. Unrequested instrumentation is shown as unmeasured; a selected callable that ROOT never invoked reports zero. The [real DY demand study](reviews/evaluation-demand-20261127/README.md) includes a matching worker file and sidecar.

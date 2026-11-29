@@ -323,11 +323,60 @@ def format_graph(report, limit=20):
     return "\n".join(rows)
 
 
-def producer_demand(plan, producer_id):
-    """Downstream connections known at booking, plus a measured row if requested."""
+def producer_demand(plan, producer_id, *, label=None):
+    """Explain downstream demand by a recorded producer ID or column name."""
     if plan["schema"] not in STRUCTURAL_SCHEMAS or plan["mode"] != "full":
-        raise ValueError("Producer demand requires a full structural v2 plan")
+        raise ValueError("Demand requires a full structural worker plan (v2 or v3)")
     graph = Graph(plan)
+    if producer_id in graph.nodes:
+        if label is not None:
+            raise ValueError("--label selects a column name, not a structural ID")
+        return _producer_demand(graph, producer_id)
+
+    column = producer_id
+    producers = [r for r in graph.nodes.values() if r["kind"] not in {"branch", "action", "lane"}]
+    mapping_rows = [r for r in plan["records"] if r["kind"] in {"mapping", "mask_mapping"}]
+    mappings = [r for r in mapping_rows if r.get("producer_id")]
+    if label is None:
+        bindings = [(r["id"], r) for r in producers]
+        aliases = [(r["producer_id"], r) for r in mappings if r["logical"] == column]
+    else:
+        bindings = [(r["id"], r) for r in producers if r["label"] == label
+                    or (label == "Nominal" and not r["label"] and r["name"] == column)]
+        bindings.extend((r["producer_id"], r) for r in mappings if r["label"] == label)
+        aliases = []
+    exact = {ident for ident, row in bindings if row["name"] == column}
+    candidates = exact or {ident for ident, row in bindings + aliases if row["logical"] == column}
+    if not candidates:
+        if any(not r.get("producer_id") and column in (r["logical"], r["name"])
+               and (label is None or r["label"] == label) for r in mapping_rows):
+            raise ValueError(f"Column {column!r} has a recorded mapping without producer ownership. "
+                             "Inspect the consuming output with --output and --label.")
+        qualifier = "" if label is None else f" and label {label!r}"
+        raise ValueError(f"No recorded producer for column {column!r}{qualifier}. "
+                         "Check the spelling and enable a full worker observation.")
+    if len(candidates) != 1:
+        rows = [graph.node(ident) for ident in sorted(candidates)[:5]]
+        examples = ", ".join(f"{r['name']} [{r['label'] or 'Nominal'}, {r['id']}, {r.get('branch_id')}]"
+                             for r in rows)
+        raise ValueError(f"Column {column!r} matches {len(candidates)} bookings. "
+                         f"Use --label, an exact physical name or a recorded ID. Matches: {examples}")
+    ident, = candidates
+    if graph.node(ident)["kind"] == "alias":
+        raise ValueError(f"Alias {column!r} can resolve differently on each branch. "
+                         "Inspect the consuming output with --output to resolve its physical operand.")
+    report = _producer_demand(graph, ident)
+    report["column"] = column
+    report["requested_label"] = label
+    report["products"] = graph.products.get(ident, [])
+    report["mapped_labels"] = sorted({r["label"] for r in mappings if r["producer_id"] == ident
+                                      and (column in (r["logical"], r["name"]) or
+                                           r["logical"] == report["producer"]["logical"])})
+    return report
+
+
+def _producer_demand(graph, producer_id):
+    plan = graph.plan
     producer = graph.node(producer_id)
     if producer["kind"] in {"branch", "action", "lane"}:
         raise ValueError(f"{producer_id} is not a producer")
@@ -378,12 +427,30 @@ def producer_demand(plan, producer_id):
             **({"matched_leaf": plan["matched_leaf"]} if "matched_leaf" in plan else {})}
 
 
-def format_demand(report):
+def format_demand(report, limit=0):
     producer = report["producer"]
-    rows = [f"{producer['id']} {producer['name']} on {producer['branch_id']}",
-            f"Direct booking demand: {report['direct_consumers']} consumers, {len(report['direct_edges'])} operand positions"]
+    if "column" in report:
+        rows = [_describe_producer(producer)]
+        if "producer.operation" not in producer["attributes"] and producer["inputs"]:
+            rows.append("Ordered inputs: " + ", ".join(producer["inputs"]))
+        if report["requested_label"] or producer["label"]:
+            rows.append("Selected label: " + (report["requested_label"] or producer["label"]))
+        labels = report["mapped_labels"]
+        if labels:
+            rows.append("Recorded labels for this column binding: " + _demand_labels(labels, limit))
+        for key, value in producer["attributes"].items():
+            if key.startswith(("resource.", "producer.resource.")):
+                rows.append(f"  {key} = {value}")
+        for item in report["products"]:
+            rows.append(f"  Product {item['name']} [{item['kind']}] {item['attributes']}")
+        if report.get("matched_leaf"):
+            rows.append(f"Bound ROOT leaf {report['matched_leaf']['job']}")
+    else:
+        rows = [f"{producer['id']} {producer['name']} on {producer['branch_id']}"]
+    rows.append(f"Direct booking demand: {report['direct_consumers']} consumers, "
+                f"{len(report['direct_edges'])} operand positions")
     for a in report["actions"]:
-        labels = ", ".join(row["label"] for row in a["lanes"])
+        labels = _demand_labels([row["label"] for row in a["lanes"]], limit)
         rows.append(f"{a['id']} {a['name']} on {a['branch_id']}: value dependency={a['value_dependency']}, "
                     f"{len(a['filter_ids'])} dependent row gates, {len(a['lanes'])} mapped lanes")
         if labels:
@@ -396,3 +463,9 @@ def format_demand(report):
     rows.append("Observed callable invocations: " +
                 (str(evaluation["calls"]) if evaluation is not None else "unmeasured"))
     return "\n".join(rows)
+
+
+def _demand_labels(labels, limit):
+    if limit and len(labels) > limit:
+        return ", ".join(labels[:limit]) + f" … ({len(labels)} total)"
+    return ", ".join(labels)

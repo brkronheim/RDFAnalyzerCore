@@ -290,7 +290,8 @@ def main(argv=None):
     parser.add_argument("plan", type=Path)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--output", help="Exact recorded action name or persisted output key")
-    selection.add_argument("--demand", help="Show structural consumers and measured invocations for a producer ID")
+    selection.add_argument("--demand", metavar="COLUMN_OR_ID",
+                           help="Explain recorded consumers and measured invocations for a column or producer ID")
     selection.add_argument("--producer", help="Inspect a structural producer ID")
     selection.add_argument("--branch", help="Inspect an RDF branch and the operations it owns")
     selection.add_argument("--lane", help="Trace an execution-derived lane ID")
@@ -332,10 +333,11 @@ def main(argv=None):
             print(json.dumps(result, indent=2) if args.json else format_physics(result, args.limit))
             return
         if args.demand:
-            if args.label or args.stats or args.products:
-                parser.error("--demand takes one producer ID and no label, stats or product selection")
-            report = producer_demand(load_plan(args.plan, args.metadata), args.demand)
-            print(json.dumps(report, indent=2) if args.json else format_demand(report))
+            if args.stats or args.products:
+                parser.error("--demand cannot be combined with --stats or --products")
+            report = producer_demand(load_plan(args.plan, args.metadata), args.demand, label=args.label)
+            print(json.dumps(report, indent=2) if args.json else
+                  format_demand(report, args.limit if "column" in report else 0))
             return
         if args.products:
             if args.output or args.column or args.producer or args.branch or args.lane or args.label or args.stats or args.metadata:
