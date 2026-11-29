@@ -28,3 +28,7 @@ and [monitor.py](rdfproduction/jobs/monitor.py) manage Condor execution.
 and [provenance.py](rdfproduction/jobs/provenance.py) builds output manifests.
 [output_index.py](rdfproduction/output_index.py) publishes the verified
 partition inventory consumed by downstream rules.
+
+The [prepared source and persisted product guide](../../docs/PERSISTED_PRODUCTS.md)
+covers shared identity and admission contracts, the installed Boundary D
+stages, and same-host execute preflight.

@@ -524,6 +524,10 @@ snakemake -s "$RDF_CONTROLLER/share/rdfanalyzer/snakemake/DownstreamSnakefile" -
 
 The language-free installer also exposes the smaller `PythonController` component for steering compiled analyses. `SnakemakeController` supplies the stage command modules, workflow files and requirements. Supply experiment-specific discovery providers through their installed Python package or `RDF_EXTENSION_PATHS`. Worker executables and optional native tools (ROOT with hadd, rdf-plot, CMS Combine) come from the selected runtime. Installed controllers default to the current working directory for new mutable state. Set an explicit absolute `state_root` in production for reproducible resume from different working directories.
 
+The controller component also installs the supported Boundary D stages.
+See [prepared sources and persisted products](../../docs/PERSISTED_PRODUCTS.md)
+for the workflow and execute-environment check.
+
 For event-level inference, use a production spec selecting the inference-enabled
 analysis executable and its YAML model configuration. The dataset manifest
 can list already-produced skims as its input files. Target `production` for
