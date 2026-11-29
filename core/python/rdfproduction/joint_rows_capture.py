@@ -1,5 +1,4 @@
 """Bind a real V+jets joint-row snapshot and its explicit reuse request."""
-import argparse
 import json
 from pathlib import Path
 import os
@@ -61,7 +60,7 @@ def trigger_resources(recipe, bundle, resources):
         yield path
 
 
-def lock_upstream(stage, worker, config, runtime, prepared=None, *, execute_roots=()):
+def lock_upstream(stage, worker, config, runtime, prepared, *, execute_roots=()):
     if execute_roots:
         visible_path(stage / "resources/bundle", "Native capture working directory", execute_roots, directory=True)
     resource_root = (stage / "resources").resolve()
@@ -128,23 +127,18 @@ def lock_upstream(stage, worker, config, runtime, prepared=None, *, execute_root
                 visible_path(path, f"Linked native library {name}", execute_roots)
             components[f"linked/{name}"] = file_sha256(path)
     components["process_environment"] = identity(runtime)
-    if prepared is None:
-        source_digest = file_sha256(config["fileList"])
-    else:
-        lease, scope = prepared
-        if config["fileList"] != str(lease.fd_path):
-            raise ValueError("Worker input is not the held prepared file")
-        lease.check()
-        source_digest = scope["input"]["sha256"]
+    lease, scope = prepared
+    if config["fileList"] != str(lease.fd_path):
+        raise ValueError("Worker input is not the held prepared file")
+    lease.check()
+    source_digest = scope["input"]["sha256"]
     return {"components": components, "resources": resources, "settings": settings,
             "input": source_digest}
 
 
-def resolve_config(run, template, prepared=None):
+def resolve_config(run, template, prepared):
     run.mkdir(parents=True)
-    config = dict(template) if isinstance(template, dict) else json.loads(template.read_text())
-    if prepared is not None:
-        config["fileList"] = str(prepared[0].fd_path)
+    config = dict(template, fileList=str(prepared[0].fd_path))
     config.update(saveDirectory=str(run), saveFile=str(run / "skim.root"),
                   metaFile=str(run / "meta.root"), observationalPlan="full",
                   observationalPlanFile=str(run / "plan.json"),
@@ -180,7 +174,7 @@ def run_worker(arguments, *, stage, runtime, log, pass_fds):
         raise ValueError(f"Native Boundary D capture exited with status {error.returncode}{detail}") from error
 
 
-def capture(run, stage, worker, template, prepared=None, *, expected_request=None, execute_roots=()):
+def capture(run, stage, worker, template, prepared, *, expected_request=None, execute_roots=()):
     config = resolve_config(run, template, prepared)
     runtime = locked_runtime()
     runtime["HOME"] = str(run)
@@ -192,7 +186,7 @@ def capture(run, stage, worker, template, prepared=None, *, expected_request=Non
     start = time.monotonic()
     start_cpu = os.times()
     run_worker([worker, run / "worker.yaml"], stage=stage, runtime=runtime, log=run / "worker.log",
-               pass_fds=() if prepared is None else (prepared[0].fd,))
+               pass_fds=(prepared[0].fd,))
     end_cpu = os.times()
     worker_wall = time.monotonic() - start
     after = lock_upstream(stage, worker, config, scope, prepared, execute_roots=execute_roots)
@@ -203,14 +197,14 @@ def capture(run, stage, worker, template, prepared=None, *, expected_request=Non
                    + end_cpu.children_system - start_cpu.children_system)
 
 
-def checked_capture(run, stage, worker, config, prepared=None, *, verified_lock=None):
+def checked_capture(run, stage, worker, config, prepared):
     receipt = json.loads((run / "capture.json").read_text())
     if receipt["schema"] != "rdf-joint-capture-v1" or set(receipt["outputs"]) != set(CAPTURE_OUTPUTS):
         raise ValueError("Missing capture-time receipt for this product")
     for name, digest in receipt["outputs"].items():
         if file_sha256(run / name) != digest:
             raise ValueError(f"Capture product changed after execution: {name}")
-    lock = lock_upstream(stage, worker, config, receipt["runtime"], prepared) if verified_lock is None else verified_lock
+    lock = lock_upstream(stage, worker, config, receipt["runtime"], prepared)
     if receipt["lock"] != lock:
         raise ValueError("Input or upstream bytes differ from the capture-time lock")
     return receipt
@@ -270,25 +264,25 @@ def write_attestation(run, output, plan, action, schema, layout, upstream, input
     return receipt
 
 
-def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, observed=None):
+def prepare(run, stage, worker, output, prepared):
     import awkward as ak
     import numpy as np
     import uproot
 
     config = json.loads((run / "worker.yaml").read_text())
-    upstream = checked_capture(run, stage, worker, config, prepared, verified_lock=verified_lock)["lock"]
+    upstream = checked_capture(run, stage, worker, config, prepared)["lock"]
     output.mkdir(parents=True)
     source = Path(config["fileList"])
     if config["treeList"] != "Events" or not source.is_file():
-        raise ValueError("Pilot requires one immutable local Events input")
+        raise ValueError("Range capture requires one immutable local Events input")
     if config.get("enableSkim") != "false" or config.get("vjetJointHistogramCampaign") != "true":
-        raise ValueError("Pilot scopes only compact joint-campaign rows with ordinary skim disabled")
+        raise ValueError("Range capture requires compact joint-campaign rows with ordinary skim disabled")
     if bool(config.get("firstEntry")) != bool(config.get("lastEntry")):
         raise ValueError("Incomplete source interval")
     plan_path = run / "plan.json"
     meta = run / "meta.root"
-    plan = load_plan(plan_path, meta) if observed is None else observed[0]
-    action, schema = observe_bank(plan, meta, output, None if prepared is None else prepared[1])
+    plan = load_plan(plan_path, meta)
+    action, schema = observe_bank(plan, meta, output, prepared[1])
 
     # Compare each saved event key to the actual source entry, without requiring
     # slot order. There is at most one row per physical source entry.
@@ -301,30 +295,25 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, ob
         layout = saved.typenames()
         if saved.classname != "TTree" or layout != ROW_TYPES:
             raise ValueError("Unexpected persisted TTree or typed row schema")
-        if observed is not None:
-            from .joint_rows_scope import check_rows, decoded_rows_digest
-            check_rows(tree, saved, start, stop, observed[1]["admitted"])
-            decoded_digest = decoded_rows_digest(saved)
         entries = saved["rdfvjet_iteration_entry"].array(library="np")
-        if observed is None:
-            if len(set(entries)) != len(entries):
-                raise ValueError("Invalid persisted row-token inventory")
-            event_fields = ("run", "luminosityBlock", "event")
-            persisted_keys = set(zip(*(saved[column].array(library="np") for column in event_fields)))
-            if len(persisted_keys) != len(entries):
-                raise ValueError("Nonunique persisted physical event keys")
-            # Count membership of admitted keys in bounded source chunks. A
-            # duplicate source key for an admitted row is ambiguous under IMT.
-            matched = set()
-            for chunk in tree.iterate(event_fields, entry_start=start, entry_stop=stop,
-                                      step_size=100_000, library="np"):
-                for key in zip(*(chunk[column] for column in event_fields)):
-                    if key in persisted_keys:
-                        if key in matched:
-                            raise ValueError("Ambiguous physical event key in source range")
-                        matched.add(key)
-            if matched != persisted_keys:
-                raise ValueError("Persisted event outside the prepared range")
+        if len(set(entries)) != len(entries):
+            raise ValueError("Invalid persisted row-token inventory")
+        event_fields = ("run", "luminosityBlock", "event")
+        persisted_keys = set(zip(*(saved[column].array(library="np") for column in event_fields)))
+        if len(persisted_keys) != len(entries):
+            raise ValueError("Nonunique persisted physical event keys")
+        # Count membership of admitted keys in bounded source chunks. A
+        # duplicate source key for an admitted row is ambiguous under IMT.
+        matched = set()
+        for chunk in tree.iterate(event_fields, entry_start=start, entry_stop=stop,
+                                  step_size=100_000, library="np"):
+            for key in zip(*(chunk[column] for column in event_fields)):
+                if key in persisted_keys:
+                    if key in matched:
+                        raise ValueError("Ambiguous physical event key in source range")
+                    matched.add(key)
+        if matched != persisted_keys:
+            raise ValueError("Persisted event outside the prepared range")
         packets = saved["joint_hist_fills"].array()
         sizes = ak.to_numpy(ak.num(packets))
         if np.any((sizes == 0) | (sizes % 4 != 0)) or not np.isfinite(ak.to_numpy(ak.flatten(packets))).all():
@@ -334,30 +323,11 @@ def prepare(run, stage, worker, output, prepared=None, *, verified_lock=None, ob
             "ranges": [[start, stop]], "entries": tree.num_entries,
         }
 
-    authority = None if prepared is None else prepared[1]
-    if authority is not None and authority["input"] != input_identity:
+    authority = prepared[1]
+    if authority["input"] != input_identity:
         raise ValueError("Worker tree, source count or entry range differs from prepared scope")
     approval = {"scope": "explicit single-file development or release partition",
                 "input": input_identity, "authority": authority}
     receipt = write_attestation(run, output, plan, action, schema, layout, upstream,
                                 [input_identity], approval, len(entries))
     print(json.dumps(receipt, sort_keys=True))
-    return None if observed is None else decoded_digest
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("run", "stage", "worker", "output"):
-        parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--capture-config", type=Path,
-                        help="Run the native worker into a fresh directory before attesting its outputs")
-    args = parser.parse_args()
-    run, stage, worker, output = (getattr(args, key).resolve()
-                                  for key in ("run", "stage", "worker", "output"))
-    if args.capture_config:
-        capture(run, stage, worker, args.capture_config.resolve())
-    prepare(run, stage, worker, output)
-
-
-if __name__ == "__main__":
-    main()

@@ -100,8 +100,7 @@ def product_info(directory, product_id, root, campaign, plan, current=None):
         # Revising a plan does not change surviving root identities within the
         # same controller campaign. Rebind only the plan attestation. The old
         # product continues to carry its exact capture-time evidence.
-        require(manifest.get("schema") in (joint_rows.SHARED_PRODUCT_SCHEMA, joint_rows.GRAPH_PRODUCT_SCHEMA) and
-                {**captured_authority, "id": plan} == authority,
+        require({**captured_authority, "id": plan} == authority,
                 "Product authority is not the accepted root and sealed plan")
     require(manifest["rows"] <= stop - start, "Admitted row count exceeds coverage")
     authorized_scope = dict(scope, authority=authority)
@@ -111,8 +110,10 @@ def product_info(directory, product_id, root, campaign, plan, current=None):
         require(content_digest(declared) == stamp(current["request_id"]), "Current request changed after preparation")
         require(requested == current["request_id"], "Stale product for the current partition request")
     lock = capture["lock"]
+    # The ordered bank contract predates the prepared-source range product.
+    # Its encoding is independent of the admitted artifact schema.
     contract = {
-        "era": scope["era"], "schema": joint_rows.PRODUCT_SCHEMA, "format": manifest["format"],
+        "era": scope["era"], "schema": "rdf-vjet-joint-rows-v1", "format": manifest["format"],
         "bank_schema": manifest["files"]["attestation/schema.json"],
         "ordered_labels": manifest["files"]["attestation/labels.txt"],
         "upstream": content_digest({k: lock[k] for k in ("components", "resources", "settings")}),

@@ -74,3 +74,20 @@ def test_product_bytes_and_escaping_symlink_rejected(tmp_path):
     rows.symlink_to(sibling)
     with pytest.raises(ValueError, match="member changed: rows.root"):
         joint_rows._verify_members(tmp_path, record)
+
+
+@pytest.mark.parametrize("schema", ["rdf-vjet-joint-rows-v1", "rdf-vjet-joint-rows-v3"])
+def test_release_rejects_experimental_range_products(tmp_path, schema):
+    manifest = {"schema": schema, "format": "root-ttree", "coverage": {}, "lanes": [], "rows": 0,
+                "scope_id": "a" * 64, "dependency_sha256": "b" * 64, "files": {}}
+    (tmp_path / "product.json").write_text(json.dumps(manifest | {"product_id": identity(manifest)}))
+    with pytest.raises(ValueError, match="Unsupported range product schema; recapture"):
+        joint_rows.verify_files(tmp_path)
+
+
+def test_release_rejects_old_copy_per_range_requests(tmp_path):
+    path = tmp_path / "request.json"
+    path.write_text('{"schema": "rdf-vjet-joint-request-v1"}')
+    with pytest.raises(ValueError, match="prepare a source lease"):
+        with joint_rows.open_request(path):
+            pytest.fail("Legacy range request bypassed the release schema")
