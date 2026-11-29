@@ -82,7 +82,7 @@ def test_wrong_science_receipt_never_counts_as_success(tmp_path, monkeypatch):
 def test_submit_and_abort_are_host_owner_and_run_scoped(tmp_path, monkeypatch):
     p = plan()
     text = GATE.submit_file(tmp_path, p, 1, 1, 6000)
-    assert f'TARGET.Machine =?= "{GATE.HOST}"' in text
+    assert f'TARGET.Machine =?= "{GATE.CONDOR_MACHINE}"' in text
     assert "should_transfer_files = NO" in text
     assert "request_cpus = 1" in text
     assert f'+RDFBoundaryDRun = "{p["run_tag"]}"' in text
@@ -161,3 +161,21 @@ def test_core_python_inventory_pins_live_worker_imports(tmp_path, monkeypatch):
     module.write_text("VALUE = 2\n")
     with pytest.raises(ValueError, match="Core capture modules changed"):
         GATE.verify_core(p)
+
+
+def test_scheduler_ad_names_are_separate_from_worker_hostname(monkeypatch):
+    calls = []
+
+    def fake_command(args):
+        calls.append(args)
+        if "-schedd" in args:
+            return GATE.SCHEDD
+        if args[0].endswith("/condor_status"):
+            return f"slot1@{GATE.CONDOR_MACHINE}"
+        return "Condor fixture"
+
+    monkeypatch.setattr(GATE, "command", fake_command)
+    assert GATE.scheduler_preflight(plan())["compatible_slot_ads"] == [f"slot1@{GATE.CONDOR_MACHINE}"]
+    assert f'Name =?= "{GATE.SCHEDD}"' in calls[0]
+    assert calls[1][calls[1].index("-constraint") + 1].startswith(f'Machine =?= "{GATE.CONDOR_MACHINE}"')
+    assert GATE.HOST != GATE.CONDOR_MACHINE

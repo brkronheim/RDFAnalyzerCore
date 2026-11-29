@@ -26,7 +26,8 @@ SCHEMA = "rdf-njetpt-condor-capture-qualification-v1"
 HOST = "hepcms-rubin.umd.edu"
 BASE = Path("/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor")
 POOL = "hepcms-ce2.privnet"
-SCHEDD = HOST
+CONDOR_MACHINE = "hepcms-rubin.privnet"
+SCHEDD = "hepcms-rubin.privnet"
 OPTIONS = ["-pool", POOL, "-name", SCHEDD]
 MAX_ACTIVE = 2
 MAX_JOBS = 4
@@ -176,7 +177,7 @@ def prepare(path, runtime, jobs, dry_fixture):
             "Inconsistent membership among trial repetitions")
     runtime = clean_path(runtime)
     plan = {"schema": SCHEMA, "run_tag": uuid.uuid4().hex, "owner": owner(), "uid": os.getuid(),
-            "host": HOST, "pool": POOL, "schedd": SCHEDD,
+            "host": HOST, "condor_machine": CONDOR_MACHINE, "pool": POOL, "schedd": SCHEDD,
             "runtime": str(runtime), "runtime_sha256": digest(runtime),
             "tool_sha256": digest(__file__), "core": str(CORE), "core_python_manifest": core_manifest(),
             "core_revision": command(["/usr/bin/git", "-C", str(CORE.parents[1]), "rev-parse", "HEAD"]),
@@ -204,7 +205,8 @@ def load(root, expect):
     require(re.fullmatch(r"[0-9a-f]{32}", body["run_tag"]) and re.fullmatch(r"[a-zA-Z0-9_.-]+", body["owner"]),
             "Unsafe scheduler scope")
     require(body["host"] == HOST and body["owner"] == owner() and body["uid"] == os.getuid() and
-            body["pool"] == POOL and body["schedd"] == SCHEDD, "Pilot is restricted to the pinned Rubin submit owner")
+            body["condor_machine"] == CONDOR_MACHINE and body["pool"] == POOL and body["schedd"] == SCHEDD,
+            "Pilot is restricted to the pinned Rubin host, Condor identities and submit owner")
     require(body["slots"] == MAX_ACTIVE and body["retry_budget"] == MAX_RETRIES and
             3 <= len(body["jobs"]) <= MAX_JOBS and [j["ordinal"] for j in body["jobs"]] == list(range(1, len(body["jobs"])+1)),
             "Unsafe logical jobs or retry budget")
@@ -306,7 +308,7 @@ log = {path}/events.log
 request_cpus = 1
 request_memory = {MEMORY_MB}MB
 request_disk = {DISK_MB}MB
-requirements = (TARGET.Machine =?= "{HOST}") && (TARGET.Arch == "X86_64") && (TARGET.OpSys == "LINUX")
+requirements = (TARGET.Machine =?= "{CONDOR_MACHINE}") && (TARGET.Arch == "X86_64") && (TARGET.OpSys == "LINUX")
 +MaxRuntime = {MAX_RUNTIME}
 +RDFBoundaryDRun = "{plan["run_tag"]}"
 +RDFBoundaryDAttempt = "{attempt_id}"
@@ -371,7 +373,7 @@ def dry_run(root, plan):
             command(["/usr/bin/condor_submit", "-single-cluster", "-maxjobs", "1", "-dry-run",
                      str(temp / "candidate.ads"), str(temp / "candidate.sub")])
             ads = (temp / "candidate.ads").read_text()
-            require(HOST in ads and plan["run_tag"] in ads and re.search(r"(?mi)^RequestCpus\s*=\s*1\s*$", ads)
+            require(f'TARGET.Machine =?= "{CONDOR_MACHINE}"' in ads and plan["run_tag"] in ads and re.search(r"(?mi)^RequestCpus\s*=\s*1\s*$", ads)
                     and re.search(r'(?mi)^ShouldTransferFiles\s*=\s*"NO"\s*$', ads),
                     "Generated Condor advertisement lacks the host, namespace or one-slot request")
     return {"result": "OFFLINE_SUBMIT_ADS_VERIFIED", "captures": len(plan["jobs"]),
@@ -517,9 +519,10 @@ def scheduler_preflight(plan):
     schedd = command(["/usr/bin/condor_status", "-pool", POOL, "-schedd", "-constraint",
                       f'Name =?= "{SCHEDD}"', "-limit", "1", "-af", "Name"])
     slots = command(["/usr/bin/condor_status", "-pool", POOL, "-constraint",
-                     f'Machine =?= "{HOST}" && Arch == "X86_64" && OpSys == "LINUX" && Cpus >= 1 && '
+                     f'Machine =?= "{CONDOR_MACHINE}" && Arch == "X86_64" && OpSys == "LINUX" && Cpus >= 1 && '
                      f'Memory >= {MEMORY_MB} && Disk >= {DISK_MB * 1024}', "-limit", "2", "-af", "Name"])
-    require(schedd == SCHEDD and slots, "Pinned schedd or a compatible Rubin worker is unavailable")
+    require(schedd == SCHEDD, f"Pinned schedd {SCHEDD} is not advertised by {POOL}")
+    require(slots, f"No compatible Rubin worker advertises Machine={CONDOR_MACHINE} in {POOL}")
     return {"schedd": schedd, "compatible_slot_ads": slots.splitlines(),
             "owner": plan["owner"], "condor_version": command(["/usr/bin/condor_version"])}
 
