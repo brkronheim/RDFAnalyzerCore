@@ -2,7 +2,12 @@
 from pathlib import Path
 import sys
 
-PYTHON = str(Path(workflow.basedir).resolve().parents[2] / "core/python")
+BASE = Path(workflow.basedir).resolve()
+SOURCE_PYTHON = BASE.parents[2] / "core/python"
+PYTHON = SOURCE_PYTHON if (SOURCE_PYTHON / "rdfproduction").is_dir() else BASE.parents[3] / "python"
+if not (PYTHON / "rdfproduction" / "__init__.py").is_file():
+    raise ValueError(f"Boundary D requires the Core SnakemakeController installation at {PYTHON}")
+PYTHON = str(PYTHON)
 sys.path.insert(0, PYTHON)
 from rdfproduction import joint_rows, joint_rows_replay_batches as replay
 
@@ -55,13 +60,14 @@ rule replay_batch:
     output: protected(directory(PARTIALS + "/{batch}"))
     wildcard_constraints: batch="[0-9a-f]{64}"
     params:
+        interpreter=sys.executable,
         cli='import sys; sys.path.insert(0, sys.argv.pop(1)); from rdfproduction.joint_rows_replay_batches import main; main()',
         package=PYTHON,
         index=INDEX,
         root=ROOT,
         projector=PROJECTOR
     shell:
-        "python3 -c {params.cli:q} {params.package:q} task {params.index:q} {params.projector:q} {output:q} "
+        "{params.interpreter:q} -c {params.cli:q} {params.package:q} task {params.index:q} {params.projector:q} {output:q} "
         "--batch-file {input.batch:q} --expect {wildcards.batch:q} --products-root {params.root:q}"
 
 

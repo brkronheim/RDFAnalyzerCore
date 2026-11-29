@@ -2,7 +2,12 @@
 from pathlib import Path
 import sys
 
-PYTHON = str(Path(workflow.basedir).resolve().parents[2] / "core/python")
+BASE = Path(workflow.basedir).resolve()
+SOURCE_PYTHON = BASE.parents[2] / "core/python"
+PYTHON = SOURCE_PYTHON if (SOURCE_PYTHON / "rdfproduction").is_dir() else BASE.parents[3] / "python"
+if not (PYTHON / "rdfproduction" / "__init__.py").is_file():
+    raise ValueError(f"Boundary D requires the Core SnakemakeController installation at {PYTHON}")
+PYTHON = str(PYTHON)
 sys.path.insert(0, PYTHON)
 from rdfproduction import joint_rows, joint_rows_dataset
 from rdfproduction import joint_rows_shard_plan as planner
@@ -84,10 +89,11 @@ rule capture_whole_shard:
         shard="[0-9a-f]{64}",
         task="[0-9a-f]{64}"
     params:
+        interpreter=sys.executable,
         cli='import sys; sys.path.insert(0, sys.argv.pop(1)); from rdfproduction.joint_rows_whole import main; main()',
         python=PYTHON
     shell:
-        "python3 -c {params.cli:q} {params.python:q} capture {input:q} {wildcards.task:q} {output:q}"
+        "{params.interpreter:q} -c {params.cli:q} {params.python:q} capture {input:q} {wildcards.task:q} {output:q}"
 
 
 rule publish_whole_dataset:
