@@ -9,8 +9,9 @@ trial samples slot turnover and operational timing for that recipe.
 The generated plan gives the complete file/tree identities, source paths,
 task pins and reference product identities for each execution.
 
-The collector is `hepcms-ce2.privnet`. Both the schedd and eligible execute
-machine are `hepcms-rubin.umd.edu`. Each attempt requests one CPU, 3,000 MB
+The collector is `hepcms-ce2.privnet`. The advertised schedd Name and slot
+Machine are `hepcms-rubin.privnet`. The worker verifies the OS hostname
+`hepcms-rubin.umd.edu` and the prepared source leases. Each attempt requests one CPU, 3,000 MB
 memory and 4,096 MiB starter scratch. Starter scratch does not hold NanoAOD.
 A job opens the same already-prepared files directly on Rubin and publishes
 into its private trial directory. No scheduler file transfer is configured.
@@ -39,8 +40,8 @@ testing the ads using the older short fixture. Such a plan cannot launch,
 even with the exact token.
 
 ```bash
-Q=/tmp/rdfproduct-target-scale/examples/persisted-boundaries/partition-set/qualify_njetpt_condor_capture.py
-D=/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor/real-pilot
+Q=/tmp/rdfproduct-rubin-gate/examples/persisted-boundaries/partition-set/qualify_njetpt_condor_capture.py
+D=/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor/rubin-privnet-pilot
 P=/data/users/bkronhei/rdf-boundary-product-qualification
 /usr/bin/python3 "$Q" prepare "$D" --runtime "$P/facility/runtime.json" \
   --job "$TASK1" "$REFERENCE1" "$USEFUL_CPU1" \

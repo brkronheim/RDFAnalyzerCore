@@ -73,3 +73,25 @@ def test_reject_stale_duplicate_and_unapproved_missing(accepted, tmp_path):
     result = publish(entries[:1], "approved", approval=exact)
     assert result["coverage"]["status"] == "partial-approved"
     assert not (tmp_path / "partial").exists()
+
+
+def test_capture_accounting_is_pinned_and_accepts_older_records(tmp_path):
+    import json
+
+    (tmp_path / "native").mkdir()
+    phase = tmp_path / "native/capture.json"
+    assert whole._useful_cpu([]) is None
+    assert whole._useful_cpu(['vjet_capture_timing={"run_cpu_s": 125}']) == 125
+    with pytest.raises(ValueError, match="Invalid useful"):
+        whole._useful_cpu(['vjet_capture_timing={"run_cpu_s": -1}'])
+
+    for useful in ({}, {"useful_capture_cpu_s": 125}):
+        phase.write_text(json.dumps({"worker_cpu_s": 140, "worker_wall_s": 145} | useful))
+        body = {"schema": whole.SCHEMA, "files": {"native/capture.json": whole.file_digest(phase)}}
+        expected = whole.content_digest(body)
+        (tmp_path / "product.json").write_text(json.dumps(body | {"product_id": expected}))
+        assert whole.capture_metrics(tmp_path, expected) == {
+            "worker_cpu_s": 140, "worker_wall_s": 145, "useful_capture_cpu_s": useful.get("useful_capture_cpu_s")}
+        phase.write_text("{}")
+        with pytest.raises(ValueError, match="Capture accounting differs"):
+            whole.capture_metrics(tmp_path, expected)

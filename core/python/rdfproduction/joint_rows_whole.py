@@ -6,6 +6,7 @@ from contextlib import ExitStack, contextmanager
 import gzip
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -274,6 +275,33 @@ def _checked_task_recipe(task):
     return _validate_recipe(recipe, recipe["recipe_id"])
 
 
+def _useful_cpu(log_lines):
+    records = [line.partition("=")[2] for line in log_lines if line.startswith("vjet_capture_timing=")]
+    if not records:
+        return None  # Native workers predating phase reporting remain supported.
+    leaf.required(len(records) == 1, "Ambiguous native capture timing")
+    value = json.loads(records[0])["run_cpu_s"]
+    leaf.required(type(value) in (int, float) and value >= 0 and math.isfinite(value),
+                  "Invalid useful native capture CPU")
+    return value
+
+
+def capture_metrics(directory, expected):
+    """Read product-pinned accounting without reopening the potentially large rows."""
+    root = Path(directory).resolve(strict=True)
+    manifest_path = root / "product.json"
+    leaf.required(manifest_path.resolve() == manifest_path, "Capture manifest must be local")
+    manifest = _identity(leaf.read(manifest_path), "product_id", expected)
+    leaf.required(manifest["schema"] == SCHEMA, "Wrong product for whole-shard accounting")
+    path = root / "native/capture.json"
+    leaf.required(path.resolve() == path, "Capture accounting must be a local product member")
+    data = path.read_bytes()
+    leaf.required(hashlib.sha256(data).hexdigest() == manifest["files"]["native/capture.json"],
+                  "Capture accounting differs from its pinned product")
+    report = json.loads(data)
+    return {name: report.get(name) for name in ("worker_cpu_s", "worker_wall_s", "useful_capture_cpu_s")}
+
+
 def capture(task_path, task_id, destination):
     """Publish one atomic shard. Each source is held through worker and attestation."""
     started = time.monotonic()
@@ -332,7 +360,8 @@ def capture(task_path, task_id, destination):
             action, schema = native.observe_bank(plan, raw / "meta.root", att, recipe)
             upstream = lock | {"input": [s["input"]["sha256"] for _, s in files.values()]}
             native.record_capture(raw, upstream, runtime, elapsed,
-                                  after.children_user - times.children_user + after.children_system - times.children_system)
+                                  after.children_user - times.children_user + after.children_system - times.children_system,
+                                  useful_capture_cpu_s=_useful_cpu(log_lines))
             approval = {"shard_id": recipe["shard_id"], "membership": recipe["members"]}
             receipt = native.write_attestation(raw, att, plan, action, schema, ROW_TYPES, upstream,
                                                [s["input"] | {"ranges": [[0, s["input"]["entries"]]]}
