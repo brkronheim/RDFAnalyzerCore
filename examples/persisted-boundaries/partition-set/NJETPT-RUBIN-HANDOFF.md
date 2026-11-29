@@ -10,21 +10,40 @@ interface. A separately pinned operational checkout restored the Core
 module bytes from the original approval before preflight. The original
 worktree is back on its previous feature revision after the attempt.
 
-The corrected gate `3214f1d49f54df41af4fd922d0537fcd57933565542b2138bc378505282422c9`
-pins the address spaces separately. It keeps the four job records,
-source and reference identities, runtime, 2 one-CPU slots, and one
-optional retry across the run. Offline preflight and submit-ad
-generation passed. This gate needs separate approval and has no run state.
-The [corrected gate commands](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor/rubin-privnet-pilot/HANDOFF.md)
-include preflight, the exact approval token, monitoring, drain, scoped
-abort, packaging, and cleanup. The existing 10k qualification remains
-outside this scope.
+The subsequently approved run pinned the private Condor names in plan
+\`3214f1d49f54df41af4fd922d0537fcd57933565542b2138bc378505282422c9\`.
+Jobs \`3955.0\` through \`3958.0\` and the single allowed retry \`3959.0\`
+reached Rubin execution. Every attempt returned exit 2 immediately.
+The starter's execute environment could not open the pinned launcher
+under \`/tmp\`. Rubin configures \`MOUNT_UNDER_SCRATCH = "/tmp,/var/tmp"\`.
+A local mount namespace test also showed that the numeric mount ID of
+\`/data\` changes when the backing device, mount root and inode do not.
+The previous preflight tested the submit shell and validated the
+generated ads. It missed both execute-environment differences.
 
-The [scheduler report](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-rubin-live/scheduler/final/REPORT.md)
-records zero attempts and the prior two-slot model. The prior two
-local reference artifacts independently retain exact decoded row and
-129-lane evidence. Live timing, retries, and scheduled products remain
-unavailable.
+The first execute event was 15 seconds after submission. The final
+attempt exited 55 seconds after the first submission and the controller
+reconciled terminal state at 61 seconds. Two distinct Rubin slots
+appear in both initial start pairs. The attempts were too short to
+measure overlap at one-second resolution. No capture ran and no
+scheduled physics products, native CPU, read bytes or publication
+metrics were obtained. These timings measure launch failure only.
+[Scheduler report](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-rubin-live/scheduler/corrected/final/REPORT.md).
+[Checksummed raw evidence](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-rubin-live/corrected-attempt-evidence.sha256).
+[Independent physics verdict](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-rubin-live/scheduler/physics/independent-physics-verdict.json).
+
+The next gate moves the launcher, Core imports and a 112 MiB capsule
+to shared Rubin \`/data\`. It restores the exact runtime paths inside
+the worker's private scratch directory. The same-boot source-origin
+option verifies the pinned ext4 mount backing plus the existing live
+source and directory inode/metadata checks. The default lease check
+continues to require the original mount identity. A preflight in a
+fresh mount namespace with an empty \`/tmp\` verified both pinned task
+recipes, including the exact native libraries and all source leases.
+It reimported zero sources. The offline submit-ad checks passed for
+four initial jobs with two slots and one total retry. The job records
+and budgets match the prior run byte for byte.
+[Successor handoff](/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor/rubin-shared-runtime-v2/HANDOFF.md).
 
 ## Planning and activation
 
@@ -82,8 +101,8 @@ sources, original NanoAOD, provenance inventories and minimal regression
 fixtures remain available.
 
 ```text
-HTCONDOR_BOUNDARY_D_CAPTURE_QUALIFICATION = INCONCLUSIVE
-HTCONDOR_BOUNDARY_D_CAPTURE_CORRECTED_GATE = PREPARED_NOT_RUN
+HTCONDOR_BOUNDARY_D_CAPTURE_QUALIFICATION = FAILED
+HTCONDOR_BOUNDARY_D_CAPTURE_SUCCESSOR_GATE = PREPARED_NOT_RUN
 BOUNDARY_D_LOCAL_PRODUCTION_QUALIFICATION = VERIFIED_DY_TARGET_SCALE
 BOUNDARY_D_RELEASE_INTEGRATION = LOCAL_READY_AWAITING_SCHEDULER
 UMD_XROOTD_QUALIFICATION = BLOCKED_SITE_ACCESS
