@@ -9,6 +9,8 @@ import time
 from rdfplan import load_plan
 from rdfplan_boundary import artifact_receipt, file_sha256, fingerprint, identity, resolve
 
+from .execute_preflight import visible_path
+
 
 # Only physics-independent paths and runtime controls inspected for this pilot.
 # Unknown settings remain upstream. Histogram axis definitions consumed by
@@ -59,7 +61,9 @@ def trigger_resources(recipe, bundle, resources):
         yield path
 
 
-def lock_upstream(stage, worker, config, runtime, prepared=None):
+def lock_upstream(stage, worker, config, runtime, prepared=None, *, execute_roots=()):
+    if execute_roots:
+        visible_path(stage / "resources/bundle", "Native capture working directory", execute_roots, directory=True)
     resource_root = (stage / "resources").resolve()
     # Generated catalogues and other samples' launch configs are workflow
     # evidence, not payloads read by the qualified worker. Keep all staged CMS
@@ -78,6 +82,8 @@ def lock_upstream(stage, worker, config, runtime, prepared=None):
             if path.is_absolute() or file_setting:
                 if not path.is_absolute():
                     raise ValueError(f"Resolve relative resource {key} to its immutable staged path")
+                if execute_roots:
+                    visible_path(path, f"Staged resource {key}", execute_roots, directory=path.is_dir())
                 path = path.resolve()
                 if path.is_dir() and path == (resource_root / "cms").resolve():
                     settings[key] = {"inventory": "cms"}
@@ -92,6 +98,8 @@ def lock_upstream(stage, worker, config, runtime, prepared=None):
         settings[key] = value
     resources = {}
     for path in sorted(resource_files):
+        if execute_roots:
+            visible_path(path, "Staged physics resource", execute_roots)
         if not path.resolve().is_relative_to(resource_root):
             raise ValueError(f"Staged physics resource escapes the resource inventory: {path}")
         resources[path.relative_to(resource_root).as_posix()] = fingerprint(path, md5=True)
@@ -101,6 +109,8 @@ def lock_upstream(stage, worker, config, runtime, prepared=None):
     for folder in (stage / "runtime", stage / "environment"):
         for path in sorted(folder.rglob("*")):
             if path.is_file():
+                if execute_roots:
+                    visible_path(path, "Staged runtime component", execute_roots)
                 components[path.relative_to(stage).as_posix()] = file_sha256(path)
     # The immutable CVMFS declarations do not pin host-supplied loader
     # dependencies. Include the actual ELF library bytes selected for this run.
@@ -114,6 +124,8 @@ def lock_upstream(stage, worker, config, runtime, prepared=None):
         if not arrow:
             path, name = name, Path(name).name
         if path.startswith("/"):
+            if execute_roots:
+                visible_path(path, f"Linked native library {name}", execute_roots)
             components[f"linked/{name}"] = file_sha256(path)
     components["process_environment"] = identity(runtime)
     if prepared is None:
@@ -154,25 +166,36 @@ def record_capture(run, lock, runtime, wall, cpu, **measurements):
     })
 
 
-def capture(run, stage, worker, template, prepared=None, *, expected_request=None):
+def run_worker(arguments, *, stage, runtime, log, pass_fds):
+    """Capture a bounded diagnostic when unpublished work is rolled back."""
+    try:
+        with log.open("w") as stream:
+            subprocess.run(arguments, check=True, cwd=stage / "resources/bundle", env=runtime,
+                           stdout=stream, stderr=subprocess.STDOUT, pass_fds=pass_fds)
+    except subprocess.CalledProcessError as error:
+        with log.open("rb") as stream:
+            stream.seek(max(0, log.stat().st_size - 2048))
+            tail = stream.read().decode(errors="replace").strip()
+        detail = f"\nLast worker output:\n{tail}" if tail else ""
+        raise ValueError(f"Native Boundary D capture exited with status {error.returncode}{detail}") from error
+
+
+def capture(run, stage, worker, template, prepared=None, *, expected_request=None, execute_roots=()):
     config = resolve_config(run, template, prepared)
     runtime = locked_runtime()
     runtime["HOME"] = str(run)
     # The private HOME pathname has no reusable configuration content.
     scope = {key: value for key, value in runtime.items() if key != "HOME"}
-    before = lock_upstream(stage, worker, config, scope, prepared)
+    before = lock_upstream(stage, worker, config, scope, prepared, execute_roots=execute_roots)
     if expected_request is not None and identity({"scope": prepared[1], "lock": before}) != expected_request:
         raise ValueError("Prepared request changed since workflow planning")
     start = time.monotonic()
     start_cpu = os.times()
-    with (run / "worker.log").open("w") as log:
-        subprocess.run([worker, run / "worker.yaml"], check=True,
-                       cwd=stage / "resources" / "bundle", env=runtime,
-                       stdout=log, stderr=subprocess.STDOUT,
-                       pass_fds=() if prepared is None else (prepared[0].fd,))
+    run_worker([worker, run / "worker.yaml"], stage=stage, runtime=runtime, log=run / "worker.log",
+               pass_fds=() if prepared is None else (prepared[0].fd,))
     end_cpu = os.times()
     worker_wall = time.monotonic() - start
-    after = lock_upstream(stage, worker, config, scope, prepared)
+    after = lock_upstream(stage, worker, config, scope, prepared, execute_roots=execute_roots)
     if before != after or json.loads((run / "worker.yaml").read_text()) != config:
         raise ValueError("Upstream inputs or effective configuration changed during capture")
     record_capture(run, before, scope, worker_wall,

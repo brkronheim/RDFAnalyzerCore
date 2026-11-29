@@ -35,7 +35,7 @@ def test_capture_checks_staged_request_before_worker(monkeypatch, tmp_path):
 
     scope = {"sample": "foreign"}
     lease = type("Lease", (), {"fd_path": Path("/proc/self/fd/99")})()
-    monkeypatch.setattr(joint_rows_capture, "lock_upstream", lambda *args: {"settings": {"mode": "sign"}})
+    monkeypatch.setattr(joint_rows_capture, "lock_upstream", lambda *args, **kwargs: {"settings": {"mode": "sign"}})
     monkeypatch.setattr(joint_rows_capture.subprocess, "run",
                         lambda *args, **kwargs: pytest.fail("Worker launched for stale request"))
     planned = identity({"scope": scope, "lock": {"settings": {"mode": "full"}}})

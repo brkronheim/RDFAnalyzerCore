@@ -30,7 +30,7 @@ endfunction()
 function(rdf_install_snakemake_controller)
     set(_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..")
     set(_src "${_root}/core/python")
-    set(_modules rdfplan rdfplan_structural rdfplan_resources rdfplan_physics rdf_normalization campaign_closure analysis_inputs _rdfjson _rdftext analysis_preflight analytic_datacards cpp_wrapper create_datacards sample_config dataset_manifest
+    set(_modules rdfplan rdfplan_structural rdfplan_boundary rdfplan_resources rdfplan_physics rdf_normalization campaign_closure analysis_inputs _rdfjson _rdftext analysis_preflight analytic_datacards cpp_wrapper create_datacards sample_config dataset_manifest
         derivation_correctionlib extract_nd_histograms histogram_io io_policy job_sizing job_sizing_worker
         metadata_io native_config_io refresh_xrootd_runtime nuisance_groups opendata_discovery optional_extensions
         output_schema partial_merge rdfmodules rdfresults rdfschema rdfvalidation rdfworkflow run_bundle run_collection

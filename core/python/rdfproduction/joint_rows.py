@@ -15,6 +15,7 @@ from rdfplan_boundary import identity
 from run_bundle import BundleError, atomic_directory, file_digest, write_json
 
 from . import joint_rows_replay as projection
+from .execute_preflight import visible_path
 
 
 PRODUCT_SCHEMA = "rdf-vjet-joint-rows-v1"
@@ -90,9 +91,11 @@ def _validate_config(config, source_locator, scope):
 
 
 @contextmanager
-def open_request(path, *, mount_origins=None):
+def open_request(path, *, mount_origins=None, execute_roots=()):
     from .prepared_input import open_prepared, open_range_lease, verify_scope
 
+    if execute_roots:
+        visible_path(path, "Prepared request", execute_roots)
     request = read(path)
     common = {"schema", "stage", "worker", "template", "source_locator", "scope", "scope_id", "store"}
     schema = request["schema"]
@@ -104,6 +107,14 @@ def open_request(path, *, mount_origins=None):
         required(Path(request["lease"]).is_absolute(), "Expected an absolute lease path")
     for name in ("stage", "worker", "template", "scope", "store"):
         required(Path(request[name]).is_absolute(), f"Expected an absolute request path for {name}")
+    if execute_roots:
+        for key, role in (("template", "Worker configuration"), ("scope", "Prepared source scope"),
+                          ("lease", "Prepared range lease")):
+            if key in request:
+                visible_path(request[key], role, execute_roots)
+        visible_path(request["stage"], "Staged runtime and resources", execute_roots, directory=True)
+        visible_path(request["worker"], "Native capture executable", execute_roots, executable=True)
+        visible_path(request["store"], "Prepared source store", execute_roots, directory=True)
     scope = verify_scope(request["scope"], request["scope_id"])
     cfg = read(request["template"])
     _validate_config(cfg, request["source_locator"], scope)
@@ -117,19 +128,20 @@ def open_request(path, *, mount_origins=None):
         lease.check()
 
 
-def capture(request, destination, *, expected_request=None, mount_origins=None):
+def capture(request, destination, *, expected_request=None, mount_origins=None, execute_roots=()):
     # Replay and integrity verification need no Python ROOT or uproot.
     from . import joint_rows_capture as native
 
     start = time.monotonic()
     with atomic_directory(destination) as product, open_request(
-            request, mount_origins=mount_origins) as (spec, cfg, scope, lease):
+            request, mount_origins=mount_origins, execute_roots=execute_roots) as (spec, cfg, scope, lease):
         stage, worker = Path(spec["stage"]), Path(spec["worker"])
         raw = product / "native"
         prepared = lease, scope
         if expected_request is not None:
             digest(expected_request, "expected request")
-        native.capture(raw, stage, worker, cfg, prepared, expected_request=expected_request)
+        native.capture(raw, stage, worker, cfg, prepared, expected_request=expected_request,
+                       execute_roots=execute_roots)
         native.prepare(raw, stage, worker, product / "attestation", prepared)
         record = seal_capture(product, spec, scope, lease)
     return {"operation": "capture", "persisted_boundary": BOUNDARY, "validation": "MATCH",

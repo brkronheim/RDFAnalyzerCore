@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 from rdfplan import load_plan
@@ -20,6 +21,7 @@ from . import joint_rows as leaf
 from . import joint_rows_capture as native
 from . import joint_rows_replay as projection
 from . import joint_rows_shard_plan as planning
+from . import execute_preflight
 from .prepared_input import verify_range_record
 
 SCHEMA = "rdf-vjet-joint-whole-shard-v1"
@@ -153,7 +155,7 @@ def _verify_request_set(plan, local, sources, expected_upstream):
 
 
 @contextmanager
-def _open_members(task, recipe, *, mount_origins=None):
+def _open_members(task, recipe, *, mount_origins=None, execute_roots=()):
     with ExitStack() as stack:
         files, proofs = {}, []
         reference = base = None
@@ -162,7 +164,7 @@ def _open_members(task, recipe, *, mount_origins=None):
             working = task["requests"][pid]
             with ExitStack() as opened:
                 spec, config, scope, lease = opened.enter_context(
-                    leaf.open_request(working["request"], mount_origins=mount_origins))
+                    leaf.open_request(working["request"], mount_origins=mount_origins, execute_roots=execute_roots))
                 _check_scope(scope, member, recipe, task["controller_plan"])
                 leaf.required(lease.source_record and lease.source_record["prepared_source_id"] == member["source_id"],
                               "Expected prepared-source attestation for each range")
@@ -303,34 +305,82 @@ def capture_metrics(directory, expected):
     return {name: report.get(name) for name in ("worker_cpu_s", "worker_wall_s", "useful_capture_cpu_s")}
 
 
-def capture(task_path, task_id, destination, *, mount_origins=None):
-    """Publish one atomic shard. Each source is held through worker and attestation."""
-    started = time.monotonic()
+def _check_request_locks(proofs, lock):
+    for proof in proofs:
+        scope = proof["scope"]
+        per_file = lock | {"input": scope["input"]["sha256"]}
+        leaf.required(content_digest({"scope": scope, "lock": per_file}) ==
+                      leaf.digest(proof["request_id"], "resolved request"),
+                      "Current source or upstream request differs from its pin")
+
+
+def _execute_task(task_path, task_id, execute_roots):
+    if execute_roots:
+        execute_preflight.visible_path(__file__, "Core controller runtime", execute_roots)
+        execute_preflight.visible_path(sys.executable, "Python launcher", execute_roots, executable=True)
+        execute_preflight.visible_path(task_path, "Capture task", execute_roots)
     task = _identity(leaf.read(task_path), "task_id", task_id)
     recipe = _checked_task_recipe(task)
+    return task, recipe
+
+
+def preflight(task_path, task_id, destination, *, mount_origins=None, execute_roots=()):
+    """Verify task, live prepared leases, native closure and staging before capture."""
+    roots = execute_preflight.shared_roots(execute_roots)
+    task, recipe = _execute_task(task_path, task_id, roots)
+    target = execute_preflight.check_destination(destination, roots)
+    runtime = native.locked_runtime()
     if is_range(recipe):
         member = recipe["members"][0]
         working = task["requests"][member["partition_id"]]
-        with leaf.open_request(working["request"], mount_origins=mount_origins) as (_, _, scope, _):
+        with leaf.open_request(working["request"], mount_origins=mount_origins, execute_roots=roots) as (
+                spec, config, scope, lease):
+            _check_scope(scope, member, recipe, task["controller_plan"])
+            lock = native.lock_upstream(Path(spec["stage"]), Path(spec["worker"]),
+                                        config | {"fileList": lease.fd_path}, runtime, (lease, scope),
+                                        execute_roots=roots)
+            _check_request_locks([{"scope": scope, "request_id": working["request_id"]}], lock)
+    else:
+        with _open_members(task, recipe, mount_origins=mount_origins, execute_roots=roots) as (
+                (stage, worker, config), files, proofs):
+            first = next(iter(files.values()))
+            lock = native.lock_upstream(Path(stage), Path(worker), config | {"fileList": first[0].fd_path},
+                                        runtime, first, execute_roots=roots)
+            _check_request_locks(proofs, lock)
+    return {"schema": "rdf-persisted-capture-preflight-v1", "task_id": task_id,
+            "shard_id": recipe["shard_id"], "sources": len(recipe["sources"]), "full_source_hashes": 0,
+            "upstream_id": upstream_id(lock), "destination": str(target),
+            "shared_roots": [str(root) for root in roots]}
+
+
+def capture(task_path, task_id, destination, *, mount_origins=None, execute_roots=()):
+    """Publish one atomic shard. Each source is held through worker and attestation."""
+    started = time.monotonic()
+    roots = execute_preflight.shared_roots(execute_roots)
+    task, recipe = _execute_task(task_path, task_id, roots)
+    if roots:
+        execute_preflight.check_destination(destination, roots)
+    if is_range(recipe):
+        member = recipe["members"][0]
+        working = task["requests"][member["partition_id"]]
+        with leaf.open_request(working["request"], mount_origins=mount_origins, execute_roots=roots) as (
+                _, _, scope, _):
             _check_scope(scope, member, recipe, task["controller_plan"])
             return leaf.capture(working["request"], destination, expected_request=working["request_id"],
-                                mount_origins=mount_origins)
+                                mount_origins=mount_origins, execute_roots=roots)
     with atomic_directory(destination) as output:
         raw, att = output / "native", output / "attestation"
         att.mkdir()
         write_json(output / RECIPE, task["recipe"])
-        with _open_members(task, recipe, mount_origins=mount_origins) as ((stage, worker, cfg), files, proofs):
+        with _open_members(task, recipe, mount_origins=mount_origins, execute_roots=roots) as (
+                (stage, worker, cfg), files, proofs):
             stage, worker = Path(stage), Path(worker)
             first = next(iter(files.values()))
             template = dict(cfg, treeList="Events", threads="1")
             config = native.resolve_config(raw, template, first)
             runtime = native.locked_runtime()
-            lock = native.lock_upstream(stage, worker, config, runtime, first)
-            scope_by_file = {f: s for f, (_, s) in files.items()}
-            for member, proof in zip(recipe["members"], proofs, strict=True):
-                per_file = lock | {"input": scope_by_file[member["file_id"]]["input"]["sha256"]}
-                leaf.required(content_digest({"scope": proof["scope"], "lock": per_file}) ==
-                              leaf.digest(proof["request_id"], "resolved request"), "Current upstream request changed")
+            lock = native.lock_upstream(stage, worker, config, runtime, first, execute_roots=roots)
+            _check_request_locks(proofs, lock)
             config["fileList"] = ",".join(lease.fd_path for lease, _ in files.values())
             native.write(raw / "worker.yaml", config)
             file_list = raw / "sources.tsv"
@@ -338,11 +388,9 @@ def capture(task_path, task_id, destination, *, mount_origins=None):
             file_list.write_text("".join(f"{ids[fid]}\t{scope['input']['entries']}\t{lease.fd_path}\n"
                                          for fid, (lease, scope) in files.items()))
             before, times = time.monotonic(), os.times()
-            with (raw / "worker.log").open("w") as log:
-                subprocess.run([worker, "--capture-files", raw / "worker.yaml", file_list],
-                               cwd=stage / "resources/bundle", env={**runtime, "HOME": str(raw)},
-                               stdout=log, stderr=subprocess.STDOUT, check=True,
-                               pass_fds=tuple(lease.fd for lease, _ in files.values()))
+            native.run_worker([worker, "--capture-files", raw / "worker.yaml", file_list],
+                              stage=stage, runtime={**runtime, "HOME": str(raw)}, log=raw / "worker.log",
+                              pass_fds=tuple(lease.fd for lease, _ in files.values()))
             elapsed, after = time.monotonic() - before, os.times()
             log_lines = (raw / "worker.log").read_text().splitlines()
             probe = [json.loads(line.partition("=")[2]) for line in log_lines if line.startswith("vjet_whole_source=")]
@@ -353,7 +401,8 @@ def capture(task_path, task_id, destination, *, mount_origins=None):
             _check_execution(recipe, probe, admitted, completion)
             leaf.required(leaf.read(raw / "worker.yaml") == config and
                           native.lock_upstream(stage, worker, config | {"fileList": first[0].fd_path},
-                                               runtime, first) == lock, "Upstream changed during whole capture")
+                                               runtime, first, execute_roots=roots) == lock,
+                          "Upstream changed during whole capture")
             file_list.unlink()
             attestation = {"schema": "rdf-vjet-whole-observation-v1", "sources": probe, "completion": completion, "decoded_sha256": decoded}
             write_json(output / OBSERVED, attestation)
@@ -472,9 +521,13 @@ def main(argv=None):
     for argument in ("plan", "plan_id", "requests", "requests_id", "destination"):
         p.add_argument(argument)
     p.add_argument("--expected-upstream")
-    p = commands.add_parser("capture")
-    for argument in ("task", "task_id", "destination"):
-        p.add_argument(argument)
+    for command in ("capture", "preflight"):
+        p = commands.add_parser(command)
+        for argument in ("task", "task_id", "destination"):
+            p.add_argument(argument)
+        p.add_argument("--shared-root", action="append", default=[], help="Declared execute-visible filesystem root")
+        p.add_argument("--mount-origins", help="Pinned same-host source origin manifest")
+        p.add_argument("--mount-origins-id", help="Independent SHA-256 content pin for the source origin manifest")
     p = commands.add_parser("verify")
     p.add_argument("directory")
     p.add_argument("product_id")
@@ -482,8 +535,24 @@ def main(argv=None):
     if args.command == "recipes":
         recipes(args.plan, args.plan_id, args.requests, args.requests_id, args.destination,
                 expected_upstream=args.expected_upstream)
-    elif args.command == "capture":
-        print(json.dumps(capture(args.task, args.task_id, args.destination)))
+    elif args.command in ("capture", "preflight"):
+        operation = preflight if args.command == "preflight" else capture
+        try:
+            origins = None
+            if args.mount_origins or args.mount_origins_id:
+                from .prepared_input import open_mount_origins
+
+                if not (args.mount_origins and args.mount_origins_id):
+                    raise ValueError("Both --mount-origins and --mount-origins-id are required")
+                if args.shared_root:
+                    roots = execute_preflight.shared_roots(args.shared_root)
+                    execute_preflight.visible_path(args.mount_origins, "Prepared source mount origins", roots)
+                origins = open_mount_origins(args.mount_origins, args.mount_origins_id)
+            report = operation(args.task, args.task_id, args.destination, mount_origins=origins,
+                               execute_roots=args.shared_root)
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            parser.exit(1, f"Boundary D {args.command}: {error}\n")
+        print(json.dumps(report, sort_keys=True))
     else:
         print(json.dumps(verify(args.directory, args.product_id)))
 

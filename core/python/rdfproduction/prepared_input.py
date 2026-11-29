@@ -189,6 +189,27 @@ def local_mount_origin(path):
         os.close(fd)
 
 
+def mount_origins(stores):
+    """Record same-host mount evidence for prepared source stores before dispatch."""
+    origins = {}
+    for store in stores:
+        origin = local_mount_origin(Path(store) / "input.root")
+        require(origins.setdefault(origin["mount_id"], origin) == origin,
+                "Conflicting prepared source mount origins")
+    require(origins, "No prepared source mounts were provided")
+    return {"schema": "rdf-prepared-mount-origins-v1", "origins": origins}
+
+
+def open_mount_origins(path, expected):
+    """Read the execute-side mount evidence using its independently supplied pin."""
+    doc = json.loads(Path(path).read_bytes())
+    require(content_digest(doc) == digest_value(expected), "Prepared source mount origins differ from their pin")
+    require(isinstance(doc, dict) and set(doc) == {"schema", "origins"} and
+            doc["schema"] == "rdf-prepared-mount-origins-v1" and isinstance(doc["origins"], dict) and doc["origins"],
+            "Unsupported prepared source mount origins")
+    return doc["origins"]
+
+
 def _check_source_mount(fd, recorded, mount_origins):
     actual = _local_mount(fd)
     if _mount_identity(actual) == recorded:
@@ -368,15 +389,21 @@ def verify_range_record(record, source_record, scope):
 @contextmanager
 def _open_shared_source(store, source_pin, scope, record=None, *, mount_origins=None):
     store = _location(store)
-    directory = _check_dir(store)
-    proof = json.loads(_location(store / "attestation.json").read_bytes())
+    try:
+        directory = _check_dir(store)
+        proof = json.loads(_location(store / "attestation.json").read_bytes())
+    except OSError as error:
+        raise ValueError(f"Prepared source store is unavailable at {store}: {error}") from error
     require(content_digest(proof) == digest_value(source_pin) and proof["directory"] == directory,
             "Prepared source attestation differs from its pin or location")
     if record is None:
         record = _range_record(scope, proof)
     verify_range_record(record, proof, scope)
     path = store / "input.root"
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        raise ValueError(f"Prepared source is unavailable at {path}: {error}") from error
     try:
         _check_source_mount(fd, proof["mount"], mount_origins)
         lease = InputLease(path, fd, record, proof)
@@ -443,7 +470,15 @@ def main(argv=None):
     bind = sub.add_parser("bind-range", help="Bind a pinned controller range to a verified source")
     for key in ("store", "source_pin", "scope", "scope_id", "out"):
         bind.add_argument(key)
+    origins = sub.add_parser("mount-origins", help="Pin source mount evidence for same-host execution")
+    origins.add_argument("out")
+    origins.add_argument("stores", nargs="+")
     args=parser.parse_args(argv)
+    if args.command == "mount-origins":
+        doc = mount_origins(args.stores)
+        write_json(args.out, doc)
+        print(content_digest(doc))
+        return
     if args.command in ("import", "import-source", "bind-range"):
         scope = verify_scope(args.scope, args.scope_id)
         if args.command == "bind-range":
