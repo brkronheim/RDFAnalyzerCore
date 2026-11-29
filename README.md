@@ -30,6 +30,12 @@ RDFAnalyzerCore provides a core, analysis-agnostic framework for constructing an
 
 ## Quick Start
 
+For production, use YAML worker settings and a sealed dataset manifest, inspect
+the Snakemake plan, then run the stage you need. Start with the
+[Snakemake workflow guide](examples/snakemake/README.md). See the
+[release notes and migration guide](docs/RELEASE_NOTES.md) when moving an
+existing campaign to this release.
+
 Choose the authoring path that fits your analysis:
 
 | Analysis code | Start here |
@@ -79,7 +85,7 @@ Histogram definition in `histograms.yaml`
 ## Installing
 Clone the repository:
 ```
-git clone --branch dev https://github.com/brkronheim/RDFAnalyzerCore.git
+git clone --recurse-submodules https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 source env.sh  # On a supported CVMFS-backed host
 python -m venv .venv
@@ -151,7 +157,7 @@ The docs are intentionally layered: `GETTING_STARTED` and `ANALYSIS_GUIDE` show 
 
 - ROOT 6.30/02 or later (progress bar support requires 6.30+)
 - CMake 3.19.0 or later
-- C++17 compatible compiler
+- A compiler compatible with the C++ standard exported by the selected ROOT build. The qualified release runtime is GCC 11.5, C++17 and ROOT 6.40.04.
 - Git
 
 **For Python bindings (optional):**
@@ -172,7 +178,7 @@ RDFAnalyzerCore/
 │   ├── interface/     # Public headers and interfaces
 │   ├── src/          # Core implementations
 │   ├── plugins/      # Plugin managers (BDT, ONNX, etc.)
-│   ├── python/       # HTCondor submission scripts
+│   ├── python/       # Authoring, Snakemake controller and verified products
 │   └── tests/        # Core test targets
 ├── analyses/          # Analysis repositories (git submodules/clones)
 ├── examples/          # Python binding examples

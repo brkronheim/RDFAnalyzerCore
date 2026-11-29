@@ -45,6 +45,9 @@ python core/python/convert_config.py --kind list output.txt output.yaml
 python core/python/convert_config.py --kind samples samples.txt datasets.yaml
 ```
 
+With the installed Snakemake controller and its dependencies on the Python
+path, the same interface is available as `python -m convert_config`.
+
 Then update paths in the main YAML and submit template, including `histogramConfig`, `saveConfig` and `sampleConfig`. The converter operates on the named file. If a legacy record includes ambiguous free text, the converter reports the line and token so the author can write the intended YAML string. Legacy `prefix_cern` entries map to `base_dirs`. The optional `record_ids` list preserves historical Open Data `recids` discovery requests, and per-sample analysis metadata is retained in `extra`. Use `--kind stxs_bins` or `--kind stxs_migration` for historical positional STXS tables. The converter emits the field names shown above, preserving category order and the acceptance-fallback flag.
 
 ## Worker configuration
