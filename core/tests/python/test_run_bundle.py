@@ -91,6 +91,32 @@ class RunBundleTests(unittest.TestCase):
                 verify_bundle(destination)
             self.assertEqual(record["schema"], "rdf-run-bundle-v1")
 
+    def test_verify_rejects_an_entrypoint_outside_the_member_inventory(self):
+        from run_bundle import MANIFEST, content_digest
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "worker.yaml").write_text("threads: 1\n")
+            record = seal_bundle(root, entrypoints={"submit_config": "worker.yaml"})
+            (root / "unsealed.yaml").write_text("threads: 4\n")
+            record["entrypoints"]["submit_config"] = "unsealed.yaml"
+            del record["bundle_id"]
+            record["bundle_id"] = content_digest(record)
+            (root / MANIFEST).write_text(json.dumps(record))
+            with self.assertRaisesRegex(BundleError, "entrypoint is not a bundle file"):
+                verify_bundle(root)
+
+    def test_verify_rejects_identical_bytes_in_a_symbolic_member_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bundle"
+            assets = root / "assets"
+            assets.mkdir(parents=True)
+            (assets / "model").write_text("trained model")
+            seal_bundle(root, assets={"model": "assets/model"})
+            external = assets.rename(Path(tmp) / "external")
+            assets.symlink_to(external, target_is_directory=True)
+            with self.assertRaisesRegex(BundleError, "symbolic directory"):
+                verify_bundle(root)
+
     def test_nested_dependencies_and_relocation(self):
         import yaml
         with tempfile.TemporaryDirectory() as tmp:
