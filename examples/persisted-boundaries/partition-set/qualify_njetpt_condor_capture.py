@@ -22,7 +22,7 @@ import time
 import uuid
 
 CORE = Path(__file__).resolve().parents[3] / "core/python"
-SCHEMA = "rdf-njetpt-condor-capture-qualification-v1"
+SCHEMA = "rdf-njetpt-condor-capture-qualification-v2"
 HOST = "hepcms-rubin.umd.edu"
 BASE = Path("/data/users/bkronhei/rdf-boundary-product-qualification/njetpt-target-scale/condor")
 POOL = "hepcms-ce2.privnet"
@@ -34,6 +34,7 @@ MAX_JOBS = 4
 MAX_RETRIES = 1
 MAX_RUNTIME = 2700
 DEADLINE = 14400
+PRIVATE_ALIASES = ("rdfseal", "rdfproduct-core")
 MEMORY_MB = 3000
 DISK_MB = 4096
 ATTRS = ("Owner,RDFBoundaryDRun,RDFBoundaryDAttempt,RDFBoundaryDTask,ClusterId,ProcId,GlobalJobId,"
@@ -140,7 +141,44 @@ def capture_metrics(path):
     return tuple(rows[0] for rows in records)
 
 
-def prepare(path, runtime, jobs, dry_fixture):
+def mount_id(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        return next(line.split()[1] for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines()
+                    if line.startswith("mnt_id:"))
+    finally:
+        os.close(fd)
+
+
+def directory_inode(path):
+    st = Path(path).stat()
+    return [st.st_dev, st.st_ino]
+
+
+def set_private_aliases(plan):
+    """Restore pinned runtime locations inside the starter's private /tmp."""
+    current = mount_id("/tmp")
+    mounts = (line.partition(" - ")[0].split() for line in Path("/proc/self/mountinfo").read_text().splitlines())
+    require(current != plan["submit_tmp_mount_id"] and directory_inode("/tmp") != plan["submit_tmp_inode"] and any(
+        row[0] == current and row[4] == "/tmp" for row in mounts),
+        "Worker must have a dedicated /tmp mount before activating runtime aliases")
+    capsule = Path(plan["capsule"])
+    for name in PRIVATE_ALIASES:
+        target = capsule / name
+        require(target.is_dir() and target.resolve() == target, f"Missing shared runtime directory: {target}")
+        (Path("/tmp") / name).symlink_to(target, target_is_directory=True)
+
+
+def prepare(path, runtime, jobs, dry_fixture, capsule):
+    sys.path.insert(0, str(CORE))
+    from rdfproduction.prepared_input import local_mount_origin
+
+    shared = Path("/data")
+    capsule = clean_path(capsule)
+    require(all(p.is_relative_to(shared) for p in (capsule, CORE, Path(__file__).resolve())),
+            "Launcher, Core and runtime capsule must be visible on shared Rubin /data")
+    require(all((capsule / name).is_dir() for name in PRIVATE_ALIASES), "Runtime capsule layout is incomplete")
+    mount_origins = {}
     require(3 <= len(jobs) <= MAX_JOBS, "Prepare three or four capture jobs for at least two waves")
     targets = []
     for i, (task_path, ref_path, useful) in enumerate(jobs):
@@ -161,13 +199,17 @@ def prepare(path, runtime, jobs, dry_fixture):
                 "Expected a reference capture of the exact shard recipe")
         source_descriptors = recipe["sources"]
         require(len(source_descriptors) <= 64, "Trial cap is 64 files per capture")
+        source_paths = [read(row["request"])["source_locator"] for row in task["requests"].values()]
+        for source in source_paths:
+            origin = local_mount_origin(source)
+            mount_origins[origin["mount_id"]] = origin
         targets.append({
             "ordinal": i + 1, "task": str(task_path), "task_sha256": digest(task_path), "task_id": task["task_id"],
             "reference": str(ref_path), "reference_product_id": ref["product_id"], "science_id": ref["science_id"],
             "reference_log_sha256": digest(log),
             "dependency_sha256": ref["dependency_sha256"], "sample": recipe["sample"], "era": recipe["era"],
             "shard_id": recipe["shard_id"], "sources": source_descriptors,
-            "source_paths": [read(row["request"])["source_locator"] for row in task["requests"].values()],
+            "source_paths": source_paths,
             "input_bytes": sum(f["bytes"] for f in source_descriptors.values()),
             "admitted_rows": ref["rows"], "output_bytes": size, "expected_useful_cpu_s": useful,
             "expected_native_cpu_s": native["worker_cpu_s"], "expected_native_wall_s": native["worker_wall_s"],
@@ -178,6 +220,8 @@ def prepare(path, runtime, jobs, dry_fixture):
     runtime = clean_path(runtime)
     plan = {"schema": SCHEMA, "run_tag": uuid.uuid4().hex, "owner": owner(), "uid": os.getuid(),
             "host": HOST, "condor_machine": CONDOR_MACHINE, "pool": POOL, "schedd": SCHEDD,
+            "capsule": str(capsule), "submit_tmp_mount_id": mount_id("/tmp"),
+            "submit_tmp_inode": directory_inode("/tmp"), "mount_origins": mount_origins,
             "runtime": str(runtime), "runtime_sha256": digest(runtime),
             "tool_sha256": digest(__file__), "core": str(CORE), "core_python_manifest": core_manifest(),
             "core_revision": command(["/usr/bin/git", "-C", str(CORE.parents[1]), "rev-parse", "HEAD"]),
@@ -256,7 +300,8 @@ def worker_preflight(plan):
         require(digest(job["task"]) == job["task_sha256"], "Task file changed")
         task = read_task(job["task"])
         whole._checked_task_recipe(task)
-        with whole._open_members(task, task["recipe"]) as ((stage, worker, cfg), leases, proofs):
+        with whole._open_members(task, task["recipe"], mount_origins=plan["mount_origins"]) as (
+                (stage, worker, cfg), leases, proofs):
             first = next(iter(leases.values()))
             runtime = native.locked_runtime()
             lock = native.lock_upstream(Path(stage), Path(worker),
@@ -268,13 +313,21 @@ def worker_preflight(plan):
         checked[job["task"]] = job["science_id"]
     print(json.dumps({"verified_distinct_tasks": len(checked), "dry_only": plan["dry_only"],
                       "prepared_sources_reimported": 0, "host": socket.getfqdn(),
-                      "uid": os.getuid(), "startup_environment_verified": True}))
+                      "uid": os.getuid(), "startup_environment_verified": True,
+                      "private_tmp_mount_id": mount_id("/tmp"), "lease_mount_origins": plan["mount_origins"]}))
 
 
 def preflight(root, plan):
-    argv, env = env_child(root, plan, "_preflight")
-    proc = subprocess.run(argv, env=env, capture_output=True, text=True, check=True, timeout=180)
-    report = json.loads(proc.stdout)
+    # Simulate the starter's fresh /tmp with a private mount namespace.
+    with tempfile.TemporaryDirectory(prefix="namespace-preflight-", dir=root) as scratch:
+        entry = ["/usr/bin/python3", str(Path(__file__).resolve()), "_preflight_entry", str(root),
+                 "--expect", plan["plan_id"]]
+        argv = ["/usr/bin/unshare", "--user", "--map-current-user", "--mount", "--propagation", "private",
+                "/bin/sh", "-c", 'mount --bind "$1" /tmp && shift && exec "$@"', "namespace-preflight",
+                scratch, *entry]
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=240)
+        require(proc.returncode == 0, f"Private mount namespace preflight failed: {proc.stderr.strip()}")
+        report = json.loads(proc.stdout)
     require(shutil.disk_usage(root).free >= (MAX_ACTIVE * DISK_MB + 8192) * 1024**2, "Inadequate local scratch")
     return report | {"submission_commands": 0, "scheduler_queries": 0,
                      "upper_bound_source_bytes_all_attempts":
@@ -346,7 +399,7 @@ def worker(root, plan, job_ordinal, attempt):
     started = time.monotonic()
     epoch = now()
     product = d / "product"
-    report = whole.capture(job["task"], job["task_id"], product)
+    report = whole.capture(job["task"], job["task_id"], product, mount_origins=plan["mount_origins"])
     published = time.monotonic()
     body = whole.verify(product, report["product_id"])
     require(body["science_id"] == job["science_id"] and body["dependency_sha256"] == job["dependency_sha256"] and
@@ -624,10 +677,11 @@ def main(argv=None):
     p = sub.add_parser("prepare")
     p.add_argument("root")
     p.add_argument("--runtime", required=True)
+    p.add_argument("--capsule", required=True)
     p.add_argument("--job", action="append", nargs=3, required=True, metavar=("TASK", "REFERENCE", "USEFUL_CPU_SECONDS"))
     p.add_argument("--allow-subtarget-dry-run", action="store_true")
     actions = ("preflight", "dry-run", "launch", "status", "stop", "abort", "drain", "package", "cleanup",
-               "_preflight", "_entry", "_worker")
+               "_preflight_entry", "_preflight", "_entry", "_worker")
     for name in actions:
         p = sub.add_parser(name)
         p.add_argument("root")
@@ -641,14 +695,19 @@ def main(argv=None):
             p.add_argument("--attempt", type=int, required=True)
     a = parser.parse_args(argv)
     if a.command == "prepare":
-        print(prepare(a.root, a.runtime, a.job, a.allow_subtarget_dry_run))
+        print(prepare(a.root, a.runtime, a.job, a.allow_subtarget_dry_run, a.capsule))
         return
     root, plan = load(a.root, a.expect)
     if a.command == "_preflight":
         worker_preflight(plan)
         return
-    if a.command == "_entry":
-        argv, env = env_child(root, plan, "_worker", "--job", a.job, "--attempt", a.attempt)
+    if a.command in {"_preflight_entry", "_entry"}:
+        stable_host(plan)
+        set_private_aliases(plan)
+        if a.command == "_preflight_entry":
+            argv, env = env_child(root, plan, "_preflight")
+        else:
+            argv, env = env_child(root, plan, "_worker", "--job", a.job, "--attempt", a.attempt)
         os.execve(argv[0], argv, env)
     if a.command == "_worker":
         worker(root, plan, a.job, a.attempt)
