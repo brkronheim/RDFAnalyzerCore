@@ -380,5 +380,5 @@ add_test(
 endif()
 
 add_executable(testStxsManager testStxsManager.cc)
-target_link_libraries(testStxsManager PRIVATE core corePlugins gtest gtest_main)
+target_link_libraries(testStxsManager PRIVATE coreAll gtest gtest_main)
 add_test(NAME StxsManagerTest COMMAND testStxsManager)
