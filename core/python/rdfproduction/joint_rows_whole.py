@@ -153,7 +153,7 @@ def _verify_request_set(plan, local, sources, expected_upstream):
 
 
 @contextmanager
-def _open_members(task, recipe):
+def _open_members(task, recipe, *, mount_origins=None):
     with ExitStack() as stack:
         files, proofs = {}, []
         reference = base = None
@@ -161,7 +161,8 @@ def _open_members(task, recipe):
             pid, fid = member["partition_id"], member["file_id"]
             working = task["requests"][pid]
             with ExitStack() as opened:
-                spec, config, scope, lease = opened.enter_context(leaf.open_request(working["request"]))
+                spec, config, scope, lease = opened.enter_context(
+                    leaf.open_request(working["request"], mount_origins=mount_origins))
                 _check_scope(scope, member, recipe, task["controller_plan"])
                 leaf.required(lease.source_record and lease.source_record["prepared_source_id"] == member["source_id"],
                               "Expected prepared-source attestation for each range")
@@ -302,7 +303,7 @@ def capture_metrics(directory, expected):
     return {name: report.get(name) for name in ("worker_cpu_s", "worker_wall_s", "useful_capture_cpu_s")}
 
 
-def capture(task_path, task_id, destination):
+def capture(task_path, task_id, destination, *, mount_origins=None):
     """Publish one atomic shard. Each source is held through worker and attestation."""
     started = time.monotonic()
     task = _identity(leaf.read(task_path), "task_id", task_id)
@@ -310,14 +311,15 @@ def capture(task_path, task_id, destination):
     if is_range(recipe):
         member = recipe["members"][0]
         working = task["requests"][member["partition_id"]]
-        with leaf.open_request(working["request"]) as (_, _, scope, _):
+        with leaf.open_request(working["request"], mount_origins=mount_origins) as (_, _, scope, _):
             _check_scope(scope, member, recipe, task["controller_plan"])
-            return leaf.capture(working["request"], destination, expected_request=working["request_id"])
+            return leaf.capture(working["request"], destination, expected_request=working["request_id"],
+                                mount_origins=mount_origins)
     with atomic_directory(destination) as output:
         raw, att = output / "native", output / "attestation"
         att.mkdir()
         write_json(output / RECIPE, task["recipe"])
-        with _open_members(task, recipe) as ((stage, worker, cfg), files, proofs):
+        with _open_members(task, recipe, mount_origins=mount_origins) as ((stage, worker, cfg), files, proofs):
             stage, worker = Path(stage), Path(worker)
             first = next(iter(files.values()))
             template = dict(cfg, treeList="Events", threads="1")

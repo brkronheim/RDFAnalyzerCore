@@ -15,7 +15,7 @@ import campaign_closure as cc
 from rdfproduction.interval_plan import prepare_interval_store
 from rdfproduction.partition_store import partition_id
 from rdfproduction.prepared_input import (campaign_input,ledger_input,open_prepared,operator_input,
-                                          create_range_lease, ledger_inputs, open_range_lease,
+                                          create_range_lease, ledger_inputs, local_mount_origin, open_range_lease,
                                           prepare_input, prepare_source, source_identity,
                                           verify_scope, verify_source)
 from run_bundle import content_digest,write_json
@@ -170,6 +170,43 @@ class PreparedInputTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "timestamps"):
                 with open_range_lease(self.stage, lease, content_digest(lease), scope):
                     pass
+
+    def test_mount_namespace_reuse_requires_exact_pinned_disk_origin(self):
+        campaign = "run"
+        partition = partition_id(campaign, "DY", self.sha + "#Events", 2, 11)
+        scope = dict(self.scope, authority={"kind": "sealed-partition-plan", "id": "a" * 64,
+                                            "campaign": campaign, "partition": partition})
+        origin = {"filesystem": "ext4", "mount_id": "106", "boot_id": "local-boot",
+                  "major_minor": "253:3", "root": "/", "mount_point": "/data",
+                  "mount_source": "/dev/mapper/local-data"}
+        module = "rdfproduction.prepared_input._local_mount"
+        with patch(module, return_value=origin):
+            pin = prepare_source(self.src, self.stage, scope, tree_entries=lambda path, tree: 20)
+            lease = create_range_lease(self.stage, pin, scope)
+            self.assertEqual(local_mount_origin(self.stage / "input.root"), origin)
+        lease_id = content_digest(lease)
+        origins = {origin["mount_id"]: origin}
+        clone = dict(origin, mount_id="1278")
+        with patch(module, return_value=clone):
+            with self.assertRaisesRegex(ValueError, "filesystem or boot changed"):
+                with open_range_lease(self.stage, lease, lease_id, scope):
+                    pass
+            with open_range_lease(self.stage, lease, lease_id, scope, mount_origins=origins) as held:
+                self.assertEqual(content_digest(held.source_record), pin)
+                self.assertEqual(held.record, lease)
+        for field, value in (("filesystem", "tmpfs"), ("boot_id", "other"), ("major_minor", "253:4"),
+                             ("root", "/alias"), ("mount_point", "/other"), ("mount_source", "/dev/other")):
+            with self.subTest(field=field), patch(module, return_value=dict(clone, **{field: value})):
+                with self.assertRaisesRegex(ValueError, "filesystem or boot changed"):
+                    with open_range_lease(self.stage, lease, lease_id, scope, mount_origins=origins):
+                        pass
+        path = self.stage / "input.root"
+        path.rename(self.stage / "old.root")
+        path.write_bytes(self.src.read_bytes())
+        path.chmod(0o400)
+        with patch(module, return_value=clone), self.assertRaisesRegex(ValueError, "inode"):
+            with open_range_lease(self.stage, lease, lease_id, scope, mount_origins=origins):
+                pass
 
     def test_campaign_scope_is_bound_to_external_id_and_half_open_authorized_ranges(self):
         stage=self.root/"campaign-input"

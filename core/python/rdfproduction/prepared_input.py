@@ -4,6 +4,8 @@ Trust an independently accepted scope digest and import attestation. The stage b
 one cooperating controller account on a trusted local kernel/filesystem. Privileged actors,
 malicious same-UID writers, storage bit rot and network filesystems are outside the
 metadata-only lease guarantee. Reimport after relocation, reboot, or metadata changes.
+A caller holding an independently pinned mount origin may reopen an ext4 or XFS
+source across mount namespaces on that boot.
 """
 from __future__ import annotations
 
@@ -149,18 +151,52 @@ def verify_scope(path, expected_scope_sha256):
     return scope
 
 
-def _local_identity(fd):
-    """Bind the lease to this boot and this local mount. A path or stat alone is insufficient."""
-    mount_id=next(line.split()[1] for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines()
-                  if line.startswith("mnt_id:"))
+def _local_mount(fd):
+    mount_id = next(line.split()[1] for line in Path(f"/proc/self/fdinfo/{fd}").read_text().splitlines()
+                    if line.startswith("mnt_id:"))
     for line in Path("/proc/self/mountinfo").read_text().splitlines():
-        before,after=line.split(" - ",1)
-        if before.split()[0]==mount_id:
-            fs=after.split()[0]
-            require(fs in {"ext2","ext3","ext4","xfs","tmpfs","btrfs"},
-                    f"Prepared input store requires trusted local storage; {fs} is unsupported")
-            return {"filesystem":fs,"mount_id":mount_id,"boot_id":Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+        before, after = line.split(" - ", 1)
+        fields = before.split()
+        if fields[0] == mount_id:
+            filesystem, source, _ = after.split()
+            require(filesystem in {"ext2", "ext3", "ext4", "xfs", "tmpfs", "btrfs"},
+                    f"Prepared input store requires trusted local storage; {filesystem} is unsupported")
+            return {"filesystem": filesystem, "mount_id": mount_id,
+                    "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+                    "major_minor": fields[2], "root": fields[3], "mount_point": fields[4],
+                    "mount_source": source}
     raise ValueError("Cannot establish local mount identity")
+
+
+def _mount_identity(mount):
+    return {key: mount[key] for key in ("filesystem", "mount_id", "boot_id")}
+
+
+def _local_identity(fd):
+    """Bind the lease to this boot and this local mount."""
+    return _mount_identity(_local_mount(fd))
+
+
+def local_mount_origin(path):
+    """Read the underlying disk and mount identity from a held prepared input."""
+    fd = os.open(_location(path), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        _staged_file(fd)
+        origin = _local_mount(fd)
+        require(origin["filesystem"] in {"ext4", "xfs"}, "Mount origins require ext4 or XFS")
+        return origin
+    finally:
+        os.close(fd)
+
+
+def _check_source_mount(fd, recorded, mount_origins):
+    actual = _local_mount(fd)
+    if _mount_identity(actual) == recorded:
+        return
+    origin = None if mount_origins is None else mount_origins.get(recorded["mount_id"])
+    require(isinstance(origin, dict) and actual["filesystem"] in {"ext4", "xfs"} and
+            origin == dict(actual, mount_id=recorded["mount_id"]) and _mount_identity(origin) == recorded,
+            "Prepared source filesystem or boot changed; reimport source")
 
 
 def _location(path):
@@ -330,7 +366,7 @@ def verify_range_record(record, source_record, scope):
 
 
 @contextmanager
-def _open_shared_source(store, source_pin, scope, record=None):
+def _open_shared_source(store, source_pin, scope, record=None, *, mount_origins=None):
     store = _location(store)
     directory = _check_dir(store)
     proof = json.loads(_location(store / "attestation.json").read_bytes())
@@ -342,7 +378,7 @@ def _open_shared_source(store, source_pin, scope, record=None):
     path = store / "input.root"
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
-        require(proof["mount"] == _local_identity(fd), "Prepared source filesystem or boot changed; reimport source")
+        _check_source_mount(fd, proof["mount"], mount_origins)
         lease = InputLease(path, fd, record, proof)
         lease.check()
         try:
@@ -360,9 +396,11 @@ def create_range_lease(store, source_pin, scope):
 
 
 @contextmanager
-def open_range_lease(store, record, expected_lease, scope):
+def open_range_lease(store, record, expected_lease, scope, *, mount_origins=None):
+    """Hold a verified range, optionally using an independently pinned mount origin."""
     require(content_digest(record) == digest_value(expected_lease), "Range lease differs from its pin")
-    with _open_shared_source(store, record["source_attestation_id"], scope, record=record) as held:
+    with _open_shared_source(store, record["source_attestation_id"], scope, record=record,
+                             mount_origins=mount_origins) as held:
         yield held
 
 

@@ -90,7 +90,7 @@ def _validate_config(config, source_locator, scope):
 
 
 @contextmanager
-def open_request(path):
+def open_request(path, *, mount_origins=None):
     from .prepared_input import open_prepared, open_range_lease, verify_scope
 
     request = read(path)
@@ -110,18 +110,20 @@ def open_request(path):
     if schema == REQUEST_SCHEMA:
         prepared = open_prepared(request["store"], request["store_id"], scope)
     else:
-        prepared = open_range_lease(request["store"], read(request["lease"]), request["lease_id"], scope)
+        prepared = open_range_lease(request["store"], read(request["lease"]), request["lease_id"], scope,
+                                    mount_origins=mount_origins)
     with prepared as lease:
         yield request, cfg, scope, lease
         lease.check()
 
 
-def capture(request, destination, *, expected_request=None):
+def capture(request, destination, *, expected_request=None, mount_origins=None):
     # Replay and integrity verification need no Python ROOT or uproot.
     from . import joint_rows_capture as native
 
     start = time.monotonic()
-    with atomic_directory(destination) as product, open_request(request) as (spec, cfg, scope, lease):
+    with atomic_directory(destination) as product, open_request(
+            request, mount_origins=mount_origins) as (spec, cfg, scope, lease):
         stage, worker = Path(spec["stage"]), Path(spec["worker"])
         raw = product / "native"
         prepared = lease, scope
