@@ -34,7 +34,8 @@ stable queues when source repair is infrequent. Use 30 minutes only for
 an explicit throughput study with constrained slots. Keep the short
 65-second override for interactive work. The measured physical
 envelope is ten-minute DY at 17–18 files. The 64-file guard is a
-planner limit which remains close to nonbinding at the default target.
+planner limit. It binds 108 groups in the refreshed selective queue,
+and removing it reduces 3,101 jobs to 3,062, a change of about 1.3%.
 Fifteen- and thirty-minute physical resource limits are modeling
 scenarios.
 
@@ -67,7 +68,10 @@ V+jets owns the row schema, edit and lane semantics, default capture-work
 budget, and sample opt-in. The Snakemake path reports per-shard estimates
 and the accepted product's measured phase when its capture recorded it.
 Older accepted generations retain their original total worker timing.
-No LAW dependency is present in this path. The experimental
+Local Snakemake exercised both prior-product reuse and new whole-source
+capture. The new generation preserved its prior reference science ID
+while reporting the recorded useful CPU phase. The 102 focused Python
+tests passed. No LAW dependency is present in this path. The experimental
 benchmarks remain outside the supported opt-in workflow, and the
 qualified exceptional range fallback stays available.
 
