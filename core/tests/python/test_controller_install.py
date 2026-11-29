@@ -56,7 +56,12 @@ class ControllerInstallTests(unittest.TestCase):
         receipt = self.directory/'historical-config.txt'
         receipt.write_text('fileList=old.root\nthreads=1\n')
         converted = self.directory/'converted.yaml'
-        env = dict(os.environ, PYTHONPATH=str(prefix/'python'))
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest('PyYAML is required by the Snakemake controller')
+        dependency_path = Path(yaml.__file__).resolve().parents[1]
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(prefix/'python'), str(dependency_path))))
         subprocess.run([sys.executable, '-m', 'convert_config', str(receipt), str(converted)],
             cwd=self.directory, env=env, check=True, capture_output=True, text=True)
         self.assertEqual(receipt.read_text(), 'fileList=old.root\nthreads=1\n')
