@@ -1,5 +1,7 @@
 # Boundary D shared-graph qualification
 
+**Historical qualification.** The shared-graph writer and its v3 leaf format belong to the historical qualification. Restore the sealed campaign with its own runtime, or use the pinned historical code for reruns. [Current release workflow](../../../docs/PERSISTED_PRODUCTS.md)
+
 ## Release decision
 
 Adopt shared capture conditionally. Use one graph for **two to ten adjacent ranges** of one verified local Events source with identical scientific settings, worker and resource stage, one RDF slot, and post-job normalization. Use bounded process reuse for compatible groups with gaps. A singleton or a request outside the supported settings uses ordinary capture. The dataset Snakemake workflow derives the groups from existing controller dispatch and exposes the chosen mode and reason in its receipts. The controller continues to admit individual artifacts and own retries.

@@ -1,5 +1,7 @@
 # Boundary D production shards from whole NanoAOD sources
 
+**Historical qualification.** This early policy study used the measured four-file fixture. The current qualified production policy uses a 600-second target and a 64-file cap. [Current release workflow](../../../docs/PERSISTED_PRODUCTS.md)
+
 **Start with whole prepared files and pack by estimated capture work.** For the
 qualified DY conditions use a 65,000 ms capture-work target with a four-file
 cap as an initial policy. This selected the measured two-and-two layout

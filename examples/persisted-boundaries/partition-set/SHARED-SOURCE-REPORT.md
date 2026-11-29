@@ -1,5 +1,7 @@
 # Shared-source Boundary D qualification
 
+**Historical qualification.** This report retains the original process-reuse measurements. The current release uses whole-source capture and independently attested exceptional ranges. [Current release workflow](../../../docs/PERSISTED_PRODUCTS.md)
+
 ## Prepared sources and range leases
 
 The same 506,177,171-byte DY NanoAOD file was imported once. Import took 4.92 s wall and 8.05 s process CPU, including tree inspection. The earlier ten-range preparation copied and hashed 5,061,771,710 source bytes. One immutable prepared source replaces the ten copies. The source ID binds content digest, size, tree and entry count. Each lease separately binds the sample, era, controller root, and exact half-open range. The capture request and captured artifact retain the sealed plan authority. A surviving range can keep its lease across a plan revision within the same campaign.

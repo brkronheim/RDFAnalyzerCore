@@ -52,14 +52,14 @@ checkout is also supported. Python callers can find the stages with
 For direct module commands, add the install's *python/* directory to the
 selected runtime's Python path.
 
-The current whole-source index and native TTree product have explicit v1
-schemas. The release also reads the established range artifacts required by
-the oversized-source fallback and earlier accepted datasets with matching
-schemas and pins. An incompatible schema or an unverifiable artifact
-requires recapture. The installed workflow stages are WholeSources and
-ReplayBatches. Research workflows in the
-[partition-set examples](../examples/persisted-boundaries/partition-set/README.md)
-document earlier qualification and timing work.
+The release reads the whole-source v1 index and product, plus the current
+prepared-source v2 range product used for oversized sources. An earlier
+dataset can be reused when it matches those schemas and its independent
+pins verify. The original copy-per-range v1 and shared-graph v3 products
+require recapture for this release. Their sealed archives can be restored
+with their own runtime. The installed stages are WholeSources and
+ReplayBatches. The [historical studies](../examples/persisted-boundaries/README.md#historical-studies)
+record the code pin used to reproduce the removed experimental tools.
 
 ## Preflight an execute environment
 
