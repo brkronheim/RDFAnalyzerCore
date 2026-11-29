@@ -1,5 +1,6 @@
 """Adversarial coverage and crash tests for the persistent interval dispatch ledger."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import signal
@@ -123,6 +124,39 @@ class TestPartitionStore(unittest.TestCase):
         leaves=list(map(tuple,self.s.db.execute("""select p.start,p.stop from partitions p join accepted x
                                              on x.partition_id=p.partition_id order by p.start""")))
         self.assertEqual([(0,4),(4,5),(5,8)],leaves)
+
+    def test_withdraw_preserves_ledger_history_and_fences_previous_bytes(self):
+        plan = self.plan([region()])
+        old, = self.s.reserve()
+        self.s.ack(old["attempt_id"], "original")
+        old_result = result(old)
+        self.assertEqual("accepted", self.s.accept(old_result))
+
+        with self.assertRaisesRegex(ValueError, "expected plan"):
+            self.s.withdraw(old["partition_id"], old_result["artifact_digest"],
+                            "corrected upstream input", expected_plan="another plan")
+        with self.assertRaisesRegex(ValueError, "current accepted product"):
+            self.s.withdraw(old["partition_id"], "0" * 64,
+                            "corrected upstream input", expected_plan=plan)
+        self.assertEqual("duplicate", self.s.accept(old_result))
+        self.s.withdraw(old["partition_id"], old_result["artifact_digest"],
+                        "corrected upstream input", expected_plan=plan)
+
+        # A controller restart uses the same on-disk withdrawal contract as
+        # existing range captures. The accepted attempt remains scheduler history.
+        self.s.close()
+        self.s = PartitionStore(self.path)
+        archive = self.s.db.execute("SELECT receipt,reason FROM joint_row_withdrawals").fetchone()
+        self.assertEqual(old_result["artifact_digest"], json.loads(archive["receipt"])["artifact_digest"])
+        self.assertEqual("corrected upstream input", archive["reason"])
+        with self.assertRaisesRegex(ValueError, "superseded"):
+            self.s.accept(old_result)
+        new, = self.s.reserve()
+        self.assertEqual(old["partition_id"], new["partition_id"])
+        self.s.ack(new["attempt_id"], "recapture")
+        with self.assertRaisesRegex(ValueError, "withdrawn"):
+            self.s.accept(result(new))
+        self.assertEqual("accepted", self.s.accept(result(new, b"replacement")))
 
     def test_real_process_death_rolls_back_uncommitted_state(self):
         self.plan([region(),region(4,8)])

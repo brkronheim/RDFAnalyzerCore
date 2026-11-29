@@ -52,6 +52,10 @@ ACTIVE_SQL = """SELECT a.attempt_id,a.partition_id,a.number,a.status,a.scheduler
 ROOT_SELECT = """SELECT partition_id,sample,file_id,start,stop,resource_class
  FROM partitions WHERE parent_id IS NULL ORDER BY sample,file_id,start"""
 
+# Preserve the original on-disk name so pre-release withdrawal records still
+# fence their digests when reopened by the release controller.
+_WITHDRAWALS = "joint_row_withdrawals"
+
 
 def _encode(items):
     return json.dumps(items, separators=(",", ":"), allow_nan=False).encode()
@@ -289,6 +293,27 @@ class PartitionStore:
                                 VALUES(?,?,?,?,?,?,?)""",children)
             return ids
 
+    def withdraw(self, pid, artifact_digest, reason, *, expected_plan):
+        """Archive the named accepted receipt and reopen its partition for capture."""
+        if not _text(reason, "withdrawal reason").strip():
+            raise ValueError("Record a reason for recapture")
+        with self.transaction():
+            if self._meta("plan_digest") != _text(expected_plan, "plan digest"):
+                raise ValueError("Partition plan differs from the expected plan")
+            row = self.db.execute("SELECT * FROM accepted WHERE partition_id=?", (pid,)).fetchone()
+            if row is None or row["artifact_digest"] != artifact_digest:
+                raise ValueError("Withdrawal must name the current accepted product")
+            self.db.execute(f"""CREATE TABLE IF NOT EXISTS {_WITHDRAWALS} (
+                attempt_id TEXT PRIMARY KEY, partition_id TEXT NOT NULL, artifact_digest TEXT NOT NULL,
+                receipt TEXT NOT NULL, reason TEXT NOT NULL, UNIQUE(partition_id,artifact_digest))""")
+            receipt = json.dumps(dict(row), sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
+            self.db.execute(f"INSERT INTO {_WITHDRAWALS} VALUES (?,?,?,?,?)",
+                            (row["attempt_id"], pid, artifact_digest, receipt, reason))
+            self.db.execute("DELETE FROM accepted WHERE partition_id=?", (pid,))
+            # The accepted attempt remains historical scheduler evidence. Its
+            # receipt cannot be returned as a winner for the new generation.
+            self.db.execute("UPDATE partitions SET status='pending' WHERE partition_id=?", (pid,))
+
     def accept(self, receipt):
         """Accept once for the current live attempt; retain late physical deliveries.
 
@@ -335,11 +360,12 @@ class PartitionStore:
                 return "stale"
             if a["status"] == "reserved":
                 raise ValueError("Attempt has not been dispatched")
-            if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='joint_row_withdrawals' AND type='table'").fetchone():
-                withdrawn = self.db.execute("""SELECT 1 FROM joint_row_withdrawals
+            if self.db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name=? AND type='table'", (_WITHDRAWALS,)).fetchone():
+                withdrawn = self.db.execute(f"""SELECT 1 FROM {_WITHDRAWALS}
                                                 WHERE partition_id=? AND artifact_digest=?""", (pid, digest)).fetchone()
                 if withdrawn:
-                    raise ValueError("A withdrawn joint-row product cannot be accepted again")
+                    raise ValueError("A withdrawn product cannot be accepted again")
             self.db.execute("INSERT INTO accepted VALUES(?,?,?,?,?,?,?)",(pid,aid,*fields))
             self.db.execute("UPDATE attempts SET status='accepted' WHERE attempt_id=?",(aid,))
             self.db.execute("UPDATE partitions SET status='accepted' WHERE partition_id=?",(pid,))

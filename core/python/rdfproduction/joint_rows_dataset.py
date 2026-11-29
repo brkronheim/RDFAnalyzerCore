@@ -169,22 +169,9 @@ def admit(ledger, expected, candidates, expected_candidates):
 
 def withdraw(ledger, expected_plan, pid, expected_product, reason):
     """Retain an accepted generation as history and reopen only its named root."""
-    require(isinstance(reason, str) and reason.strip(), "Record a reason for recapture")
-    with snapshot(ledger) as db:
-        check_plan(db, expected_plan)
     with closing(PartitionStore(ledger)) as store, store.transaction():
-        row = store.db.execute("SELECT * FROM accepted WHERE partition_id=?", (stamp(pid),)).fetchone()
-        require(row is not None and row["artifact_digest"] == stamp(expected_product),
-                "Withdrawal must name the current accepted product")
-        store.db.execute("CREATE TABLE IF NOT EXISTS joint_row_withdrawals "
-                         "(attempt_id TEXT PRIMARY KEY, partition_id TEXT NOT NULL, artifact_digest TEXT NOT NULL, "
-                         "receipt TEXT NOT NULL, reason TEXT NOT NULL, UNIQUE(partition_id,artifact_digest))")
-        store.db.execute("INSERT INTO joint_row_withdrawals VALUES (?,?,?,?,?)",
-                         (row["attempt_id"], pid, expected_product, encoded(dict(row)).decode(), reason))
-        store.db.execute("DELETE FROM accepted WHERE partition_id=?", (pid,))
-        # The earlier scheduler success remains in the evidence. Its historical
-        # attempt cannot be dispatched or selected as the current generation.
-        store.db.execute("UPDATE partitions SET status='pending' WHERE partition_id=?", (pid,))
+        check_plan(store.db, expected_plan)
+        store.withdraw(stamp(pid), stamp(expected_product), reason, expected_plan=expected_plan)
 
 
 def science(record):
