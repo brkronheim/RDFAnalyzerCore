@@ -730,6 +730,18 @@ components:
   kind: component
   skill: rdfanalyzer-production
   reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/observability.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/observability_cli.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/runtime_observation.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
 - path: core/python/rdfproduction/specs.py
   kind: component
   skill: rdfanalyzer-production

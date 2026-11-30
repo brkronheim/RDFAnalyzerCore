@@ -1,0 +1,634 @@
+"""Join production records for inspection without acquiring workflow locks."""
+
+from base64 import urlsafe_b64encode
+from collections import Counter
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import statistics
+import subprocess
+
+from run_bundle import content_digest
+
+from .output_index import _output_lineage, _output_path, _partition, _read_config, load_verified_output_index
+from native_config_io import job_config_path
+
+SCHEMA = "rdf-production-observation-v1"
+SCHEDULER_STATUS = {
+    1: "QUEUED", 2: "RUNNING", 3: "REMOVED", 4: "EXITED", 5: "HELD",
+    6: "TRANSFERRING", 7: "SUSPENDED",
+}
+ATTRIBUTES = (
+    "ClusterId ProcId JobStatus ExitCode ExitBySignal ExitSignal HoldReason "
+    "HoldReasonCode RemoveReason QDate JobCurrentStartDate CompletionDate RemoteWallClockTime "
+    "RemoteUserCpu RemoteSysCpu NumJobStarts Out Err"
+).split()
+
+
+def _stamp(epoch, source):
+    return {"epoch": epoch, "source": source} if isinstance(epoch, (int, float)) and epoch > 0 else None
+
+
+def _mtime(path):
+    return _stamp(path.stat().st_mtime, "filesystem_mtime")
+
+
+def _duration(first, last):
+    if not first or not last or last["epoch"] < first["epoch"]:
+        return None
+    return {"seconds": last["epoch"] - first["epoch"],
+            "sources": [first["source"], last["source"]]}
+
+
+def _id(cluster, proc):
+    return (str(cluster), int(proc))
+
+
+def _fault(ad, stderr):
+    if re.search(r"TBasket|TBranch::GetBasket|TFile::ReadBuffer|basket.*read", stderr, re.I):
+        return "ROOT_READ_FAILURE"
+    if re.search(r"XrdCl.*(?:timeout|expired)|Operation expired", stderr, re.I):
+        return "XROOTD_TIMEOUT"
+    if re.search(r"GLIBCXX_|ModuleNotFoundError|symbol lookup error|cannot open shared object file", stderr):
+        return "RUNTIME_ENVIRONMENT"
+    if re.search(r"segmentation (?:violation|fault)|Aborted \(core dumped\)", stderr, re.I) or ad.get("ExitBySignal"):
+        return "WORKER_CRASH"
+    if ad.get("JobStatus") == 5:
+        return "SCHEDULER_HOLD"
+    return "REASON_UNKNOWN"
+
+
+class Production:
+    """A query-local observation over a locator file and existing authorities."""
+
+    def __init__(self, locator):
+        self.locator = Path(locator).resolve()
+        self.reads = set()
+        self.issues = []
+        self.observed = datetime.now(timezone.utc).timestamp()
+        try:
+            spec = self.json(self.locator)
+            if spec is None:
+                raise ValueError(f"Cannot read production locator {self.locator}")
+            if spec["schema"] != "rdf-production-locator-v1":
+                raise ValueError("Unsupported production locator schema")
+            self.production_id = spec["production_id"]
+            self.stages = spec["stages"]
+            self.source = spec.get("source", {})
+            self.current_release = self.path(spec.get("current_release"))
+        except KeyError as exc:
+            raise ValueError(f"Missing locator field {exc}") from exc
+        for name, stage in self.stages.items():
+            deps = stage.get("requires", [])
+            if len(set(deps)) != len(deps) or set(deps) - self.stages.keys():
+                raise ValueError(f"Invalid upstream stages for {name}")
+        self.order = {}
+        remaining = dict(self.stages)
+        while remaining:
+            eligible = [name for name, spec in remaining.items()
+                        if all(dep in self.order for dep in spec.get("requires", []))]
+            if not eligible:
+                raise ValueError("Cycle in production stage references")
+            for name in eligible:
+                self.order[name] = remaining.pop(name)
+        self.ads = {}
+        self.queue_state = "NOT_QUERIED"
+
+    def path(self, path):
+        return self.locator.parent / path if path else None
+
+    def json(self, path, reader=None):
+        if path is None:
+            return None
+        try:
+            data = reader(path) if reader else json.loads(path.read_bytes())
+            self.reads.add(str(path))
+            if not isinstance(data, dict):
+                raise ValueError("Expected a JSON object")
+            return data
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            self.issues.append({"record": str(path), "reason": str(exc)})
+            return None
+
+    def batch(self, stage):
+        run_dir = self.path(stage["run_dir"])
+        prepared = self.json(run_dir / "submission_manifest.json") or {}
+        submitted = self.json(run_dir / "submitted.json") or {}
+        if prepared and not submitted:
+            journal = self.json(run_dir / "submission_journal.json") or {}
+            accepted = {name: state["cluster_id"] for name, state in journal.get("batches", {}).items()
+                        if state.get("state") == "accepted" and state.get("cluster_id")}
+            submitted["datasets"] = [dict(row, cluster_id=accepted[row["dataset_name"]])
+                                     for row in prepared["datasets"] if row["dataset_name"] in accepted]
+        monitor = self.json(run_dir / "monitor_state.json") or {}
+        identity = self.json(run_dir / "rdf_production.json") or {}
+        return run_dir, prepared.get("datasets", []), submitted.get("datasets", []), monitor.get("datasets", {}), identity
+
+    def scheduler(self, batches, supplied=None, live=False):
+        clusters = {str(row["cluster_id"]) for _, _, submitted, _, _ in batches.values() for row in submitted}
+        clusters.update(str(job["cluster"]) for _, _, _, monitor, _ in batches.values()
+                        for dataset in monitor.values() for job in dataset["jobs"].values())
+        clusters = {cluster for cluster in clusters if cluster.isdecimal() and cluster.isascii()}
+        # Only historical ads writing into this exact run directory can extend
+        # the known original/current clusters. Batch names can be reused.
+        run_paths = [data[0] / "condor_submissions" for data in batches.values() if data[2] or data[3]]
+        if supplied:
+            self.reads.add(str(supplied))
+            self.ads.update((_id(row["ClusterId"], row["ProcId"]), row) for row in json.loads(supplied.read_bytes()))
+            self.queue_state = "CAPTURE"
+        if not live or not (clusters or run_paths):
+            return
+        terms = [f"member(ClusterId, {{{','.join(sorted(clusters, key=int))}}})"] if clusters else []
+        for path in run_paths:
+            pattern = "^" + re.escape(str(path)).replace(r"\/", "/") + "/"
+            terms.append("regexp(" + json.dumps(pattern) + ", Err)")
+        attrs = ATTRIBUTES + ["JobBatchName"]
+        for executable in ("condor_history", "condor_q"):
+            try:
+                raw = subprocess.run([executable, "-constraint", " || ".join(terms), "-json",
+                                      "-attributes", ",".join(attrs)], check=True, capture_output=True,
+                                     text=True, timeout=15).stdout
+                for row in json.loads(raw or "[]"):
+                    self.ads[_id(row["ClusterId"], row["ProcId"])] = row
+                if executable == "condor_q":
+                    self.queue_state = "LIVE"
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                self.issues.append({"record": executable, "reason": str(exc)})
+
+    def lookup_partition(self, stage, scheduler_id):
+        cluster, proc = scheduler_id.split(".")
+        key = _id(cluster, proc)
+        _, _, submitted, monitor, _ = self.batch(self.stages[stage])
+        for sample, dataset in monitor.items():
+            for slot, attempt in dataset["jobs"].items():
+                if key == _id(attempt["cluster"], attempt["proc"]):
+                    return sample, slot
+        for dataset in submitted:
+            if any(key == _id(dataset["cluster_id"], job["job_index"]) for job in dataset["jobs"]):
+                return dataset["dataset_name"], str(proc)
+        raise ValueError(f"No original or currently tracked logical slot for scheduler job {scheduler_id}")
+
+    def _receipt(self, spec, upstream):
+        path = self.path(spec.get("record"))
+        kind = spec["kind"]
+        record = self.json(path, load_verified_output_index if kind == "batch" else None)
+        if record is None:
+            return None, None
+        if kind == "merge":
+            index_stage = spec["index_stage"]
+            expected = upstream[index_stage].get("product_id")
+            unsigned = {k: v for k, v in record.items() if k != "receipt_id"}
+            if (not expected or record.get("schema") != "rdf-verified-merge-v1"
+                    or record.get("index_id") != expected
+                    or record.get("receipt_id") != content_digest(unsigned)):
+                self.issues.append({"record": str(path), "reason": "Merge receipt or upstream identity differs"})
+                return None, None
+        if kind == "publication" and (not record.get("schema") or not record.get("corrections")):
+            self.issues.append({"record": str(path), "reason": "Incomplete release index"})
+            return None, None
+        completed = None
+        if kind == "batch":
+            directory = self.path(spec["run_dir"])
+            execution = self.json(directory / "execution_identity.json")
+            if execution and execution.get("execution_id") != record["execution_id"]:
+                self.issues.append({"record": str(path), "reason": "Index belongs to a different execution"})
+                return None, None
+            controller = self.json(self.path(spec["run_dir"]) / "published_output_index.json") or {}
+            if controller.get("index_id") == record["index_id"] and controller.get("path") == str(path):
+                completed = controller.get("accepted_at_epoch")
+        stamp = _stamp(completed, "explicit_event") or _mtime(path)
+        return record, stamp
+
+    def attempt(self, key, retries=None):
+        ad = self.ads.get(key, {})
+        return {"cluster": key[0], "proc": key[1], "retry": retries,
+                "scheduler_state": SCHEDULER_STATUS.get(ad.get("JobStatus"), "UNOBSERVED"),
+                "exit_code": ad.get("ExitCode"), "exit_signal": ad.get("ExitSignal"),
+                "hold_reason": ad.get("HoldReason"),
+                "hold_reason_source": "condor_classad" if ad.get("HoldReason") else None, "hold_reason_code": ad.get("HoldReasonCode"), "remove_reason": ad.get("RemoveReason"),
+                "submitted": _stamp(ad.get("QDate"), "condor_qdate"),
+                "started": _stamp(ad.get("JobCurrentStartDate"), "condor_current_start"),
+                "exited": _stamp(ad.get("CompletionDate"), "condor_completion"),
+                "scheduler_worker_wall_seconds": ad.get("RemoteWallClockTime"),
+                "starts": ad.get("NumJobStarts"),
+                "worker_cpu_seconds": sum(ad[k] for k in ("RemoteUserCpu", "RemoteSysCpu") if k in ad)
+                if "RemoteUserCpu" in ad or "RemoteSysCpu" in ad else None}
+
+    def _batch_summary(self, data, record):
+        run_dir, prepared, submitted, monitor, identity = data
+        relevant = {_id(row["cluster_id"], job["job_index"])
+                    for row in submitted for job in row["jobs"]}
+        relevant.update(_id(job["cluster"], job["proc"])
+                        for dataset in monitor.values() for job in dataset["jobs"].values())
+        relevant.update(key for key, ad in self.ads.items()
+                        if Path(ad.get("Err") or ".").is_relative_to(run_dir / "condor_submissions"))
+        counts = Counter()
+        for dataset in monitor.values():
+            for job in dataset["jobs"].values():
+                state = job["status"]
+                key = _id(job["cluster"], job["proc"])
+                ad = self.ads.get(key, {})
+                scheduler = SCHEDULER_STATUS.get(ad.get("JobStatus"))
+                if state in {"done", "perm_fail"}:
+                    status = {"done": "VERIFIED", "perm_fail": "FAILED"}[state]
+                elif scheduler == "EXITED" and ad.get("ExitCode") == 0:
+                    status = "WORKER_COMPLETE"
+                elif scheduler in {"HELD", "REMOVED", "EXITED"}:
+                    status = "RECOVERY_PENDING"
+                elif state == "resubmitting":
+                    status = "RETRYING"
+                elif scheduler:
+                    status = scheduler
+                else:
+                    status = "RUNNING_RECORDED" if state == "running" else "UNOBSERVED"
+                counts[status] += 1
+                if job.get("retries", 0) and state not in {"done", "perm_fail"}:
+                    counts["RETRY_ATTEMPTS_ACTIVE"] += 1
+        attempts = [self.attempt(key) for key in sorted(relevant)]
+        expected = sum(row["job_count"] for row in prepared or submitted) if prepared or submitted else None
+        if record:
+            expected = sum(len(row["originals"]) for row in record["datasets"].values())
+        accepted = sum(len(row["jobs"]) for row in record["datasets"].values()) if record else 0
+        retries = sum(job.get("retries", 0) > 0 for dataset in monitor.values()
+                      for job in dataset["jobs"].values())
+        return {"run_dir": str(run_dir), "spec_id": identity.get("spec_id"),
+                "expected_original_partitions": expected, "accepted_leaves": accepted,
+                "current_leaf_slots": sum(len(dataset["jobs"]) for dataset in monitor.values()) or None,
+                "monitor_verified_leaves": counts["VERIFIED"], "partition_states": dict(counts),
+                "current_slots_with_retry": retries, "attempts": attempts}
+
+    def workflow_metadata(self, spec):
+        root = self.path(spec.get("snakemake_state"))
+        target = self.path(spec.get("record") or next(iter(spec.get("outputs", [])), None))
+        if root is None or target is None or not root.is_dir():
+            return None
+        enc = urlsafe_b64encode(str(target).encode()).decode()
+        limit = (os.pathconf(root, "PC_NAME_MAX") if os.name == "posix" else 255) - 1
+        limit = limit if limit > 0 else 254
+        parts = [enc[i:i + limit] for i in range(0, len(enc), limit)]
+        key = Path(*("@" + part for part in parts[:-1]), parts[-1])
+        done = self.json(root / "metadata" / key) or {}
+        marker = root / "incomplete" / key
+        incomplete = self.json(marker)
+        if not done and incomplete is None:
+            return None
+        start = (_mtime(marker) if incomplete is not None and marker.is_file()
+                 else _stamp(done.get("starttime"), "snakemake_recorded_start"))
+        end = _stamp(done.get("endtime"), "snakemake_output_mtime")
+        return {"rule": done.get("rule"), "inputs": done.get("input", []),
+                "incomplete_marker": incomplete is not None,
+                "recorded_start": start,
+                "recorded_end": end if incomplete is None else None}
+
+    def view(self, *, live=False, supplied=None):
+        batches = {name: self.batch(spec) for name, spec in self.order.items() if spec["kind"] == "batch"}
+        self.scheduler(batches, supplied, live)
+        result = {}
+        for name, spec in self.order.items():
+            deps = spec.get("requires", [])
+            workflow = self.workflow_metadata(spec)
+            incomplete = [dep for dep in deps if result[dep]["status"] not in {"ACCEPTED", "PUBLISHED"}]
+            record, stamp = self._receipt(spec, result)
+            kind = spec["kind"]
+            product_id = next((record[key] for key in ("index_id", "receipt_id", "release_id", "product_id")
+                               if record and key in record and (key != "index_id" or kind == "batch")), None)
+            # A marker is reported separately from a digest-checked index or receipt.
+            markers = [self.path(path) for path in spec.get("outputs", [])]
+            present = [path for path in markers if path.is_file()]
+            if markers and len(markers) == len(present):
+                stamp = max((_mtime(path) for path in present), key=lambda value: value["epoch"])
+            batch = self._batch_summary(batches[name], record) if name in batches else {}
+            counts = batch.get("partition_states", {})
+            status, reason = "READY", "REASON_UNKNOWN"
+            if record is not None and kind == "batch" and any(
+                row.get("failures") for row in record["datasets"].values()
+            ):
+                status, reason = "BLOCKED", "PARTIAL_PRODUCT_INDEX"
+            elif record is not None and kind in {"batch", "merge", "publication"} and not incomplete:
+                status, reason = ("PUBLISHED" if kind == "publication" else "ACCEPTED"), "RECEIPT_PRESENT"
+            elif incomplete:
+                status, reason = "BLOCKED", "UPSTREAM_INCOMPLETE"
+            elif workflow and workflow["incomplete_marker"] and kind != "batch":
+                status, reason = "INCOMPLETE", "SNAKEMAKE_INCOMPLETE_MARKER"
+            elif counts.get("FAILED"):
+                status, reason = "FAILED", "CONTROLLER_PERMANENT_FAILURE"
+            elif counts.get("RECOVERY_PENDING") and not (counts.get("RETRYING") or counts.get("RETRY_ATTEMPTS_ACTIVE")):
+                status, reason = "BLOCKED", "ATTEMPT_AWAITING_CONTROLLER_DECISION"
+            elif counts.get("RETRYING") or counts.get("RETRY_ATTEMPTS_ACTIVE"):
+                status, reason = "RETRYING", "CONTROLLER_OR_SCHEDULER_RECOVERY_EVIDENCE"
+            elif counts.get("RUNNING") or counts.get("RUNNING_RECORDED"):
+                status, reason = "RUNNING", "CURRENT_ATTEMPT_RUNNING"
+            elif counts.get("QUEUED"):
+                status, reason = "QUEUED", "CONDOR_IDLE"
+            elif counts.get("VERIFIED") or counts.get("WORKER_COMPLETE"):
+                status, reason = "VERIFYING", "AWAITING_COMPLETE_PRODUCT_INDEX"
+            elif stamp:
+                status, reason = ("ACCEPTED", "ANALYSIS_RECEIPT_RECORDED") if record is not None else (
+                    "WORKER_COMPLETE", "WORKFLOW_OUTPUTS_PRESENT")
+                # Where the workflow's downstream rule consumes the outputs directly,
+                # their presence is its re-entry gate, without a product authentication claim.
+                if record is None and spec.get("outputs_are_gate"):
+                    status, reason = "ACCEPTED", "WORKFLOW_FILE_GATE"
+            elif batch.get("attempts"):
+                status, reason = "SUBMITTED", "REASON_UNKNOWN"
+            elif kind == "publication":
+                status, reason = "PUBLICATION_READY", "DECLARED_GATES_PRESENT"
+            timestamps = {"accepted": stamp if status in {"ACCEPTED", "PUBLISHED"} else None}
+            if workflow:
+                timestamps.update(stage_started=workflow["recorded_start"],
+                                  stage_finished=workflow["recorded_end"])
+            perf = self.json(self.path(spec.get("performance"))) or {}
+            if perf.get("product_id") == product_id and product_id:
+                for field, key in (("stage_started", "start_time"), ("stage_finished", "end_time")):
+                    if perf.get(key):
+                        timestamps[field] = _stamp(datetime.fromisoformat(perf[key]).timestamp(), "explicit_event")
+            all_attempts = batch.get("attempts", [])
+            submitted = [row["submitted"] for row in all_attempts if row["submitted"]]
+            timestamps["submitted"] = min(submitted, key=lambda event: event["epoch"]) if submitted else None
+            started = [row["started"] for row in all_attempts if row["started"]]
+            timestamps["started"] = min(started, key=lambda event: event["epoch"]) if started else None
+            exits = [row["exited"] for row in all_attempts if row["exited"]]
+            timestamps["last_observed_exit"] = max(exits, key=lambda event: event["epoch"]) if exits else None
+            accepted_upstream = [result[dep]["timestamps"]["accepted"] for dep in deps]
+            ready = (max(accepted_upstream, key=lambda event: event["epoch"])
+                     if deps and all(accepted_upstream) else None)
+            timestamps["last_required_acceptance"] = ready
+            runtime = self.json(self.path(spec.get("runtime_record"))) if spec.get("runtime_record") else None
+            result[name] = {"stage_id": f"{self.production_id}/{name}", "rule": spec.get("rule"),
+                            "kind": kind, "status": status, "reason": reason, "requires": deps,
+                            "missing_dependencies": incomplete, "record": str(self.path(spec["record"]))
+                            if spec.get("record") else None, "product_id": product_id,
+                            "outputs_expected": len(markers), "outputs_present": len(present),
+                            "timestamps": timestamps, "snakemake": workflow, "runtime": runtime, **batch}
+        return result
+
+    def envelope(self, **fields):
+        return {"schema": SCHEMA, "production_id": self.production_id,
+                "observed_epoch": self.observed, "scheduler_observation": self.queue_state,
+                "issues": self.issues, "records_read": sorted(self.reads), **fields}
+
+    def release(self):
+        record = self.json(self.current_release)
+        return {"path": str(self.current_release), "index": record} if self.current_release else None
+
+
+def descendants(stages, root):
+    reached = {root}
+    for name, stage in stages.items():
+        if reached.intersection(stage["requires"]):
+            reached.add(name)
+    return [name for name, stage in stages.items()
+            if name != root and name in reached and stage["status"] == "BLOCKED"]
+
+
+def blocking_stages(stages, stage_name):
+    unresolved = {}
+    pending = list(stages[stage_name]["missing_dependencies"])
+    while pending:
+        name = pending.pop()
+        if name in unresolved:
+            continue
+        stage = stages[name]
+        unresolved[name] = {key: stage[key] for key in ("status", "reason", "missing_dependencies")}
+        pending.extend(stage["missing_dependencies"])
+    return unresolved
+
+
+def timing(stages, now):
+    result = {}
+    for name, stage in stages.items():
+        stamps = stage["timestamps"]
+        ready, submit = stamps["last_required_acceptance"], stamps["submitted"]
+        attempts = stage.get("attempts", [])
+        queue = [_duration(ad["submitted"], ad["started"]) for ad in attempts if ad["starts"] in (None, 1)]
+        queue = [d["seconds"] for d in queue if d]
+        worker = [ad["scheduler_worker_wall_seconds"] for ad in attempts
+                  if ad["scheduler_worker_wall_seconds"] is not None and ad["exited"]]
+        result[name] = {"ready_to_submit": _duration(ready, submit),
+                        "ready_wait_at_observation": _duration(ready, _stamp(now, "observation"))
+                        if stage["status"] in {"READY", "PUBLICATION_READY"} else None,
+                        "queue_median_seconds": statistics.median(queue) if queue else None,
+                        "queue_attempts_observed": len(queue),
+                        "worker_median_seconds": statistics.median(worker) if worker else None,
+                        "worker_attempts_observed": len(worker),
+                        "failed_attempt_cpu_seconds": sum(ad["worker_cpu_seconds"] for ad in attempts
+                                                          if ad["worker_cpu_seconds"] is not None
+                                                          and (ad["exit_signal"] or ad["exit_code"] not in (0, None))),
+                        "last_observed_exit_to_accept": _duration(stamps["last_observed_exit"], stamps["accepted"]),
+                        "upstream_acceptance_to_completion": _duration(ready, stamps["accepted"]),
+                        "upstream_acceptance_to_rule_start": _duration(ready, stamps.get("stage_started")),
+                        "measured_stage_execution": _duration(stamps.get("stage_started"), stamps.get("stage_finished"))}
+    return result
+
+
+def partition_view(production, stage_name, sample, slot, *, live=False, supplied=None):
+    spec = production.stages[stage_name]
+    if spec["kind"] != "batch":
+        raise ValueError(f"{stage_name} is not a partitioned batch")
+    batch = production.batch(spec)
+    production.scheduler({stage_name: batch}, supplied, live)
+    run_dir, prepared, submitted, monitor, _ = batch
+    plan_row = next((row for row in submitted + prepared if row["dataset_name"] == sample), {})
+    job = next((j for j in plan_row.get("jobs", []) if str(j["job_index"]) == slot), None)
+    index, _ = production._receipt(spec, {})
+    accepted = (index or {}).get("datasets", {}).get(sample, {})
+    originals = accepted.get("originals", {})
+    root = next((path for path, row in originals.items()
+                 if job and row["global_index"] == job["global_index"]), None)
+    state = monitor.get(sample, {})
+    current = state.get("jobs", {})
+    selected = current.get(slot)
+    # Without an index the staged original config identifies the parent output.
+    original_partition = originals[root]["partition"] if root else None
+    if root is None and job and job.get("job_dir"):
+        path = Path(job["job_dir"])
+        if path.is_relative_to(run_dir / "condor_submissions"):
+            try:
+                config_file = job_config_path(path)
+                config, _ = _read_config(config_file)
+                production.reads.add(str(config_file))
+                root = _output_path(config, "meta")
+                original_partition = _partition(config)
+            except (OSError, ValueError):
+                pass
+    leaf_record = accepted.get("jobs", {}).get(slot) or accepted.get("failures", {}).get(slot)
+    if root is None and selected and originals:
+        try:
+            root, _ = _output_lineage(selected["meta"], originals)
+            original_partition = originals[root]["partition"]
+        except ValueError:
+            pass
+    if root is None and leaf_record:
+        root = leaf_record["original"]
+        original_partition = originals[root]["partition"]
+    if not (selected or job or root):
+        raise ValueError(f"No partition evidence for {stage_name}/{sample}/{slot}")
+    parent_job = next((j for j in plan_row.get("jobs", [])
+                       if root and originals.get(root, {}).get("global_index") == j["global_index"]), job)
+    attempts = {}
+    logs = run_dir / "condor_submissions" / sample / "condor_logs"
+
+    def add_attempt(key, retry, logical_slot):
+        entry = production.attempt(key, retry)
+        entry["logical_slot"] = logical_slot
+        ad = production.ads.get(key, {})
+        observed_path = Path(ad.get("Err") or ".")
+        path = (observed_path if observed_path.parent == logs else logs / f"log_{key[0]}_{key[1]}.stderr")
+        # Inspect bounded tails only for the selected lineage and only when useful.
+        stderr = ""
+        if entry["exit_code"] != 0 or entry["scheduler_state"] == "HELD" or entry["exit_signal"]:
+            try:
+                with path.open("rb") as stream:
+                    stream.seek(max(0, path.stat().st_size - 16384))
+                    stderr = stream.read(16384).decode(errors="replace")
+                production.reads.add(str(path))
+            except OSError:
+                pass
+        entry["fault"] = (_fault(ad, stderr) if entry["exit_code"] != 0 else None)
+        entry["source_files_in_diagnostics"] = sorted(set(re.findall(r"/store/[^\s\"']+?\.root", stderr)))
+        entry["stderr"] = str(path) if path.is_file() else None
+        if not entry["hold_reason"] and entry["exit_code"] not in (0, None):
+            log = logs / f"log_{key[0]}.log"
+            try:
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size - 2097152))
+                    fragment = stream.read(2097152).decode(errors="replace")
+                production.reads.add(str(log))
+                hold_pattern = rf"^012 \({re.escape(key[0])}\.0*{key[1]}\.\d+\) [^\n]*\n[ \t]+([^\n]+)"
+                holds = re.findall(hold_pattern, fragment, re.M)
+                if holds:
+                    entry.update(hold_reason=holds[-1], hold_reason_source="condor_event_log")
+            except OSError:
+                pass
+        entry["diagnostic_excerpt"] = [line[:500] for line in stderr.splitlines()
+                                       if _fault(ad, line) in {
+                                           "ROOT_READ_FAILURE", "XROOTD_TIMEOUT", "WORKER_CRASH", "RUNTIME_ENVIRONMENT"
+                                       }][:8]
+        attempts[key] = entry
+
+    if parent_job and plan_row.get("cluster_id") is not None:
+        add_attempt(_id(plan_row["cluster_id"], parent_job["job_index"]), 0, str(parent_job["job_index"]))
+
+    def split_path(path):
+        try:
+            _, branches = _output_lineage(path, {root}) if root and path else (None, ())
+            return list(branches)
+        except ValueError:
+            return None
+
+    leaves = []
+    for leaf_slot, row in {**accepted.get("jobs", {}), **accepted.get("failures", {})}.items():
+        if row["original"] != root:
+            continue
+        cluster, proc, retry = row["attempt"]
+        key = _id(cluster, proc)
+        add_attempt(key, retry, leaf_slot)
+        partition = row["partition"]
+        leaf = {"slot": leaf_slot, "attempt": list(key), "partition": partition,
+                "accepted": leaf_slot in accepted.get("jobs", {}), "split_path": split_path(row["outputs"]["meta"]),
+                "config_sha256": row.get("config_sha256")}
+        returned = logs / f"returned_{cluster}_{proc}_submit_config.yaml"
+        if retry and returned.is_file():
+            try:
+                config, _ = _read_config(returned)
+                production.reads.add(str(returned))
+                leaf["returned_config_matches"] = _partition(config) == partition
+            except (OSError, ValueError) as exc:
+                production.issues.append({"record": str(returned), "reason": str(exc)})
+        leaves.append(leaf)
+
+    tracked = []
+    for leaf_slot, row in current.items():
+        branch = split_path(row.get("meta"))
+        if leaf_slot == slot or (root and branch is not None):
+            key = _id(row["cluster"], row["proc"])
+            if key not in attempts:
+                add_attempt(key, row.get("retries", 0), leaf_slot)
+            tracked.append({"slot": leaf_slot, "attempt": list(key), "controller_state": row["status"],
+                            "split_path": branch, "retry": row.get("retries", 0)})
+    # Older replaced scheduler attempts are still discoverable through the
+    # controller's retry stderr naming convention. Do not use ProcId as a slot.
+    if parent_job:
+        parent_slot = str(parent_job["job_index"])
+        for key, ad in production.ads.items():
+            path = Path(ad.get("Err") or ".")
+            name = re.fullmatch(r"resub_(\d+)_retry(\d+)(?:_part[01])?_\d+_\d+\.stderr", path.name)
+            if (key not in attempts and path.parent == logs and name and name[1] == parent_slot
+                    and int(name[2]) == 1):
+                add_attempt(key, int(name[2]), parent_slot)
+    complete = bool(leaves and all(row["accepted"] for row in leaves))
+    if complete:
+        recovery = "RECOVERED_SPLIT" if len(leaves) > 1 else "ACCEPTED"
+    elif any(row["controller_state"] == "perm_fail" for row in tracked):
+        recovery = "CONTROLLER_PERMANENT_FAILURE"
+    elif any(row["retry"] for row in tracked):
+        recovery = "REPLACEMENT_OBSERVED"
+    else:
+        recovery = "REASON_UNKNOWN"
+    return production.envelope(stage=stage_name, sample=sample, requested_slot=slot,
+                               original_slot=str(parent_job["job_index"]) if parent_job else None,
+                               logical_product=root, original_partition=original_partition, recovery=recovery,
+                               source_manifest=str(production.path(spec["source_manifest"]))
+                               if spec.get("source_manifest") else None,
+                               coverage="VERIFIED_EXACT_TILING" if complete else "NOT_VERIFIED",
+                               attempts=list(attempts.values()), tracked_slots=tracked, accepted_leaves=leaves)
+
+
+def source_view(production, *, sample=None, file=None):
+    references = production.source
+    record = production.json(production.path(references.get("admission")))
+    if record is None:
+        raise ValueError("No source admission record was found")
+    identity = record.get("source_id")
+    digest_matches = None
+    if references.get("digest_fields"):
+        unsigned = {key: record[key] for key in references["digest_fields"]}
+        digest_matches = hashlib.sha256(json.dumps(unsigned, separators=(",", ":"),
+                                                  sort_keys=True).encode()).hexdigest() == identity
+    if digest_matches is False:
+        raise ValueError("Source admission receipt does not match its scientific digest")
+    availability = production.json(production.path(references.get("availability"))) or {}
+    probes = availability.get("files", {})
+    catalogue_path = production.path(references.get("catalogue"))
+    catalogue = {}
+    if catalogue_path and catalogue_path.is_file():
+        raw = json.loads(catalogue_path.read_bytes())
+        production.reads.add(str(catalogue_path))
+        if isinstance(raw, list):
+            catalogue = {lfn: entry for row in raw for lfn, entry in row.get("matches", {}).items()}
+        else:
+            catalogue = raw.get("files", {})
+    samples = []
+    matches = []
+    for name, row in record["samples"].items():
+        if sample and sample != name:
+            continue
+        counts = {key: len(row[key]) for key in ("expected", "accepted", "quarantined", "invalidated")}
+        samples.append({"sample": name, "dataset": row.get("dataset"), "group": row.get("group"),
+                        "analysis_policy": row.get("status"), **counts,
+                        "quarantined_files": row["quarantined"]})
+        if file and file in row["expected"]:
+            state = next((key for key in ("accepted", "quarantined", "invalidated") if file in row[key]), None)
+            matches.append({"sample": name, "catalogue_expected": True, "manifest_membership": state,
+                            "admitted": state == "accepted", "accessibility_and_replica_evidence": probes.get(file)})
+    totals = {key: sum(row[key] for row in samples) for key in ("expected", "accepted", "quarantined", "invalidated")}
+    return production.envelope(source_id=identity, source_digest_matches=digest_matches,
+                               worker_manifest_sha256=record.get("worker_manifest_sha256"),
+                               samples=samples, totals=totals, file=file, matches=matches,
+                               availability_policy=availability.get("policy"),
+                               probe_count=len(probes),
+                               complete_samples=sum(row["analysis_policy"] == "COMPLETE" for row in samples),
+                               invalid_samples=sum(row["analysis_policy"] == "INVALID" for row in samples),
+                               with_advertised_replicas=sum(bool(row.get("rucio", {}).get("rses"))
+                                                            for row in probes.values()),
+                               readable_probed_files=sum(any(a.get("ok", False) for a in row.get("attempts", []))
+                                                         for row in probes.values()),
+                               catalogue_authority=references.get("catalogue"),
+                               catalogue_probed_entries=len(catalogue),
+                               catalogue_valid_entries=sum(row.get("is_file_valid") == 1 for row in catalogue.values()),
+                               catalogue_entry=catalogue.get(file) if file else None)

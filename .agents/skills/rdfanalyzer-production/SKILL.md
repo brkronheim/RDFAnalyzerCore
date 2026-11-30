@@ -85,3 +85,6 @@ unrelated archive member is unchanged. This library-only refresh can run with
 active monitors; it leaves their state and worker scripts intact. Older immutable
 patches and tool-generated Condor transfer expressions can also be upgraded.
 This is distinct from the broader stopped-monitor worker-script refresh workflow.
+
+For a read-only joined view of records across a workflow, use
+[`rdfproduction production-status` and recovery explanation](../../../docs/PRODUCTION_OBSERVABILITY.md).

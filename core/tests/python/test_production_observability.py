@@ -1,0 +1,152 @@
+"""Regression checks for the whole-file production records observed on UMD."""
+
+from base64 import urlsafe_b64encode
+import json
+
+from run_bundle import content_digest
+from rdfproduction.observability import Production, blocking_stages, partition_view, source_view, timing
+from rdfproduction.runtime_observation import runtime_report
+
+
+def write(path, record):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record))
+    return path
+
+
+def production(tmp_path, *, split=True):
+    locator = write(tmp_path / "production.json", {
+        "schema": "rdf-production-locator-v1", "production_id": "test",
+        "stages": {
+            "counters": {"kind": "batch", "run_dir": "run", "record": "index.json",
+                         "snakemake_state": ".snakemake"},
+            "merge": {"kind": "merge", "index_stage": "counters", "requires": ["counters"],
+                      "record": "merge.json"},
+            "validation": {"kind": "validation", "requires": ["merge"], "record": "validation.json"},
+            "publication": {"kind": "publication", "requires": ["validation"], "record": "release.json"},
+        },
+        "source": {"admission": "manifest.json", "availability": "probes.json", "catalogue": "catalogue.json",
+                   "digest_fields": ["schema", "era", "samples"]},
+    })
+    files = ["/store/a.root", "/store/b.root"]
+    partition = {"tree": "Events", "files": files, "range": None}
+    original = "/eos/result/meta_6.root"
+    base = {"dataset_name": "DY", "job_count": 1, "jobs": [{"job_index": 6, "global_index": 0}]}
+    write(tmp_path / "run/submission_manifest.json", {"datasets": [base]})
+    write(tmp_path / "run/submitted.json", {"datasets": [dict(base, cluster_id="4157")]})
+    jobs = {}
+    state = {}
+    if split:
+        for slot, cluster, branch in (("6", "4212", 0), ("33", "4213", 1)):
+            path = f"/eos/result/meta_6_part{branch}.root"
+            jobs[slot] = {"original": original, "partition": dict(partition, files=[files[branch]]),
+                          "attempt": [cluster, 0, 1], "outputs": {"meta": path},
+                          "signatures": {path: {"size": 10}}}
+            state[slot] = {"cluster": cluster, "proc": 0, "status": "done", "retries": 1, "meta": path}
+        index = {
+            "schema": "rdf-verified-outputs-v1", "validation": "integrity", "partition_count": 1,
+            "execution_id": "execution-1", "datasets": {"DY": {"jobs": jobs, "originals": {
+                original: {"partition": partition, "global_index": 0, "outputs": {"meta": original}}
+            }}},
+        }
+        index["index_id"] = content_digest(index)
+        output = write(tmp_path / "index.json", index)
+        write(tmp_path / "run/published_output_index.json", {
+            "index_id": index["index_id"], "path": str(output), "accepted_at_epoch": 200,
+        })
+    else:
+        state["6"] = {"cluster": "4157", "proc": 6, "status": "submitted", "retries": 0, "meta": original}
+    write(tmp_path / "run/monitor_state.json", {"datasets": {"DY": {"jobs": state}}})
+    return locator
+
+
+def test_split_coverage_and_condor_proc_zero(tmp_path):
+    locator = production(tmp_path)
+    log = tmp_path / "run/condor_submissions/DY/condor_logs/log_4157_6.stderr"
+    log.parent.mkdir(parents=True)
+    log.write_text("XrdCl could not open '/store/a.root': Operation expired\n")
+    ads = write(tmp_path / "classads.json", [
+        {"ClusterId": 4157, "ProcId": 6, "JobStatus": 3, "ExitCode": 134, "QDate": 100,
+         "JobCurrentStartDate": 150, "CompletionDate": 160},
+        {"ClusterId": 4212, "ProcId": 0, "JobStatus": 4, "ExitCode": 0},
+        {"ClusterId": 4213, "ProcId": 0, "JobStatus": 4, "ExitCode": 0},
+    ])
+    view = Production(locator)
+    result = partition_view(view, "counters", "DY", "33", supplied=ads)
+    assert result["original_slot"] == "6"
+    assert result["coverage"] == "VERIFIED_EXACT_TILING"
+    assert [(leaf["slot"], leaf["attempt"][1]) for leaf in result["accepted_leaves"]] == [("6", 0), ("33", 0)]
+    assert result["attempts"][0]["fault"] == "XROOTD_TIMEOUT"
+    assert result["attempts"][0]["source_files_in_diagnostics"] == ["/store/a.root"]
+    stage = view.view(supplied=ads)["counters"]
+    assert stage["expected_original_partitions"] == 1
+    assert stage["accepted_leaves"] == 2
+    assert stage["timestamps"]["accepted"] == {"epoch": 200, "source": "explicit_event"}
+
+
+def test_hold_and_publication_are_distinct(tmp_path):
+    locator = production(tmp_path, split=False)
+    ads = write(tmp_path / "classads.json", [
+        {"ClusterId": 4157, "ProcId": 6, "JobStatus": 5, "HoldReason": "OnExitHold",
+         "QDate": 10, "JobCurrentStartDate": 40, "CompletionDate": 50},
+    ])
+    view = Production(locator)
+    stages = view.view(supplied=ads)
+    assert stages["counters"]["reason"] == "ATTEMPT_AWAITING_CONTROLLER_DECISION"
+    assert stages["publication"]["status"] == "BLOCKED"
+    assert set(blocking_stages(stages, "publication")) == {"counters", "merge", "validation"}
+    assert timing(stages, 300)["counters"]["queue_median_seconds"] == 30
+    detail = partition_view(Production(locator), "counters", "DY", "6", supplied=ads)
+    assert detail["attempts"][0]["fault"] == "SCHEDULER_HOLD"
+    assert detail["attempts"][0]["hold_reason"] == "OnExitHold"
+    assert detail["coverage"] == "NOT_VERIFIED"
+
+
+def test_stale_index_is_not_accepted(tmp_path):
+    locator = production(tmp_path)
+    write(tmp_path / "run/execution_identity.json", {"execution_id": "another-execution"})
+    view = Production(locator)
+    assert view.view()["counters"]["accepted_leaves"] == 0
+    assert "different execution" in view.issues[0]["reason"]
+
+
+def test_snakemake_metadata_time_is_labeled(tmp_path):
+    locator = production(tmp_path)
+    encoded = urlsafe_b64encode(str(tmp_path / "index.json").encode()).decode()
+    write(tmp_path / ".snakemake/metadata" / encoded, {
+        "rule": "batch", "input": ["stage.spec.json"], "starttime": 70, "endtime": 199,
+    })
+    result = Production(locator).view()["counters"]
+    assert result["snakemake"]["inputs"] == ["stage.spec.json"]
+    assert result["timestamps"]["stage_finished"]["source"] == "snakemake_output_mtime"
+
+
+def test_probe_and_scientific_exclusion_are_independent(tmp_path):
+    locator = production(tmp_path)
+    unsigned = {"schema": "sample-admission", "era": "2024", "samples": {
+        "donor": {"status": "INVALID", "expected": ["/store/a.root", "/store/b.root"], "accepted": [],
+                  "quarantined": ["/store/a.root"], "invalidated": ["/store/b.root"]},
+    }}
+    write(tmp_path / "manifest.json", dict(unsigned, source_id=content_digest(unsigned)))
+    write(tmp_path / "catalogue.json", [{"matches": {"/store/a.root": {"is_file_valid": 1}}}])
+    write(tmp_path / "probes.json", {"files": {"/store/a.root": {
+        "rucio": {"rses": {"disk": "replica"}}, "attempts": [{"ok": False}],
+    }}})
+    blocked = source_view(Production(locator), file="/store/a.root")
+    assert blocked["source_digest_matches"]
+    assert blocked["catalogue_valid_entries"] == blocked["with_advertised_replicas"] == 1
+    assert blocked["readable_probed_files"] == 0
+    assert blocked["matches"][0]["manifest_membership"] == "quarantined"
+    sibling = source_view(Production(locator), file="/store/b.root")["matches"][0]
+    assert sibling["manifest_membership"] == "invalidated" and sibling["accessibility_and_replica_evidence"] is None
+
+
+def test_runtime_mismatch_is_an_error(monkeypatch):
+    from types import SimpleNamespace
+    import sys
+
+    monkeypatch.setitem(sys.modules, "ROOT", SimpleNamespace(
+        __file__="fixture", gROOT=SimpleNamespace(GetVersion=lambda: "6.38/00")))
+    report = runtime_report("merge", require_root="6.40.04")
+    assert report["root"]["pyroot_version"] == "6.38.00"
+    assert report["errors"] == ["PyROOT 6.38.00 does not match required 6.40.04"]

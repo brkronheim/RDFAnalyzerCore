@@ -60,3 +60,6 @@ by deleting identity records from an active run.
 monitor entries to the shared metadata merger and records snapshot membership.
 [analysis_inputs.py](../../../../core/python/analysis_inputs.py) resolves one
 dataset representation and normalization from the consumed input counters.
+
+Inspect whole-workflow readiness and scheduler lineage with the
+[production observability CLI](../../../../docs/PRODUCTION_OBSERVABILITY.md).

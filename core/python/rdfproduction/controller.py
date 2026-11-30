@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from time import time
 
 from run_bundle import content_digest, file_digest, find_bundle, record_execution, write_json
 from . import REPOSITORY_ROOT, SOURCE_LAYOUT
@@ -311,18 +312,32 @@ def run_stage(path, *, output_index=None, submit_only=False, smoke_only=False, l
             if run.make_test_job:
                 _smoke(run)
             branches = _execute_local(run, backend, workers, local_workers)
-            write_local_output_index(run_dir, destination, backend=backend,
-                                     validate=lambda index: branches[index].complete())
+            verified_index = write_local_output_index(
+                run_dir, destination, backend=backend, validate=lambda index: branches[index].complete()
+            )
         else:
             if allow_partial:
                 _condor(run, allow_partial=True)
-                write_verified_output_index(run_dir, destination, allow_partial=True,
-                                            validate=lambda: run.monitoring_complete(allow_partial=True))
+                verified_index = write_verified_output_index(
+                    run_dir, destination, allow_partial=True,
+                    validate=lambda: run.monitoring_complete(allow_partial=True),
+                )
             else:
                 _condor(run)
-                write_verified_output_index(run_dir, destination, validate=run.monitoring_complete)
-        write_json(run_dir / "published_output_index.json",
-                   {"path": str(destination), "sha256": file_digest(destination)})
+                verified_index = write_verified_output_index(run_dir, destination, validate=run.monitoring_complete)
+        published_path = run_dir / "published_output_index.json"
+        pointer = {"path": str(destination), "sha256": file_digest(destination),
+                   "index_id": verified_index["index_id"]}
+        try:
+            previous = _json_object(published_path)
+        except (OSError, ValueError):
+            previous = {}
+        if previous.get("sha256") == pointer["sha256"]:
+            if "accepted_at_epoch" in previous:
+                pointer["accepted_at_epoch"] = previous["accepted_at_epoch"]
+        else:
+            pointer["accepted_at_epoch"] = time()
+        write_json(published_path, pointer)
         return destination
 
 

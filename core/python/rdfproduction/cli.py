@@ -51,6 +51,7 @@ def main(argv=None):
     merge.add_argument("--output-index", type=Path, required=True)
     merge.add_argument("--destination", type=Path, required=True)
     merge.add_argument("--receipt", type=Path, required=True)
+    merge.add_argument("--performance-receipt", type=Path, help="record explicit operational merge timing separately")
     merge_mode = merge.add_mutually_exclusive_group()
     merge_mode.add_argument("--sparse-only", action="store_true")
     merge_mode.add_argument("--nominal-only", action="store_true")
@@ -59,8 +60,12 @@ def main(argv=None):
     merge.add_argument("--hadd-jobs", type=int, default=4)
     merge.add_argument("--xrdcp-jobs", type=int, default=4)
     merge.add_argument("--semantic-config-compatibility", type=Path)
+    from . import observability_cli
+    observability_cli.register(commands)
     args = parser.parse_args(argv)
     try:
+        if args.command in {"production-status", "explain", "explain-source", "critical-path", "runtime-status"}:
+            return observability_cli.dispatch(args)
         if args.command == "interval-plan":
             from .interval_plan import prepare_interval_store
             print(json.dumps(prepare_interval_store(args.source,args.destination,args.campaign_id,args.input_sha256,
@@ -94,13 +99,24 @@ def main(argv=None):
             ), indent=2, sort_keys=True))
         elif args.command == "merge":
             from partial_merge import merge_verified_outputs
-            merge_verified_outputs(
-                args.output_index, args.destination, check_signatures=_output_signatures, receipt=args.receipt,
-                sparse_only=args.sparse_only, metadata_merger=args.metadata_merger,
-                nominal_only=args.nominal_only, semantic_config_compatibility=args.semantic_config_compatibility,
-                data_merge_threads=args.data_merge_threads, hadd_jobs=args.hadd_jobs,
-                xrdcp_jobs=args.xrdcp_jobs,
-            )
+            from .performance import PerformanceRecorder
+            from run_bundle import find_bundle, write_json
+            performance_path = args.performance_receipt
+            if performance_path and (performance_path.exists() or find_bundle(performance_path)
+                                     or performance_path.resolve() in {
+                                         args.receipt.resolve(), args.output_index.resolve()
+                                     }):
+                raise ValueError("Choose a new performance receipt outside the inputs and merge receipt")
+            with PerformanceRecorder("merge") as measured:
+                merge_verified_outputs(
+                    args.output_index, args.destination, check_signatures=_output_signatures, receipt=args.receipt,
+                    sparse_only=args.sparse_only, nominal_only=args.nominal_only, metadata_merger=args.metadata_merger,
+                    data_merge_threads=args.data_merge_threads, hadd_jobs=args.hadd_jobs, xrdcp_jobs=args.xrdcp_jobs,
+                    semantic_config_compatibility=args.semantic_config_compatibility,
+                )
+            if performance_path:
+                receipt = json.loads(args.receipt.read_bytes())
+                write_json(performance_path, dict(measured.to_dict(), product_id=receipt["receipt_id"]))
             print(args.receipt)
         else:
             print(run_stage(args.spec, output_index=getattr(args, "output_index", None),

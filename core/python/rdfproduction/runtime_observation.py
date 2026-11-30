@@ -1,0 +1,58 @@
+"""Report the runtime resolved by the interpreter for a specific stage."""
+
+from importlib import import_module, metadata, util
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+
+
+def _command(name, *args):
+    executable = shutil.which(name)
+    if not executable:
+        return None
+    try:
+        result = subprocess.run([executable, *args], capture_output=True, text=True, check=True, timeout=5)
+        return {"path": str(Path(executable).resolve()),
+                "version": (result.stdout.strip() or result.stderr.strip()).splitlines()[:1]}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"path": executable, "error": str(exc)}
+
+
+def runtime_report(stage, *, check_root=False, require_root=None, modules=(), revisions=(), require_combine=False):
+    """Resolve optional modules without loading a fitter. Import PyROOT only on request."""
+    errors = []
+    root = {"root_config": _command("root-config", "--version")}
+    if check_root or require_root:
+        try:
+            import ROOT
+            root.update(pyroot_version=ROOT.gROOT.GetVersion().replace("/", "."), origin=ROOT.__file__)
+            if require_root and root["pyroot_version"] != require_root.replace("/", "."):
+                errors.append(f"PyROOT {root['pyroot_version']} does not match required {require_root}")
+        except Exception as exc:
+            errors.append(f"PyROOT could not be loaded: {exc}")
+    resolved = {}
+    for module in modules:
+        try:
+            info = util.find_spec(module)
+            if info is None:
+                raise ModuleNotFoundError(module)
+            loaded = import_module(module)
+            try:
+                version = metadata.version(module)
+            except metadata.PackageNotFoundError:
+                version = getattr(loaded, "__version__", None)
+            resolved[module] = {"origin": info.origin, "version": version}
+        except Exception as exc:
+            errors.append(f"Required module {module}: {exc}")
+    combine = _command("combine", "--version") if require_combine else None
+    if require_combine and (not combine or "error" in combine or not combine["version"]):
+        errors.append("Combine was unavailable or could not report a version")
+    return {"stage": stage, "python": {"executable": str(Path(sys.executable).resolve()),
+            "version": platform.python_version(), "pythonpath": os.environ.get("PYTHONPATH"),
+            "core_module": str(Path(__file__).resolve().parent)},
+            "root": root, "compiler": _command(os.environ.get("CXX", "c++"), "--version"),
+            "platform": platform.platform(), "combine": combine, "modules": resolved,
+            "declared_revisions": dict(revisions), "errors": errors}
