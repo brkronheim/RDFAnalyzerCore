@@ -738,6 +738,18 @@ components:
   kind: component
   skill: rdfanalyzer-production
   reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/stage_lifecycle.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/partition_statistics.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
+- path: core/python/rdfproduction/condor_admission.py
+  kind: component
+  skill: rdfanalyzer-production
+  reference: rdfanalyzer-production/references/task-graph.md
 - path: core/python/rdfproduction/runtime_observation.py
   kind: component
   skill: rdfanalyzer-production

@@ -257,3 +257,42 @@ histograms may differ at storage rounding precision. Cache/profile snapshots
 and execution plans should be retained with the run.
 
 Set `options.partition`, `entries_per_job`, `partition_profile`, `input_metadata_cache` and `entry_range_mode` in the production spec. The default `auto` policy groups files on the first run, then uses matching learned event budgets. Explicit event and entry-range modes consult the same history and fall back to `entries_per_job`.
+
+## Opt-in whole-file workload packing
+
+Set `packing: workload` in the pinned sizing profile and retain
+`options.partition: auto`. The planner uses tree-scoped entry counts and the
+profile's per-dataset entry budgets or conservative CPU/wall rates. It packs
+whole files within each discovery group and keeps the configured maximum file
+count. An oversized single file stays intact and is visible in the plan.
+An unmatched dataset uses the existing fixed-file fallback. The opt-in
+planner and its retries keep whole-file inputs. Existing explicit entry modes
+remain available.
+
+```sh
+python -m rdfproduction workload-plan --manifest datasets.yaml \
+  --file-lists frozen-file-lists --profile sizing.json \
+  --entry-cache frozen-entries.json --files-per-job 50
+```
+
+The preview reads frozen metadata only. Missing counts for a calibrated
+dataset stop the preview. Production pins the plan, profile and cost digests
+in execution provenance. Compare job count, predicted tail and low-work jobs
+before choosing a profile. Rate variation due to source and I/O can remain
+large even with balanced entry counts. Never infer improved stage wall time
+from a plan alone.
+
+## Condor launch admission
+
+The workflow scheduler can separately cap launcher, preparation, smoke, and
+downstream merge work. For workflows sharing a Condor owner and schedd, use
+the same shared absolute `RDF_CONDOR_LAUNCH_LOCK` and
+`RDF_CONDOR_MAX_OUTSTANDING` in all participating controller processes to
+also cap outstanding jobs. A short lock encloses the Condor queue check and
+submit transaction. It is released between capacity checks. Condor remains
+the authority for occupancy. The lock file stores no queue state. A dataset
+batch larger than the cap is rejected before a submission intent is written.
+`RDF_CONDOR_ADMISSION_TIMEOUT` sets the capacity wait limit in seconds.
+A direct submit or unrelated controller that does not use the same lock
+does not participate in this cap. Choose a budget from site policy, measured
+bandwidth and expected dataset batch sizes.

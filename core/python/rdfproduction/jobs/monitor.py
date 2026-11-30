@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import tempfile
 import time
+
+from ..condor_admission import submission_admission
 from typing import Optional
 
 from dataset_manifest import DatasetManifest
@@ -203,7 +205,8 @@ class MonitorOperations(SubmissionOperations):
                     files = {path: signatures.get(path) for path in job_paths}
                     receipt = dict(contract=contract, files=files)
                     cacheable = all(files.values())
-                    if cacheable and cache.get(cache_key) == receipt:
+                    previous = cache.get(cache_key, {})
+                    if cacheable and all(previous.get(key) == value for key, value in receipt.items()):
                         reused += 1
                     else:
                         errors.extend(_job_output_validation._skim_job_output_errors(dataset_name=dataset_name,
@@ -214,6 +217,8 @@ class MonitorOperations(SubmissionOperations):
                         checked += 1
                         # Unknown metadata (e.g. stat fallback) cannot establish
                         # file identity, even after successful full validation.
+                        if not errors and cacheable:
+                            receipt["verified_at_epoch"] = time.time()
                         updates[cache_key] = receipt if not errors and cacheable else None
                 elif errors and self.output_validation == "integrity":
                     updates[cache_key] = None
@@ -698,48 +703,54 @@ class MonitorOperations(SubmissionOperations):
         source_job_dir = str(
             source_info.get("dir") or os.path.join(submission_dir, f"job_{idx}")
         )
-        file_groups = _job_condor_files._split_skim_partition(
-            source_job_dir, os.path.join(self._run_dir, "input_metadata.json"))
+        metadata_path = os.path.join(self._run_dir, "input_metadata.json")
+        if Path(self._run_dir, "workload_partition_plan.json").is_file():
+            file_groups = _job_condor_files._split_skim_partition(
+                source_job_dir, metadata_path, split_single_file=False
+            )
+        else:
+            file_groups = _job_condor_files._split_skim_partition(source_job_dir, metadata_path)
         retry_attempt = retries + 1
         submitted_parts: list[tuple[dict[str, str], str]] = []
 
-        for part_index, partition in enumerate(file_groups):
-            part_files = partition["files"]
-            part_info = source_info
-            log_label = None
-            if len(file_groups) > 1:
-                try:
-                    part_info = _job_condor_files._prepare_split_skim_job(
-                        source_job_dir=source_job_dir,
-                        submission_dir=submission_dir,
-                        job_index=idx,
-                        retry_attempt=retry_attempt,
-                        part_index=part_index,
-                        file_list=part_files,
-                        first_entry=partition.get("first_entry"),
-                        last_entry=partition.get("last_entry"),
-                    )
-                except (OSError, ValueError) as exc:
-                    self.publish_message(
-                        f"[{dataset_name}] Job {idx}: could not prepare split retry "
-                        f"part {part_index}: {exc}"
-                    )
-                    continue
-                log_label = f"resub_{idx}_retry{retry_attempt}_part{part_index}"
+        with submission_admission(len(file_groups)):
+            for part_index, partition in enumerate(file_groups):
+                part_files = partition["files"]
+                part_info = source_info
+                log_label = None
+                if len(file_groups) > 1:
+                    try:
+                        part_info = _job_condor_files._prepare_split_skim_job(
+                            source_job_dir=source_job_dir,
+                            submission_dir=submission_dir,
+                            job_index=idx,
+                            retry_attempt=retry_attempt,
+                            part_index=part_index,
+                            file_list=part_files,
+                            first_entry=partition.get("first_entry"),
+                            last_entry=partition.get("last_entry"),
+                        )
+                    except (OSError, ValueError) as exc:
+                        self.publish_message(
+                            f"[{dataset_name}] Job {idx}: could not prepare split retry "
+                            f"part {part_index}: {exc}"
+                        )
+                        continue
+                    log_label = f"resub_{idx}_retry{retry_attempt}_part{part_index}"
 
-            new_cluster = _job_condor_files._submit_single_skim_job(
-                idx,
-                submission_dir,
-                self.max_runtime,
-                self.request_memory,
-                extra_transfer_files=list(dataset_state.get("shared_transfer_files", [])),
-                config_file=job_config_path(part_info.get("dir") or source_job_dir).name,
-                source_job_dir=part_info.get("dir") or source_job_dir,
-                log_label=log_label,
-                request_cpus=self.request_cpus,
-            )
-            if new_cluster:
-                submitted_parts.append((part_info, new_cluster))
+                new_cluster = _job_condor_files._submit_single_skim_job(
+                    idx,
+                    submission_dir,
+                    self.max_runtime,
+                    self.request_memory,
+                    extra_transfer_files=list(dataset_state.get("shared_transfer_files", [])),
+                    config_file=job_config_path(part_info.get("dir") or source_job_dir).name,
+                    source_job_dir=part_info.get("dir") or source_job_dir,
+                    log_label=log_label,
+                    request_cpus=self.request_cpus,
+                )
+                if new_cluster:
+                    submitted_parts.append((part_info, new_cluster))
 
         if len(submitted_parts) != len(file_groups):
             for _, cluster_id in submitted_parts:

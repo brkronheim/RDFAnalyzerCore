@@ -183,3 +183,69 @@ def test_offline_running_is_only_controller_recorded(tmp_path):
         "6": {"cluster": "4157", "proc": 6, "status": "running", "retries": 0},
     }}}})
     assert Production(locator).view()["counters"]["status"] == "RUNNING_RECORDED"
+
+
+def test_stage_runtime_rejects_before_command_launch(tmp_path):
+    import sys
+
+    from rdfproduction.cli import main
+
+    receipt = tmp_path / "stage.json"
+    sentinel = tmp_path / "ran"
+    child = [sys.executable, "-c", f"open({str(sentinel)!r}, 'w').close()"]
+    assert main(["stage-run", "fit", "--record", str(receipt), "--module", "unavailable_rdf_fixture", "--", *child]) == 1
+    assert not sentinel.exists()
+    failure = json.loads(receipt.read_text())
+    assert [event["kind"] for event in failure["events"]] == ["LAUNCHED", "RUNTIME_REJECTED"]
+    assert failure["runtime"]["errors"]
+
+    assert main(["stage-run", "fit", "--record", str(receipt), "--runnable-at", "1", "--", *child]) == 0
+    assert sentinel.exists()
+    complete = json.loads(receipt.read_text())
+    assert [event["kind"] for event in complete["events"]] == ["RUNNABLE", "LAUNCHED", "STARTED", "EXITED"]
+    assert complete["events"][-1]["exit_code"] == 0
+
+
+def test_lifecycle_is_used_for_intervals_not_scientific_acceptance(tmp_path):
+    locator = production(tmp_path, split=False)
+    spec = json.loads(locator.read_text())
+    spec["stages"]["future"] = {"kind": "rule", "outputs": ["expected"], "outputs_are_gate": True,
+                                "lifecycle_record": "lifecycle.json"}
+    write(locator, spec)
+    from rdfproduction.stage_lifecycle import SCHEMA, event
+
+    write(tmp_path / "lifecycle.json", {"schema": SCHEMA, "stage": "future", "events": [
+        event("RUNNABLE", "workflow_dispatcher", epoch=10),
+        event("LAUNCHED", "workflow_rule", epoch=20),
+        event("STARTED", "stage_launcher", epoch=21),
+        event("EXITED", "stage_launcher", epoch=33, exit_code=0),
+    ]})
+    view = Production(locator)
+    stages = view.view()
+    assert stages["future"]["status"] != "ACCEPTED"
+    assert stages["future"]["timestamps"]["runnable"]["source"] == "explicit_event"
+    assert timing(stages, view.observed)["future"]["runnable_to_launch"]["seconds"] == 10
+    assert timing(stages, view.observed)["future"]["measured_stage_execution"]["seconds"] == 12
+
+
+def test_partition_statistics_uses_bound_retry_stdout(tmp_path):
+    from rdfproduction.partition_statistics import partition_stats
+
+    locator = production(tmp_path)
+    log = tmp_path / "run/condor_submissions/DY/condor_logs/resub_6_retry1_part0_4212_0.stdout"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        "[InputCache] reading statistics tree=Events file=/store/a.root tree_entries=25 last_loaded_entry=24\n"
+        "[XrdAdaptor] read-traffic winning_bytes=500 foreground_read_us=2000000\n"
+    )
+    ads = write(tmp_path / "classads.json", [
+        {"ClusterId": 4212, "ProcId": 0, "JobStatus": 4, "ExitCode": 0, "Out": str(log),
+         "RemoteWallClockTime": 100, "QDate": 10, "JobCurrentStartDate": 30},
+    ])
+    data = partition_stats(Production(locator), "counters", "DY", 60, True, supplied=ads)
+    summary = data["samples"]["DY"]
+    assert summary["timed_successes"] == summary["above_target"] == 1
+    assert summary["median_input_entries"] == 25
+    accepted = next(row for row in data["attempts"] if row["cluster"] == "4212")
+    assert accepted["accepted"] and accepted["remote_winning_bytes"] == 500
+    assert accepted["foreground_read_seconds"] == 2 and accepted["queue_wait_seconds"] == 20

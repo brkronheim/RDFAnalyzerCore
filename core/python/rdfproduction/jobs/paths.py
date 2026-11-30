@@ -8,7 +8,7 @@ import json
 import os
 import shutil
 
-from job_sizing import select_sizing
+from job_sizing import load_profile, select_sizing
 from job_sizing import sizing_context
 from optional_extensions import render_environment_setup
 from submission_backend import read_config
@@ -77,11 +77,13 @@ class SkimPaths(AnalysisPaths):
         if self.partition not in {"auto", "events", "entry_range"}:
             # Preserve the existing error for an incompatible explicit profile.
             return self.partition_profile if self.partition_profile != "none" else ""
+        profile = str(self._sizing_selection(freeze=True).get("profile", ""))
         if self.partition == "auto" and str(read_config(self.submit_config).get("threads", "1")) != "1":
-            # Automatic reuse must not introduce unsupported ranged execution
-            # into a previously valid multi-threaded workflow.
-            return ""
-        return str(self._sizing_selection(freeze=True).get("profile", ""))
+            # Legacy auto sizing can introduce ranges that require one thread.
+            # Whole-file workload packing has no such restriction.
+            if load_profile(profile).get("packing") != "workload":
+                return ""
+        return profile
 
     def _planning_metadata_cache(self) -> str:
         """Keep mutable discovered counts isolated from the user's seed snapshot."""

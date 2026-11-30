@@ -16,6 +16,8 @@ from run_bundle import content_digest
 from .output_index import _output_lineage, _output_path, _partition, _read_config, load_verified_output_index
 from native_config_io import job_config_path
 
+from .stage_lifecycle import CONTROLLER_RECORD, SCHEMA as LIFECYCLE_SCHEMA
+
 SCHEMA = "rdf-production-observation-v1"
 SCHEDULER_STATUS = {
     1: "QUEUED", 2: "RUNNING", 3: "REMOVED", 4: "EXITED", 5: "HELD",
@@ -24,7 +26,7 @@ SCHEDULER_STATUS = {
 ATTRIBUTES = (
     "ClusterId ProcId JobStatus ExitCode ExitBySignal ExitSignal HoldReason "
     "HoldReasonCode RemoveReason QDate JobCurrentStartDate CompletionDate RemoteWallClockTime "
-    "RemoteUserCpu RemoteSysCpu NumJobStarts Out Err"
+    "RemoteUserCpu RemoteSysCpu NumJobStarts MemoryUsage PeakMemoryUsage RequestCpus MaxRuntime LastRemoteHost Out Err"
 ).split()
 
 
@@ -82,6 +84,7 @@ class Production:
             self.stages = spec["stages"]
             self.source = spec.get("source", {})
             self.current_release = self.path(spec.get("current_release"))
+            self.launch_limits_record = self.path(spec.get("launch_limits_record"))
         except KeyError as exc:
             raise ValueError(f"Missing locator field {exc}") from exc
         for name, stage in self.stages.items():
@@ -221,6 +224,11 @@ class Production:
                 "exited": _stamp(ad.get("CompletionDate"), "condor_completion"),
                 "scheduler_worker_wall_seconds": ad.get("RemoteWallClockTime"),
                 "starts": ad.get("NumJobStarts"),
+                "memory_peak_reported": ad.get("PeakMemoryUsage"),
+                "memory_scheduler_mib": ad.get("MemoryUsage"),
+                "requested_cpus": ad.get("RequestCpus"),
+                "requested_runtime_seconds": ad.get("MaxRuntime"),
+                "worker_host": ad.get("LastRemoteHost"),
                 "worker_cpu_seconds": sum(ad[k] for k in ("RemoteUserCpu", "RemoteSysCpu") if k in ad)
                 if "RemoteUserCpu" in ad or "RemoteSysCpu" in ad else None}
 
@@ -272,6 +280,8 @@ class Production:
                 "expected_original_partitions": expected, "accepted_leaves": accepted,
                 "current_leaf_slots": len(current) or None,
                 "monitor_verified_leaves": counts["VERIFIED"], "partition_states": dict(counts),
+                "submission_admission": {row["dataset_name"]: row["admission"] for row in submitted
+                                         if "admission" in row},
                 "current_slots_with_retry": retries, "attempts": attempts}
 
     def workflow_metadata(self, spec):
@@ -315,6 +325,23 @@ class Production:
                 "recorded_start": min(starts, key=lambda value: value["epoch"]) if starts else None,
                 "recorded_end": max(ends, key=lambda value: value["epoch"]) if len(ends) == len(candidates) else None}
 
+    def stage_events(self, spec, name, batch):
+        invocation = self.json(self.path(spec.get("lifecycle_record"))) or {}
+        if invocation and (invocation.get("schema") != LIFECYCLE_SCHEMA
+                           or invocation.get("stage") != spec.get("lifecycle_stage", name)):
+            self.issues.append({"record": str(self.path(spec["lifecycle_record"])),
+                                "reason": "Lifecycle receipt belongs to another stage"})
+            invocation = {}
+        controller = self.json(batch[0] / CONTROLLER_RECORD) if batch else None
+        controller = controller or {}
+        if controller and (controller.get("schema") != LIFECYCLE_SCHEMA
+                           or not batch[4].get("spec_id")
+                           or controller.get("spec_id") != batch[4]["spec_id"]):
+            self.issues.append({"record": str(batch[0] / CONTROLLER_RECORD),
+                                "reason": "Lifecycle record belongs to another controller execution"})
+            controller = {}
+        return [*controller.get("events", []), *invocation.get("events", [])], invocation.get("runtime")
+
     def view(self, *, live=False, supplied=None):
         batches = {name: self.batch(spec) for name, spec in self.order.items() if spec["kind"] == "batch"}
         self.scheduler(batches, supplied, live)
@@ -325,6 +352,8 @@ class Production:
             incomplete = [dep for dep in deps if result[dep]["status"] not in {"ACCEPTED", "PUBLISHED"}]
             record, stamp = self._receipt(spec, result)
             kind = spec["kind"]
+            events, recorded_runtime = self.stage_events(spec, name, batches.get(name))
+            event_by_kind = {event["kind"]: event for event in events}
             product_id = next((record[key] for key in ("index_id", "receipt_id", "release_id", "product_id")
                                if record and key in record and (key != "index_id" or kind == "batch")), None)
             # A marker is reported separately from a digest-checked index or receipt.
@@ -345,6 +374,10 @@ class Production:
                 status, reason = ("PUBLISHED" if kind == "publication" else "ACCEPTED"), "RECEIPT_PRESENT"
             elif incomplete:
                 status, reason = "BLOCKED", "UPSTREAM_INCOMPLETE"
+            elif "RUNTIME_REJECTED" in event_by_kind:
+                status, reason = "FAILED", "RUNTIME_PREFLIGHT_REJECTED"
+            elif "LAUNCH_FAILED" in event_by_kind or event_by_kind.get("EXITED", {}).get("exit_code", 0) != 0:
+                status, reason = "FAILED", "STAGE_LAUNCH_OR_EXECUTION_FAILED"
             elif workflow and workflow["incomplete_marker"] and kind != "batch":
                 status, reason = "INCOMPLETE", "SNAKEMAKE_INCOMPLETE_MARKER"
             elif counts.get("FAILED"):
@@ -381,6 +414,28 @@ class Production:
                 for field, key in (("stage_started", "start_time"), ("stage_finished", "end_time")):
                     if perf.get(key):
                         timestamps[field] = _stamp(datetime.fromisoformat(perf[key]).timestamp(), "explicit_event")
+            for transition, label in (
+                ("RUNNABLE", "runnable"), ("LAUNCHED", "launcher_started"),
+                ("PREPARED", "prepared"), ("SUBMISSION_RECORDED", "submission_recorded"),
+                ("STARTED", "stage_started"), ("EXITED", "stage_finished"),
+            ):
+                if transition in event_by_kind:
+                    timestamps[label] = _stamp(event_by_kind[transition]["epoch"], "explicit_event")
+            if product_id and kind == "batch" and events:
+                cache = self.json(batches[name][0] / "output_validation.json") or {}
+                verified = []
+                if record:
+                    for sample, dataset in record.get("datasets", {}).items():
+                        for slot, leaf in dataset["jobs"].items():
+                            match = cache.get("jobs", {}).get(json.dumps([sample, slot]), {})
+                            contract = match.get("contract", {})
+                            attempt = [contract.get(key) for key in ("cluster", "proc", "retries")]
+                            if attempt == leaf["attempt"] and match.get("files") == leaf["signatures"]:
+                                stamp = _stamp(match.get("verified_at_epoch"), "explicit_event")
+                                if stamp:
+                                    verified.append(stamp)
+                if verified:
+                    timestamps["last_product_verification_observed"] = max(verified, key=lambda e: e["epoch"])
             all_attempts = batch.get("attempts", [])
             submitted = [row["submitted"] for row in all_attempts if row["submitted"]]
             timestamps["submitted"] = min(submitted, key=lambda event: event["epoch"]) if submitted else None
@@ -392,14 +447,33 @@ class Production:
             ready = (max(accepted_upstream, key=lambda event: event["epoch"])
                      if deps and all(accepted_upstream) else None)
             timestamps["last_required_acceptance"] = ready
-            runtime = self.json(self.path(spec.get("runtime_record"))) if spec.get("runtime_record") else None
+            runtime = recorded_runtime or self.json(self.path(spec.get("runtime_record")))
             result[name] = {"stage_id": f"{self.production_id}/{name}", "rule": spec.get("rule"),
                             "kind": kind, "status": status, "reason": reason, "requires": deps,
                             "missing_dependencies": incomplete, "record": str(self.path(spec["record"]))
                             if spec.get("record") else None, "product_id": product_id,
                             "outputs_expected": len(markers), "outputs_present": len(present),
-                            "timestamps": timestamps, "snakemake": workflow, "runtime": runtime, **batch}
+                            "timestamps": timestamps, "snakemake": workflow, "runtime": runtime, "events": events, **batch}
         return result
+
+    def concurrency_view(self, stages):
+        ready = []
+        active = []
+        launched = []
+        for name, stage in stages.items():
+            counts = stage.get("partition_states", {})
+            if stage["status"] == "READY":
+                ready.append(name)
+            if counts.get("RUNNING") or counts.get("QUEUED") or counts.get("TRANSFERRING"):
+                active.append(name)
+            kinds = {row["kind"] for row in stage.get("events", [])}
+            if ("LAUNCHED" in kinds
+                    and not kinds.intersection({"EXITED", "RUNTIME_REJECTED", "LAUNCH_FAILED"})):
+                launched.append(name)
+        return {"runnable_from_locator": ready, "condor_active_from_classads": active,
+                "rule_launched_end_unobserved": launched,
+                "limits": self.json(self.launch_limits_record),
+                "local_launcher_occupancy": None}
 
     def envelope(self, **fields):
         return {"schema": SCHEMA, "production_id": self.production_id,
@@ -437,13 +511,21 @@ def timing(stages, now):
     result = {}
     for name, stage in stages.items():
         stamps = stage["timestamps"]
-        ready, submit = stamps["last_required_acceptance"], stamps["submitted"]
+        ready = stamps.get("runnable") or stamps["last_required_acceptance"]
+        submit = stamps["submitted"]
         attempts = stage.get("attempts", [])
         queue = [_duration(ad["submitted"], ad["started"]) for ad in attempts if ad["starts"] in (None, 1)]
         queue = [d["seconds"] for d in queue if d]
         worker = [ad["scheduler_worker_wall_seconds"] for ad in attempts
                   if ad["scheduler_worker_wall_seconds"] is not None and ad["exited"]]
         result[name] = {"ready_to_submit": _duration(ready, submit),
+                        "runnable_to_launch": _duration(stamps.get("runnable"), stamps.get("launcher_started")),
+                        "launch_to_submit": _duration(stamps.get("launcher_started"), submit),
+                        "dataset_admission_wait_seconds": {
+                            sample: info["wait_seconds"] for sample, info in stage.get("submission_admission", {}).items()
+                        },
+                        "last_verification_to_accept": _duration(stamps.get("last_product_verification_observed"),
+                                                                 stamps["accepted"]),
                         "ready_wait_at_observation": _duration(ready, _stamp(now, "observation"))
                         if stage["status"] in {"READY", "PUBLICATION_READY"} else None,
                         "queue_median_seconds": statistics.median(queue) if queue else None,

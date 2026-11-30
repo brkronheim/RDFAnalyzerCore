@@ -12,6 +12,7 @@ def register(commands):
         "explain": "explain a stage or selected logical partition",
         "explain-source": "show catalogue, access and scientific admission evidence",
         "critical-path": "show observed queue, execution and stage handoff durations",
+        "partition-stats": "summarize scheduler and input metrics by sample for one batch",
     }.items():
         command = commands.add_parser(name, help=help_text)
         command.add_argument("production", type=Path, help="read-only production locator")
@@ -29,17 +30,36 @@ def register(commands):
             partition = command.add_mutually_exclusive_group()
             partition.add_argument("--partition", nargs=2, metavar=("SAMPLE", "SLOT"))
             partition.add_argument("--scheduler-job", metavar="CLUSTER.PROC")
+        if name == "partition-stats":
+            command.add_argument("--stage", required=True)
+            command.add_argument("--sample", help="sample name substring")
+            command.add_argument("--target-seconds", type=int, default=3600)
+            command.add_argument("--worker-logs", action="store_true", help="also read matching worker stdout")
         if name == "explain-source":
             selection = command.add_mutually_exclusive_group()
             selection.add_argument("--sample")
             selection.add_argument("--file")
     runtime = commands.add_parser("runtime-status", help="check runtime resolved for this stage without building")
+    register_runtime_options(runtime)
+    launcher = commands.add_parser("stage-run", help="preflight and run a workflow-owned stage")
+    register_runtime_options(launcher)
+    launcher.add_argument("--record", required=True, type=Path)
+    launcher.add_argument("--runnable-at", type=float, help="readiness time from the workflow dispatcher")
+    launcher.epilog = "Specify the command and its arguments after --."
+
+
+def register_runtime_options(runtime):
     runtime.add_argument("stage")
     runtime.add_argument("--root", action="store_true", help="load PyROOT in this interpreter")
     runtime.add_argument("--require-root", help="fail if actual PyROOT version differs")
     runtime.add_argument("--module", action="append", default=[], help="require an importable module")
     runtime.add_argument("--revision", action="append", nargs=2, metavar=("COMPONENT", "REVISION"), default=[])
     runtime.add_argument("--combine", action="store_true", help="require runnable Combine")
+
+
+def runtime_options(args):
+    return dict(check_root=args.root, require_root=args.require_root, modules=args.module,
+                revisions=args.revision, require_combine=args.combine)
 
 
 def _compact(result):
@@ -129,8 +149,7 @@ def _timing(result):
 def dispatch(args):
     if args.command == "runtime-status":
         from .runtime_observation import runtime_report
-        result = runtime_report(args.stage, check_root=args.root, require_root=args.require_root,
-                                modules=args.module, revisions=args.revision, require_combine=args.combine)
+        result = runtime_report(args.stage, **runtime_options(args))
         print(json.dumps(result, indent=2))
         return 1 if result["errors"] else 0
     production = Production(args.production)
@@ -139,7 +158,14 @@ def dispatch(args):
     else:
         options = {"live": args.live if args.live is not None else args.classads is None,
                    "supplied": args.classads}
-        if args.command == "explain" and (args.partition or args.scheduler_job):
+        if args.command == "partition-stats":
+            from .partition_statistics import partition_stats, print_partition_stats
+            result = partition_stats(production, args.stage, args.sample, args.target_seconds,
+                                     args.worker_logs, **options)
+            if args.format == "text":
+                print_partition_stats(result)
+                return 0
+        elif args.command == "explain" and (args.partition or args.scheduler_job):
             partition = args.partition or production.lookup_partition(args.stage, args.scheduler_job)
             result = partition_view(production, args.stage, *partition, **options)
         else:
@@ -151,9 +177,11 @@ def dispatch(args):
                                              current_release=production.release() if stage["kind"] == "publication"
                                              else None)
             elif args.command == "critical-path":
-                result = production.envelope(stages=timing(stages, production.observed))
+                result = production.envelope(stages=timing(stages, production.observed),
+                                             concurrency=production.concurrency_view(stages))
             else:
-                result = production.envelope(stages=stages, current_release=production.release())
+                result = production.envelope(stages=stages, current_release=production.release(),
+                                             concurrency=production.concurrency_view(stages))
                 if args.format == "text":
                     _compact(result)
                     return 0

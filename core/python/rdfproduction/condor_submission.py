@@ -11,6 +11,8 @@ import subprocess
 
 from run_bundle import content_digest, file_digest, write_json
 
+from .condor_admission import submission_admission
+
 
 _BATCH_ATTRIBUTE = "RDFSubmissionId"
 _CONFIG_SELECTORS = (
@@ -154,31 +156,40 @@ def _submit_skim_batches(manifest_path, receipt_path, validate, publish):
         batch_id = content_digest({"run": str(receipt_path.parent.resolve()), "dataset": dataset,
                                    "identity": identity})
         prior = batches.get(dataset)
-        if prior is None:
-            if not workers_validated:
-                validate()
-                workers_validated = True
-            batches[dataset] = {"id": batch_id, "state": "pending"}
-            _write_submission_record(journal_path, journal)
-        elif prior.get("id") != batch_id or prior.get("state") not in {"pending", "accepted"}:
+        if prior is None and not workers_validated:
+            validate()
+            workers_validated = True
+        if prior is not None and (prior.get("id") != batch_id or prior.get("state") not in {"pending", "accepted"}):
             raise RuntimeError(f"Invalid submission journal for dataset {dataset} in {journal_path}.")
         if prior is None or prior["state"] == "pending":
             try:
                 if prior is None:
-                    cluster, stdout = _submit_batch(record, batch_id)
+                    with submission_admission(record["job_count"], owner=scheduler["owner"]) as admission:
+                        batches[dataset] = {"id": batch_id, "state": "pending"}
+                        if admission:
+                            batches[dataset]["admission"] = admission
+                        _write_submission_record(journal_path, journal)
+                        cluster, stdout = _submit_batch(record, batch_id)
                 else:
                     cluster, stdout = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"])
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                # Admission rejection precedes the pending intent. It is safe to
+                # re-enter without treating this as an ambiguous submit.
+                if dataset not in batches:
+                    raise
                 details = getattr(exc, "stderr", None) or str(exc)
                 raise RuntimeError(
                     f"Submission acceptance is unresolved for {dataset} (ID {batch_id}). "
                     f"The pending intent remains in {journal_path}. {details.strip()}"
                 ) from exc
-            batches[dataset] = {"id": batch_id, "state": "accepted", "cluster_id": cluster, "stdout": stdout}
+            batches[dataset].update(state="accepted", cluster_id=cluster, stdout=stdout)
             _write_submission_record(journal_path, journal)
             publish(f"Submitted skim dataset {dataset} in cluster {cluster} with {record['job_count']} job(s).")
-        submitted.append(dict(record, cluster_id=batches[dataset]["cluster_id"],
-                              stdout=batches[dataset]["stdout"], submission_id=batch_id))
+        accepted = dict(record, cluster_id=batches[dataset]["cluster_id"],
+                        stdout=batches[dataset]["stdout"], submission_id=batch_id)
+        if "admission" in batches[dataset]:
+            accepted["admission"] = batches[dataset]["admission"]
+        submitted.append(accepted)
     _write_submission_record(receipt_path, {"datasets": submitted})
 
 

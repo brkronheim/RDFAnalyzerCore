@@ -210,3 +210,69 @@ def test_pilots_measure_only_unprofiled_datasets_and_publish_after_all_batches(r
     assert run.max_runtime == 7200
     Path(result["profile"]).write_text("{}")
     assert not run.pilots_complete()
+
+
+def test_workload_packing_balances_whole_files_and_pins_preview(run, tmp_path):
+    from rdfproduction.jobs.job_config import preview_workload_plan
+    from run_bundle import content_digest
+
+    inventory = tmp_path / "discovery"
+    inventory.mkdir()
+    files = {f"root://pool//store/{label}.root": count for label, count in
+             zip("abcdef", [6, 6, 4, 4, 11, 0])}
+    cold = "root://pool//store/cold.root"
+    Path(run.dataset_manifest).write_text(yaml.safe_dump({"datasets": [
+        {"name": "trained", "files": list(files)},
+        {"name": "cold", "files": [cold]},
+    ]}))
+    groups = list(files)
+    discovered = inventory / "trained.json"
+    discovered.write_text(json.dumps({"sample": "trained", "files": groups,
+                                      "groups": [",".join(groups[:4]), ",".join(groups[4:])]}))
+    (inventory / "cold.json").write_text(json.dumps({"sample": "cold", "files": [cold]}))
+    cache = EntryCache(tmp_path / "entries.json")
+    for url, count in files.items():
+        cache.put(url, count)
+    cache.save()
+    profile = tmp_path / "profile.json"
+    profile.write_text(json.dumps({"schema_version": 1, "packing": "workload", "min_useful_entries": 2,
+                                   "datasets": {"trained": {"entries_per_job": 10}}}))
+    inputs = dict(dataset_manifest_path=run.dataset_manifest, file_list_dir=str(inventory),
+                  files_per_job=2, partition_profile=str(profile), input_metadata_cache=str(cache.path))
+    with patch("rdfproduction.partitioning._query_tree_entries", side_effect=AssertionError("unexpected query")):
+        preview = preview_workload_plan(**inputs)
+        report = {}
+        parts = _plan_file_source_jobs(partition="auto", entries_per_job=10, jobs_dir="", outputs_dir="",
+                                       workload_report=report, **inputs)
+        discovered.write_text(json.dumps({"sample": "trained", "files": list(reversed(groups)),
+                                          "groups": [",".join(reversed(groups[:4])),
+                                                     ",".join(reversed(groups[4:]))]}))
+        assert preview_workload_plan(**inputs) == preview
+        with pytest.raises(ValueError, match="missing cached Runs counts"):
+            preview_workload_plan(tree_name="Runs", **inputs)
+    assert report == preview
+    candidate = [job for job in parts if job["dataset_name"] == "trained"]
+    assert [job["planned_entries"] for job in candidate] == [10, 10, 11, 0]
+    assert all(not job["first_entry"] and not job["last_entry"] for job in candidate)
+    assert sorted(url for job in candidate for url in job["files"].split(",")) == sorted(files)
+    assert all(len(job["files"].split(",")) <= 2 for job in candidate)
+    trained = report["datasets"]["trained"]
+    assert trained["entry_cost_sha256"] == content_digest(files)
+    assert trained["jobs_below_min_useful"] == 1
+    assert trained["oversized_files"] == [{"file": groups[4], "entries": 11}]
+    assert report["datasets"]["cold"]["confidence"] == "no_sizing_evidence"
+
+
+def test_workload_plan_receipt_changes_execution_identity(run):
+    from run_bundle import BundleError, file_digest, record_execution
+
+    bundle = {"bundle_id": "test-bundle"}
+    previous = run._bundle_execution_identity(bundle)
+    report = {"schema": "rdf-workload-partitions-v1", "tree": "Events", "datasets": {}}
+    record_execution(run._workload_plan_path, report)
+    current = run._bundle_execution_identity(bundle)
+    assert current["partitions"]["workload_plan_sha256"] == file_digest(run._workload_plan_path)
+    assert current["execution_id"] != previous["execution_id"]
+    record_execution(run._workload_plan_path, report)
+    with pytest.raises(BundleError, match="choose a new run name"):
+        record_execution(run._workload_plan_path, {**report, "tree": "Runs"})

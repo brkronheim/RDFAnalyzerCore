@@ -135,6 +135,10 @@ def _validate_profile(profile):
         raise ValueError("Partition profile requires schema_version: 1")
     if not isinstance(profile.get("datasets", {}), dict) or not isinstance(profile.get("rules", []), list):
         raise ValueError("Partition profile datasets/rules must be a mapping/list")
+    if profile.get("packing", "sequential") not in ("sequential", "workload"):
+        raise ValueError("Partition profile packing must be sequential or workload")
+    if "min_useful_entries" in profile:
+        positive_int(profile["min_useful_entries"], "min_useful_entries", zero=True)
     sizing = {"entries_per_job", "cpu_seconds_per_event", "target_runtime_seconds", "samples",
               "wall_seconds_per_event", "setup_seconds", "measurement"}
     for layer in [profile.get("defaults", {}), *profile.get("datasets", {}).values()]:
@@ -146,7 +150,7 @@ def _validate_profile(profile):
     return profile
 
 
-def event_budget(profile: dict, dataset, fallback: int) -> int:
+def resolve_event_sizing(profile: dict, dataset, fallback: int) -> dict:
     """Last matching rule wins, then an exact dataset override wins.
 
     A rate or a fixed event limit replaces the inherited sizing method.
@@ -173,14 +177,25 @@ def event_budget(profile: dict, dataset, fallback: int) -> int:
             policy.pop("entries_per_job", None)
         policy.update(layer)
     if "entries_per_job" in policy:
-        return positive_int(policy["entries_per_job"], "entries_per_job")
+        return {"target_entries": positive_int(policy["entries_per_job"], "entries_per_job"),
+                "confidence": "declared_entry_budget"}
     rate, target = policy["cpu_seconds_per_event"], policy["target_runtime_seconds"]
     if any(isinstance(v, bool) or not isinstance(v, (float, int)) or not math.isfinite(v) or v <= 0 for v in (rate, target)):
         raise ValueError("CPU/event and target runtime must be finite and positive")
     wall_rate, setup = policy.get("wall_seconds_per_event", 0), policy.get("setup_seconds", 0)
     if any(isinstance(v, bool) or not isinstance(v, (float, int)) or not math.isfinite(v) or v < 0 for v in (wall_rate, setup)):
         raise ValueError("Wall rate and setup seconds must be finite and nonnegative")
-    return max(1, math.floor(max(0, target - setup) / max(rate, wall_rate)))
+    measurement = policy.get("measurement") or {}
+    confidence = ("pilot_estimate" if "prefix" in measurement and "full" in measurement
+                  else "observed_rate" if policy.get("samples") else "declared_rate")
+    return {"target_entries": max(1, math.floor(max(0, target - setup) / max(rate, wall_rate))),
+            "target_runtime_seconds": target, "setup_seconds": setup,
+            "cpu_seconds_per_event": rate, "wall_seconds_per_event": wall_rate,
+            "confidence": confidence}
+
+
+def event_budget(profile: dict, dataset, fallback: int) -> int:
+    return resolve_event_sizing(profile, dataset, fallback)["target_entries"]
 
 
 def quantile(values, fraction):

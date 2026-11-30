@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .controller import _output_signatures, preflight, run_directory, run_stage, status
@@ -60,13 +61,38 @@ def main(argv=None):
     merge.add_argument("--hadd-jobs", type=int, default=4)
     merge.add_argument("--xrdcp-jobs", type=int, default=4)
     merge.add_argument("--semantic-config-compatibility", type=Path)
+    workload = commands.add_parser("workload-plan", help="preview whole-file packing from frozen metadata without submission")
+    workload.add_argument("--manifest", required=True)
+    workload.add_argument("--file-lists", required=True)
+    workload.add_argument("--profile", required=True)
+    workload.add_argument("--entry-cache", required=True)
+    workload.add_argument("--files-per-job", type=int, default=50)
+    workload.add_argument("--tree", default="Events")
     from . import observability_cli
     observability_cli.register(commands)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    child_command = []
+    if argv and argv[0] == "stage-run" and "--" in argv:
+        split = argv.index("--")
+        argv, child_command = argv[:split], argv[split + 1:]
     args = parser.parse_args(argv)
     try:
-        if args.command in {"production-status", "explain", "explain-source", "critical-path", "runtime-status"}:
+        if args.command == "stage-run":
+            from .stage_lifecycle import run_checked_stage
+            return run_checked_stage(args.stage, args.record, child_command,
+                                     runtime_options=observability_cli.runtime_options(args),
+                                     runnable_at=args.runnable_at)
+        if args.command in {"production-status", "explain", "explain-source", "critical-path", "runtime-status",
+                            "partition-stats"}:
             return observability_cli.dispatch(args)
-        if args.command == "interval-plan":
+        if args.command == "workload-plan":
+            from .jobs.job_config import preview_workload_plan
+            print(json.dumps(preview_workload_plan(
+                dataset_manifest_path=args.manifest, file_list_dir=args.file_lists,
+                partition_profile=args.profile, input_metadata_cache=args.entry_cache,
+                files_per_job=args.files_per_job, tree_name=args.tree
+            ), indent=2, sort_keys=True))
+        elif args.command == "interval-plan":
             from .interval_plan import prepare_interval_store
             print(json.dumps(prepare_interval_store(args.source,args.destination,args.campaign_id,args.input_sha256,
                 window=args.window,batch=args.batch,max_attempts=args.max_attempts),indent=2))

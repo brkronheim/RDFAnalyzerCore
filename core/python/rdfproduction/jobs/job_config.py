@@ -11,14 +11,15 @@ import os
 from dataset_manifest import DatasetEntry
 from dataset_manifest import DatasetManifest
 from job_sizing import EntryCache
-from job_sizing import event_budget
+from job_sizing import file_key
 from job_sizing import load_profile
 from job_sizing import profile_matches
+from job_sizing import resolve_event_sizing
 from ..partitioning import _make_partitions
 from submission_backend import ensure_xrootd_redirector
 from submission_backend import write_config
 from submission_backend import read_config
-from run_bundle import find_bundle
+from run_bundle import content_digest, file_digest, find_bundle
 import io_policy as _io_policy
 from . import staging as _job_staging
 import rdfproduction.partitioning as _partitioning
@@ -384,6 +385,8 @@ def _plan_file_source_jobs(
     partition_profile: str = "",
     input_metadata_cache: str = "",
     tree_name: str = "Events",
+    workload_report: Optional[dict] = None,
+    cached_counts_only: bool = False,
 ) -> list[dict[str, object]]:
     """Plan only manifest datasets, allowing reuse of a larger discovery cache."""
     job_plans: list[dict[str, object]] = []
@@ -396,6 +399,11 @@ def _plan_file_source_jobs(
     if profile and partition not in {"auto", "events", "entry_range"}:
         raise ValueError("--partition-profile requires --partition auto, events or entry_range")
     entry_cache = EntryCache(input_metadata_cache or None)
+    workload = partition == "auto" and profile.get("packing") == "workload"
+    if workload and workload_report is not None:
+        workload_report.update(schema="rdf-workload-partitions-v1", tree=tree_name,
+                               profile_sha256=file_digest(partition_profile),
+                               max_files=files_per_job, datasets={})
 
     for json_path in sorted(Path(file_list_dir).glob("*.json")):
         if json_path.name.endswith(".perf.json"):
@@ -435,28 +443,58 @@ def _plan_file_source_jobs(
             raise ValueError(f"Discovery files/groups disagree for {dataset_name}")
         budget = entries_per_job
         mode = ("events" if profile_matches(profile, dataset_entry) else "file_group") if partition == "auto" else partition
-        if mode in {"events", "entry_range"}:
-            budget = event_budget(profile, dataset_entry, entries_per_job)
-            entry_cache.populate(flat_files, _partitioning._query_tree_entries, tree_name)
         if groups and mode in {"file_group", "events"}:
-            partitions = []
             seen = set()
             for urls in group_files:
                 if seen.intersection(urls) or len(set(urls)) != len(urls):
                     raise ValueError(f"Duplicate files in discovery groups for {dataset_name}")
                 seen.update(urls)
-                partitions.extend(_make_partitions(
-                    urls=urls, mode=mode, files_per_job=files_per_job,
-                    entries_per_job=budget, entry_cache=entry_cache, tree_name=tree_name))
+            sources = group_files
         else:
-            partitions = _make_partitions(
-                urls=flat_files,
-                mode=mode,
-                files_per_job=files_per_job,
-                entries_per_job=budget,
-                entry_cache=entry_cache,
-                tree_name=tree_name,
-            )
+            sources = [flat_files]
+
+        if workload and len({file_key(url) for url in flat_files}) != len(flat_files):
+            raise ValueError(f"Duplicate logical files through different redirectors for {dataset_name}")
+        if mode in {"events", "entry_range"}:
+            sizing = resolve_event_sizing(profile, dataset_entry, entries_per_job)
+            budget = sizing["target_entries"]
+            if cached_counts_only:
+                missing = [url for url in flat_files if entry_cache.get(url, tree_name) is None]
+                if missing:
+                    raise ValueError(f"{dataset_name}: missing cached {tree_name} counts for "
+                                     f"{len(missing)} file(s), including {missing[0]}")
+            else:
+                entry_cache.populate(flat_files, _partitioning._query_tree_entries, tree_name)
+        if workload and mode == "events":
+            counts = {url: entry_cache.get(url, tree_name) for url in flat_files}
+            partitions = [part for urls in sources for part in _partitioning.balance_whole_files(
+                {url: counts[url] for url in urls}, budget, files_per_job)]
+            if workload_report is not None:
+                minimum = profile.get("min_useful_entries", budget // 10)
+                fit_total = sum(n for n in counts.values() if n <= budget)
+                oversized = [{"file": url, "entries": n} for url, n in counts.items() if n > budget]
+                ideal_jobs = len(oversized) + (fit_total + budget - 1) // budget
+                workload_report["datasets"][dataset_name] = {
+                    **sizing, "mode": "whole_file_workload", "files": len(counts),
+                    "entries": sum(counts.values()), "jobs": len(partitions),
+                    "entry_cost_sha256": content_digest(counts),
+                    "partitions_sha256": content_digest(partitions),
+                    "discovery_groups": len(sources), "min_useful_entries": minimum,
+                    "jobs_below_min_useful": sum(part["planned_entries"] < minimum for part in partitions),
+                    "largest_job_entries": max(part["planned_entries"] for part in partitions),
+                    "entry_only_job_count_lower_bound": ideal_jobs,
+                    "oversized_files": oversized,
+                }
+        else:
+            partitions = [part for urls in sources for part in _make_partitions(
+                urls=urls, mode=mode, files_per_job=files_per_job, entries_per_job=budget,
+                entry_cache=entry_cache, tree_name=tree_name)]
+            if workload and workload_report is not None:
+                workload_report["datasets"][dataset_name] = {
+                    "mode": mode, "confidence": "no_sizing_evidence",
+                    "files": len(flat_files), "jobs": len(partitions),
+                    "partitions_sha256": content_digest(partitions),
+                }
 
         dtype = dataset_entry.dtype
         lumi = manifest.lumi_for(dataset_entry.year, dataset_entry.era)
@@ -501,3 +539,18 @@ def _plan_file_source_jobs(
         )
 
     return job_plans
+
+
+def preview_workload_plan(*, dataset_manifest_path: str, file_list_dir: str,
+                          partition_profile: str, input_metadata_cache: str,
+                          files_per_job: int = 50, tree_name: str = "Events") -> dict:
+    """Describe a workload plan using only frozen input records, with no writes."""
+    report = {}
+    _plan_file_source_jobs(dataset_manifest_path=dataset_manifest_path, file_list_dir=file_list_dir,
+                           partition="auto", files_per_job=files_per_job, entries_per_job=1,
+                           jobs_dir="", outputs_dir="", partition_profile=partition_profile,
+                           input_metadata_cache=input_metadata_cache, tree_name=tree_name,
+                           workload_report=report, cached_counts_only=True)
+    if not report:
+        raise ValueError("Workload preview requires a profile with packing: workload")
+    return report

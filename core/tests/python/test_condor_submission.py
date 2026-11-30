@@ -128,3 +128,35 @@ class CondorSubmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Another controller"):
                 self._submit()
         self.run_tool.assert_not_called()
+
+
+def test_shared_outstanding_limit_checks_live_queue_before_submission(tmp_path, monkeypatch):
+    from rdfproduction import condor_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    counts = iter((7, 6))
+    owners = []
+    pauses = []
+
+    def occupancy(owner):
+        owners.append(owner)
+        return next(counts)
+
+    monkeypatch.setattr(condor_admission, "_outstanding", occupancy)
+    monkeypatch.setattr(condor_admission, "sleep", pauses.append)
+    with condor_admission.submission_admission(2, owner="test"):
+        assert owners == ["test", "test"]
+        assert len(pauses) == 1
+
+
+def test_shared_outstanding_limit_rejects_unsplittable_batch(tmp_path, monkeypatch):
+    import pytest
+
+    from rdfproduction.condor_admission import submission_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    with pytest.raises(ValueError, match="cannot enter queue cap"):
+        with submission_admission(9, owner="test"):
+            raise AssertionError("launch would exceed the cap")

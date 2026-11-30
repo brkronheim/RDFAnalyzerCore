@@ -82,7 +82,7 @@ def _split_skim_file_list(file_list: list[str]) -> list[list[str]]:
     return [file_list[:midpoint], file_list[midpoint:]]
 
 
-def _split_skim_partition(job_dir: str, metadata_cache: str = "") -> list[dict]:
+def _split_skim_partition(job_dir: str, metadata_cache: str = "", *, split_single_file: bool = True) -> list[dict]:
     """Bisect bounded entry ranges before considering whole-file bisection."""
     files = _skim_job_file_list(job_dir)
     config_path = str(job_config_path(job_dir))
@@ -94,7 +94,7 @@ def _split_skim_partition(job_dir: str, metadata_cache: str = "") -> list[dict]:
             raise ValueError("Retry entry bounds must be nonnegative")
         if (first or last) and last <= first:
             raise ValueError("Retry entry interval must be increasing")
-    if last <= first and len(files) == 1:
+    if last <= first and len(files) == 1 and split_single_file:
         last = int(config.get("plannedInputEntries", 0))
         if not last and metadata_cache and os.path.isfile(metadata_cache):
             last = EntryCache(metadata_cache).get(files[0], str(config.get("treeList", "Events"))) or 0

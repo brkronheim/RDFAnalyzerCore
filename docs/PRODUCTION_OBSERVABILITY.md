@@ -136,3 +136,48 @@ resolution. `--revision COMPONENT COMMIT` records declared provenance.
 and checks the actual loaded version. Requesting a module imports it without
 constructing a model. The probe does not attempt to infer the runtime of an
 already completed attempt from the current shell or attest worker binary ABI.
+
+## Explicit lifecycle evidence for new runs
+
+Controller setup records preparation, completed submission acknowledgement,
+and stage acceptance in `controller_lifecycle.json`. The authoritative
+acceptance remains the verified output index. Its controller pointer records
+when the index was accepted. New integrity-cache entries also retain the
+time of their first successful product verification. Condor owns individual
+attempt submission, start, exit and hold evidence.
+
+Local stage launchers may use the same runtime contract as `runtime-status`.
+Invoke the launcher in the environment that will execute the child, including
+the same Python executable for Python stages:
+
+```sh
+python -m rdfproduction stage-run merge --record merge.lifecycle.json \
+  --require-root 6.40.04 --module correctionlib -- python -m rdfproduction merge ...
+```
+
+The operational record contains the invocation ID, launcher and command
+observations, and runtime report. The command runs only after successful
+preflight. A zero exit is execution evidence. Scientific acceptance requires
+the framework's existing verified product, receipt, or declared rule output.
+Make these operational records siblings of accepted products, outside sealed
+bundles. Reference them with `lifecycle_record` and, when needed, the exact
+launcher label in `lifecycle_stage`. Supply `--runnable-at` only if the
+dispatcher directly measured readiness. The wrapper does not infer when
+Snakemake first became able to launch the stage.
+
+The status and timing JSON include readiness derived from dependency gates
+and current scheduler activity separately. The `launch_limits_record` locator
+field can refer to the workflow's actual configured limits. A launch with no
+exit evidence can represent a running or interrupted invocation. Current
+local Snakemake slot occupancy is unknown when no authority reports it.
+
+```sh
+python -m rdfproduction partition-stats production.json --stage 2024/derivation \
+  --sample Muon --target-seconds 3600 --worker-logs --format json
+```
+
+This joins original and currently tracked scheduler IDs to logical slots.
+Successful scheduler timing can precede scientific acceptance. Log metrics
+are opt-in and bind to the exact attempt. Input-entry totals require matching
+complete tree/file coverage. Foreground read time and winning transferred
+bytes measure the adaptor, and do not imply catalogue file sizes.
