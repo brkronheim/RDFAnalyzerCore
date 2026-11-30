@@ -7,15 +7,16 @@ import platform
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 
-def _command(name, *args, environment=None, timeout=5):
+def _command(name, *args, environment=None, timeout=5, cwd=None):
     executable = shutil.which(name)
     if not executable:
         return None
     try:
         result = subprocess.run([executable, *args], capture_output=True, text=True, check=True, timeout=timeout,
-                                env=environment)
+                                env=environment, cwd=cwd)
         return {"path": str(Path(executable).resolve()),
                 "version": (result.stdout.strip() or result.stderr.strip()).splitlines()[:1]}
     except (OSError, subprocess.SubprocessError) as exc:
@@ -57,14 +58,15 @@ def runtime_report(stage, *, check_root=False, require_root=None, modules=(), re
         try:
             executable = _find_combine(combine_executable)
             environment = _combine_runtime_environment(executable)[0]
-            combine = _command(executable, "--version", environment=environment, timeout=30)
-            if combine and "error" in combine:
-                help_probe = _command(executable, "--help", environment=environment, timeout=30)
-                if help_probe and "error" not in help_probe and help_probe["version"]:
-                    combine = {"path": help_probe["path"], "version": None, "probe": "--help",
-                               "usage": help_probe["version"]}
-            elif combine:
-                combine["probe"] = "--version"
+            with TemporaryDirectory(prefix="rdf-combine-preflight-") as scratch:
+                combine = _command(executable, "--version", environment=environment, timeout=30, cwd=scratch)
+                if combine and "error" in combine:
+                    help_probe = _command(executable, "--help", environment=environment, timeout=30, cwd=scratch)
+                    if help_probe and "error" not in help_probe and help_probe["version"]:
+                        combine = {"path": help_probe["path"], "version": None, "probe": "--help",
+                                   "usage": help_probe["version"]}
+                elif combine:
+                    combine["probe"] = "--version"
         except (FitError, OSError, ValueError) as exc:
             errors.append(f"Combine could not be resolved: {exc}")
         else:
