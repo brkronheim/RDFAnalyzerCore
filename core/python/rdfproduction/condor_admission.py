@@ -20,7 +20,7 @@ def _outstanding(owner):
          "-attributes", "ClusterId,ProcId,JobStatus"],
         check=True, capture_output=True, text=True, timeout=30,
     )
-    ads = json.loads(query.stdout)
+    ads = json.loads(query.stdout.strip() or "[]")
     if not isinstance(ads, list):
         raise ValueError("Unexpected Condor queue data while checking admission")
     return (sum(row.get("JobStatus") not in {3, 4} for row in ads),

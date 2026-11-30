@@ -176,3 +176,11 @@ def test_capacity_recovery_defers_instead_of_blocking_monitor(tmp_path, monkeypa
     with pytest.raises(RuntimeError, match="blocked by 8 held jobs"):
         with condor_admission.submission_admission(1, owner="test"):
             raise AssertionError("initial submission would exceed the cap")
+
+
+def test_site_empty_queue_can_be_reported_as_blank_stdout(monkeypatch):
+    from types import SimpleNamespace
+    from rdfproduction import condor_admission
+
+    monkeypatch.setattr(condor_admission.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout="\n"))
+    assert condor_admission._outstanding("new-owner") == (0, 0)
