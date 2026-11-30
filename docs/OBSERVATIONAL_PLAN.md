@@ -80,3 +80,23 @@ owns the matching booking. The label lookup uses recorded mappings. The output
 query follows the actual packed lane and compares its endpoints to nominal.
 
 Use `python -m rdfplan plan.json --metadata meta.root --demand p3641` to inspect a selected producer's direct consumer operations and operand positions, transitive action dependencies, branch gates and known packed labels alongside its measured calls. A booked operand can belong to an unused producer. A gate can demand a value on an entry subsequently rejected by the action. Unrequested instrumentation is shown as unmeasured; a selected callable that ROOT never invoked reports zero. The [real DY demand study](reviews/evaluation-demand-20261127/README.md) includes a matching worker file and sidecar.
+
+## Inspect booked resources
+
+Use a full plan and select an output, column, or producer if you need its
+dependency closure. Add a logical label to resolve the corresponding
+physical binding.
+
+```sh
+rdfplan plan.json.gz --column vjet_met_pt --label jerUp --resources=cms.met.xy
+rdfplan plan.json.gz --column vjet_ttbar_reco --label AbsoluteUp --resources=vjet.top_fit
+```
+
+The resource view shows ordered physical operands and separates value
+dependencies, additional union-admission dependencies, and records with no
+structural producer binding. Unbound records describe worker-level evidence.
+Byte-identical files are grouped by kind and recorded digest. Paths are
+operational locators. SHA-256 and older MD5 evidence are labelled separately.
+Compiled recipes can carry a logical identity without a file digest.
+A match describes booked dependencies and policy. Use measured producer
+calls or event outputs to establish what actually ran.

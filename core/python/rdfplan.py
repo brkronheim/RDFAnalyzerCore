@@ -301,6 +301,8 @@ def main(argv=None):
     view = parser.add_mutually_exclusive_group()
     view.add_argument("--models", action="store_true", help="Inspect bound models, ordered features and resource identity")
     view.add_argument("--decisions", action="store_true", help="Inspect applied, disabled and fallback product decisions")
+    view.add_argument("--resources", nargs="?", const="", metavar="ROLE_OR_DIGEST",
+                      help="Trace a booked output or column to observed calibration, fit and model resources")
     parser.add_argument("--model-bundle", type=Path, help="With --models, verify model bytes against this staged bundle")
     view.add_argument("--normalization", nargs="?", const="", metavar="RECEIPT",
                       help="Explain an --output in --metadata ROOT, optionally through a published normalization receipt")
@@ -322,6 +324,15 @@ def main(argv=None):
             result = inspect_normalization(load_plan(args.plan, args.metadata), args.metadata,
                                            Path(args.normalization) if args.normalization else None, args.output)
             print(json.dumps(result, indent=2) if args.json else format_normalization(result))
+            return
+        if args.resources is not None:
+            if args.demand or args.branch:
+                parser.error("Select an output, lane, column or producer for resource ancestry")
+            from rdfplan_physics import format_resources, resource_query
+            result = resource_query(load_plan(args.plan, args.metadata), name=args.resources,
+                                    output=args.output, label=args.label, lane=args.lane,
+                                    column=args.column, producer=args.producer)
+            print(json.dumps(result, indent=2) if args.json else format_resources(result, args.limit))
             return
         if args.models or args.decisions:
             if args.demand or args.branch:

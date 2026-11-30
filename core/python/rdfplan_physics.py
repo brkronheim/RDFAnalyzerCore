@@ -38,6 +38,13 @@ def _model(graph, row, prefix):
             {"index": i, "model_feature": feature, **_operand(graph, producer, i)}
             for i, feature in enumerate(expected)]
         result["feature_evidence"] = "ordered operands of scalar RDF pack"
+        logical = [graph.node(f["producer_id"]).get("logical") if f["producer_id"] else None
+                   for f in result["ordered_features"]]
+        # A known permutation is inconsistent. Aliases or opaque sources do
+        # not provide enough evidence to assert a logical name match.
+        if len(set(expected)) == size and set(logical) == set(expected) and logical != expected:
+            raise ValueError(f"Feature order disagrees with booked scalar pack on {row['id']}: "
+                             f"expected {expected}, observed {logical}")
     return result
 
 
@@ -122,6 +129,99 @@ def physics_query(plan, query, *, bundle=None, **selection):
     result["status"] = ("recorded" if result["value"] or result["acceptance"] else
                         "no bound " + query + " recorded in scope")
     return result
+
+
+def resource_query(plan, *, name=None, **selection):
+    """Join actual resource observations to their structural producer bindings."""
+    graph = Graph(plan)
+    decisions = physics_query(plan, "decisions", **selection)
+    if decisions.get("scope") is None:
+        return {"status": decisions["status"], "scope": None, "selection": selection,
+                "matched_leaf": plan.get("matched_leaf"), "resources": []}
+    models = physics_query(plan, "models", **selection)
+    groups = {}
+    for section in ("value", "acceptance", "unbound_in_worker"):
+        for decision in decisions.get(section, ()):
+            attrs = decision.get("attributes", {})
+            resource = {key[9:]: value for key, value in attrs.items() if key.startswith("resource.")}
+            if not resource and attrs.get("payload_md5"):
+                resource = {"kind": "correctionlib", "md5": attrs["payload_md5"],
+                            "path": attrs.get("payload_path", "")}
+            if not resource:
+                continue
+            _append_resource(groups, graph, name, decision["role"], resource, section,
+                             decision.get("producer_id"), decision["kind"], decision["detail"], attrs)
+        for model in models.get(section, ()):
+            resource = {"kind": model["backend"], **model["resource"]}
+            _append_resource(groups, graph, name, model["member"], resource, section,
+                             model["score_producer"], "bound", model["gate_false"], model)
+    bound = any(binding["producer_id"] for group in groups.values() for binding in group["bindings"])
+    status = ("recorded" if bound else "recorded only as unbound worker evidence" if groups
+              else "no matching bound resource evidence")
+    return {"status": status,
+            "scope": decisions.get("scope"), "selection": {key: value for key, value in selection.items()
+                                                         if value is not None},
+            "matched_leaf": plan.get("matched_leaf"), "resources": list(groups.values())}
+
+
+def _append_resource(groups, graph, name, role, resource, section, ident, state, reason, contract):
+    kind = resource.get("kind", "unspecified")
+    digest = resource.get("sha256") or resource.get("md5")
+    algorithm = "sha256" if resource.get("sha256") else "md5" if digest else None
+    identity = resource.get("identity")
+    if name and name not in (role, digest, identity, kind):
+        return
+    # Paths are operational evidence. Group byte-identical resources across
+    # paths and states without conflating unsigned or disabled bindings.
+    key = (kind, algorithm, digest) if digest else (kind, role, identity, state)
+    group = groups.setdefault(key, {"kind": kind, "digest": digest, "algorithm": algorithm,
+                                    "identity": identity, "identities": [], "paths": [], "bindings": []})
+    if identity and identity not in group["identities"]:
+        group["identities"].append(identity)
+    if resource.get("path") and resource["path"] not in group["paths"]:
+        group["paths"].append(resource["path"])
+    producer = graph.node(ident) if ident else None
+    group["bindings"].append({
+        "role": role, "scope": section, "state": state, "reason": reason,
+        "producer_id": ident, "producer": producer["name"] if producer else None,
+        "physical_label": producer.get("label") if producer else None,
+        "branch": producer.get("branch_id") if producer else None,
+        "ordered_inputs": [_operand(graph, producer, i) for i in range(len(producer["inputs"]))]
+        if producer else [],
+        "contract": contract,
+    })
+
+
+def format_resources(result, limit):
+    lines = [result["status"]]
+    for resource in result["resources"][:limit or None]:
+        identity = (f'{resource["algorithm"]}={resource["digest"]}' if resource["digest"]
+                    else resource["identity"] or "no file digest recorded")
+        lines.append(f'{resource["kind"]}  {identity}  ({len(resource["bindings"])} bindings)')
+        if resource["digest"] and resource["identities"]:
+            lines.append("  " + ", ".join(resource["identities"]))
+        for path in resource["paths"][:limit or None]:
+            lines.append(f"  {path}")
+        for binding in resource["bindings"][:limit or None]:
+            physical = binding["producer"] or "unbound"
+            label = binding["physical_label"] or "nominal or unlabelled"
+            lines.append(f'  {binding["role"]}  {physical} [{label}]  {binding["scope"]}  '
+                         f'{binding["state"]}  {binding["reason"]}')
+            inputs = ", ".join(item["physical"] for item in binding["ordered_inputs"])
+            if inputs:
+                lines.append("    ordered inputs  " + inputs)
+            contract = binding["contract"]
+            if "expected_feature_order" in contract:
+                lines.append("    expected feature order  " + ", ".join(contract["expected_feature_order"]))
+            if contract.get("ordered_features"):
+                lines.append("    resolved features  " + ", ".join(
+                    feature["physical"] for feature in contract["ordered_features"]))
+            fields = {"era", "epoch", "correction", "dtype", "met_type", "payload_type",
+                      "systematic", "execution", "applicability", "fallback", "provider", "resource.evidence"}
+            for key, value in contract.items():
+                if key.startswith(("fit.", "calibration.")) or key in fields:
+                    lines.append(f"    {key}  {value}")
+    return "\n".join(lines)
 
 
 def format_physics(result, limit):

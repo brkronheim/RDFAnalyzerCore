@@ -1,7 +1,7 @@
 """Review queries follow booked feature ports and preserve evidence boundaries."""
 import unittest
 
-from rdfplan_physics import physics_query
+from rdfplan_physics import format_resources, physics_query, resource_query
 
 
 def row(ident, kind, name, inputs=(), ids=(), attrs=None):
@@ -61,6 +61,50 @@ class PhysicsReviewTest(unittest.TestCase):
         plan["records"][6]["attributes"]["model.1.pack_input"] = "8"
         with self.assertRaisesRegex(ValueError, "Invalid operand"):
             physics_query(plan, "models", producer="p7")
+
+    def test_known_feature_permutation_reports_order_mismatch(self):
+        plan = fixture()
+        plan["records"][2]["logical"] = "z"
+        pack = plan["records"][5]
+        pack["inputs"].reverse()
+        pack["input_ids"].reverse()
+        with self.assertRaisesRegex(ValueError, "Feature order disagrees"):
+            resource_query(plan, column="second")
+
+    def test_resource_digest_groups_relocated_bindings_and_keeps_dispositions(self):
+        plan = fixture()
+        for i, ident in enumerate(("p1", "p2")):
+            plan["records"].append(
+                row(None, "applied", "xy", attrs={
+                    "resource.kind": "correctionlib",
+                    "resource.sha256": "a" * 64,
+                    "resource.path": f"/stage/{i}/xy.json.gz",
+                    "era": "2022_preEE",
+                    "fallback": "invalid input sentinel",
+                }) | {"producer_id": ident, "role": "cms.met.xy", "detail": "formula"})
+        result = resource_query(plan, name="cms.met.xy", column="second", label="Nominal")
+        self.assertEqual(len(result["resources"]), 1)
+        group = result["resources"][0]
+        self.assertEqual(group["digest"], "a" * 64)
+        self.assertEqual(len(group["paths"]), 2)
+        self.assertEqual({r["producer_id"] for r in group["bindings"]}, {"p1", "p2"})
+        self.assertIn("invalid input sentinel", format_resources(result, 0))
+        self.assertEqual(resource_query(plan, name="2" * 64, column="second")["resources"][0]["kind"],
+                         "FastForest")
+
+    def test_unbound_recipe_is_distinguished_from_selected_ancestry(self):
+        plan = fixture()
+        plan["records"].append(
+            row(None, "applied", "fit", attrs={"resource.kind": "analytic-fit"})
+            | {"role": "vjet.top_fit"})
+        result = resource_query(plan, name="vjet.top_fit", column="second")
+        self.assertEqual(result["status"], "recorded only as unbound worker evidence")
+        self.assertEqual(result["resources"][0]["bindings"][0]["scope"], "unbound_in_worker")
+
+    def test_archived_plan_explains_resource_limitation(self):
+        plan = fixture()
+        plan["schema"] = "rdf-observational-plan-v1"
+        self.assertIn("archived plan", resource_query(plan)["status"])
 
     def test_older_plans_cannot_claim_typed_models(self):
         plan = fixture()
