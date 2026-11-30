@@ -88,8 +88,8 @@ dependency closure. Add a logical label to resolve the corresponding
 physical binding.
 
 ```sh
-rdfplan plan.json.gz --column vjet_met_pt --label jerUp --resources=cms.met.xy
-rdfplan plan.json.gz --column vjet_ttbar_reco --label AbsoluteUp --resources=vjet.top_fit
+python -m rdfplan plan.json.gz --column vjet_met_pt --label jerUp --resources=cms.met.xy
+python -m rdfplan plan.json.gz --column vjet_ttbar_reco --label AbsoluteUp --resources=vjet.top_fit
 ```
 
 The resource view shows ordered physical operands and separates value
