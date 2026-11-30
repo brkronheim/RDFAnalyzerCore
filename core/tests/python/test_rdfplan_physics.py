@@ -89,6 +89,7 @@ class PhysicsReviewTest(unittest.TestCase):
         self.assertEqual(len(group["paths"]), 2)
         self.assertEqual({r["producer_id"] for r in group["bindings"]}, {"p1", "p2"})
         self.assertIn("invalid input sentinel", format_resources(result, 0))
+        self.assertIn("branch=b1", format_resources(result, 0))
         self.assertEqual(resource_query(plan, name="2" * 64, column="second")["resources"][0]["kind"],
                          "FastForest")
 

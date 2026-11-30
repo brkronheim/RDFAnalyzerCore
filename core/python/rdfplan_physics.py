@@ -205,7 +205,8 @@ def format_resources(result, limit):
         for binding in resource["bindings"][:limit or None]:
             physical = binding["producer"] or "unbound"
             label = binding["physical_label"] or "nominal or unlabelled"
-            lines.append(f'  {binding["role"]}  {physical} [{label}]  {binding["scope"]}  '
+            branch = f' branch={binding["branch"]}' if binding["branch"] else ""
+            lines.append(f'  {binding["role"]}  {physical} [{label}]{branch}  {binding["scope"]}  '
                          f'{binding["state"]}  {binding["reason"]}')
             inputs = ", ".join(item["physical"] for item in binding["ordered_inputs"])
             if inputs:
