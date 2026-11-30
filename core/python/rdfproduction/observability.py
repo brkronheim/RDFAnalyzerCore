@@ -256,6 +256,8 @@ class Production:
             scheduler = SCHEDULER_STATUS.get(ad.get("JobStatus"))
             if state in {"done", "perm_fail"}:
                 status = {"done": "VERIFIED", "perm_fail": "FAILED"}[state]
+            elif state == "retry_deferred":
+                status = "RETRY_DEFERRED"
             elif scheduler == "EXITED" and ad.get("ExitCode") == 0:
                 status = "WORKER_COMPLETE"
             elif scheduler in {"HELD", "REMOVED", "EXITED"}:
@@ -382,6 +384,8 @@ class Production:
                 status, reason = "INCOMPLETE", "SNAKEMAKE_INCOMPLETE_MARKER"
             elif counts.get("FAILED"):
                 status, reason = "FAILED", "CONTROLLER_PERMANENT_FAILURE"
+            elif counts.get("RETRY_DEFERRED"):
+                status, reason = "RETRYING", "WAITING_QUEUE_ADMISSION"
             elif counts.get("RECOVERY_PENDING") and not (counts.get("RETRYING") or counts.get("RETRY_ATTEMPTS_ACTIVE")):
                 status, reason = "BLOCKED", "ATTEMPT_AWAITING_CONTROLLER_DECISION"
             elif counts.get("RETRYING") or counts.get("RETRY_ATTEMPTS_ACTIVE"):
@@ -414,12 +418,19 @@ class Production:
                 for field, key in (("stage_started", "start_time"), ("stage_finished", "end_time")):
                     if perf.get(key):
                         timestamps[field] = _stamp(datetime.fromisoformat(perf[key]).timestamp(), "explicit_event")
+            # An older accepted receipt can coexist with a later rerun attempt.
+            # Expose each as evidence without attributing the new timing to it.
+            matching_invocation = (
+                timestamps["accepted"] is None or "LAUNCHED" not in event_by_kind
+                or event_by_kind["LAUNCHED"]["epoch"] <= timestamps["accepted"]["epoch"]
+            )
             for transition, label in (
                 ("RUNNABLE", "runnable"), ("LAUNCHED", "launcher_started"),
                 ("PREPARED", "prepared"), ("SUBMISSION_RECORDED", "submission_recorded"),
                 ("STARTED", "stage_started"), ("EXITED", "stage_finished"),
             ):
-                if transition in event_by_kind:
+                if transition in event_by_kind and (matching_invocation
+                    or transition in {"PREPARED", "SUBMISSION_RECORDED"}):
                     timestamps[label] = _stamp(event_by_kind[transition]["epoch"], "explicit_event")
             if product_id and kind == "batch" and events:
                 cache = self.json(batches[name][0] / "output_validation.json") or {}

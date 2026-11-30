@@ -77,5 +77,8 @@ def run_checked_stage(stage, path, command, *, runtime_options, runnable_at=None
         write_json(path, record)
         raise
     events.append(event("EXITED", "stage_launcher", exit_code=exit_code))
-    write_json(path, record)
+    try:
+        write_json(path, record)
+    except OSError as exc:
+        warnings.warn(f"could not record child exit in {path}: {exc}", RuntimeWarning)
     return exit_code if exit_code >= 0 else 128 - exit_code

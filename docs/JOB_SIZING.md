@@ -293,6 +293,12 @@ submit transaction. It is released between capacity checks. Condor remains
 the authority for occupancy. The lock file stores no queue state. A dataset
 batch larger than the cap is rejected before a submission intent is written.
 `RDF_CONDOR_ADMISSION_TIMEOUT` sets the capacity wait limit in seconds.
+Held jobs count toward the cap. An initial batch fails explicitly when held
+entries alone make admission impossible. Recovery that cannot reserve its
+child slots defers to another monitor poll, so the monitor can clear other
+failed attempts. A cap of one permits a same-partition retry instead of a
+two-way split. The wait timeout governs admission. A retry already inside
+the Condor submit transaction uses the existing scheduler recovery protocol.
 A direct submit or unrelated controller that does not use the same lock
 does not participate in this cap. Choose a budget from site policy, measured
 bandwidth and expected dataset batch sizes.

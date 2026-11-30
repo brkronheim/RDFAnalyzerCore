@@ -10,6 +10,10 @@ import subprocess
 from time import monotonic, sleep
 
 
+class AdmissionDeferred(RuntimeError):
+    """Current queue capacity cannot accept a nonblocking recovery batch."""
+
+
 def _outstanding(owner):
     query = subprocess.run(
         ["condor_q", "-constraint", f"Owner =?= {json.dumps(owner)}", "-json",
@@ -19,11 +23,17 @@ def _outstanding(owner):
     ads = json.loads(query.stdout)
     if not isinstance(ads, list):
         raise ValueError("Unexpected Condor queue data while checking admission")
-    return sum(row.get("JobStatus") not in {3, 4} for row in ads)
+    return (sum(row.get("JobStatus") not in {3, 4} for row in ads),
+            sum(row.get("JobStatus") == 5 for row in ads))
+
+
+def configured_limit():
+    raw = os.environ.get("RDF_CONDOR_MAX_OUTSTANDING")
+    return int(raw) if raw else None
 
 
 @contextmanager
-def submission_admission(jobs, *, owner=None):
+def submission_admission(jobs, *, owner=None, wait=True):
     """Gate one submit transaction using live schedd state under a shared lock."""
     raw_limit = os.environ.get("RDF_CONDOR_MAX_OUTSTANDING")
     lock_path = os.environ.get("RDF_CONDOR_LAUNCH_LOCK")
@@ -47,13 +57,17 @@ def submission_admission(jobs, *, owner=None):
                 pass
             else:
                 try:
-                    outstanding = _outstanding(owner)
+                    outstanding, held = _outstanding(owner)
+                    if wait and held + jobs > limit:
+                        raise RuntimeError(f"Condor admission blocked by {held} held jobs under queue cap {limit}")
                     if outstanding + jobs <= limit:
                         yield {"outstanding_limit": limit, "outstanding_at_launch": outstanding,
                                "wait_seconds": monotonic() - started}
                         return
                 finally:
                     fcntl.flock(lock, fcntl.LOCK_UN)
+            if not wait:
+                raise AdmissionDeferred(f"No current admission for {jobs} jobs under Condor queue cap {limit}")
             remaining = until - monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"Timed out waiting for {jobs} slots under Condor queue cap {limit}")

@@ -135,7 +135,7 @@ def test_shared_outstanding_limit_checks_live_queue_before_submission(tmp_path, 
 
     monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
     monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
-    counts = iter((7, 6))
+    counts = iter(((7, 0), (6, 0)))
     owners = []
     pauses = []
 
@@ -160,3 +160,19 @@ def test_shared_outstanding_limit_rejects_unsplittable_batch(tmp_path, monkeypat
     with pytest.raises(ValueError, match="cannot enter queue cap"):
         with submission_admission(9, owner="test"):
             raise AssertionError("launch would exceed the cap")
+
+
+def test_capacity_recovery_defers_instead_of_blocking_monitor(tmp_path, monkeypatch):
+    import pytest
+
+    from rdfproduction import condor_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    monkeypatch.setattr(condor_admission, "_outstanding", lambda owner: (8, 8))
+    with pytest.raises(condor_admission.AdmissionDeferred):
+        with condor_admission.submission_admission(2, owner="test", wait=False):
+            raise AssertionError("recovery would exceed the cap")
+    with pytest.raises(RuntimeError, match="blocked by 8 held jobs"):
+        with condor_admission.submission_admission(1, owner="test"):
+            raise AssertionError("initial submission would exceed the cap")

@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from ..condor_admission import submission_admission
+from ..condor_admission import AdmissionDeferred, configured_limit, submission_admission
 from typing import Optional
 
 from dataset_manifest import DatasetManifest
@@ -483,6 +483,12 @@ class MonitorOperations(SubmissionOperations):
                     if status == "perm_fail":
                         continue
 
+                    if job_state.get("deferred_retry_reason"):
+                        self._try_resubmit(
+                            dataset_name, idx, dataset_state, job_state,
+                            reason=job_state["deferred_retry_reason"], job_info=job_info, monitor_state=state,
+                        )
+                        continue
                     condor_status = live_status.get((cluster_id, proc))
                     exit_code = history_exit.get((cluster_id, proc))
 
@@ -710,48 +716,60 @@ class MonitorOperations(SubmissionOperations):
             )
         else:
             file_groups = _job_condor_files._split_skim_partition(source_job_dir, metadata_path)
+        if len(file_groups) > 1 and configured_limit() == 1:
+            # The single retry uses the unchanged staged parent configuration.
+            file_groups = file_groups[:1]
         retry_attempt = retries + 1
         submitted_parts: list[tuple[dict[str, str], str]] = []
 
-        with submission_admission(len(file_groups)):
-            for part_index, partition in enumerate(file_groups):
-                part_files = partition["files"]
-                part_info = source_info
-                log_label = None
-                if len(file_groups) > 1:
-                    try:
-                        part_info = _job_condor_files._prepare_split_skim_job(
-                            source_job_dir=source_job_dir,
-                            submission_dir=submission_dir,
-                            job_index=idx,
-                            retry_attempt=retry_attempt,
-                            part_index=part_index,
-                            file_list=part_files,
-                            first_entry=partition.get("first_entry"),
-                            last_entry=partition.get("last_entry"),
-                        )
-                    except (OSError, ValueError) as exc:
-                        self.publish_message(
-                            f"[{dataset_name}] Job {idx}: could not prepare split retry "
-                            f"part {part_index}: {exc}"
-                        )
-                        continue
-                    log_label = f"resub_{idx}_retry{retry_attempt}_part{part_index}"
+        try:
+            with submission_admission(len(file_groups), wait=False):
+                for part_index, partition in enumerate(file_groups):
+                    part_files = partition["files"]
+                    part_info = source_info
+                    log_label = None
+                    if len(file_groups) > 1:
+                        try:
+                            part_info = _job_condor_files._prepare_split_skim_job(
+                                source_job_dir=source_job_dir,
+                                submission_dir=submission_dir,
+                                job_index=idx,
+                                retry_attempt=retry_attempt,
+                                part_index=part_index,
+                                file_list=part_files,
+                                first_entry=partition.get("first_entry"),
+                                last_entry=partition.get("last_entry"),
+                            )
+                        except (OSError, ValueError) as exc:
+                            self.publish_message(
+                                f"[{dataset_name}] Job {idx}: could not prepare split retry "
+                                f"part {part_index}: {exc}"
+                            )
+                            continue
+                        log_label = f"resub_{idx}_retry{retry_attempt}_part{part_index}"
 
-                new_cluster = _job_condor_files._submit_single_skim_job(
-                    idx,
-                    submission_dir,
-                    self.max_runtime,
-                    self.request_memory,
-                    extra_transfer_files=list(dataset_state.get("shared_transfer_files", [])),
-                    config_file=job_config_path(part_info.get("dir") or source_job_dir).name,
-                    source_job_dir=part_info.get("dir") or source_job_dir,
-                    log_label=log_label,
-                    request_cpus=self.request_cpus,
-                )
-                if new_cluster:
-                    submitted_parts.append((part_info, new_cluster))
+                    new_cluster = _job_condor_files._submit_single_skim_job(
+                        idx,
+                        submission_dir,
+                        self.max_runtime,
+                        self.request_memory,
+                        extra_transfer_files=list(dataset_state.get("shared_transfer_files", [])),
+                        config_file=job_config_path(part_info.get("dir") or source_job_dir).name,
+                        source_job_dir=part_info.get("dir") or source_job_dir,
+                        log_label=log_label,
+                        request_cpus=self.request_cpus,
+                    )
+                    if new_cluster:
+                        submitted_parts.append((part_info, new_cluster))
 
+        except AdmissionDeferred as exc:
+            job_state.update(status="retry_deferred", deferred_retry_reason=reason)
+            if monitor_state is not None:
+                self._save_state(monitor_state)
+            self.publish_message(f"[{dataset_name}] Job {idx}: {exc}; recovery deferred to next poll.")
+            return
+
+        job_state.pop("deferred_retry_reason", None)
         if len(submitted_parts) != len(file_groups):
             for _, cluster_id in submitted_parts:
                 _transport.condor_rm_job(cluster_id, 0)

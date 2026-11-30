@@ -249,3 +249,32 @@ def test_partition_statistics_uses_bound_retry_stdout(tmp_path):
     accepted = next(row for row in data["attempts"] if row["cluster"] == "4212")
     assert accepted["accepted"] and accepted["remote_winning_bytes"] == 500
     assert accepted["foreground_read_seconds"] == 2 and accepted["queue_wait_seconds"] == 20
+
+
+def test_successful_child_is_not_retried_for_missing_observation(tmp_path, monkeypatch):
+    import sys
+    import pytest
+
+    from rdfproduction import stage_lifecycle
+
+    write_json = stage_lifecycle.write_json
+
+    def lose_exit_evidence(path, record):
+        if record["events"][-1]["kind"] == "EXITED":
+            raise OSError("operational filesystem unavailable")
+        write_json(path, record)
+
+    monkeypatch.setattr(stage_lifecycle, "write_json", lose_exit_evidence)
+    with pytest.warns(RuntimeWarning, match="could not record child exit"):
+        assert stage_lifecycle.run_checked_stage("validate", tmp_path / "runtime.json",
+                                                 [sys.executable, "-c", "pass"], runtime_options={}) == 0
+
+
+def test_deferred_retry_is_not_inferred_from_condor(tmp_path):
+    locator = production(tmp_path, split=False)
+    write(tmp_path / "run/monitor_state.json", {"datasets": {"DY": {"jobs": {
+        "6": {"cluster": "4157", "proc": 6, "status": "retry_deferred", "retries": 0},
+    }}}})
+    ads = write(tmp_path / "ads.json", [{"ClusterId": 4157, "ProcId": 6, "JobStatus": 3}])
+    stage = Production(locator).view(supplied=ads)["counters"]
+    assert stage["status"] == "RETRYING" and stage["reason"] == "WAITING_QUEUE_ADMISSION"

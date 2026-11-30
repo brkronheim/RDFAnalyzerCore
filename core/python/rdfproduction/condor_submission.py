@@ -121,7 +121,7 @@ def _submit_batch(record, batch_id):
     result = subprocess.run(
         ["condor_submit", "-terse", "-single-cluster", "-maxjobs", str(job_count),
          "-append", f'+{_BATCH_ATTRIBUTE} = "{batch_id}"', record["submit_path"]],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, check=True, timeout=120,
     )
     stdout = result.stdout.strip()
     match = re.fullmatch(r"([1-9]\d*)\.0\s*-\s*\1\.(\d+)", stdout)
