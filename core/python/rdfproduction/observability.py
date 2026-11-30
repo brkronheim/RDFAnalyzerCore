@@ -33,7 +33,10 @@ def _stamp(epoch, source):
 
 
 def _mtime(path):
-    return _stamp(path.stat().st_mtime, "filesystem_mtime")
+    try:
+        return _stamp(path.stat().st_mtime, "filesystem_mtime")
+    except FileNotFoundError:
+        return None
 
 
 def _duration(first, last):
@@ -159,6 +162,8 @@ class Production:
                     self.queue_state = "LIVE"
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 self.issues.append({"record": executable, "reason": str(exc)})
+                if executable == "condor_q" and self.queue_state == "NOT_QUERIED":
+                    self.queue_state = "UNAVAILABLE"
 
     def lookup_partition(self, stage, scheduler_id):
         cluster, proc = scheduler_id.split(".")
@@ -228,27 +233,34 @@ class Production:
         relevant.update(key for key, ad in self.ads.items()
                         if Path(ad.get("Err") or ".").is_relative_to(run_dir / "condor_submissions"))
         counts = Counter()
-        for dataset in monitor.values():
-            for job in dataset["jobs"].values():
-                state = job["status"]
-                key = _id(job["cluster"], job["proc"])
-                ad = self.ads.get(key, {})
-                scheduler = SCHEDULER_STATUS.get(ad.get("JobStatus"))
-                if state in {"done", "perm_fail"}:
-                    status = {"done": "VERIFIED", "perm_fail": "FAILED"}[state]
-                elif scheduler == "EXITED" and ad.get("ExitCode") == 0:
-                    status = "WORKER_COMPLETE"
-                elif scheduler in {"HELD", "REMOVED", "EXITED"}:
-                    status = "RECOVERY_PENDING"
-                elif state == "resubmitting":
-                    status = "RETRYING"
-                elif scheduler:
-                    status = scheduler
-                else:
-                    status = "RUNNING_RECORDED" if state == "running" else "UNOBSERVED"
-                counts[status] += 1
-                if job.get("retries", 0) and state not in {"done", "perm_fail"}:
-                    counts["RETRY_ATTEMPTS_ACTIVE"] += 1
+        current = {(sample, slot): job for sample, dataset in monitor.items()
+                   for slot, job in dataset["jobs"].items()}
+        for row in submitted:
+            for job in row["jobs"]:
+                index = job["job_index"]
+                current.setdefault((row["dataset_name"], str(index)), {
+                    "status": "submitted", "cluster": row["cluster_id"], "proc": index,
+                })
+        for job in current.values():
+            state = job["status"]
+            key = _id(job["cluster"], job["proc"])
+            ad = self.ads.get(key, {})
+            scheduler = SCHEDULER_STATUS.get(ad.get("JobStatus"))
+            if state in {"done", "perm_fail"}:
+                status = {"done": "VERIFIED", "perm_fail": "FAILED"}[state]
+            elif scheduler == "EXITED" and ad.get("ExitCode") == 0:
+                status = "WORKER_COMPLETE"
+            elif scheduler in {"HELD", "REMOVED", "EXITED"}:
+                status = "RECOVERY_PENDING"
+            elif state == "resubmitting":
+                status = "RETRYING"
+            elif scheduler:
+                status = scheduler
+            else:
+                status = "RUNNING_RECORDED" if state == "running" else "UNOBSERVED"
+            counts[status] += 1
+            if job.get("retries", 0) and state not in {"done", "perm_fail"}:
+                counts["RETRY_ATTEMPTS_ACTIVE"] += 1
         attempts = [self.attempt(key) for key in sorted(relevant)]
         expected = sum(row["job_count"] for row in prepared or submitted) if prepared or submitted else None
         if record:
@@ -258,32 +270,50 @@ class Production:
                       for job in dataset["jobs"].values())
         return {"run_dir": str(run_dir), "spec_id": identity.get("spec_id"),
                 "expected_original_partitions": expected, "accepted_leaves": accepted,
-                "current_leaf_slots": sum(len(dataset["jobs"]) for dataset in monitor.values()) or None,
+                "current_leaf_slots": len(current) or None,
                 "monitor_verified_leaves": counts["VERIFIED"], "partition_states": dict(counts),
                 "current_slots_with_retry": retries, "attempts": attempts}
 
     def workflow_metadata(self, spec):
         root = self.path(spec.get("snakemake_state"))
-        target = self.path(spec.get("record") or next(iter(spec.get("outputs", [])), None))
-        if root is None or target is None or not root.is_dir():
+        paths = (([spec["record"]] if spec.get("record") else []) + spec.get("outputs", []))
+        targets = spec.get("snakemake_targets")
+        if root is None or not (targets or paths) or not root.is_dir():
             return None
-        enc = urlsafe_b64encode(str(target).encode()).decode()
         limit = (os.pathconf(root, "PC_NAME_MAX") if os.name == "posix" else 255) - 1
         limit = limit if limit > 0 else 254
-        parts = [enc[i:i + limit] for i in range(0, len(enc), limit)]
-        key = Path(*("@" + part for part in parts[:-1]), parts[-1])
-        done = self.json(root / "metadata" / key) or {}
-        marker = root / "incomplete" / key
-        incomplete = self.json(marker)
-        if not done and incomplete is None:
+
+        def read_target(tokens):
+            for token in tokens:
+                enc = urlsafe_b64encode(token.encode()).decode()
+                parts = [enc[i:i + limit] for i in range(0, len(enc), limit)]
+                key = Path(*("@" + part for part in parts[:-1]), parts[-1])
+                done = self.json(root / "metadata" / key) or {}
+                marker = root / "incomplete" / key
+                incomplete = self.json(marker) is not None
+                if done or incomplete:
+                    return (token, done, incomplete,
+                            _mtime(marker) if incomplete else _stamp(done.get("starttime"), "snakemake_recorded_start"),
+                            None if incomplete else _stamp(done.get("endtime"), "snakemake_output_mtime"))
             return None
-        start = (_mtime(marker) if incomplete is not None and marker.is_file()
-                 else _stamp(done.get("starttime"), "snakemake_recorded_start"))
-        end = _stamp(done.get("endtime"), "snakemake_output_mtime")
-        return {"rule": done.get("rule"), "inputs": done.get("input", []),
-                "incomplete_marker": incomplete is not None,
-                "recorded_start": start,
-                "recorded_end": end if incomplete is None else None}
+
+        candidates = [[token] for token in targets] if targets else [
+            [str(self.path(path)), os.path.relpath(self.path(path), root.parent)] for path in paths
+        ]
+        records = [record for tokens in candidates if (record := read_target(tokens))]
+        if not records:
+            return None
+        incomplete = [token for token, _, marker, _, _ in records if marker]
+        starts = [start for _, _, _, start, _ in records if start]
+        ends = [end for _, _, _, _, end in records if end]
+        rules = sorted({done["rule"] for _, done, _, _, _ in records if done.get("rule")})
+        return {"rule": rules[0] if len(rules) == 1 else None,
+                "inputs": sorted({path for _, done, _, _, _ in records for path in done.get("input") or []}),
+                "recorded_outputs": [token for token, _, _, _, _ in records],
+                "incomplete_outputs": incomplete,
+                "incomplete_marker": bool(incomplete),
+                "recorded_start": min(starts, key=lambda value: value["epoch"]) if starts else None,
+                "recorded_end": max(ends, key=lambda value: value["epoch"]) if len(ends) == len(candidates) else None}
 
     def view(self, *, live=False, supplied=None):
         batches = {name: self.batch(spec) for name, spec in self.order.items() if spec["kind"] == "batch"}
@@ -301,7 +331,9 @@ class Production:
             markers = [self.path(path) for path in spec.get("outputs", [])]
             present = [path for path in markers if path.is_file()]
             if markers and len(markers) == len(present):
-                stamp = max((_mtime(path) for path in present), key=lambda value: value["epoch"])
+                times = [stamped for path in present if (stamped := _mtime(path))]
+                if len(times) == len(markers):
+                    stamp = max(times, key=lambda value: value["epoch"])
             batch = self._batch_summary(batches[name], record) if name in batches else {}
             counts = batch.get("partition_states", {})
             status, reason = "READY", "REASON_UNKNOWN"
@@ -321,8 +353,10 @@ class Production:
                 status, reason = "BLOCKED", "ATTEMPT_AWAITING_CONTROLLER_DECISION"
             elif counts.get("RETRYING") or counts.get("RETRY_ATTEMPTS_ACTIVE"):
                 status, reason = "RETRYING", "CONTROLLER_OR_SCHEDULER_RECOVERY_EVIDENCE"
-            elif counts.get("RUNNING") or counts.get("RUNNING_RECORDED"):
+            elif counts.get("RUNNING"):
                 status, reason = "RUNNING", "CURRENT_ATTEMPT_RUNNING"
+            elif counts.get("RUNNING_RECORDED"):
+                status, reason = "RUNNING_RECORDED", "CONTROLLER_LAST_REPORTED_RUNNING"
             elif counts.get("QUEUED"):
                 status, reason = "QUEUED", "CONDOR_IDLE"
             elif counts.get("VERIFIED") or counts.get("WORKER_COMPLETE"):
@@ -499,10 +533,16 @@ def partition_view(production, stage_name, sample, slot, *, live=False, supplied
                     stream.seek(max(0, log.stat().st_size - 2097152))
                     fragment = stream.read(2097152).decode(errors="replace")
                 production.reads.add(str(log))
-                hold_pattern = rf"^012 \({re.escape(key[0])}\.0*{key[1]}\.\d+\) [^\n]*\n[ \t]+([^\n]+)"
-                holds = re.findall(hold_pattern, fragment, re.M)
+                prefix = f"012 ({int(key[0]):03d}.{key[1]:03d}."
+                lines = fragment.splitlines()
+                holds = [i for i, line in enumerate(lines[:-2]) if line.startswith(prefix)]
                 if holds:
-                    entry.update(hold_reason=holds[-1], hold_reason_source="condor_event_log")
+                    i = holds[-1]
+                    entry.update(hold_reason=lines[i + 1].strip(), hold_reason_source="condor_event_log")
+                    fields = lines[i + 2].split()
+                    if (len(fields) == 4 and fields[::2] == ["Code", "Subcode"]
+                            and fields[1].isdigit() and fields[3].isdigit()):
+                        entry.update(hold_reason_code=int(fields[1]), hold_reason_subcode=int(fields[3]))
             except OSError:
                 pass
         entry["diagnostic_excerpt"] = [line[:500] for line in stderr.splitlines()
@@ -537,7 +577,7 @@ def partition_view(production, stage_name, sample, slot, *, live=False, supplied
             try:
                 config, _ = _read_config(returned)
                 production.reads.add(str(returned))
-                leaf["returned_config_matches"] = _partition(config) == partition
+                leaf["returned_partition_matches"] = _partition(config) == partition
             except (OSError, ValueError) as exc:
                 production.issues.append({"record": str(returned), "reason": str(exc)})
         leaves.append(leaf)

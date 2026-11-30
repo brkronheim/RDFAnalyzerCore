@@ -90,7 +90,8 @@ counters, mutable statuses or lifecycle decisions.
 Paths are relative to the locator or absolute operational references. Use
 `kind: rule` and `outputs` to expose rule artifacts without JSON receipts.
 Set `outputs_are_gate` only when the production uses those files as its
-dependency gate. Optionally declare `source_manifest` for a batch or
+dependency gate. Use `snakemake_targets` if the literal output tokens used by
+Snakemake differ from both absolute paths and working-directory-relative paths. Optionally declare `source_manifest` for a batch or
 `runtime_record` for a stage. To join the current frozen-sample admission
 format, use a top-level `source` object with `admission`, `availability`
 and optional `catalogue` receipt references. Set `digest_fields` to the
@@ -111,7 +112,8 @@ reasons for an unlaunched ready rule are unknown with current records.
 Queue and worker durations use Condor ClassAds. Handoff is the interval
 between the last required stage acceptance and downstream submission.
 It can include controller work, local scheduling, or other unrecorded
-delays. Historical acceptance uses a labeled filesystem mtime. Snakemake
+delays. The critical-path view reports timing and waits per stage. It does
+not compute a predictive longest path through the DAG. Historical acceptance uses a labeled filesystem mtime. Snakemake
 file-based records include their own start proxy and output-mtime end
 proxy. Fresh Core commands record the batch index acceptance time in the
 existing controller pointer. A future merge command may additionally set

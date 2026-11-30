@@ -150,3 +150,36 @@ def test_runtime_mismatch_is_an_error(monkeypatch):
     report = runtime_report("merge", require_root="6.40.04")
     assert report["root"]["pyroot_version"] == "6.38.00"
     assert report["errors"] == ["PyROOT 6.38.00 does not match required 6.40.04"]
+
+
+def test_relative_snakemake_target_with_incomplete_second_output(tmp_path):
+    locator = production(tmp_path)
+    spec = json.loads(locator.read_bytes())
+    spec["stages"]["multi_output"] = {
+        "kind": "rule", "outputs_are_gate": True, "outputs": ["one", "two"], "snakemake_state": ".snakemake",
+    }
+    write(locator, spec)
+    for path in ("one", "two"):
+        (tmp_path / path).touch()
+    encoded = urlsafe_b64encode(b"two").decode()
+    write(tmp_path / ".snakemake/incomplete" / encoded, {"external_jobid": None})
+    result = Production(locator).view()["multi_output"]
+    assert result["status"] == "INCOMPLETE"
+    assert result["snakemake"]["incomplete_outputs"] == ["two"]
+
+
+def test_scheduler_can_precede_monitor_slots(tmp_path):
+    locator = production(tmp_path, split=False)
+    (tmp_path / "run/monitor_state.json").unlink()
+    ads = write(tmp_path / "classads.json", [{"ClusterId": 4157, "ProcId": 6, "JobStatus": 2}])
+    stage = Production(locator).view(supplied=ads)["counters"]
+    assert stage["status"] == "RUNNING"
+    assert stage["partition_states"] == {"RUNNING": 1}
+
+
+def test_offline_running_is_only_controller_recorded(tmp_path):
+    locator = production(tmp_path, split=False)
+    write(tmp_path / "run/monitor_state.json", {"datasets": {"DY": {"jobs": {
+        "6": {"cluster": "4157", "proc": 6, "status": "running", "retries": 0},
+    }}}})
+    assert Production(locator).view()["counters"]["status"] == "RUNNING_RECORDED"

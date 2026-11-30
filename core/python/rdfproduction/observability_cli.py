@@ -44,15 +44,17 @@ def register(commands):
 
 def _compact(result):
     print(f"{result['production_id']}   scheduler {result['scheduler_observation']}")
+    print("Run counts live or captured scheduler attempts. RUNNING_RECORDED uses the last monitor record.")
     print(f"{'Stage':33} {'Original':>8} {'Verified':>8} {'Accepted':>8} {'Run':>4} {'Queue':>5} {'Retry':>5}  Status")
     for name, stage in result["stages"].items():
         states = stage.get("partition_states", {})
         expected = stage.get("expected_original_partitions")
-        active = states.get("RUNNING", 0) + states.get("RUNNING_RECORDED", 0)
+        active = states.get("RUNNING", 0) if result["scheduler_observation"] in {"LIVE", "CAPTURE"} else "-"
         retry = states.get("RETRY_ATTEMPTS_ACTIVE", 0)
+        queued = states.get("QUEUED", 0) if result["scheduler_observation"] in {"LIVE", "CAPTURE"} else "-"
         print(f"{name:33} {expected if expected is not None else '-':>8} "
-              f"{stage.get('monitor_verified_leaves', '-'):>8} {stage.get('accepted_leaves', '-'):>8} {active:4} "
-              f"{states.get('QUEUED', 0):5} {retry:5}  {stage['status']}")
+              f"{stage.get('monitor_verified_leaves', '-'):>8} {stage.get('accepted_leaves', '-'):>8} {active:>4} "
+              f"{queued:>5} {retry:5}  {stage['status']}")
     for issue in result["issues"]:
         print(f"Evidence unavailable for {issue['record']} ({issue['reason']})")
 
@@ -92,8 +94,21 @@ def _source(result):
           f"advertised replicas {result['with_advertised_replicas']}, "
           f"readable rechecks {result['readable_probed_files']}")
     print(f"Samples {result['complete_samples']} complete, {result['invalid_samples']} invalid")
+    if result["file"] and not result["matches"]:
+        print(f"  No admission record for {result['file']}")
     for row in result["matches"]:
         print(f"  {row['sample']}  {row['manifest_membership']}  {result['file']}")
+        catalogue = result["catalogue_entry"]
+        validity = catalogue.get("is_file_valid") if catalogue else "unobserved"
+        evidence = row["accessibility_and_replica_evidence"]
+        replicas = sorted(evidence.get("rucio", {}).get("rses", {})) if evidence else None
+        attempts = evidence.get("attempts", []) if evidence else []
+        replica_label = "unobserved"
+        if replicas is not None:
+            replica_label = ", ".join(replicas) if replicas else "none advertised"
+        readability = f"{sum(bool(attempt.get('ok')) for attempt in attempts)}/{len(attempts)}" if attempts else "unobserved"
+        print(f"    Catalogue validity {validity}  Replicas {replica_label}  Readable probes {readability}")
+
 
 
 def _timing(result):
