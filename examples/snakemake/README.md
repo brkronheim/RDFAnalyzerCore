@@ -168,11 +168,35 @@ For an explicit read-only check of existing receipts, invoke
 `rdfproduction verify` directly. Snakemake builds dependencies requested by
 the selected target.
 
-`max_parallel_eras` defaults to two and bounds concurrent batch-rule
-invocations. Override it for a run with `--resources condor_runs=1`.
-Submission, preparation, production and merge logs are retained under each
-era's `logs` directory. Use `data_merge_threads`, `hadd_jobs` and
-`xrdcp_jobs` to tune each merge's local resource use. Set `nominal_only: true`
+`max_parallel_eras` defaults to two and bounds active Condor controller
+rules in one invocation, including the counter pass and application when
+both use Condor. One controller occupies one local Snakemake core. An
+application ready after stitching takes priority over a new counter controller
+when a slot next becomes available. Preparation uses separate local rules
+ahead of the execute stage except when sizing pilots need to run in the execute
+stage.
+
+For four independent era controllers and one local slot for merge or other
+work, use an invocation such as
+
+```sh
+snakemake --snakefile examples/snakemake/Snakefile --configfile campaign.yaml \
+  --cores 5 --resources condor_runs=4 prepare_runs=2 smoke_runs=1 \
+  hadd_workers=4 xrdcp_workers=8
+```
+
+Choose the worker and controller limits to fit site policy and the sizes of
+the requested cohorts. A smaller fallback is `--cores 3 --resources
+condor_runs=2 prepare_runs=1 smoke_runs=1 hadd_workers=4 xrdcp_workers=8`.
+The optional Snakemake resources cap simultaneous preparations and smokes
+and the sum of per-rule `hadd_jobs` and `xrdcp_jobs` across overlapping merges.
+Each merge must fit within both global merge budgets for the invocation.
+`data_merge_threads` accounts for a merge's local core request separately.
+The resources belong to this Snakemake invocation. A separate workflow has
+its own resources.
+
+Submission, preparation, production, merge lifecycle, and merge timing logs
+are retained under each era's `logs` directory. Set `nominal_only: true`
 to merge nominal outputs only. Set `semantic_config_compatibility` to a
 reviewed JSON policy when explicitly allowing differing configuration
 identities in a merge.

@@ -199,6 +199,8 @@ rule prepare_era:
     params:
         python=python,
         core=workflow_root
+    resources:
+        prepare_runs=1
     log:
         str(output_root / "{era}" / "logs" / "prepare.log")
     shell:
@@ -216,6 +218,8 @@ rule smoke_era:
     params:
         python=python,
         core=workflow_root
+    resources:
+        smoke_runs=1
     log:
         str(output_root / "{era}" / "logs" / "smoke.log")
     shell:
@@ -236,6 +240,7 @@ rule execute_era:
         completion=lambda wildcards: condor_completion if wildcards.era in condor_eras else []
     threads:
         lambda wildcards: execution_threads(inspection, wildcards.era)
+    priority: 1 if stitching else 0
     resources:
         condor_runs=lambda wildcards: int(wildcards.era in condor_eras)
     log:

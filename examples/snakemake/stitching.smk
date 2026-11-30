@@ -56,6 +56,8 @@ rule prepare_stitch_source:
     params:
         python=python,
         core=workflow_root
+    resources:
+        prepare_runs=1
     log:
         str(source_root / "{era}" / "logs" / "prepare.log")
     shell:
@@ -72,6 +74,8 @@ rule smoke_stitch_source:
     params:
         python=python,
         core=workflow_root
+    resources:
+        smoke_runs=1
     log:
         str(source_root / "{era}" / "logs" / "smoke.log")
     shell:
@@ -79,10 +83,16 @@ rule smoke_stitch_source:
         "{params.python:q} -m rdfproduction.campaign smoke {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
+def counter_preparation(wildcards):
+    parameters = source_plan["eras"][wildcards.era]["inspection"]["task_parameters"]
+    return [] if parameters["sizing_pilots"] else [source_prepared.format(era=wildcards.era)]
+
+
 rule execute_stitch_source:
     input:
         spec=lambda wildcards: str(source_specs[wildcards.era]),
-        ready=source_ready
+        ready=source_ready,
+        prepared=counter_preparation
     output:
         source_index
     params:
@@ -147,11 +157,13 @@ rule validate_stitch_application:
         python=python,
         core=workflow_root,
         destination=lambda wildcards: str(output_root / wildcards.era / "stitch"),
-        options=validation_options
+        options=validation_options,
+        lifecycle=str(output_root / "{era}" / "logs" / "stitch-validate-lifecycle.json")
     log:
         str(output_root / "{era}" / "logs" / "stitch-validate.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m rdfproduction.stitching validate {input.spec:q} {input.config:q} "
+        "{params.python:q} -m rdfproduction stage-run stitch-validation"
+        " --record {params.lifecycle:q} -- {params.python:q} -m rdfproduction.stitching validate {input.spec:q} {input.config:q} "
         "{input.index:q} {params.destination:q} --weights {input.weights:q} "
         "--cross-sections {input.cross_sections:q} {params.options:q} 2>&1 | tee {log:q}"
