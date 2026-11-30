@@ -6,6 +6,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <chrono>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -116,6 +117,8 @@ private:
   std::atomic<std::uint64_t> readvSequence_{0};
   std::atomic<std::uint64_t> probeSequence_{0};
   std::atomic<std::uint64_t> demandReadSequence_{0};
+  // Discovery belongs to the file manager, even after the primary transport fails.
+  std::deque<std::string> locatedReplicas_;
 };
 
 void configureXrdAdaptor(unsigned probeIntervalSeconds,

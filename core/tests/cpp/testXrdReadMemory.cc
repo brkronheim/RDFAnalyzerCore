@@ -609,3 +609,20 @@ TEST(XrdEndpointCooldown, FullReadWinnerCoolsPendingLoserAndSoleSourceCanRecover
   EXPECT_FALSE(detail::endpointCooldown().active(slow));
 }
 } // namespace rdf::xrd
+
+namespace rdf::xrd {
+TEST(XrdInitialOpen, InitialRaceLimitDoesNotConsumeTheStandbyCatalogue) {
+  std::vector<detail::InitialCandidate> candidates;
+  for (unsigned i = 0; i != 7; ++i) {
+    candidates.push_back({"root://server" + std::to_string(i) + ".invalid//test",
+                          "site" + std::to_string(i / 2), {}});
+  }
+  candidates.push_back({"root://independent.invalid//test", "fifth-site", {}});
+  detail::rankLocated(candidates);
+  const auto initialRace = detail::rankInitial(candidates);
+  ASSERT_EQ(initialRace.size(), 4u);
+  EXPECT_EQ(candidates.size(), 8u);
+  EXPECT_EQ(candidates[1].site, candidates[0].site);
+  EXPECT_EQ(candidates.back().site, "fifth-site");
+}
+} // namespace rdf::xrd

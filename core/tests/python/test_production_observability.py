@@ -236,7 +236,9 @@ def test_partition_statistics_uses_bound_retry_stdout(tmp_path):
     log.parent.mkdir(parents=True)
     log.write_text(
         "[InputCache] reading statistics tree=Events file=/store/a.root tree_entries=25 last_loaded_entry=24\n"
-        "[XrdAdaptor] read-traffic winning_bytes=500 foreground_read_us=2000000\n"
+        "[XrdAdaptor] read-traffic winning_bytes=500 foreground_read_us=2000000 stall_hedges=2 hedge_wins=1\n"
+        "[XrdAdaptor] read-audit-summary windows=5 stalled_windows=2 stalls_without_eligible_standby=1\n"
+        "[XrdAdaptor] read-audit-site site=fixture requests=3 response_mb_s=1.25\n"
     )
     ads = write(tmp_path / "classads.json", [
         {"ClusterId": 4212, "ProcId": 0, "JobStatus": 4, "ExitCode": 0, "Out": str(log),
@@ -249,6 +251,10 @@ def test_partition_statistics_uses_bound_retry_stdout(tmp_path):
     accepted = next(row for row in data["attempts"] if row["cluster"] == "4212")
     assert accepted["accepted"] and accepted["remote_winning_bytes"] == 500
     assert accepted["foreground_read_seconds"] == 2 and accepted["queue_wait_seconds"] == 20
+    assert accepted["xrd_response_counts"] == {"stall_hedges": 2, "hedge_wins": 1}
+    assert accepted["xrd_audit"]["stalls_without_eligible_standby"] == 1
+    assert accepted["xrd_audit_sites"]["fixture"]["response_mb_s"] == 1.25
+    assert accepted["xrd_foreground_fraction"] == 0.02
 
 
 def test_successful_child_is_not_retried_for_missing_observation(tmp_path, monkeypatch):

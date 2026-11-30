@@ -534,3 +534,28 @@ cannot be assigned to a site.
 ROOT's cache size and asynchronous prefetch settings remain in effect for the
 active file. The XrdAdaptor backend does not change the framework's threading
 configuration.
+
+### Bounded source audit
+
+Enable `RDF_XRD_READ_AUDIT=1` on an isolated worker to record compact
+`read-audit-summary` and `read-audit-site` records. The audit samples up to
+16 catalogues (16 endpoint identities each) and 128 slow, hedge, or failed
+attempts per process. It keeps counters for up to 8,192 file transports and
+128 named sites plus an overflow bucket. Existing open traces still identify
+attempted endpoints. The default leaves this audit disabled.
+
+Candidate endpoints represent Locate results. Distinct standbys are alternate
+site names actually admitted by the manager after Open. Neither establishes
+that the endpoint can deliver the whole file at a useful rate. Counters
+distinguish time past the adaptive deadline with no eligible standby, payload
+and per-site slot deferrals, and process rescue-cap deferrals. Per-site
+response rate is successful XrdCl callback payload divided by the sum of
+those attempts' elapsed times. It does not measure NIC utilization. Request
+timestamps use a worker-local monotonic clock. XrdCl reports completion of a
+vector response and does not expose first-byte time here.
+
+The initial connection race still limits independent site attempts. The
+file manager retains the separately ranked Locate catalogue for standby
+discovery. Exhausting the initial shortlist or removing a failed primary no
+longer discards its untried endpoints. Existing endpoint cooldown,
+site-level race limits, and global fallback still govern their use.

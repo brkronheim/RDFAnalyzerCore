@@ -16,6 +16,8 @@ from .output_index import _partition, _read_config
 def _stdout_metrics(path, partition):
     entries, sites = {}, set()
     transferred, read_us, traffic_seen = 0, 0, False
+    reader_counts = defaultdict(int)
+    audit_sites = {}
     result = {}
     with path.open(errors="replace") as lines:
         for line in lines:
@@ -23,7 +25,19 @@ def _stdout_metrics(path, partition):
                 match = re.search(r"\btree=(\S+).*?\bfile=(\S+).*?\btree_entries=(\d+) last_loaded_entry=(\d+)", line)
                 if match and partition and match[1] == partition["tree"] and int(match[4]) + 1 == int(match[3]):
                     entries[file_key(match[2])] = int(match[3])
+            elif line.startswith("[XrdAdaptor] read-audit-summary "):
+                result["xrd_audit"] = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", line)}
+            elif line.startswith("[XrdAdaptor] read-audit-site "):
+                fields = dict(re.findall(r"(\w+)=(\S+)", line))
+                site = fields.pop("site", None)
+                if site:
+                    audit_sites[site] = {key: float(value) if key in {"response_seconds", "response_mb_s"}
+                                         else int(value) for key, value in fields.items()}
             elif line.startswith("[XrdAdaptor] read-traffic "):
+                for key, value in re.findall(
+                    r"\b(replica_opens|stall_hedges|hedge_wins|replacements|losing_bytes|exploration_bytes|full_outstanding)=(\d+)", line
+                ):
+                    reader_counts[key] += int(value)
                 match = re.search(r"\bwinning_bytes=(\d+).*?\bforeground_read_us=(\d+)", line)
                 if match:
                     traffic_seen = True
@@ -38,7 +52,10 @@ def _stdout_metrics(path, partition):
                 if match:
                     result["analysis_seconds" if line.startswith("Analysis") else "stage_out_seconds"] = int(match[1])
     if traffic_seen:
-        result.update(remote_winning_bytes=transferred, foreground_read_seconds=read_us / 1_000_000)
+        result.update(remote_winning_bytes=transferred, foreground_read_seconds=read_us / 1_000_000,
+                      xrd_response_counts=dict(reader_counts))
+    if audit_sites:
+        result["xrd_audit_sites"] = audit_sites
     if sites:
         result["observed_source_sites"] = sorted(sites)
     if partition and not partition["range"] and entries.keys() == set(partition["files"]):
@@ -118,6 +135,12 @@ def partition_stats(production, stage_name, sample_filter, target, worker_logs, 
                 out = logs / f"log_{key[0]}_{key[1]}.stdout"
             try:
                 row.update(_stdout_metrics(out, partition))
+                read_seconds = row.get("foreground_read_seconds")
+                wall = row["scheduler_worker_wall_seconds"]
+                if read_seconds is not None and wall:
+                    row["xrd_foreground_fraction"] = read_seconds / wall
+                if read_seconds:
+                    row["xrd_response_mb_per_foreground_s"] = row["remote_winning_bytes"] / 1e6 / read_seconds
                 production.reads.add(str(out))
             except OSError:
                 pass
