@@ -55,11 +55,12 @@ def register_runtime_options(runtime):
     runtime.add_argument("--module", action="append", default=[], help="require an importable module")
     runtime.add_argument("--revision", action="append", nargs=2, metavar=("COMPONENT", "REVISION"), default=[])
     runtime.add_argument("--combine", action="store_true", help="require runnable Combine")
+    runtime.add_argument("--combine-exe", help="probe the exact Combine executable selected by this stage")
 
 
 def runtime_options(args):
     return dict(check_root=args.root, require_root=args.require_root, modules=args.module,
-                revisions=args.revision, require_combine=args.combine)
+                revisions=args.revision, require_combine=args.combine, combine_executable=args.combine_exe)
 
 
 def _compact(result):

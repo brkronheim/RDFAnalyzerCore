@@ -9,19 +9,21 @@ import subprocess
 import sys
 
 
-def _command(name, *args):
+def _command(name, *args, environment=None, timeout=5):
     executable = shutil.which(name)
     if not executable:
         return None
     try:
-        result = subprocess.run([executable, *args], capture_output=True, text=True, check=True, timeout=5)
+        result = subprocess.run([executable, *args], capture_output=True, text=True, check=True, timeout=timeout,
+                                env=environment)
         return {"path": str(Path(executable).resolve()),
                 "version": (result.stdout.strip() or result.stderr.strip()).splitlines()[:1]}
     except (OSError, subprocess.SubprocessError) as exc:
         return {"path": executable, "error": str(exc)}
 
 
-def runtime_report(stage, *, check_root=False, require_root=None, modules=(), revisions=(), require_combine=False):
+def runtime_report(stage, *, check_root=False, require_root=None, modules=(), revisions=(),
+                   require_combine=False, combine_executable=None):
     """Resolve optional modules without loading a fitter. Import PyROOT only on request."""
     errors = []
     root = {"root_config": _command("root-config", "--version")}
@@ -47,9 +49,27 @@ def runtime_report(stage, *, check_root=False, require_root=None, modules=(), re
             resolved[module] = {"origin": info.origin, "version": version}
         except Exception as exc:
             errors.append(f"Required module {module}: {exc}")
-    combine = _command("combine", "--version") if require_combine else None
-    if require_combine and (not combine or "error" in combine or not combine["version"]):
-        errors.append("Combine was unavailable or could not report a version")
+    combine = None
+    if require_combine or combine_executable:
+        from statistical_inference.combine import _combine_runtime_environment, _find_combine
+        from statistical_inference.errors import FitError
+
+        try:
+            executable = _find_combine(combine_executable)
+            environment = _combine_runtime_environment(executable)[0]
+            combine = _command(executable, "--version", environment=environment, timeout=30)
+            if combine and "error" in combine:
+                help_probe = _command(executable, "--help", environment=environment, timeout=30)
+                if help_probe and "error" not in help_probe and help_probe["version"]:
+                    combine = {"path": help_probe["path"], "version": None, "probe": "--help",
+                               "usage": help_probe["version"]}
+            elif combine:
+                combine["probe"] = "--version"
+        except (FitError, OSError, ValueError) as exc:
+            errors.append(f"Combine could not be resolved: {exc}")
+        else:
+            if not combine or "error" in combine or not (combine.get("version") or combine.get("usage")):
+                errors.append("Combine could not report a version or usage in the selected runtime")
     return {"stage": stage, "python": {"executable": sys.executable, "resolved_executable": str(Path(sys.executable).resolve()),
             "version": platform.python_version(), "pythonpath": os.environ.get("PYTHONPATH"),
             "core_module": str(Path(__file__).resolve().parent)},

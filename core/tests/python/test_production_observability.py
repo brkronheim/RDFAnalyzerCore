@@ -278,3 +278,14 @@ def test_deferred_retry_is_not_inferred_from_condor(tmp_path):
     ads = write(tmp_path / "ads.json", [{"ClusterId": 4157, "ProcId": 6, "JobStatus": 3}])
     stage = Production(locator).view(supplied=ads)["counters"]
     assert stage["status"] == "RETRYING" and stage["reason"] == "WAITING_QUEUE_ADMISSION"
+
+
+def test_preflight_uses_configured_combine_executable(tmp_path):
+    executable = tmp_path / "test-combine"
+    executable.write_text('#!/bin/sh\n[ "$1" = --version ] && echo "Combine fixture"\n')
+    executable.chmod(0o700)
+    good = runtime_report("fit", combine_executable=str(executable))
+    assert good["errors"] == []
+    assert good["combine"]["version"] == ["Combine fixture"]
+    bad = runtime_report("fit", combine_executable=str(tmp_path / "missing"))
+    assert bad["errors"] and bad["combine"] is None
