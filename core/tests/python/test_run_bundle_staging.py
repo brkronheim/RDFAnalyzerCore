@@ -257,3 +257,23 @@ class BundleStagingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_runtime_collects_colocated_worker_dependencies_only(tmp_path, monkeypatch):
+    from rdfproduction.transport import collect_local_shared_libs
+
+    repo = tmp_path / "core"
+    runtime = tmp_path / "external-worker"
+    system = tmp_path / "system"
+    for folder in (repo, runtime, system):
+        folder.mkdir()
+    worker = runtime / "worker"
+    library = runtime / "libRDFXrdAdaptor.so"
+    dictionary = runtime / "libRDFXrdAdaptor_rdict.pcm"
+    external = system / "libforeign.so"
+    for item in (worker, library, dictionary, external):
+        item.touch()
+    monkeypatch.setattr("rdfproduction.transport.subprocess.check_output",
+                        lambda *args, **kwargs: f"libRDFXrdAdaptor.so => {library}\nlibforeign.so => {external}\n")
+    staged = collect_local_shared_libs(str(worker), str(repo))
+    assert staged == {library.name: str(library), dictionary.name: str(dictionary)}

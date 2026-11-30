@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
     """Return local shared-library deps and ROOT dictionary sidecars.
 
-    Collect libraries under *repo_root* and the non-CVMFS ONNX Runtime
+    Collect libraries under *repo_root*, directly beside *exe_path*, and the non-CVMFS ONNX Runtime
     selected through its CMake link directory inside *repo_root*.
     Both the resolved basename and the declared SONAME are added as keys so
     that the loader can find the library under either name. ROOT PCM/rootmap
@@ -45,6 +45,7 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
     if not repo_prefix.endswith(os.path.sep):
         repo_prefix += os.path.sep
 
+    executable_directory = os.path.dirname(os.path.realpath(exe_path))
     for line in ldd_output.splitlines():
         line = line.strip()
         if not line or "=> not found" in line:
@@ -72,7 +73,10 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
             and re.fullmatch(r"libonnxruntime\.so(?:\.\d+)*", soname)
             and not real_path.startswith("/cvmfs/")
         )
-        if not real_path.startswith(repo_prefix) and not configured_onnx:
+        colocated_with_executable = (
+            not real_path.startswith("/cvmfs/") and os.path.dirname(real_path) == executable_directory
+        )
+        if not (real_path.startswith(repo_prefix) or configured_onnx or colocated_with_executable):
             continue
         real_name = os.path.basename(real_path)
         if ".so" not in real_name:

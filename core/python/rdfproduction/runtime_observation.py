@@ -50,7 +50,7 @@ def runtime_report(stage, *, check_root=False, require_root=None, modules=(), re
     combine = _command("combine", "--version") if require_combine else None
     if require_combine and (not combine or "error" in combine or not combine["version"]):
         errors.append("Combine was unavailable or could not report a version")
-    return {"stage": stage, "python": {"executable": str(Path(sys.executable).resolve()),
+    return {"stage": stage, "python": {"executable": sys.executable, "resolved_executable": str(Path(sys.executable).resolve()),
             "version": platform.python_version(), "pythonpath": os.environ.get("PYTHONPATH"),
             "core_module": str(Path(__file__).resolve().parent)},
             "root": root, "compiler": _command(os.environ.get("CXX", "c++"), "--version"),
