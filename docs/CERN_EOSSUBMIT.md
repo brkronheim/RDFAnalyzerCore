@@ -44,7 +44,7 @@ Each dataset cluster writes one event log below its `condor_logs` directory.
 Stdout, stderr and returned runtime configuration retain per-job filenames.
 The launch sets EOS `initialdir` and uses an absolute EOS executable path.
 Transferred inputs are regular files, with the shared worker runtime in
-one archive. Returned configuration is explicitly remapped to the log
+one archive. Returned configuration is transferred directly into the log
 directory. Large physics products use the existing worker stage-out to
 `output_directory` and remain subject to normal storage verification.
 Use EOS-compatible files and paths for all Condor-managed transfers.

@@ -109,7 +109,7 @@ def condor_run(command, **kwargs):
     return subprocess.run(command, **kwargs)
 
 
-def validate_eos_submit(text, directory, *, indices=(0,)):
+def validate_eos_submit(text, directory, *, indices=(0,), stock_config=False):
     """Normalize a generated submit description and validate every resolved job path."""
     base = Path(directory).resolve()
     if not is_eos(base):
@@ -174,6 +174,23 @@ def validate_eos_submit(text, directory, *, indices=(0,)):
     normalized = [f"initialdir = {base}", "preserve_relative_paths = True", f"Executable = {executable}"]
     if inputs:
         normalized.append(f"transfer_input_files = {inputs}")
+    replaced = {"initialdir", "preserve_relative_paths", "executable", "transfer_input_files"}
+    if stock_config and fields.get("transfer_output_remaps"):
+        # Declare the final path directly. A remap from
+        # submit_config.yaml produced a different target than the CERN plugin URL.
+        source, separator, destination = fields["transfer_output_remaps"].strip('"').partition("=")
+        if (not separator or ";" in destination
+                or fields.get("transfer_output_files") != source):
+            raise ValueError("Stock EosSubmit requires one returned worker configuration")
+        relative = (base / destination).relative_to(base).as_posix()
+        if not re.fullmatch(r"condor_logs/returned_[A-Za-z0-9_.()\$-]+\.yaml", relative):
+            raise ValueError(f"Unexpected stock EosSubmit returned configuration: {relative}")
+        env = fields["environment"]
+        if not env.startswith('"') or not env.endswith('"'):
+            raise ValueError("Invalid stock Condor environment")
+        normalized += [f"transfer_output_files = {relative}",
+                       f'environment = "{env[1:-1]} RDF_EOSSUBMIT_RETURN={relative}"']
+        replaced.update({"transfer_output_files", "transfer_output_remaps", "environment"})
     normalized.extend(line for line in text.splitlines()
-                      if line.partition("=")[0].strip().lower() not in {"initialdir", "preserve_relative_paths", "executable", "transfer_input_files"})
+                      if line.partition("=")[0].strip().lower() not in replaced)
     return "\n".join(normalized) + "\n"

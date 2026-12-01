@@ -192,7 +192,10 @@ class Production:
         ads = self.ads_for(group[0][0])
         state = "UNAVAILABLE"
         route = self.schedds.get(group[0][0])
-        for executable in ("condor_history", "condor_q"):
+        tools = ("condor_q", "condor_history") if route else ("condor_history", "condor_q")
+        for executable in tools:
+            if route and executable == "condor_history" and clusters <= {key[0] for key in ads}:
+                break
             try:
                 raw = condor_run([executable, "-constraint", " || ".join(terms), "-json",
                                   "-attributes", ",".join(attrs)], check=True, capture_output=True,

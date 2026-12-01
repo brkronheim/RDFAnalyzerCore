@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from ..condor_site import scheduler_route
+from ..condor_site import current_scheduler, scheduler_route
 from ..condor_admission import AdmissionDeferred, configured_limit, submission_admission
 from typing import Optional
 
@@ -396,23 +396,26 @@ class MonitorOperations(SubmissionOperations):
 
         event_log_cache: dict = {}
         while True:
-            active_clusters = set()
+            active_clusters = {}
             for dataset_state in state.get("datasets", {}).values():
                 for job_state in dataset_state.get("jobs", {}).values():
                     if job_state["status"] in ("submitted", "running", "resubmitting"):
-                        active_clusters.add(str(job_state["cluster"]))
+                        active_clusters.setdefault(str(job_state["cluster"]), set()).add(int(job_state["proc"]))
 
             live_status: dict[tuple[str, int], int] = {}
             live_ads: dict[tuple[str, int], dict] = {}
             live_hold_reason: dict[tuple[str, int], str] = {}
             history_exit: dict[tuple[str, int], int] = {}
-            for cluster_id in active_clusters:
-                for proc, ad in _transport.condor_q_ads(cluster_id).items():
+            for cluster_id, expected_procs in active_clusters.items():
+                ads = _transport.condor_q_ads(cluster_id)
+                for proc, ad in ads.items():
                     if "JobStatus" in ad:
                         live_status[(cluster_id, proc)] = ad["JobStatus"]
                         live_ads[(cluster_id, proc)] = ad
                     if ad.get("HoldReason"):
                         live_hold_reason[(cluster_id, proc)] = str(ad.get("HoldReason"))
+                if current_scheduler() and expected_procs <= ads.keys():
+                    continue
                 for proc, exit_code in _transport.condor_history_exit(cluster_id).items():
                     history_exit[(cluster_id, proc)] = exit_code
 

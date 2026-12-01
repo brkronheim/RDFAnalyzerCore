@@ -78,7 +78,8 @@ def _submission_plan(manifest_path, backend):
             directory = Path(record["submission_dir"]).resolve()
             if not submit_file.resolve().is_relative_to(directory):
                 raise ValueError(f"EosSubmit submit description is outside its production directory: {submit_file}")
-            content = validate_eos_submit(submit_file.read_text(), directory, indices=range(job_count))
+            content = validate_eos_submit(submit_file.read_text(), directory, indices=range(job_count),
+                                          stock_config=True)
             normalized = submit_file.with_suffix(".eossubmit.sub")
             if not normalized.exists() or normalized.read_text() != content:
                 from tempfile import NamedTemporaryFile
@@ -104,11 +105,11 @@ def _submission_plan(manifest_path, backend):
     return records, content_digest(identity), archive_digest, manifest.get("output_directory")
 
 
-def _query_batch(command, constraint):
+def _query_batch(command, constraint, cluster=None):
     result = condor_run(
-        [command, "-constraint", constraint, "-json", "-attributes",
+        [command, *([str(cluster)] if cluster else []), "-constraint", constraint, "-json", "-attributes",
          f"{_BATCH_ATTRIBUTE},Owner,ClusterId,ProcId,GlobalJobId"],
-        capture_output=True, text=True, check=True, timeout=120,
+        capture_output=True, text=True, check=True, timeout=20 if current_scheduler() else 120,
     )
     ads = json.loads(result.stdout.strip() or "[]")
     if not isinstance(ads, list) or any(not isinstance(ad, dict) for ad in ads):
@@ -116,11 +117,16 @@ def _query_batch(command, constraint):
     return ads
 
 
-def _reconcile_batch(batch_id, owner, job_count):
+def _reconcile_batch(batch_id, owner, job_count, acknowledged=None):
     constraint = f'{_BATCH_ATTRIBUTE} =?= "{batch_id}" && Owner =?= {json.dumps(owner)}'
     # A job can leave condor_q between reads. Query history second and merge
     # both views using GlobalJobId, which includes the submitting schedd.
-    ads = _query_batch("condor_q", constraint) + _query_batch("condor_history", constraint)
+    route = current_scheduler()
+    ads = _query_batch("condor_q", constraint, acknowledged)
+    # A complete, validated queue observation is positive acknowledgement.
+    # Remote history can take much longer, especially on CERN's busy schedds.
+    if not route or len(ads) != job_count:
+        ads += _query_batch("condor_history", constraint, acknowledged)
     jobs = {}
     clusters = set()
     for ad in ads:
@@ -204,11 +210,14 @@ def _submit_skim_batches(receipt_path, validate, publish, plan):
                         _write_submission_record(journal_path, journal)
                         cluster, stdout = _submit_batch(record, batch_id)
                         if route:
-                            actual, _ = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"])
+                            batches[dataset]["acknowledged_cluster"] = cluster
+                            _write_submission_record(journal_path, journal)
+                            actual, _ = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"], cluster)
                             if actual != cluster:
                                 raise RuntimeError("Condor submit acknowledgement and persisted ClassAds disagree")
                 else:
-                    cluster, stdout = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"])
+                    cluster, stdout = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"],
+                                                      prior.get("acknowledged_cluster"))
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 # Admission rejection precedes the pending intent. It is safe to
                 # re-enter without treating this as an ambiguous submit.

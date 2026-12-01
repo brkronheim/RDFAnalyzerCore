@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .condor_site import condor_run
+from .condor_site import condor_run, current_scheduler
 
 
 
@@ -414,7 +414,7 @@ def condor_history_exit(cluster_id: str) -> dict[int, int]:
             ["condor_history", str(cluster_id), "-json"],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=20 if current_scheduler() else 120,
         )
         if r.returncode != 0 or not r.stdout.strip():
             return {}

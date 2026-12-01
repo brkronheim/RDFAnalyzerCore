@@ -105,6 +105,11 @@ def test_eos_submit_receipt_binds_actual_schedd(fixture, monkeypatch):
 
     area, raw = fixture
     path = area / "job.sub"
+    (area / "condor_logs").mkdir()
+    raw = re.sub(r"(?m)^transfer_output_files = .*$", "transfer_output_files = submit_config.yaml", raw)
+    raw = re.sub(r"(?m)^transfer_output_remaps = .*$",
+                 'transfer_output_remaps = "submit_config.yaml=condor_logs/returned_$(Cluster)_$(Process)_submit_config.yaml"', raw)
+    raw += 'environment = "CONDOR_PROC=$(Process) CONDOR_CLUSTER=$(Cluster)"\n'
     path.write_text(raw)
     manifest = area / "submission_manifest.json"
     manifest.write_text(json.dumps({"datasets": [{"dataset_name": "fixture", "job_count": 2,
@@ -125,7 +130,10 @@ def test_eos_submit_receipt_binds_actual_schedd(fixture, monkeypatch):
             stdout = '[{"Name":"actual.cern.ch"}]'
         elif executable == "condor_submit":
             assert command[1:3] == ["-name", "actual.cern.ch"]
-            assert Path(command[-1]).read_text().startswith(f"initialdir = {area}\n")
+            submit = Path(command[-1]).read_text()
+            assert submit.startswith(f"initialdir = {area}\n")
+            assert "transfer_output_remaps" not in submit
+            assert "transfer_output_files = condor_logs/returned_$(Cluster)_$(Process)_submit_config.yaml" in submit
             stdout = "42.0 - 42.1"
         else:
             journal = json.loads((area / "submission_journal.json").read_text())
@@ -133,7 +141,7 @@ def test_eos_submit_receipt_binds_actual_schedd(fixture, monkeypatch):
             assert command[1:3] == ["-name", "actual.cern.ch"]
             stdout = json.dumps([{"RDFSubmissionId": batch_id, "Owner": owner, "ClusterId": 42,
                                   "ProcId": proc, "GlobalJobId": f"actual.cern.ch#42.{proc}#1"}
-                                 for proc in ([0] if executable == "condor_q" else [1])])
+                                 for proc in (0, 1)])
         return subprocess.CompletedProcess(command, 0, stdout=stdout)
 
     monkeypatch.setattr(subprocess, "run", run)
@@ -146,4 +154,4 @@ def test_eos_submit_receipt_binds_actual_schedd(fixture, monkeypatch):
     assert "TEST_CONDOR_ROUTE" not in os.environ
     assert condor_site.current_scheduler() is None
     assert [row[0] for row in calls] == [
-        "bash", "condor_config_val", "condor_status", "condor_submit", "condor_q", "condor_history"]
+        "bash", "condor_config_val", "condor_status", "condor_submit", "condor_q"]

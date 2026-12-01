@@ -342,7 +342,7 @@ queue 1
     )
     sub_path = os.path.join(resub_dir, submit_filename)
     if current_scheduler():
-        sub_content = validate_eos_submit(sub_content, submission_dir)
+        sub_content = validate_eos_submit(sub_content, submission_dir, stock_config=True)
     with open(sub_path, "w") as fh:
         fh.write(sub_content)
 

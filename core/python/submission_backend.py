@@ -722,6 +722,10 @@ echo "Analysis time: $((analysis_end - analysis_start))s"
 stage_out_start=$(date +%s)
 {stage_out_post}
 stage_out_end=$(date +%s)
+if [ -n "${{RDF_EOSSUBMIT_RETURN:-}}" ]; then
+  mkdir -p condor_logs
+  cp {shlex.quote(config_file)} "$RDF_EOSSUBMIT_RETURN"
+fi
 echo "Stage-out time: $((stage_out_end - stage_out_start))s"
 echo "Done!"
 """
