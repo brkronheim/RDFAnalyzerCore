@@ -39,13 +39,9 @@ source identity.
 
 ## Historical studies
 
-The copy-per-range corpus, warm sequences, shared-graph capture and
-per-interval qualification DAG are preserved in the
-[historical qualification reports](../README.md#historical-studies).
-Use their pinned revisions or sealed readers to reproduce them.
-Optional verified transport grouping remains available for qualified
-prepared-range archives.
-[Transport measurements](../../../docs/reviews/joint-row-product-20261128/TRANSPORT-POLICY.md)
+See [historical studies](../README.md#historical-studies) for the pinned
+replay context. Optional verified transport grouping remains available for
+qualified prepared-range archives.
 
 ## Run terminal replay in batches
 
@@ -75,7 +71,6 @@ and partial receipts identify the concrete batches.
 Ordered contributions reproduce sequential signed bin contents and sumw2 exactly.
 Their size follows selected fills and can exceed the input size for broad edits.
 Use direct dataset replay for a small local dataset when one task is sufficient.
-See the [shard sizing and replay qualification](REPLAY-GRANULARITY-REPORT.md).
 
 ## Plan and capture production shards from whole sources
 
@@ -119,6 +114,3 @@ The scientific reduction order is the sealed shard order, then file digest
 and entry order within each shard. Operational replay batching preserves
 that order. Compare a revised scientific packing plan with fresh execution in
 its declared order to preserve exact binary64 arithmetic.
-
-See the [planner contract](WHOLE-FILE-SHARD-PLANNING.md) and
-[whole-source production qualification](WHOLE-SOURCE-PRODUCTION-REPORT.md).

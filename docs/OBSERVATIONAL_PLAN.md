@@ -47,7 +47,7 @@ For custom actions use the branch-owned [`rdf::BookAction` helper](PRODUCERS.md#
 - The per-leaf ROOT provenance key `observation.products.v1` contains a JSON array. An empty array means the full recorder saw no product resolutions. A missing key means inventory unavailable. An interrupted worker can record a missing requirement in its diagnostic without producing a physics artifact.
 - Graph `coverage: partial` describes instrumentation. Dataset completeness comes separately from the verified output index. A `completed` worker can belong to a partial campaign. The merge, plot and card receipts that consume a verified manifest carry the planned/surviving partition coverage and missing terminal entries. Standalone ROOT input alone cannot establish planned dataset coverage.
 
-The v1 sidecar is booking evidence. Its ordering and names are useful within the worker. They are insufficient as stable cross-version producer IDs or a proof that two arbitrary nodes can be merged. Current workers emit v3. The inspector retains v1 and v2 readers at their original evidence strength. See the [implementation and qualification report](reviews/observational-plan-20261127/README.md).
+The v1 sidecar is booking evidence. Its ordering and names are useful within the worker. They are insufficient as stable cross-version producer IDs or a proof that two arbitrary nodes can be merged. Current workers emit v3. The inspector retains v1 and v2 readers at their original evidence strength.
 
 ## Count calls to selected producers
 
@@ -79,7 +79,7 @@ Select an exact physical name or recorded producer ID if more than one branch
 owns the matching booking. The label lookup uses recorded mappings. The output
 query follows the actual packed lane and compares its endpoints to nominal.
 
-Use `python -m rdfplan plan.json --metadata meta.root --demand p3641` to inspect a selected producer's direct consumer operations and operand positions, transitive action dependencies, branch gates and known packed labels alongside its measured calls. A booked operand can belong to an unused producer. A gate can demand a value on an entry subsequently rejected by the action. Unrequested instrumentation is shown as unmeasured; a selected callable that ROOT never invoked reports zero. The [real DY demand study](reviews/evaluation-demand-20261127/README.md) includes a matching worker file and sidecar.
+Use `python -m rdfplan plan.json --metadata meta.root --demand p3641` to inspect a selected producer's direct consumer operations and operand positions, transitive action dependencies, branch gates and known packed labels alongside its measured calls. A booked operand can belong to an unused producer. A gate can demand a value on an entry subsequently rejected by the action. Unrequested instrumentation is shown as unmeasured; a selected callable that ROOT never invoked reports zero. For a worker run, inspect the sidecar with the metadata from the same worker output.
 
 ## Inspect booked resources
 

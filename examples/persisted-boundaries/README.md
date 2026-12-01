@@ -32,5 +32,3 @@ Core revision 528df87ef9fd4e3b11d5a783adc7a22657f45ee5 and earlier
 qualification pins. Sealed historical campaigns carry their own readers
 and restoration inputs. Reproduce those results with the archive runtime.
 Use the current prepared-source path to recapture data for a release.
-
-[Historical qualification reports](../../docs/reviews/joint-row-product-20261128/README.md)

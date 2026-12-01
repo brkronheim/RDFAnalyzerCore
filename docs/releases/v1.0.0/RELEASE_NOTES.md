@@ -15,6 +15,8 @@ RDFAnalyzer v1.0.0 supports YAML-configured, typed analyses and Snakemake produc
 | Stitching | Nine eras and 139,686 admitted files. Both passes and signed validation completed. The 2024 manifest kept 35 complete samples and all mandatory anchors after excluding two incomplete donors and quarantining 56 unreadable files. | No change in attempts across 18 batch stages |
 | Run 3 MET trigger | Five eras, 60 standalone maps, five application payloads, 35 recipes and 30 portable Rabbit packages. Published-path native checks reproduced signed bins and stored sumw². High-recoil closure reproduced the authenticated historical ratios within approximately 4×10⁻⁸. The inherited excess remains a physics limitation. | Zero DAG rules |
 
+The public source tree retains the supported examples and the files required by installation and tests. Dated qualification reports, replay harnesses and raw evidence are kept in the qualification archive.
+
 CERN EosSubmit remains experimental. Remote `condor_history` timed out on successful canaries. Event logs, submission receipts and verified outputs allowed completion. Ordinary UMD stock Condor and relocated workers passed real-worker qualification. Standard CERN Condor remains applicable to ordinary job areas under the standard site environment.
 
 [Install and deploy](INSTALLATION.md) · [Migrate an existing analysis](MIGRATION.md) · [Operate and recover a production](OPERATIONS.md) · [Exact source pins](SOURCE-PINS.json)
