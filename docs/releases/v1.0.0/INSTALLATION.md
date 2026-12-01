@@ -28,15 +28,14 @@ python -m rdfproduction runtime-status merge --root --require-root 6.40.04 --mod
 
 To build an analysis in this tree, unpack or clone its pinned companion under `analyses/` and configure `-DRDF_ANALYSES=<analysis-directory-name>` before building its executable. Select only the analysis you intend to run. Use the companion README for its dataset and correction configuration. The portable Rabbit, W50 and Combine paths use the backend runtime recorded with each package. Consult [statistical model packages](../../STATISTICAL_MODEL_PACKAGES.md) before replaying fits.
 
-After publication, the Core GitHub release supplies the checksummed MET
-trigger and V+jets source bundles. Download the bundles together with
-`SHA256SUMS`. Verify each downloaded bundle against its entry in that file.
-Then, from the Core checkout, install the companion you need:
+Obtain access to the separately hosted analysis repository you need.
+The trigger and V+jets projects are distributed through CERN GitLab.
+Use the project's SSH clone URL and the companion tag. Set
+`RDF_ANALYSIS_REMOTE` to that URL and `RDF_ANALYSIS_DIR` to the analysis
+directory name (for example, `met-trigger` or `vjet-njetpt`).
 
 ```bash
-git clone --branch rdfanalyzer-v1.0.0 /path/to/rdfanalyzer-trigger-v1.0.0.bundle analyses/met-trigger
-git clone --branch rdfanalyzer-v1.0.0 /path/to/rdfanalyzer-vjets-v1.0.0.bundle analyses/vjet-njetpt
-git clone --branch rdfanalyzer-v1.0.0 https://github.com/brkronheim/rdfAnalyzerStitch.git analyses/rdfAnalyzerStitch
+git clone --branch rdfanalyzer-v1.0.0 "$RDF_ANALYSIS_REMOTE" "analyses/$RDF_ANALYSIS_DIR"
 ```
 
 Use an empty destination for each companion. If your Core checkout already
