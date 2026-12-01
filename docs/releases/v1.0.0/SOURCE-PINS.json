@@ -1,0 +1,45 @@
+{
+  "schema": "rdfanalyzer-release-source-pins-v1",
+  "version": "v1.0.0",
+  "qualified_sources": {
+    "core": "60874e0e34d54a2f99b4792052b4f89c87359e9e",
+    "cms": "1ec1a22a8f42ddd49fd7e27bb46a328d95d8bb51",
+    "trigger": "90783c92761a98a7c74d25a23ae99afde629945d",
+    "stitching": "3e8e90ca2e31d036dae03a220a1459a1180674b5",
+    "vjets": "85f7f92660b7d3d0dac1ce05d9ed5709b93774bb"
+  },
+  "core_submodules": {
+    "core/extern/XGBoost-FastForest": "557e523f71bc632599877af37bcaccc8f66cfb27",
+    "core/extern/correctionlib": "456b487a1e157726d7a552fbb4911e5f1152bab2",
+    "core/extern/correctionlib/cpp-peglib": "b85d8c89cef68c80faf6d7ba3ffc048e58aa6f5b",
+    "core/extern/correctionlib/pcg-cpp": "428802d1a5634f96bcd0705fab379ff0113bcf13",
+    "core/extern/correctionlib/pybind11": "a2e59f0e7065404b44dfe92a28aca47ba1378dc4",
+    "core/extern/correctionlib/rapidjson": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f",
+    "core/extern/correctionlib/xxhash": "35b0373c697b5f160d3db26b1cbb45a0d5ba788c",
+    "core/extern/gtest": "77f6bd3e75a2e7d3c67a024893417de42f58c418",
+    "core/extern/pybind11": "3ae5a173c54ab64339ad4a6c57557896b8bad6f9",
+    "core/extern/yaml-cpp": "495cde635d50e303bc5f7463a3327cdbaf821f7f"
+  },
+  "native_runtime": {
+    "platform": "EL9 x86-64",
+    "compiler": "GCC 11.5",
+    "cxx_standard": 17,
+    "root": "6.40.04",
+    "python": "3.12.11",
+    "xrootd_client": "5.7.2",
+    "onnx_runtime": "1.24.1",
+    "base_runtime": "CVMFS pinned releases and EL9 system/loader libraries",
+    "worker_packaging": "deterministic shared archive of local dependency closure and sidecars",
+    "loader": "explicit stock-worker glibc interpreter, embedded RPATH disabled, explicit package and base-runtime library path, packaged SONAME origin preflight"
+  },
+  "statistical_runtime": {
+    "portable_tooling": "60874e0e34d54a2f99b4792052b4f89c87359e9e",
+    "package_schema": "rdf-portable-statistical-model-v2",
+    "rabbit": "a0e8323a1f6489abc5d25b6c1c90933ccee55deb",
+    "rabbit_fit": "0.2.5",
+    "tensorflow": "2.20.0",
+    "numpy": "2.5.4",
+    "combine": "32ec10560659dbbd12da045840f1bc7acd7c70a9",
+    "combine_version": "v11.1.0"
+  }
+}
