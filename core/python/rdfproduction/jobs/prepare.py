@@ -325,11 +325,7 @@ class PreparationOperations(SkimPaths):
         shutil.copy2(exe_path, os.path.join(shared_dir, self._exe_relpath))
 
         # Copy local shared libraries
-        local_libs, _ = _job_staging._local_shared_libs_with_signature(exe_path)
-        for lib_name, lib_src in sorted(local_libs.items()):
-            lib_dst = os.path.join(shared_dir, lib_name)
-            if not _job_staging._staged_copy_is_current(lib_src, lib_dst):
-                shutil.copy2(lib_src, lib_dst)
+        local_libs = _job_staging._stage_worker_libraries(exe_path, shared_dir)
         if local_libs:
             self.publish_message(
                 f"Staged {len(local_libs)} local shared lib(s) into {shared_dir}/"

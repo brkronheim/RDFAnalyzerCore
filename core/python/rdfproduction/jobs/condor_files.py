@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from native_config_io import job_config_path
+from ..condor_site import condor_run, current_scheduler, validate_eos_submit
 from pathlib import Path
 from typing import Optional
 import math
@@ -340,11 +341,13 @@ queue 1
         else f"{resub_label}.sub"
     )
     sub_path = os.path.join(resub_dir, submit_filename)
+    if current_scheduler():
+        sub_content = validate_eos_submit(sub_content, submission_dir)
     with open(sub_path, "w") as fh:
         fh.write(sub_content)
 
     try:
-        result = subprocess.run(
+        result = condor_run(
             ["condor_submit", sub_path],
             capture_output=True,
             text=True,

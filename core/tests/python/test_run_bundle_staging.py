@@ -53,7 +53,7 @@ class ArchiveExtractionTests(unittest.TestCase):
 
 
 class BundleStagingTests(unittest.TestCase):
-    def test_stages_configured_external_onnx_soname(self):
+    def test_stages_all_resolved_sonames_for_external_library(self):
         import tarfile
         from unittest.mock import patch
 
@@ -67,14 +67,14 @@ class BundleStagingTests(unittest.TestCase):
             runtime.write_bytes(b"configured runtime")
             soname = overlay / "libonnxruntime.so.1"
             soname.symlink_to(runtime)
-            other_link = overlay / "libunrelated.so.1"
-            other_link.symlink_to(runtime)
-            unrelated_onnx = workspace / "build/libonnxruntime.so.2"
-            unrelated_onnx.symlink_to(runtime)
+            other_soname = overlay / "libunrelated.so.1"
+            other_soname.symlink_to(runtime)
+            extra_soname = workspace / "build/libonnxruntime.so.2"
+            extra_soname.symlink_to(runtime)
             dependencies = (
                 f"libonnxruntime.so.1 => {soname} (0x123)\n"
-                f"libunrelated.so.1 => {other_link} (0x456)\n"
-                f"libonnxruntime.so.2 => {unrelated_onnx} (0x789)\n"
+                f"libunrelated.so.1 => {other_soname} (0x456)\n"
+                f"libonnxruntime.so.2 => {extra_soname} (0x789)\n"
             )
             executable = workspace / "build/analysis"
             executable.write_text("#!/bin/sh\nexit 0\n")
@@ -92,10 +92,8 @@ class BundleStagingTests(unittest.TestCase):
                 task.prepare()
                 archive_path = task._shared_archive_path
             with tarfile.open(archive_path) as archive:
-                for name in (soname.name, runtime.name):
+                for name in (soname.name, runtime.name, other_soname.name, extra_soname.name):
                     self.assertEqual(archive.extractfile(name).read(), runtime.read_bytes())
-                self.assertNotIn(other_link.name, archive.getnames())
-                self.assertNotIn(unrelated_onnx.name, archive.getnames())
 
     def test_configured_cvmfs_onnx_stays_shared(self):
         from unittest.mock import patch
@@ -259,7 +257,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_runtime_collects_colocated_worker_dependencies_only(tmp_path, monkeypatch):
+def test_runtime_collects_dependencies_outside_worker_and_controller(tmp_path, monkeypatch):
     from rdfproduction.transport import collect_local_shared_libs
 
     repo = tmp_path / "core"
@@ -276,4 +274,8 @@ def test_runtime_collects_colocated_worker_dependencies_only(tmp_path, monkeypat
     monkeypatch.setattr("rdfproduction.transport.subprocess.check_output",
                         lambda *args, **kwargs: f"libRDFXrdAdaptor.so => {library}\nlibforeign.so => {external}\n")
     staged = collect_local_shared_libs(str(worker), str(repo))
-    assert staged == {library.name: str(library), dictionary.name: str(dictionary)}
+    assert staged == {
+        library.name: str(library),
+        dictionary.name: str(dictionary),
+        external.name: str(external),
+    }

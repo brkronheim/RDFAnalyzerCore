@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 import time
 
+from ..condor_site import scheduler_route
 from ..condor_admission import AdmissionDeferred, configured_limit, submission_admission
 from typing import Optional
 
@@ -305,6 +306,10 @@ class MonitorOperations(SubmissionOperations):
             with self.submitted_path.open("r") as fh:
                 submitted_payload = json.load(fh)
 
+        with scheduler_route(submitted_payload.get("scheduler")):
+            return self._monitor_submitted(submitted_payload)
+
+    def _monitor_submitted(self, submitted_payload):
         dataset_records = list(submitted_payload.get("datasets", []))
         if not dataset_records:
             raise RuntimeError("No submitted dataset clusters found in submitted.json")

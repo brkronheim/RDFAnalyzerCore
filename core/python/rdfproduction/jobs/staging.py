@@ -5,6 +5,7 @@ from __future__ import annotations
 from native_config_io import job_config_path
 from pathlib import Path
 from typing import Optional
+import gzip
 import hashlib
 import json
 import os
@@ -335,6 +336,31 @@ def _local_shared_libs_with_signature(exe_path: str) -> tuple[dict[str, str], st
     return local_libs, digest.hexdigest()
 
 
+def _stage_worker_libraries(exe_path, shared_dir):
+    """Copy the exact resolved dependency set and retire only previously managed files."""
+    libraries, _ = _local_shared_libs_with_signature(exe_path)
+    shared = Path(shared_dir)
+    receipt = shared / "rdf_worker_runtime.json"
+    previous = json.loads(receipt.read_text())["libraries"] if receipt.is_file() else {}
+    for name in previous.keys() - libraries.keys():
+        if Path(name).name != name:
+            raise ValueError(f"Invalid staged worker library name: {name!r}")
+        (shared / name).unlink(missing_ok=True)
+    dependencies = {}
+    for name, source in sorted(libraries.items()):
+        target = shared / name
+        if not _staged_copy_is_current(source, target):
+            shutil.copy2(source, target)
+        dependencies[name] = file_digest(target)
+    receipt.write_text(json.dumps({
+        "loader": _transport.native_worker_loader(exe_path),
+        "executable": Path(exe_path).name,
+        "executable_sha256": file_digest(exe_path),
+        "libraries": dependencies,
+    }, indent=2) + "\n")
+    return libraries
+
+
 def _ensure_local_analysis_runtime_layout(
     template_config_path: str,
     config_dict: dict[str, str],
@@ -493,7 +519,7 @@ def _validate_staged_skim_proxy(shared_dir: str, *, required: bool = False) -> N
 
 
 def _build_shared_inputs_archive(shared_dir: str, archive_path: str) -> str:
-    """Create a tar.gz archive with materialized cfg/aux and shared runtime files."""
+    """Atomically publish a deterministic materialized worker archive."""
     cfg_bundle = os.path.join(shared_dir, "cfg_bundle.tar.gz")
     aux_bundle = os.path.join(shared_dir, "aux_bundle.tar.gz")
     excluded_files = {
@@ -515,15 +541,24 @@ def _build_shared_inputs_archive(shared_dir: str, archive_path: str) -> str:
         # the previous generation if copying any member fails.
         with tempfile.TemporaryDirectory(dir=Path(archive_path).parent) as staging:
             pending = Path(staging) / "shared_inputs.tar.gz"
-            with tarfile.open(pending, "w:gz") as archive:
+            def canonical(member):
+                member.mtime = 0
+                member.uid = member.gid = 0
+                member.uname = member.gname = ""
+                return member
+
+            with pending.open("xb") as stream, gzip.GzipFile(
+                filename="", fileobj=stream, mode="wb", mtime=0,
+            ) as compressed, tarfile.open(
+                fileobj=compressed, mode="w", dereference=True,
+            ) as archive:
                 for entry_name in ("cfg", "aux", "assets"):
                     entry_path = os.path.join(tmpdir, entry_name)
                     if os.path.isdir(entry_path):
-                        archive.add(entry_path, arcname=entry_name)
+                        archive.add(entry_path, arcname=entry_name, filter=canonical)
                 for entry in sorted(Path(shared_dir).iterdir()):
-                    if not entry.is_file() or entry.name in excluded_files:
-                        continue
-                    archive.add(str(entry), arcname=entry.name)
+                    if entry.is_file() and entry.name not in excluded_files:
+                        archive.add(str(entry), arcname=entry.name, filter=canonical)
             os.replace(pending, archive_path)
 
     return archive_path

@@ -16,6 +16,7 @@ from run_bundle import content_digest
 from .output_index import _output_lineage, _output_path, _partition, _read_config, load_verified_output_index
 from native_config_io import job_config_path
 
+from .condor_site import condor_run, monitoring_command, scheduler_route
 from .stage_lifecycle import CONTROLLER_RECORD, SCHEMA as LIFECYCLE_SCHEMA
 
 SCHEMA = "rdf-production-observation-v1"
@@ -101,6 +102,7 @@ class Production:
             for name in eligible:
                 self.order[name] = remaining.pop(name)
         self.ads = {}
+        self.schedds = {}
         self.queue_state = "NOT_QUERIED"
 
     def path(self, path):
@@ -131,42 +133,80 @@ class Production:
                         if state.get("state") == "accepted" and state.get("cluster_id")}
             submitted["datasets"] = [dict(row, cluster_id=accepted[row["dataset_name"]])
                                      for row in prepared["datasets"] if row["dataset_name"] in accepted]
+        route = submitted.get("scheduler")
+        if not route:
+            journal = self.json(run_dir / "submission_journal.json") or {}
+            route = journal.get("identity", {}).get("scheduler", {}).get("route")
+        if route:
+            self.schedds[run_dir] = route
         monitor = self.json(run_dir / "monitor_state.json") or {}
         identity = self.json(run_dir / "rdf_production.json") or {}
         return run_dir, prepared.get("datasets", []), submitted.get("datasets", []), monitor.get("datasets", {}), identity
 
+    def ads_for(self, run_dir):
+        route = self.schedds.get(run_dir, {})
+        return self.ads.setdefault(route.get("schedd"), {})
+
     def scheduler(self, batches, supplied=None, live=False):
-        clusters = {str(row["cluster_id"]) for _, _, submitted, _, _ in batches.values() for row in submitted}
-        clusters.update(str(job["cluster"]) for _, _, _, monitor, _ in batches.values()
-                        for dataset in monitor.values() for job in dataset["jobs"].values())
-        clusters = {cluster for cluster in clusters if cluster.isdecimal() and cluster.isascii()}
-        # Only historical ads writing into this exact run directory can extend
-        # the known original/current clusters. Batch names can be reused.
-        run_paths = [data[0] / "condor_submissions" for data in batches.values() if data[2] or data[3]]
         if supplied:
             self.reads.add(str(supplied))
-            self.ads.update((_id(row["ClusterId"], row["ProcId"]), row) for row in json.loads(supplied.read_bytes()))
+            known = {route["schedd"] for route in self.schedds.values()}
+            for row in json.loads(supplied.read_bytes()):
+                schedd = row.get("GlobalJobId", "").partition("#")[0]
+                self.ads.setdefault(schedd if schedd in known else None, {})[
+                    _id(row["ClusterId"], row["ProcId"])] = row
             self.queue_state = "CAPTURE"
-        if not live or not (clusters or run_paths):
+        if not live:
             return
+        routes = {}
+        for data in batches.values():
+            route = self.schedds.get(data[0])
+            routes.setdefault(route["schedd"] if route else None, []).append(data)
+        states = set()
+        for group in routes.values():
+            route = self.schedds.get(group[0][0])
+            try:
+                with scheduler_route(route):
+                    state = self._query_scheduler(group)
+                if state:
+                    states.add(state)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                self.issues.append({"record": monitoring_command(route) if route else "condor_q", "reason": str(exc)})
+                states.add("UNAVAILABLE")
+        if states:
+            self.queue_state = states.pop() if len(states) == 1 else "PARTIAL"
+
+    def _query_scheduler(self, group):
+        clusters = {str(row["cluster_id"]) for _, _, submitted, _, _ in group for row in submitted}
+        clusters.update(str(job["cluster"]) for _, _, _, monitor, _ in group
+                        for dataset in monitor.values() for job in dataset["jobs"].values())
+        clusters = {cluster for cluster in clusters if cluster.isdecimal() and cluster.isascii()}
+        run_paths = [data[0] / "condor_submissions" for data in group if data[2] or data[3]]
+        if not (clusters or run_paths):
+            return None
         terms = [f"member(ClusterId, {{{','.join(sorted(clusters, key=int))}}})"] if clusters else []
         for path in run_paths:
             pattern = "^" + re.escape(str(path)).replace(r"\/", "/") + "/"
             terms.append("regexp(" + json.dumps(pattern) + ", Err)")
-        attrs = ATTRIBUTES + ["JobBatchName"]
+        attrs = ATTRIBUTES + ["JobBatchName", "GlobalJobId"]
+        ads = self.ads_for(group[0][0])
+        state = "UNAVAILABLE"
+        route = self.schedds.get(group[0][0])
         for executable in ("condor_history", "condor_q"):
             try:
-                raw = subprocess.run([executable, "-constraint", " || ".join(terms), "-json",
-                                      "-attributes", ",".join(attrs)], check=True, capture_output=True,
-                                     text=True, timeout=15).stdout
+                raw = condor_run([executable, "-constraint", " || ".join(terms), "-json",
+                                  "-attributes", ",".join(attrs)], check=True, capture_output=True,
+                                 text=True, timeout=15).stdout
                 for row in json.loads(raw or "[]"):
-                    self.ads[_id(row["ClusterId"], row["ProcId"])] = row
+                    if route and row.get("GlobalJobId", "").partition("#")[0] != route["schedd"]:
+                        raise ValueError("Condor returned a ClassAd from a different schedd")
+                    ads[_id(row["ClusterId"], row["ProcId"])] = row
                 if executable == "condor_q":
-                    self.queue_state = "LIVE"
+                    state = "LIVE"
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                self.issues.append({"record": executable, "reason": str(exc)})
-                if executable == "condor_q" and self.queue_state == "NOT_QUERIED":
-                    self.queue_state = "UNAVAILABLE"
+                self.issues.append({"record": monitoring_command(route) if route else executable,
+                                    "reason": str(exc)})
+        return state
 
     def lookup_partition(self, stage, scheduler_id):
         cluster, proc = scheduler_id.split(".")
@@ -212,8 +252,8 @@ class Production:
         stamp = _stamp(completed, "explicit_event") or _mtime(path)
         return record, stamp
 
-    def attempt(self, key, retries=None):
-        ad = self.ads.get(key, {})
+    def attempt(self, key, retries=None, *, run_dir):
+        ad = self.ads_for(run_dir).get(key, {})
         return {"cluster": key[0], "proc": key[1], "retry": retries,
                 "scheduler_state": SCHEDULER_STATUS.get(ad.get("JobStatus"), "UNOBSERVED"),
                 "exit_code": ad.get("ExitCode"), "exit_signal": ad.get("ExitSignal"),
@@ -238,7 +278,8 @@ class Production:
                     for row in submitted for job in row["jobs"]}
         relevant.update(_id(job["cluster"], job["proc"])
                         for dataset in monitor.values() for job in dataset["jobs"].values())
-        relevant.update(key for key, ad in self.ads.items()
+        ads = self.ads_for(run_dir)
+        relevant.update(key for key, ad in ads.items()
                         if Path(ad.get("Err") or ".").is_relative_to(run_dir / "condor_submissions"))
         counts = Counter()
         current = {(sample, slot): job for sample, dataset in monitor.items()
@@ -252,7 +293,7 @@ class Production:
         for job in current.values():
             state = job["status"]
             key = _id(job["cluster"], job["proc"])
-            ad = self.ads.get(key, {})
+            ad = ads.get(key, {})
             scheduler = SCHEDULER_STATUS.get(ad.get("JobStatus"))
             if state in {"done", "perm_fail"}:
                 status = {"done": "VERIFIED", "perm_fail": "FAILED"}[state]
@@ -271,7 +312,7 @@ class Production:
             counts[status] += 1
             if job.get("retries", 0) and state not in {"done", "perm_fail"}:
                 counts["RETRY_ATTEMPTS_ACTIVE"] += 1
-        attempts = [self.attempt(key) for key in sorted(relevant)]
+        attempts = [self.attempt(key, run_dir=run_dir) for key in sorted(relevant)]
         expected = sum(row["job_count"] for row in prepared or submitted) if prepared or submitted else None
         if record:
             expected = sum(len(row["originals"]) for row in record["datasets"].values())
@@ -279,6 +320,8 @@ class Production:
         retries = sum(job.get("retries", 0) > 0 for dataset in monitor.values()
                       for job in dataset["jobs"].values())
         return {"run_dir": str(run_dir), "spec_id": identity.get("spec_id"),
+                "scheduler": self.schedds.get(run_dir),
+                "monitoring_command": monitoring_command(self.schedds[run_dir]) if run_dir in self.schedds else None,
                 "expected_original_partitions": expected, "accepted_leaves": accepted,
                 "current_leaf_slots": len(current) or None,
                 "monitor_verified_leaves": counts["VERIFIED"], "partition_states": dict(counts),
@@ -601,9 +644,9 @@ def partition_view(production, stage_name, sample, slot, *, live=False, supplied
     logs = run_dir / "condor_submissions" / sample / "condor_logs"
 
     def add_attempt(key, retry, logical_slot):
-        entry = production.attempt(key, retry)
+        entry = production.attempt(key, retry, run_dir=run_dir)
         entry["logical_slot"] = logical_slot
-        ad = production.ads.get(key, {})
+        ad = production.ads_for(run_dir).get(key, {})
         observed_path = Path(ad.get("Err") or ".")
         path = (observed_path if observed_path.parent == logs else logs / f"log_{key[0]}_{key[1]}.stderr")
         # Inspect bounded tails only for the selected lineage and only when useful.
@@ -703,7 +746,9 @@ def partition_view(production, stage_name, sample, slot, *, live=False, supplied
         recovery = "REPLACEMENT_OBSERVED"
     else:
         recovery = "REASON_UNKNOWN"
+    route = production.schedds.get(run_dir)
     return production.envelope(stage=stage_name, sample=sample, requested_slot=slot,
+                               scheduler=route, monitoring_command=monitoring_command(route) if route else None,
                                original_slot=str(parent_job["job_index"]) if parent_job else None,
                                logical_product=root, original_partition=original_partition, recovery=recovery,
                                source_manifest=str(production.path(spec["source_manifest"]))

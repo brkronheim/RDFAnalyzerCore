@@ -121,7 +121,7 @@ def partition_stats(production, stage_name, sample_filter, target, worker_logs, 
                 production.reads.add(str(config))
             except (OSError, ValueError):
                 pass
-        row = production.attempt(key, retry)
+        row = production.attempt(key, retry, run_dir=run_dir)
         queue = _duration(row["submitted"], row["started"]) if row["starts"] in (None, 1) else None
         row.update(sample=sample, logical_slot=slot, controller_status=state, accepted=leaf is not None,
                    queue_wait_seconds=queue["seconds"] if queue else None,
@@ -130,7 +130,7 @@ def partition_stats(production, stage_name, sample_filter, target, worker_logs, 
         if partition and partition["range"]:
             row.update(input_entries=partition["range"][1] - partition["range"][0], entries_source="declared_interval")
         if worker_logs and row["exit_code"] is not None:
-            out = Path(production.ads.get(key, {}).get("Out") or "")
+            out = Path(production.ads_for(run_dir).get(key, {}).get("Out") or "")
             if out.parent != logs:
                 out = logs / f"log_{key[0]}_{key[1]}.stdout"
             try:

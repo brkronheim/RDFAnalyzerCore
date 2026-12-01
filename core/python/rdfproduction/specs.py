@@ -19,6 +19,7 @@ _INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_
                 "dask_workers", "dask_threads_per_worker", "dask_max_in_flight"}
 _BOOL_OPTIONS = {"make_test_job", "stage_in", "sizing_pilots", "xrdfs_recursive"}
 _CHOICES = {
+    "submission_backend": {"auto", "standard", "eossubmit"},
     "file_source": {"", "rucio", "xrdfs", "opendata", "manifest"},
     "partition": {"auto", "file_group", "file", "entry_range", "events"},
     "entry_range_mode": {"filter", "source"},
@@ -183,6 +184,8 @@ def inspect_spec(path):
         raise ValueError("backend must be htcondor, local, or dask")
     if backend != "htcondor" and (options["sizing_pilots"] or "output_directory" in options):
         raise ValueError(f"{backend} production uses the run's outputs directory and cannot use Condor sizing pilots")
+    if backend != "htcondor" and "submission_backend" in options:
+        raise ValueError("submission_backend requires backend: htcondor")
     if backend != "htcondor" and "request_cpus" in options:
         raise ValueError("request_cpus applies to HTCondor jobs")
     if backend != "dask" and options.keys() & {"dask_scheduler", "dask_workers", "dask_threads_per_worker", "dask_max_in_flight"}:

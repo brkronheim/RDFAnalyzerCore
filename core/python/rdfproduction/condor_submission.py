@@ -12,6 +12,10 @@ import subprocess
 from run_bundle import content_digest, file_digest, write_json
 
 from .condor_admission import submission_admission
+from .condor_site import (
+    _module_environment, condor_run, current_scheduler, monitoring_command,
+    scheduler_receipt, scheduler_route, select_backend, validate_eos_submit,
+)
 
 
 _BATCH_ATTRIBUTE = "RDFSubmissionId"
@@ -52,9 +56,10 @@ def _write_submission_record(path, record):
         os.close(directory)
 
 
-def _submission_plan(manifest_path):
+def _submission_plan(manifest_path, backend):
     manifest = json.loads(Path(manifest_path).read_text())
     records = manifest.get("datasets")
+    archive_digest = manifest.get("shared_archive_sha256")
     if not records or not isinstance(records, list):
         raise RuntimeError("No dataset submissions found in submission manifest.")
 
@@ -69,18 +74,38 @@ def _submission_plan(manifest_path):
         submit_file = Path(record["submit_path"])
         if not submit_file.is_file():
             raise RuntimeError(f"Condor submit file not found for {dataset}: {submit_file}")
-        submit_digests[dataset] = file_digest(submit_file)
+        if backend == "eossubmit":
+            directory = Path(record["submission_dir"]).resolve()
+            if not submit_file.resolve().is_relative_to(directory):
+                raise ValueError(f"EosSubmit submit description is outside its production directory: {submit_file}")
+            content = validate_eos_submit(submit_file.read_text(), directory, indices=range(job_count))
+            normalized = submit_file.with_suffix(".eossubmit.sub")
+            if not normalized.exists() or normalized.read_text() != content:
+                from tempfile import NamedTemporaryFile
+
+                with NamedTemporaryFile(mode="w", dir=directory, delete=False) as stream:
+                    stream.write(content)
+                Path(stream.name).replace(normalized)
+            record["submit_path"] = str(normalized)
+
+        submit_digests[dataset] = file_digest(record["submit_path"])
     execution_plan = Path(manifest_path).with_name("execution_plan.json")
+    if archive_digest:
+        archive = execution_plan.with_name("shared_inputs.tar.gz")
+        if file_digest(archive) != archive_digest:
+            raise RuntimeError(f"Worker archive differs from its prepared identity: {archive}")
     identity = {
         "datasets": records,
         "submit_digests": submit_digests,
         "execution_plan": file_digest(execution_plan) if execution_plan.is_file() else None,
     }
-    return records, content_digest(identity)
+    if archive_digest:
+        identity["worker_archive_sha256"] = archive_digest
+    return records, content_digest(identity), archive_digest, manifest.get("output_directory")
 
 
 def _query_batch(command, constraint):
-    result = subprocess.run(
+    result = condor_run(
         [command, "-constraint", constraint, "-json", "-attributes",
          f"{_BATCH_ATTRIBUTE},Owner,ClusterId,ProcId,GlobalJobId"],
         capture_output=True, text=True, check=True, timeout=120,
@@ -113,12 +138,15 @@ def _reconcile_batch(batch_id, owner, job_count):
     if len(clusters) != 1 or jobs.keys() != set(range(job_count)):
         raise RuntimeError("Condor did not report one cluster with all expected jobs.")
     schedd, cluster = clusters.pop()
+    selected = current_scheduler()
+    if selected and schedd != selected["schedd"]:
+        raise RuntimeError(f"Condor returned schedd {schedd}, expected {selected['schedd']}")
     return str(cluster), f"Reconciled from Condor queue/history on {schedd}"
 
 
 def _submit_batch(record, batch_id):
     job_count = record["job_count"]
-    result = subprocess.run(
+    result = condor_run(
         ["condor_submit", "-terse", "-single-cluster", "-maxjobs", str(job_count),
          "-append", f'+{_BATCH_ATTRIBUTE} = "{batch_id}"', record["submit_path"]],
         capture_output=True, text=True, check=True, timeout=120,
@@ -130,13 +158,14 @@ def _submit_batch(record, batch_id):
     return match[1], stdout
 
 
-def _submit_skim_batches(manifest_path, receipt_path, validate, publish):
+def _submit_skim_batches(receipt_path, validate, publish, plan):
     # Completed legacy receipts retain their original monitor format and owner.
     if receipt_path.is_file():
         return
     journal_path = receipt_path.with_name("submission_journal.json")
-    records, plan_id = _submission_plan(manifest_path)
-    scheduler = _submission_context()
+    records, plan_id, archive_digest, output_directory = plan
+    route = current_scheduler()
+    scheduler = {"owner": pwd.getpwuid(os.getuid()).pw_name, "route": route} if route else _submission_context()
     identity = {"version": 1, "plan_id": plan_id, "scheduler": scheduler}
     batches = {}
     if journal_path.exists():
@@ -149,6 +178,10 @@ def _submit_skim_batches(manifest_path, receipt_path, validate, publish):
     else:
         journal = {"identity": identity, "batches": batches}
 
+    if route and archive_digest:
+        publish(f"Worker archive SHA-256: {archive_digest}")
+    if route and output_directory:
+        publish(f"Physics output area: {output_directory}")
     workers_validated = False
     submitted = []
     for record in records:
@@ -170,6 +203,10 @@ def _submit_skim_batches(manifest_path, receipt_path, validate, publish):
                             batches[dataset]["admission"] = admission
                         _write_submission_record(journal_path, journal)
                         cluster, stdout = _submit_batch(record, batch_id)
+                        if route:
+                            actual, _ = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"])
+                            if actual != cluster:
+                                raise RuntimeError("Condor submit acknowledgement and persisted ClassAds disagree")
                 else:
                     cluster, stdout = _reconcile_batch(batch_id, scheduler["owner"], record["job_count"])
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
@@ -185,15 +222,25 @@ def _submit_skim_batches(manifest_path, receipt_path, validate, publish):
             batches[dataset].update(state="accepted", cluster_id=cluster, stdout=stdout)
             _write_submission_record(journal_path, journal)
             publish(f"Submitted skim dataset {dataset} in cluster {cluster} with {record['job_count']} job(s).")
+            if route:
+                publish(f"Schedd: {route['schedd']}\nMonitor with: {monitoring_command(route, cluster)}"
+                        f"\nJob logs: {record['submission_dir']}/condor_logs")
         accepted = dict(record, cluster_id=batches[dataset]["cluster_id"],
                         stdout=batches[dataset]["stdout"], submission_id=batch_id)
         if "admission" in batches[dataset]:
             accepted["admission"] = batches[dataset]["admission"]
         submitted.append(accepted)
-    _write_submission_record(receipt_path, {"datasets": submitted})
+    receipt = {"datasets": submitted}
+    if route:
+        receipt["scheduler"] = route
+    if archive_digest:
+        receipt["worker_archive_sha256"] = archive_digest
+    if output_directory:
+        receipt["output_directory"] = output_directory
+    _write_submission_record(receipt_path, receipt)
 
 
-def submit_skim_batches(manifest_path, receipt_path, *, validate, publish):
+def submit_skim_batches(manifest_path, receipt_path, *, validate, publish, mode="auto"):
     """Submit one cluster per dataset and recover only from positive Condor evidence."""
     receipt_path = Path(receipt_path)
     receipt_path.parent.mkdir(parents=True, exist_ok=True)
@@ -202,4 +249,21 @@ def submit_skim_batches(manifest_path, receipt_path, *, validate, publish):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise RuntimeError(f"Another controller owns batch submission in {receipt_path.parent}.") from exc
-        _submit_skim_batches(manifest_path, receipt_path, validate, publish)
+        if receipt_path.is_file():
+            return
+        backend = select_backend(mode, receipt_path.parent)
+        # Validate all job paths before loading the site module or contacting Condor.
+        plan = _submission_plan(manifest_path, backend)
+        environment = _module_environment() if backend == "eossubmit" else None
+        journal_path = receipt_path.with_name("submission_journal.json")
+        old_route = None
+        if journal_path.is_file():
+            old_route = json.loads(journal_path.read_text())["identity"]["scheduler"].get("route")
+        route = old_route or scheduler_receipt(backend, environment, receipt_path.parent)
+        if route and route["backend"] != backend:
+            raise RuntimeError("Submission backend differs from the existing Condor journal.")
+        if route:
+            publish(f"Submission backend: CERN EosSubmit (experimental)\nProduction area: {route['production_directory']}"
+                    f"\nSchedd: {route['schedd']}\nMonitor with: {monitoring_command(route)}")
+        with scheduler_route(route, environment):
+            _submit_skim_batches(receipt_path, validate, publish, plan)

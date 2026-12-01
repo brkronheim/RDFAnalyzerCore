@@ -10,6 +10,7 @@ import shutil
 
 from ..performance import PerformanceRecorder
 from ..performance import perf_path_for
+from run_bundle import file_digest
 from submission_backend import read_config
 from submission_backend import write_submit_files
 from .paths import SkimPaths
@@ -102,6 +103,11 @@ class SubmissionOperations(SkimPaths):
                 "Run prepare first."
             )
 
+        archive_digest = (file_digest(self._shared_archive_path)
+                          if os.path.isfile(self._shared_archive_path) else "")
+        runtime_receipt = Path(shared_dir) / "rdf_worker_runtime.json"
+        native_loader = json.loads(runtime_receipt.read_text())["loader"] if runtime_receipt.is_file() else ""
+
         submission_records: list[dict[str, object]] = []
         for dataset_name, dataset_jobs in grouped_jobs.items():
             submission_dir = _job_condor_files._dataset_submission_dir(self._run_dir, dataset_name)
@@ -165,6 +171,8 @@ class SubmissionOperations(SkimPaths):
                 want_os=self.want_os,
                 python_env_tarball=python_env_staged,
                 shared_archive_name=os.path.basename(self._shared_archive_path),
+                shared_archive_sha256=archive_digest,
+                native_loader=native_loader,
                 runtime_config_relpath=os.path.join("cfg", config_name),
                 sample_name=dataset_name,
                 run_name=self.name,
@@ -186,7 +194,10 @@ class SubmissionOperations(SkimPaths):
             })
 
         with self.submission_manifest_path.open("w") as fh:
-            json.dump({"datasets": submission_records}, fh, indent=2)
+            json.dump({
+                "datasets": submission_records, "shared_archive_sha256": archive_digest,
+                "output_directory": final_output_base,
+            }, fh, indent=2)
 
         self.publish_message(
             f"Skim condor submission ready.\n"
@@ -196,7 +207,12 @@ class SubmissionOperations(SkimPaths):
 
     def submit(self, manifest_path=None):
         with PerformanceRecorder("submit") as rec:
+            selected_manifest = manifest_path or self.submission_manifest_path
+
             def validate_worker():
+                expected = json.loads(Path(selected_manifest).read_text()).get("shared_archive_sha256")
+                if expected and file_digest(self._shared_archive_path) != expected:
+                    raise RuntimeError("Authenticated worker archive changed after submission preparation")
                 _job_staging._validate_staged_skim_proxy(self._shared_dir, required=bool(self.x509))
                 _job_staging._validate_staged_skim_executable(self._shared_dir, self.exe)
 
@@ -205,6 +221,7 @@ class SubmissionOperations(SkimPaths):
                 self.submitted_path,
                 validate=validate_worker,
                 publish=self.publish_message,
+                mode=self.submission_backend,
             )
 
         rec.save(perf_path_for(str(self.submitted_path)))

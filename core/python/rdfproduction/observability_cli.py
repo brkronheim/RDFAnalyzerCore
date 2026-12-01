@@ -76,6 +76,9 @@ def _compact(result):
         print(f"{name:33} {expected if expected is not None else '-':>8} "
               f"{stage.get('monitor_verified_leaves', '-'):>8} {stage.get('accepted_leaves', '-'):>8} {active:>4} "
               f"{queued:>5} {retry:5}  {stage['status']}")
+    for command in sorted({stage["monitoring_command"] for stage in result["stages"].values()
+                           if stage.get("monitoring_command")}):
+        print(f"CERN EosSubmit monitor: {command}")
     for issue in result["issues"]:
         print(f"Evidence unavailable for {issue['record']} ({issue['reason']})")
 
@@ -85,6 +88,8 @@ def _explain(result):
     if "requested_slot" in result:
         print(f"{result['stage']}  {result['sample']}/{result['original_slot']}  {result['recovery']}")
         print(f"Coverage {result['coverage']}")
+        if result.get("monitoring_command"):
+            print(f"  CERN EosSubmit monitor: {result['monitoring_command']}")
         for leaf in result["accepted_leaves"]:
             print(f"  slot {leaf['slot']}  {len(leaf['partition']['files'])} files  "
                   f"Condor {'.'.join(map(str, leaf['attempt']))}")
@@ -97,6 +102,8 @@ def _explain(result):
         return
     stage = result["stage"]
     print(f"{stage['stage_id']}  {stage['status']}  {stage['reason']}")
+    if stage.get("monitoring_command"):
+        print(f"  CERN EosSubmit monitor: {stage['monitoring_command']}")
     if stage["record"]:
         print(f"  Record {stage['record']}")
     for name, blocker in result["upstream_blockers"].items():

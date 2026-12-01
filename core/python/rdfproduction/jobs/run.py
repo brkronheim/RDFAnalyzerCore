@@ -55,6 +55,7 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     max_runtime: int = 7200
     request_memory: int = 2000
     request_cpus: int = 1
+    submission_backend: str = "auto"
     max_retries: int = 50
     poll_interval: int = 120
 

@@ -147,7 +147,7 @@ def test_generate_condor_runscript_shared_archive_materializes_cfg_runtime():
         shared_archive_name="shared_inputs.tar.gz",
         runtime_config_relpath="cfg/submit_config.txt", config_file="submit_config.txt",
     )
-    assert 'tar -xzf "shared_inputs.tar.gz"' in script
+    assert "tar -xzf shared_inputs.tar.gz" in script
     assert 'cp -f submit_config.runtime.yaml cfg/submit_config.runtime.yaml' in script
     assert 'chmod +x "myexe"' in script
     assert 'export LD_LIBRARY_PATH="$PWD:${LD_LIBRARY_PATH:-}"' in script
@@ -424,3 +424,71 @@ def test_condor_retry_transfers_runnable_yaml(tmp_path, config_name, with_templa
     assert read_config(sandbox / observed["intConfig"]) == {"era": "0012"}
     assert read_config(sandbox / observed["floatConfig"]) == {"scale": "0.21"}
     assert all(path.read_bytes() == data for path, data in source_files.items())
+
+
+def test_authenticated_native_worker_uses_staged_dependency(tmp_path):
+    import hashlib
+    import shutil
+    import subprocess
+
+    from rdfproduction.jobs.staging import _build_shared_inputs_archive, _stage_worker_libraries
+    from rdfproduction.transport import native_worker_loader
+
+    compiler = shutil.which("cc")
+    if not compiler or not shutil.which("readelf"):
+        pytest.skip("requires an ELF compiler and readelf")
+    build = tmp_path / "build"
+    library_dir = build / "lib"
+    worker_build = build / "bin"
+    shared = tmp_path / "stage"
+    scratch = tmp_path / "scratch"
+    for directory in (library_dir, worker_build, shared, scratch):
+        directory.mkdir(parents=True)
+
+    library_source = library_dir / "fixture.c"
+    library = library_dir / "libfixture.so"
+    program = worker_build / "main.c"
+    worker = worker_build / "worker"
+    library_source.write_text("int fixture(void) { return 3; }\n")
+    program.write_text(
+        '#include <stdio.h>\n'
+        'int fixture(void);\n'
+        'int main(void) { printf("fixture-value %d\\n", fixture()); return 0; }\n'
+    )
+    compile_library = [compiler, "-shared", "-fPIC", str(library_source), "-o", str(library)]
+    subprocess.run(compile_library, check=True)
+    subprocess.run([
+        compiler, str(program), "-L" + str(library_dir), "-lfixture",
+        "-Wl,--disable-new-dtags,-rpath," + str(library_dir), "-o", str(worker),
+    ], check=True)
+    shutil.copy2(worker, shared / worker.name)
+    assert _stage_worker_libraries(worker, shared) == {library.name: str(library)}
+    archive = scratch / "shared_inputs.tar.gz"
+    _build_shared_inputs_archive(str(shared), str(archive))
+    expected = archive.read_bytes()
+    for entry in shared.iterdir():
+        os.utime(entry, ns=(4_000_000_000, 4_000_000_000))
+    _build_shared_inputs_archive(str(shared), str(archive))
+    assert archive.read_bytes() == expected
+
+    library_source.write_text("int fixture(void) { return 9; }\n")
+    subprocess.run(compile_library, check=True)
+    assert "fixture-value 9" in subprocess.check_output([worker], text=True)
+
+    (scratch / "submit_config.yaml").write_text("fileList: ''\n")
+    script = generate_condor_runscript(
+        worker.name, False, False, "",
+        shared_archive_name=archive.name,
+        shared_archive_sha256=hashlib.sha256(expected).hexdigest(),
+        native_loader=native_worker_loader(worker),
+    )
+    result = subprocess.run(["bash"], cwd=scratch, input=script, text=True,
+                            capture_output=True, check=True)
+    assert f"[runtime] staged dependency {library.name} = {scratch / library.name}" in result.stdout
+    assert "fixture-value 3" in result.stdout
+
+    archive.write_bytes(expected + b"tampered")
+    result = subprocess.run(["bash"], cwd=scratch, input=script, text=True, capture_output=True)
+    assert result.returncode != 0
+    assert "FAILED" in result.stdout
+    assert "fixture-value" not in result.stdout

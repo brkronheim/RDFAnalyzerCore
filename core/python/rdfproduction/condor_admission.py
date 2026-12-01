@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import pwd
 import subprocess
+
+from .condor_site import condor_run
 from time import monotonic, sleep
 
 
@@ -15,7 +17,7 @@ class AdmissionDeferred(RuntimeError):
 
 
 def _outstanding(owner):
-    query = subprocess.run(
+    query = condor_run(
         ["condor_q", "-constraint", f"Owner =?= {json.dumps(owner)}", "-json",
          "-attributes", "ClusterId,ProcId,JobStatus"],
         check=True, capture_output=True, text=True, timeout=30,
