@@ -53,6 +53,19 @@ Long64_t number(const IConfigurationProvider &config, const char *key,
 bool allowAsyncBasketReads(const TFile &file) {
   return file.IsA() != TFile::Class();
 }
+bool nextFilePrefetch(const IConfigurationProvider &config, bool optimizedCache,
+                      bool nativeAsyncOpen) {
+#ifdef RDF_HAS_XRD_ADAPTOR
+  if (setting(config, "rootInputBackend") == "root") return false;
+  return flag(config, "treeCachePrefetchNextFile", optimizedCache && !nativeAsyncOpen);
+#else
+  (void)config;
+  (void)optimizedCache;
+  (void)nativeAsyncOpen;
+  return false;
+#endif
+}
+
 const char *asyncOpenStatusName(TFile::EAsyncOpenStatus status) {
   switch (status) {
   case TFile::kAOSNotAsync: return "not-async";
@@ -72,7 +85,7 @@ std::unique_ptr<TChain> makeInputCacheChain(
   bool asyncOpenNextFile =
       allowOptimization && flag(config, "treeCacheAsyncOpenNext", false);
   bool prefetchNextFile =
-      allowOptimization && flag(config, "treeCachePrefetchNextFile", false);
+      allowOptimization && nextFilePrefetch(config, optimize, asyncOpenNextFile);
   if (ROOT::IsImplicitMTEnabled()) {
     if (optimize)
       std::cerr << "[InputCache] fallback: IMT is active; retaining ROOT cache policy\n";
@@ -90,9 +103,8 @@ std::unique_ptr<TChain> makeInputCacheChain(
   }
   if (!stats && !optimize && !asyncOpenNextFile && !prefetchNextFile)
     return std::make_unique<TChain>(name.c_str());
-  auto chain = std::make_unique<InputCacheChain>(name, config, optimize,
-                                                asyncOpenNextFile);
-  return chain;
+  return std::unique_ptr<TChain>(
+      new InputCacheChain(name, config, optimize, asyncOpenNextFile, prefetchNextFile));
 }
 
 InputCacheChain::InputCacheChain(const std::string &name)
@@ -107,11 +119,17 @@ InputCacheChain::InputCacheChain(const std::string &name,
 InputCacheChain::InputCacheChain(const std::string &name,
                                const IConfigurationProvider &config, bool optimize,
                                bool asyncOpenNextFile)
+    : InputCacheChain(name, config, optimize, asyncOpenNextFile,
+                      !ROOT::IsImplicitMTEnabled() &&
+                          nextFilePrefetch(config, optimize, asyncOpenNextFile)) {}
+
+InputCacheChain::InputCacheChain(const std::string &name,
+                               const IConfigurationProvider &config, bool optimize,
+                               bool asyncOpenNextFile, bool prefetchNextFile)
     : TChain(name.c_str()),
       asyncPrefetch_(flag(config, "treeCacheAsyncPrefetch", true)),
       asyncOpenNextFile_(asyncOpenNextFile),
-      prefetchNextFile_(!ROOT::IsImplicitMTEnabled() &&
-                        flag(config, "treeCachePrefetchNextFile", false)),
+      prefetchNextFile_(prefetchNextFile),
       explicitBranches_(flag(config, "treeCacheExplicitBranches", true)),
       statistics_(flag(config, "treeCacheStats", true)),
       optimize_(optimize),
@@ -119,7 +137,6 @@ InputCacheChain::InputCacheChain(const std::string &name,
   warmCacheLimitBytes_ = number(config, "xrdPrefetchCacheMB", 32, 131072) *
                          1024 * 1024;
   openAheadFiles_ = number(config, "treeCacheOpenAheadFiles", 2, 4);
-  if (prefetchNextFile_) ROOT::EnableThreadSafety();
   if (prefetchNextFile_) asyncOpenNextFile_ = false;
   if (!setting(config, "firstEntry").empty() && !setting(config, "lastEntry").empty()) {
     first_ = number(config, "firstEntry", 0, TTree::kMaxEntries);
@@ -487,6 +504,7 @@ void InputCacheChain::scheduleNextFilePrefetch() {
   WarmTask task;
   task.url = url;
   task.scheduledAt = std::chrono::steady_clock::now();
+  ROOT::EnableThreadSafety();
   task.file = std::async(
       std::launch::async,
       [url, treeName, branches = std::move(branches), cacheBytes,

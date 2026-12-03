@@ -25,9 +25,12 @@ treeCacheStats: 1
 
 The same names work with text configuration. The optimized cache defaults to
 enabled for eligible single-threaded primary chains. Set `treeCacheEnabled: 0`
-to use the ROOT cache policy. Next-file lookahead remains opt-in. The optimized
-cache defaults to 32 MiB, asynchronous basket prefetch, explicit dependency
-registration, and statistics. Statistics are independent of optimization.
+to use the ROOT cache policy. Next-file lookahead defaults to on for optimized
+sequential XRootD adaptor input. Set `treeCachePrefetchNextFile: 0` to disable
+lookahead while retaining the optimized cache. ROOT's native input backend,
+implicit multithreading, and an explicitly selected native async open suppress
+the default lookahead. The optimized cache defaults to 32 MiB, asynchronous
+basket prefetch, explicit dependency registration, and statistics. Statistics are independent of optimization.
 The size accepts 0–512 MiB, with zero disabling the cache. Existing factor-based `rootTTreeCacheSize` /
 `ROOT_TTREECACHE_SIZE` settings remain alternatives to the fixed size.
 Actual memory can exceed the requested cache size because asynchronous reading

@@ -132,15 +132,17 @@ TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransition
 }
 
 TEST_F(InputCacheTest, NextFileWarmupSkipsPlainRootFiles) {
-  auto cfg = config("treeCacheEnabled=1\ntreeCachePrefetchNextFile=1\n"
-                    "treeCacheAsyncPrefetch=0\n");
-  testing::internal::CaptureStdout();
-  {
-    DataManager data(cfg);
-    EXPECT_EQ(*data.getDataFrame().Sum<float>("Jet_pt"), 780);
+  for (const auto &lookahead : {"", "treeCachePrefetchNextFile=1\n"}) {
+    auto cfg = config(std::string("treeCacheAsyncPrefetch=0\n") + lookahead);
+    testing::internal::CaptureStdout();
+    {
+      DataManager data(cfg);
+      EXPECT_EQ(*data.getDataFrame().Sum<float>("Jet_pt"), 780);
+    }
+    const auto log = testing::internal::GetCapturedStdout();
+    EXPECT_EQ(log.find("warming next file"), std::string::npos);
+    EXPECT_EQ(log.find("queued transport open"), std::string::npos);
   }
-  const auto log = testing::internal::GetCapturedStdout();
-  EXPECT_EQ(log.find("warming next file"), std::string::npos);
 }
 
 TEST_F(InputCacheTest, MissingFileAfterReadableInputCannotQualifyCoverage) {
