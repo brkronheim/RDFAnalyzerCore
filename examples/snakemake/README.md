@@ -324,6 +324,21 @@ from the verified counter file lists. Any later application omissions are
 recorded in its output index, and the correction remains the one derived from
 the counter inputs.
 
+To prepare a new explicit file-list manifest after reviewing omissions in a
+verified output index, use the production CLI.
+
+```bash
+rdfproduction prune-inputs --output-index verified.json --manifest inputs.yaml \
+  --dataset SAMPLE --destination revised.yaml
+```
+
+This removes whole omitted inputs for the named sample from a copy of the
+manifest. The sample's file set must match the index's prepared inputs.
+Incomplete entry ranges are retained. A failed partition records an
+operational omission and can have causes other than file readability. Review
+scientific admission and normalization before using the new manifest. Use a
+manual revision for a sample with friend trees or a pinned sum of weights.
+
 In a stitching campaign, `plan` shows both pass definitions, and
 `preflight`, `prepare`, and `smoke` operate on the counter pass without
 submitting jobs. Application runtimes are preflighted together after all

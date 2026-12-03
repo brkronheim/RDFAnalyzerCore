@@ -7,12 +7,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from dataset_manifest import DatasetManifest
 from partial_merge import merge_completed_outputs, merge_verified_outputs
 from job_sizing import EntryCache
 from rdfproduction.artifacts import verify_outputs
 from rdfproduction.stitching import _verified_metadata
 from run_bundle import content_digest, execution_identity, file_digest, write_json
-from rdfproduction.output_index import load_verified_output_index, local_output_signature, write_verified_output_index
+from rdfproduction.output_index import (
+    load_verified_output_index, local_output_signature, prune_manifest_inputs,
+    verify_output_signatures, write_verified_output_index,
+)
 
 
 class TestVerifiedOutputs(unittest.TestCase):
@@ -180,11 +184,59 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.assertEqual(observed["successful_partitions"], 1)
         self.assertEqual(observed["missing_partitions"][0]["partition"]["range"], [10, 20])
         self.assertEqual(coverage["index_id"], load_verified_output_index(self.index_path)["index_id"])
+        manifest = self.root / "input.yaml"
+        manifest.write_text("datasets:\n- name: DY\n  files: [/store/fixture.root]\n")
+        with self.assertRaisesRegex(ValueError, "omitted whole file"):
+            prune_manifest_inputs(self.index_path, manifest, self.root / "pruned.yaml", "DY")
         self.index_path.unlink()
         self.jobs["0"]["status"] = "perm_fail"
         self.publish_inputs()
         with self.assertRaisesRegex(ValueError, "no successful partitions"):
             write_verified_output_index(self.run, self.index_path, validate=lambda: True, allow_partial=True)
+
+    def test_prune_requires_whole_omission_and_matching_explicit_manifest(self):
+        first, second = "/store/one.root", "/store/two.root"
+        for directory in (self.source, self.staged):
+            self.write_config(directory, self.meta, first=0, last=0, files=f"{first},{second}")
+        plan = execution_identity("bundle", partitions=[
+            {"dataset": "DY", "config_sha256": file_digest(self.source_config)}], **self.common)
+        write_json(self.run / "execution_plan.json", plan)
+        for slot, filename in enumerate((first, second)):
+            self.complete_job(slot, self.submission / "resubmissions" / f"job_0_retry1_part{slot}",
+                              self.root / f"meta_part{slot}.root", first=0, last=0, files=filename)
+        self.jobs["1"]["status"] = "perm_fail"
+        self.publish_inputs()
+        write_verified_output_index(self.run, self.index_path, validate=lambda: True, allow_partial=True)
+
+        manifest = self.root / "inputs.yaml"
+        manifest.write_text(f"datasets:\n- name: DY\n  files: [{first}, {second}]\n")
+        destination = self.root / "pruned.yaml"
+        result = prune_manifest_inputs(self.index_path, manifest, destination, "DY")
+        self.assertEqual(result["excluded_whole_inputs"], [second])
+        self.assertEqual(DatasetManifest.load(str(destination)).by_name("DY").files, [first])
+        self.assertEqual(DatasetManifest.load(str(manifest)).by_name("DY").files, [first, second])
+        with self.assertRaises(FileExistsError):
+            prune_manifest_inputs(self.index_path, manifest, destination, "DY")
+        with self.assertRaisesRegex(ValueError, "membership"):
+            prune_manifest_inputs(self.index_path, destination, self.root / "another.yaml", "DY")
+
+    def test_retry_only_missing_remote_fingerprints(self):
+        slow = "root://storage//outputs/slow.root"
+        changed = "root://storage//outputs/changed.root"
+        index = {"datasets": {"DY": {"jobs": {"0": {"signatures": {
+            slow: {"size": 10}, changed: {"size": 20},
+        }}}}}}
+        requests = []
+
+        def lookup(paths):
+            requests.append(paths)
+            if len(requests) == 1:
+                return {slow: None, changed: {"size": 5}}
+            return {slow: {"size": 10}}
+
+        with self.assertRaisesRegex(ValueError, "changed.root"):
+            verify_output_signatures(index, lookup)
+        self.assertEqual(requests, [[slow, changed], [slow]])
 
     def test_partial_coverage_survives_merge_and_plot_receipts(self):
         from rdfproduction.downstream import merge_manifests, run_consumer

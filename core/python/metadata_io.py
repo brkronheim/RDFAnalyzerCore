@@ -206,27 +206,31 @@ def load_metadata_records(path):
         if "metadata_bundle" in data:
             return expand_bundle(data["metadata_bundle"]) if data["metadata_bundle"] is not None else []
         return expand_bundle(data)
-    import uproot
     with _open_root(path) as f:
-        if REFERENCE_KEY in f:
-            ref = json.loads(_unique_texts(f, REFERENCE_KEY))
-            if ref.get("schema_version") != 1:
-                raise ValueError("Unsupported metadata reference version")
-            name = ref["file"]
-            if not isinstance(name, str) or Path(name).name != name or name in ("", ".", ".."):
-                raise ValueError("Metadata sidecar must be a sibling basename")
-            sidecar = str(path).rsplit("/", 1)[0] + "/" + name if "/" in str(path) else name
-            payload = _read_bytes(sidecar)
-            if hashlib.sha256(payload).hexdigest() != ref["sha256"]:
-                raise ValueError("Metadata sidecar digest mismatch")
-            bundle = json.loads(gzip.decompress(payload))
-            records = expand_bundle(bundle)
-            if len(records) != ref["n_inputs"]:
-                raise ValueError("Metadata reference job count mismatch")
-            return records
-        if JOB_KEY in f:
-            return [_normalize_record(json.loads(_unique_texts(f, JOB_KEY)), path)]
-        return [_legacy_record(f, path)]
+        return load_root_metadata_records(f, path)
+
+
+def load_root_metadata_records(root_file, path):
+    """Read metadata from an open uproot directory, resolving sidecars relative to path."""
+    if REFERENCE_KEY in root_file:
+        ref = json.loads(_unique_texts(root_file, REFERENCE_KEY))
+        if ref.get("schema_version") != 1:
+            raise ValueError("Unsupported metadata reference version")
+        name = ref["file"]
+        if not isinstance(name, str) or Path(name).name != name or name in ("", ".", ".."):
+            raise ValueError("Metadata sidecar must be a sibling basename")
+        sidecar = str(path).rsplit("/", 1)[0] + "/" + name if "/" in str(path) else name
+        payload = _read_bytes(sidecar)
+        if hashlib.sha256(payload).hexdigest() != ref["sha256"]:
+            raise ValueError("Metadata sidecar digest mismatch")
+        bundle = json.loads(gzip.decompress(payload))
+        records = expand_bundle(bundle)
+        if len(records) != ref["n_inputs"]:
+            raise ValueError("Metadata reference job count mismatch")
+        return records
+    if JOB_KEY in root_file:
+        return [_normalize_record(json.loads(_unique_texts(root_file, JOB_KEY)), path)]
+    return [_legacy_record(root_file, path)]
 
 
 def common_provenance(records):

@@ -95,110 +95,65 @@ def _read_intweight_sign_hist(meta_file: str, sample_name: str) -> list[float]:
         ) from exc
 
 
-def _read_weight_sign_sum(meta_file: str, sample_name: str) -> float:
-    """Read the signed event total for one sample."""
-    hist_name = f"counter_weightSignSum_{sample_name}"
-    open_path = _meta_file_open_path(meta_file)
+def _read_scalar_counter(root_file, hist_name: str, meta_file: str, *, pyroot: bool = False) -> float:
+    """Read a one-bin counter from a ROOT file that is already open."""
+    if pyroot:
+        hist = root_file.Get(hist_name)
+    else:
+        try:
+            hist = root_file[hist_name]
+        except KeyError:
+            hist = None
+    if not hist:
+        raise RuntimeError(f"Histogram '{hist_name}' not found in '{meta_file}'.")
 
+    if pyroot:
+        bins = hist.GetNbinsX()
+        value = hist.GetBinContent(1) if bins == 1 else None
+    else:
+        values = hist.values()
+        bins = len(values)
+        value = values[0] if bins == 1 else None
+    if bins != 1:
+        raise RuntimeError(f"Histogram '{hist_name}' in '{meta_file}' must have one bin.")
+    return float(value)
+
+
+def _read_weight_counter(meta_file: str, hist_name: str) -> float:
+    open_path = _meta_file_open_path(meta_file)
     try:
         import uproot  # type: ignore
-
-        with uproot.open(open_path) as f:
-            keys = [k.split(";", 1)[0] for k in f.keys(recursive=True)]
-            if hist_name not in keys:
-                raise RuntimeError(
-                    f"Histogram '{hist_name}' not found in '{meta_file}'."
-                )
-            values = f[hist_name].values()
-            if len(values) != 1:
-                raise RuntimeError(
-                    f"Histogram '{hist_name}' in '{meta_file}' must have one bin."
-                )
-            return float(values[0])
-
+        with uproot.open(open_path) as root_file:
+            return _read_scalar_counter(root_file, hist_name, meta_file)
     except ImportError:
         pass
 
     try:
         import ROOT  # type: ignore
-
-        tfile = ROOT.TFile.Open(open_path, "READ")
-        if not tfile or tfile.IsZombie():
-            raise RuntimeError(f"Cannot open ROOT file: '{meta_file}'")
-        hist = tfile.Get(hist_name)
-        if not hist:
-            tfile.Close()
-            raise RuntimeError(
-                f"Histogram '{hist_name}' not found in '{meta_file}'."
-            )
-        if hist.GetNbinsX() != 1:
-            tfile.Close()
-            raise RuntimeError(
-                f"Histogram '{hist_name}' in '{meta_file}' must have one bin."
-            )
-        value = float(hist.GetBinContent(1))
-        tfile.Close()
-        return value
-
     except ImportError as exc:
         raise RuntimeError(
             "Neither uproot nor ROOT (PyROOT) is importable. "
             "Install uproot (``pip install uproot``) to read counter histograms "
             "without a full ROOT installation."
         ) from exc
+    root_file = ROOT.TFile.Open(open_path, "READ")
+    try:
+        if not root_file or root_file.IsZombie():
+            raise RuntimeError(f"Cannot open ROOT file: '{meta_file}'")
+        return _read_scalar_counter(root_file, hist_name, meta_file, pyroot=True)
+    finally:
+        if root_file:
+            root_file.Close()
+
+
+def _read_weight_sign_sum(meta_file: str, sample_name: str) -> float:
+    """Read the signed event total for one sample."""
+    return _read_weight_counter(meta_file, f"counter_weightSignSum_{sample_name}")
 
 
 def _read_weight_sum(meta_file: str, sample_name: str) -> float:
     """Read the raw generator-weight total for one sample."""
-    hist_name = f"counter_weightSum_{sample_name}"
-    open_path = _meta_file_open_path(meta_file)
-
-    try:
-        import uproot  # type: ignore
-
-        with uproot.open(open_path) as f:
-            keys = [k.split(";", 1)[0] for k in f.keys(recursive=True)]
-            if hist_name not in keys:
-                raise RuntimeError(
-                    f"Histogram '{hist_name}' not found in '{meta_file}'."
-                )
-            values = f[hist_name].values()
-            if len(values) != 1:
-                raise RuntimeError(
-                    f"Histogram '{hist_name}' in '{meta_file}' must have one bin."
-                )
-            return float(values[0])
-
-    except ImportError:
-        pass
-
-    try:
-        import ROOT  # type: ignore
-
-        tfile = ROOT.TFile.Open(open_path, "READ")
-        if not tfile or tfile.IsZombie():
-            raise RuntimeError(f"Cannot open ROOT file: '{meta_file}'")
-        hist = tfile.Get(hist_name)
-        if not hist:
-            tfile.Close()
-            raise RuntimeError(
-                f"Histogram '{hist_name}' not found in '{meta_file}'."
-            )
-        if hist.GetNbinsX() != 1:
-            tfile.Close()
-            raise RuntimeError(
-                f"Histogram '{hist_name}' in '{meta_file}' must have one bin."
-            )
-        value = float(hist.GetBinContent(1))
-        tfile.Close()
-        return value
-
-    except ImportError as exc:
-        raise RuntimeError(
-            "Neither uproot nor ROOT (PyROOT) is importable. "
-            "Install uproot (``pip install uproot``) to read counter histograms "
-            "without a full ROOT installation."
-        ) from exc
+    return _read_weight_counter(meta_file, f"counter_weightSum_{sample_name}")
 
 
 def _derive_stitch_weights(
