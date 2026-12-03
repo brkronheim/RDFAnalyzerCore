@@ -23,13 +23,12 @@ treeCacheVerbosity: 1
 treeCacheStats: 1
 ```
 
-The same names work with `key=value` text configuration. The policy is **opt-in**
-to preserve existing memory budgets and ROOT process settings. When enabled,
-the defaults are 32 MiB, asynchronous prefetch on, next-file asynchronous
-open off, explicit branches on, verbosity zero, and statistics on. Statistics
-are independent of optimization;
-existing configurations also report reads without `treeCacheEnabled=1`. `treeCacheSizeMB` accepts 0–512 MiB (zero
-removes the cache). Existing factor-based `rootTTreeCacheSize` /
+The same names work with text configuration. The optimized cache defaults to
+enabled for eligible single-threaded primary chains. Set `treeCacheEnabled: 0`
+to use the ROOT cache policy. Next-file lookahead remains opt-in. The optimized
+cache defaults to 32 MiB, asynchronous basket prefetch, explicit dependency
+registration, and statistics. Statistics are independent of optimization.
+The size accepts 0–512 MiB, with zero disabling the cache. Existing factor-based `rootTTreeCacheSize` /
 `ROOT_TTREECACHE_SIZE` settings remain alternatives to the fixed size.
 Actual memory can exceed the requested cache size because asynchronous reading
 uses additional buffers; measure resident memory as well as throughput.
@@ -254,3 +253,18 @@ selection at the requested size; this makes the comparison honest about what
 ROOT already provides. Also benchmark the actual analysis with these same keys:
 a microbenchmark's compute/I/O balance can differ substantially. No remote
 throughput improvement is assumed from correctness tests alone.
+
+## Failed input coverage
+
+A ROOT event loop can return after skipping an input file. A basket read can
+also fail after a successful file transition, and an RDF default or availability
+filter can let that loop finish. During `Analyzer::run()` the worker records
+foreground ROOT basket errors and MT file-open errors, and inspects the input
+chains for failed file transitions. It rejects the attempt before finalizing
+its provenance. Condor retries the failed partition through the normal policy.
+Speculative XRootD warmup diagnostics are separate from foreground failures.
+
+The checks cover the observed ROOT failure paths. They do not demonstrate
+per-entry coverage or publish a partially processed attempt. Keep the frozen
+input manifest unchanged during retry. An analysis decision to exclude an
+unavailable input belongs in a separately reviewed manifest.

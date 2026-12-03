@@ -1,4 +1,5 @@
 #include "ConfigBoolean.h"
+#include "InputReadGuard.h"
 #include "PreFilterRegistration.h"
 #include "ObservationPlanService.h"
 #include <analyzer.h>
@@ -460,6 +461,7 @@ Analyzer *Analyzer::run() {
     }
     eventLoopTriggered_m = true;
     const rdf::detail::ObservationRunOutcome observation(*dataFrameProvider_m);
+    const rdf::detail::InputReadGuard inputReads;
 
     const auto& cfgMap = configProvider_m->getConfigMap();
     const auto skim = cfgMap.find("enableSkim");
@@ -517,6 +519,10 @@ Analyzer *Analyzer::run() {
             it->second->reportMetadata();
         }
     }
+
+    inputReads.verify();
+    if (const auto *data = dynamic_cast<const DataManager *>(dataFrameProvider_m.get()))
+        data->verifyInputCoverage();
 
     // Collect structured provenance contributions from plugins and services,
     // then finalize ProvenanceService so it writes all collected entries.

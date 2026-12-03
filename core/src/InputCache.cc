@@ -68,7 +68,7 @@ std::unique_ptr<TChain> makeInputCacheChain(
     const std::string &name, const IConfigurationProvider &config,
     bool allowOptimization) {
   const bool stats = flag(config, "treeCacheStats", true);
-  bool optimize = allowOptimization && flag(config, "treeCacheEnabled", false);
+  bool optimize = allowOptimization && flag(config, "treeCacheEnabled", true);
   bool asyncOpenNextFile =
       allowOptimization && flag(config, "treeCacheAsyncOpenNext", false);
   bool prefetchNextFile =

@@ -64,8 +64,8 @@ class _Settings:
 
 @dataclass(frozen=True)
 class InputSettings(_Settings):
-    cache_enabled: Optional[bool]=_option('treeCacheEnabled','boolean','Enable the existing optimized input cache policy.')
-    cache_size_mb: Optional[int]=_option('treeCacheSizeMB','integer','Requested cache MiB; requires cache_enabled=True.',minimum=0,maximum=512)
+    cache_enabled: Optional[bool]=_option('treeCacheEnabled','boolean','Input cache policy (enabled by default).')
+    cache_size_mb: Optional[int]=_option('treeCacheSizeMB','integer','Requested cache MiB with the input cache policy enabled.',minimum=0,maximum=512)
     cache_statistics: Optional[bool]=_option('treeCacheStats','boolean','Report existing input-cache statistics.')
     cache_verbosity: Optional[int]=_option('treeCacheVerbosity','integer','Input-cache diagnostic verbosity.',minimum=0,maximum=2)
     float_constants: Optional[str]=_option('floatConfig','string','Native floating-point constants configuration.',path=True,asset=True)
@@ -76,8 +76,8 @@ class InputSettings(_Settings):
 
     def __post_init__(self):
         super().__post_init__()
-        if self.cache_size_mb is not None and self.cache_enabled is not True:
-            raise ValueError('InputSettings.cache_size_mb: requires cache_enabled=True; otherwise native code ignores this size')
+        if self.cache_size_mb is not None and self.cache_enabled is False:
+            raise ValueError('InputSettings.cache_size_mb: requires the input cache policy to be enabled')
 
 
 @dataclass(frozen=True)
