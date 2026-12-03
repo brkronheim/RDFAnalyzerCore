@@ -233,13 +233,16 @@ private:
 };
 
 struct InitialCandidate { std::string url, site; SiteRank rank; };
-inline std::vector<InitialCandidate> rankInitial(std::vector<InitialCandidate> candidates) {
+inline void rankLocated(std::vector<InitialCandidate> &candidates) {
   std::set<std::string> cooled;
   for (const auto &candidate : candidates) if (endpointCooldown().active(candidate.url)) cooled.insert(candidate.url);
   std::stable_sort(candidates.begin(), candidates.end(), [&cooled](const auto &a, const auto &b) {
     const auto ac = cooled.count(a.url), bc = cooled.count(b.url);
     return ac != bc ? !ac : siteRankBefore(a.rank, b.rank);
   });
+}
+inline std::vector<InitialCandidate> rankInitial(std::vector<InitialCandidate> candidates) {
+  rankLocated(candidates);
   std::set<std::string> sites;
   std::vector<InitialCandidate> result;
   for (auto &candidate : candidates)

@@ -1,24 +1,4 @@
-"""CERN Open Data file-discovery helpers.
-
-This module contains the pure-Python (non-LAW) helpers for parsing Open Data
-sample configs and fetching file metadata from the CERN Open Data portal.  It
-mirrors the role of :mod:`rucio_discovery` for Rucio-based workflows and can
-be imported without ``luigi`` or ``law``.
-
-The LAW task :class:`law.opendata_tasks.GetOpenDataFileList` imports its
-helpers from this module so that unit tests and CLI scripts can use
-``_parse_opendata_config`` without pulling in the full LAW/Luigi stack.
-
-Public API
-----------
-- :func:`load_file_indices` – fetch ``_file_indices`` for a CERN Open Data record
-- :func:`process_metadata` – map record files to analysis sample names
-- :func:`parse_opendata_config` – parse a sample config (YAML or legacy text)
-
-The ``_``-prefixed aliases (``_load_file_indices``, ``_process_metadata``,
-``_parse_opendata_config``) are retained for backward compatibility with
-callers that imported these private helpers from ``law/opendata_tasks.py``.
-"""
+"""Read Open Data inventory records and associate files with samples."""
 
 from __future__ import annotations
 
@@ -194,21 +174,3 @@ def parse_opendata_config(config_file: str):
                 if r and r not in recids:
                     recids.append(r)
     return samples, recids, manifest.lumi
-
-
-# Backward-compatible private aliases for callers that used the underscore names
-# from law/opendata_tasks.py before the helpers were extracted here.
-_load_file_indices = load_file_indices
-_process_metadata = process_metadata
-_parse_opendata_config = parse_opendata_config
-
-
-__all__ = [
-    "OPENDATA_REDIRECTOR",
-    "load_file_indices",
-    "process_metadata",
-    "parse_opendata_config",
-    "_load_file_indices",
-    "_process_metadata",
-    "_parse_opendata_config",
-]

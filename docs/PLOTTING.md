@@ -292,21 +292,14 @@ across requests; worker failures produce a failing exit status. Temporary worker
 configs/reports are removed after collection. This uses POSIX executable launches,
 never forks a running ROOT session. Process count is explicit (maximum 32), with
 up to `--workers N` preparation threads per process. Choose these together with
-LAW concurrency to avoid oversubscription and excessive memory use. A process
+Snakemake concurrency to avoid oversubscription and excessive memory use. A process
 pays its own ROOT initialization/font/image-plugin memory cost.
 
-LAW branches can also each run an independent session. The library deliberately
-does not draw different canvases on multiple threads. A general fitting engine
-and dedicated unbinned ROC/limit renderers are not included.
+Snakemake's manifest plotting stage expands configured regions and renders each
+batch with PlottingUtility. Each job needs its own drawing session. See the
+[downstream workflow](../examples/snakemake/README.md).
 
-## LAW and validation examples
-
-`MakePlots --plots-per-branch 32` groups requests into one reusable batch per
-branch; its default remains one request per branch for compatibility.
-`ManifestPlotTask` submits all region-expanded requests as a batch. Its
-configuration accepts explicit `{region}` placeholders in legacy directories or
-sparse selections; it does not guess a region's axis role from its name. Failed
-renders fail the task after its provenance is written.
+## Validation examples
 
 Generate the reproducible gallery, including a matplotlib reference:
 

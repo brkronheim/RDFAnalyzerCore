@@ -12,7 +12,7 @@ For pure Python production/configuration tools use the shared
 require importing the native binding; route execution/staging changes to
 [production](../rdfanalyzer-production/SKILL.md).
 
-For writing an analysis in Python, read [expressions, NumPy and Numba](references/analysis-authoring.md). It explains the supported interfaces, vector-versus-event semantics, native lifetimes and variation behavior. For remote Python environments use [LAW packaging](../rdfanalyzer-production/references/law-environment.md).
+For writing an analysis in Python, read [expressions, NumPy and Numba](references/analysis-authoring.md). It explains the supported interfaces, vector-versus-event semantics, native lifetimes and variation behavior. For remote Python environments use [worker staging](../rdfanalyzer-production/references/task-graph.md).
 
 Start with [python_bindings.cpp](../../../core/python/bindings/python_bindings.cpp), [histogram_io_bindings.cpp](../../../core/python/bindings/histogram_io_bindings.cpp), and [bindings/CMakeLists.txt](../../../core/python/bindings/CMakeLists.txt). The extension is `rdfanalyzer` and the configured output directory is `build/python`. Inspect the current build and exported symbols before relying on a documented API; unbuilt source additions are not available in the imported module.
 

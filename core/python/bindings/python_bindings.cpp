@@ -1,3 +1,4 @@
+#include <detail/ProducerBooking.h>
 /**
  * @file python_bindings.cpp
  * @brief Python bindings for RDFAnalyzerCore using pybind11
@@ -437,7 +438,7 @@ class AnalyzerPythonWrapper {
     using MixedHistogramRequest = std::tuple<std::string, std::string, int, double, double,
                                             std::vector<double>, std::string, std::string, std::string>;
     struct HistogramSlice {
-        ROOT::RDF::RNode node;
+        rdf::BranchHandle branch;
         ROOT::RDF::RResultPtr<ULong64_t> count;
     };
     using HistogramSlices = std::map<std::pair<std::string, std::string>, HistogramSlice>;
@@ -523,19 +524,33 @@ public:
         GraphOperation operation{};
         if (recordGraph_) operation = {compiledFunction.empty() ? "expression" : "compiled",
                                       name, graphStage_, propagate ? "propagate" : "nominal-only", columns};
+        auto &provider = analyzer_.getDataFrameProvider();
+        const bool observe = rdf::detail::fullObservationPlan(provider);
+        rdf::detail::ProducerAttributes attrs;
+        if (observe) {
+            attrs = rdf::detail::producerAttributes(compiledFunction.empty() ? "cpp.jit_expression" : "cpp.compiled_call", {}, {});
+            attrs.emplace("producer.type_basis", "RDF column types");
+            if (!compiledFunction.empty()) attrs.emplace("producer.symbol", compiledFunction);
+        }
         const auto define = [&](ROOT::RDF::RNode node, const std::string& output,
                                 const std::vector<std::string>& inputs) {
             auto next = node.Define(output, jitExpressionCall(expressionFunction, inputs));
             if (recordGraph_) operation.materializations.push_back({output, inputs});
-            return next;
+            if (observe) {
+                for (std::size_t i = 0; i < inputs.size(); ++i)
+                    attrs["producer.input_type." + std::to_string(i)] = node.GetColumnType(inputs[i]);
+                attrs["producer.output_type"] = next.GetColumnType(output);
+            }
+            return rdf::detail::ProducerBooking{std::move(next), attrs, nullptr, {}};
         };
         if (propagate) {
             if (discover) sysMgr.autoRegisterSystematics(names);
-            df = rdf::detail::defineWithVariations(df, name, columns, sysMgr, define);
+            provider.DefineWithVariationsFromInputs(name, columns, sysMgr, define);
         } else {
-            df = define(df, name, columns);
+            auto booked = define(df, name, columns);
+            rdf::detail::commitObservedFrame(provider, booked.node);
+            rdf::detail::finishDefinition(std::move(booked), &provider, name, columns, name, "Nominal");
         }
-        analyzer_.getDataFrameProvider().setDataFrame(df);
         if (recordGraph_) recordDefinition(std::move(operation), propagate);
         return *this;
     }
@@ -1506,7 +1521,9 @@ public:
     AnalyzerPythonWrapper& bookCount(const std::string& name) {
         requireBuilding("Book counts");
         if (actions_->counts.count(name)) throw std::invalid_argument("Duplicate count '" + name + "'");
-        actions_->counts.emplace(name, analyzer_.getDF().Count());
+        auto branch = analyzer_.getDataFrameProvider().captureBranch();
+        actions_->counts.emplace(name, branch.node().Count());
+        rdf::observeAction(branch, name, {}, {{"producer.operation", "count"}});
         if (recordGraph_) {
             GraphOperation operation{"count", name, graphStage_, "variation-union", {}};
             operation.masks = getSelectionMasks();
@@ -1518,13 +1535,15 @@ public:
     AnalyzerPythonWrapper& bookSum(const std::string& name, const std::string& column) {
         requireBuilding("Book sums");
         if (actions_->sums.count(name)) throw std::invalid_argument("Duplicate sum '" + name + "'");
-        auto df = analyzer_.getDF();
+        auto branch = analyzer_.getDataFrameProvider().captureBranch();
         const auto mask = analyzer_.getSystematicManager().getSelectionMaskColumn("Nominal");
-        if (!mask.empty()) df = df.Filter([](bool pass) { return pass; }, {mask});
+        if (!mask.empty()) branch = branch.Filter([](bool pass) { return pass; }, {mask});
+        auto df = branch.node();
         const auto type = df.GetColumnType(column);
         if (type != "double" && type != "Double_t")
             throw std::invalid_argument("Sum requires a scalar double column; define a double projection first");
         actions_->sums.emplace(name, df.Sum<double>(column));
+        rdf::observeAction(branch, name, {column}, {{"producer.operation", "sum"}});
         if (recordGraph_) {
             GraphOperation operation{"sum", name, graphStage_, "nominal-selection", {column}};
             operation.attributes["variation"] = "Nominal";
@@ -1545,58 +1564,7 @@ public:
         const std::string& name, const std::string& variable, int bins,
         double low, double high, const std::string& weight = "",
         const std::string& selection = "", const std::string& variation = "Nominal") {
-        requireBuilding("Book histograms");
-        if (actions_->histograms.count(name) || actions_->counts.count(name))
-            throw std::invalid_argument("Duplicate histogram/count '" + name + "'");
-        const auto& settings=analyzer_.getConfigurationProvider().getConfigMap();
-        const auto persist=settings.find("persistPythonHistograms");
-        if (persist!=settings.end() && persist->second=="true")validatePersistentHistogramName(name,actions_->histograms);
-        if (bins <= 0 || !std::isfinite(low) || !std::isfinite(high) || low >= high)
-            throw std::invalid_argument("Histogram requires positive bins and finite increasing bounds");
-        auto df = analyzer_.getDF();
-        auto& systematics = analyzer_.getSystematicManager();
-        const auto labels = systematics.getVariationLabels();
-        if (std::find(labels.begin(), labels.end(), variation) == labels.end())
-            throw std::invalid_argument("Unknown histogram variation '" + variation + "'");
-        const auto mask = systematics.getSelectionMaskColumn(variation);
-        if (!mask.empty()) df = df.Filter([](bool pass) { return pass; }, {mask});
-        if (!selection.empty())
-            df = df.Filter([](bool pass) { return pass; },
-                           {systematics.getVariationColumnName(selection, variation)});
-        const auto value = systematics.getVariationColumnName(variable, variation);
-        const auto w = weight.empty() ? weight : systematics.getVariationColumnName(weight, variation);
-        const ROOT::RDF::TH1DModel model(name.c_str(), name.c_str(), bins, low, high);
-        const auto valueType = df.GetColumnType(value);
-        ROOT::RDF::RResultPtr<TH1D> result;
-        // Avoid inferred-action Cling compilation for the common scalar types.
-        if (w.empty()) {
-            if (valueType == "double" || valueType == "Double_t") result = df.Histo1D<double>(model, value);
-            else if (valueType == "float" || valueType == "Float_t") result = df.Histo1D<float>(model, value);
-            else result = df.Histo1D(model, value);
-        } else {
-            const auto weightType = df.GetColumnType(w);
-            const bool vDouble = valueType == "double" || valueType == "Double_t";
-            const bool vFloat = valueType == "float" || valueType == "Float_t";
-            const bool wDouble = weightType == "double" || weightType == "Double_t";
-            const bool wFloat = weightType == "float" || weightType == "Float_t";
-            if (vDouble && wDouble) result = df.Histo1D<double, double>(model, value, w);
-            else if (vDouble && wFloat) result = df.Histo1D<double, float>(model, value, w);
-            else if (vFloat && wDouble) result = df.Histo1D<float, double>(model, value, w);
-            else if (vFloat && wFloat) result = df.Histo1D<float, float>(model, value, w);
-            else result = df.Histo1D(model, value, w);
-        }
-        actions_->histograms.emplace(name, result);
-        actions_->counts.emplace(name, df.Count());
-        if (recordGraph_) {
-            GraphOperation operation{"histogram", name, graphStage_, "variation-selection", {value}};
-            if (!w.empty()) operation.inputs.push_back(w);
-            if (!selection.empty()) operation.inputs.push_back(systematics.getVariationColumnName(selection, variation));
-            operation.masks[variation] = mask;
-            operation.attributes = {{"variation", variation}, {"variable", value}, {"weight", w},
-                                    {"selection", selection.empty() ? "" : systematics.getVariationColumnName(selection, variation)}};
-            operations_.push_back(std::move(operation));
-        }
-        return *this;
+        return bookHistogramImpl(name, variable, bins, low, high, weight, selection, variation, nullptr);
     }
 
     AnalyzerPythonWrapper& bookHistograms(const std::vector<HistogramRequest>& requests) {
@@ -1662,6 +1630,34 @@ private:
                 throw std::invalid_argument("Histogram requires at least two finite strictly increasing edges");
     }
 
+    HistogramSlice histogramSlice(const std::string &mask, const std::string &selected, HistogramSlices *slices) {
+        const auto key = std::make_pair(mask, selected);
+        if (slices) {
+            auto cached = slices->find(key);
+            if (cached != slices->end()) return cached->second;
+        }
+        auto branch = analyzer_.getDataFrameProvider().captureBranch();
+        if (!mask.empty()) branch = branch.Filter([](bool pass) { return pass; }, {mask});
+        if (!selected.empty()) branch = branch.Filter([](bool pass) { return pass; }, {selected});
+        HistogramSlice slice{branch, {}};
+        if (slices) {
+            slice.count = branch.node().Count();
+            slices->emplace(key, slice);
+        }
+        return slice;
+    }
+
+    static void observeHistogram(const rdf::BranchHandle &branch, const std::string &name,
+                                 const std::string &value, const std::string &weight,
+                                 const std::string &variation, bool persist) {
+        if (!rdf::observationPlanEnabled(branch.provider())) return;
+        std::vector<std::string> inputs{value};
+        if (!weight.empty()) inputs.push_back(weight);
+        std::map<std::string, std::string> attrs{{"producer.operation", "histo1d"}, {"variation", variation}};
+        if (persist) attrs.emplace("output.histogram", "python_histograms/" + name);
+        rdf::observeAction(branch, name, inputs, attrs);
+    }
+
     AnalyzerPythonWrapper& bookHistogramImpl(
         const std::string& name, const std::string& variable, int bins,
         double low, double high, const std::string& weight,
@@ -1674,27 +1670,14 @@ private:
         if (persist!=settings.end() && persist->second=="true")validatePersistentHistogramName(name,actions_->histograms);
         if (bins <= 0 || !std::isfinite(low) || !std::isfinite(high) || low >= high)
             throw std::invalid_argument("Histogram requires positive bins and finite increasing bounds");
-        auto df = analyzer_.getDF();
         auto& systematics = analyzer_.getSystematicManager();
         const auto labels = systematics.getVariationLabels();
         if (std::find(labels.begin(), labels.end(), variation) == labels.end())
             throw std::invalid_argument("Unknown histogram variation '" + variation + "'");
         const auto mask = systematics.getSelectionMaskColumn(variation);
         const auto selected = selection.empty() ? "" : systematics.getVariationColumnName(selection, variation);
-        const auto key = std::make_pair(mask, selected);
-        ROOT::RDF::RResultPtr<ULong64_t> sharedCount;
-        const auto cached = slices ? slices->find(key) : HistogramSlices::iterator{};
-        if (slices && cached != slices->end()) {
-            df = cached->second.node;
-            sharedCount = cached->second.count;
-        } else {
-            if (!mask.empty()) df = df.Filter([](bool pass) { return pass; }, {mask});
-            if (!selected.empty()) df = df.Filter([](bool pass) { return pass; }, {selected});
-            if (slices) {
-                sharedCount = df.Count();
-                slices->emplace(key, HistogramSlice{df, sharedCount});
-            }
-        }
+        auto slice = histogramSlice(mask, selected, slices);
+        auto df = slice.branch.node();
         const auto value = systematics.getVariationColumnName(variable, variation);
         const auto w = weight.empty() ? weight : systematics.getVariationColumnName(weight, variation);
         const ROOT::RDF::TH1DModel model(name.c_str(), name.c_str(), bins, low, high);
@@ -1718,7 +1701,8 @@ private:
             else result = df.Histo1D(model, value, w);
         }
         actions_->histograms.emplace(name, result);
-        actions_->counts.emplace(name, slices ? sharedCount : df.Count());
+        observeHistogram(slice.branch, name, value, w, variation, persist != settings.end() && persist->second == "true");
+        actions_->counts.emplace(name, slices ? slice.count : df.Count());
         if (recordGraph_) {
             GraphOperation operation{"histogram", name, graphStage_, "variation-selection", {value}};
             if (!w.empty()) operation.inputs.push_back(w);
@@ -1744,27 +1728,14 @@ private:
         const auto persist=settings.find("persistPythonHistograms");
         if (persist!=settings.end() && persist->second=="true")validatePersistentHistogramName(name,actions_->histograms);
         validateHistogramEdges(edges);
-        auto df = analyzer_.getDF();
         auto& systematics = analyzer_.getSystematicManager();
         const auto labels = systematics.getVariationLabels();
         if (std::find(labels.begin(), labels.end(), variation) == labels.end())
             throw std::invalid_argument("Unknown histogram variation '" + variation + "'");
         const auto mask = systematics.getSelectionMaskColumn(variation);
         const auto selected = selection.empty() ? "" : systematics.getVariationColumnName(selection, variation);
-        const auto key = std::make_pair(mask, selected);
-        ROOT::RDF::RResultPtr<ULong64_t> sharedCount;
-        const auto cached = slices ? slices->find(key) : HistogramSlices::iterator{};
-        if (slices && cached != slices->end()) {
-            df = cached->second.node;
-            sharedCount = cached->second.count;
-        } else {
-            if (!mask.empty()) df = df.Filter([](bool pass) { return pass; }, {mask});
-            if (!selected.empty()) df = df.Filter([](bool pass) { return pass; }, {selected});
-            if (slices) {
-                sharedCount = df.Count();
-                slices->emplace(key, HistogramSlice{df, sharedCount});
-            }
-        }
+        auto slice = histogramSlice(mask, selected, slices);
+        auto df = slice.branch.node();
         const auto value = systematics.getVariationColumnName(variable, variation);
         const auto w = weight.empty() ? weight : systematics.getVariationColumnName(weight, variation);
         const ROOT::RDF::TH1DModel model(name.c_str(), name.c_str(), static_cast<int>(edges.size() - 1), edges.data());
@@ -1788,7 +1759,8 @@ private:
             else result = df.Histo1D(model, value, w);
         }
         actions_->histograms.emplace(name, result);
-        actions_->counts.emplace(name, slices ? sharedCount : df.Count());
+        observeHistogram(slice.branch, name, value, w, variation, persist != settings.end() && persist->second == "true");
+        actions_->counts.emplace(name, slices ? slice.count : df.Count());
         if (recordGraph_) {
             GraphOperation operation{"histogram", name, graphStage_, "variation-selection", {value}};
             if (!w.empty()) operation.inputs.push_back(w);
@@ -2022,23 +1994,12 @@ PYBIND11_MODULE(rdfanalyzer, m) {
     py::list enabledExtensions;
     for (const auto &extension : rdf::extensionBuildInfo) {
         if (extension.enabled) enabledExtensions.append(extension.name);
-        if (extension.capability[0] != '\0')
-            m.attr(extension.capability) = extension.enabled;
     }
     m.attr("enabled_extensions") = enabledExtensions;
     m.def("has_extension", [](const std::string &name) {
         for (const auto &extension : rdf::extensionBuildInfo)
             if (name == extension.name) return extension.enabled;
         return false;
-    });
-    m.def("__getattr__", [](const std::string &attribute) -> py::object {
-        if (attribute.compare(0, 4, "has_") == 0) {
-            const auto name = attribute.substr(4);
-            for (const auto &extension : rdf::extensionBuildInfo)
-                if (name == extension.name) return py::bool_(extension.enabled);
-            return py::bool_(false);
-        }
-        throw py::attribute_error("module rdfanalyzer has no attribute " + attribute);
     });
     m.doc() = "Python bindings for RDFAnalyzerCore framework";
     m.attr("python_authoring_api_version")=4;

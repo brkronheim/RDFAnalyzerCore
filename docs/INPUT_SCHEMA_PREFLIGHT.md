@@ -119,3 +119,52 @@ for invalid setup or unavailable reader dependencies. Result JSON contains
 `rdf-input-schema-check-v1` coverage, snapshots and a nested validation report;
 setup errors print a standalone validation report. JSON redirection is explicitly
 caller-owned. This CLI does not start an analysis or alter any dataset manifest.
+
+## Prepared single-file inputs
+
+A controller that repeatedly captures the same prepared input can retain a
+private local copy. The accepted scientific scope identifies the sample, era,
+tree, ordered half-open ranges, file SHA-256, byte size and tree entry count.
+The controller can obtain it from an independently pinned campaign manifest or
+sealed root-partition ledger. A development sample may instead use an explicitly
+accepted operator pin. The CLI prints the canonical scope identity.
+
+```bash
+python -m rdfproduction.prepared_input campaign-scope "$CAMPAIGN" "$RELEASE_ID" \
+  "$MEMBER" scope.json --range "$START" "$STOP"
+python -m rdfproduction.prepared_input import "$REPLICA" "$NEW_LOCAL_STORE" \
+  scope.json "$ACCEPTED_SCOPE_ID"
+```
+
+Import copies the source once while computing SHA-256, checks its size, opens
+the copied ROOT tree with uproot and checks its entries. The printed store
+attestation ID belongs in the controller's trusted job or release definition.
+Accept both pins through a trusted channel. Reading expected IDs from beside
+the inputs at capture time lets a substituted receipt certify itself.
+
+```python
+from rdfproduction.prepared_input import open_prepared, verify_scope
+
+scope = verify_scope(scope_path, accepted_scope_id)
+with open_prepared(store, accepted_attestation_id, scope) as lease:
+    # The worker config must select scope["sample"], scope["era"],
+    # scope["input"]["tree"] and the exact prepared range.
+    cfg = write_verified_worker_config(scope, file_list=lease.fd_path)
+    subprocess.run([worker, cfg], pass_fds=(lease.fd,), check=True)
+```
+
+Every lease checks an owned mode-0700 directory, a single-link read-only
+regular file, the boot and mount, inode, size, and nanosecond change/modification
+times. The inherited descriptor keeps the opened inode fixed for the execution.
+The exit check detects storage changes before the caller publishes results.
+No capture needs a second full source hash. Ordinary ROOT data reads still occur.
+
+The local lease assumes a trusted Linux kernel and cooperating processes under
+the controller account. It does not protect against privileged or malicious
+same-account modification, media corruption, or a faulty filesystem. Reimport
+after moving the store, rebooting, or changing its identity. Supported stage
+filesystems are ext2/3/4, XFS, btrfs and tmpfs. Input replicas may reside on
+other filesystems. For one-off capture, `verify_source` makes an ephemeral
+private copy, hashes it once against the accepted scope and removes it after
+the worker exits. The store attestation is host-local. The scientific scope
+remains portable.

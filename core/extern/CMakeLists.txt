@@ -1,27 +1,15 @@
-# Avoid warning about DOWNLOAD_EXTRACT_TIMESTAMP in CMake 3.24:
+# Use extraction-time timestamps when CMake downloads vendored dependencies.
 if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-option(EXPERIMENTAL_TMVA_SUPPORT "Build the experimental TMVA support" OFF)
-
-include_directories(XGBoost-FastForest/include)
-include(GNUInstallDirs)
-
-# Gather FastForest source files
-if(EXPERIMENTAL_TMVA_SUPPORT)
-    file(GLOB_RECURSE FASTFOREST_SRC "XGBoost-FastForest/*.cpp")
-else()
-    file(GLOB_RECURSE FASTFOREST_SRC
-        "XGBoost-FastForest/src/common_details.cpp"
-        "XGBoost-FastForest/src/fastforest_functions.cpp"
-        "XGBoost-FastForest/src/fastforest.cpp"
-    )
-endif()
-
-add_library(fastforest OBJECT ${FASTFOREST_SRC})
+add_library(fastforest OBJECT
+    XGBoost-FastForest/src/common_details.cpp
+    XGBoost-FastForest/src/fastforest.cpp
+    XGBoost-FastForest/src/fastforest_functions.cpp
+)
 target_compile_features(fastforest PUBLIC cxx_std_17)
-target_link_libraries(fastforest PRIVATE)
+target_include_directories(fastforest PUBLIC XGBoost-FastForest/include)
 
 set(CORRECTIONLIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/correctionlib")
 

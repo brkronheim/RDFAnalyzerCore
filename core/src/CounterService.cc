@@ -14,6 +14,7 @@
 #include <iostream>
 #include <sstream>
 #include <iomanip>
+#include <limits>
 
 void CounterService::initialize(ManagerContext& ctx) {
   ctx_m = &ctx;
@@ -241,8 +242,23 @@ void CounterService::finalize(ROOT::RDF::RNode& df) {
 
 std::unordered_map<std::string, std::string>
 CounterService::collectProvenanceEntries() const {
-  return {
-      {"service.counter.sample",        sampleName_m},
+  std::unordered_map<std::string, std::string> result{
+      {"service.counter.sample", sampleName_m},
       {"service.counter.weight_branch", weightBranch_m},
   };
+  // GetValue() is non-const. Copies share the same RDF action. Never start
+  // an event loop from metadata collection, including before initialize().
+  auto count = countResult;
+  if (count && count.IsReady()) {
+    result.emplace("service.counter.inclusive_events", std::to_string(count.GetValue()));
+  }
+  auto raw = weightSumResult;
+  auto signs = weightSignSumResult;
+  if (raw && signs && raw.IsReady() && signs.IsReady()) {
+    std::ostringstream value;
+    value << std::setprecision(std::numeric_limits<double>::max_digits10) << raw.GetValue();
+    result.emplace("service.counter.inclusive_gen_sum", value.str());
+    result.emplace("service.counter.inclusive_sign_sum", std::to_string(signs.GetValue()));
+  }
+  return result;
 }

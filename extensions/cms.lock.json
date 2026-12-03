@@ -1,5 +1,5 @@
 {
   "repository": "https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS.git",
-  "branch": "main",
-  "core_api_version": 1
+  "core_api_version": 1,
+  "revision": "1ec1a22a8f42ddd49fd7e27bb46a328d95d8bb51"
 }

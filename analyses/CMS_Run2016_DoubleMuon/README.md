@@ -1,7 +1,7 @@
 # CMS Run2016G DoubleMuon Z→μμ Example Analysis
 
 This CMS Open Data example produces dimuon mass histograms in four jet bins,
-fits each Z peak with RooFit, and builds workspaces and datacards through LAW.
+fits each Z peak with RooFit, and builds workspaces and datacards with the framework analytic workspace builder.
 
 **Data source**: CMS Open Data — no credentials required  
 **Record**: <https://opendata.cern.ch/record/30522>  
@@ -18,7 +18,7 @@ fits each Z peak with RooFit, and builds workspaces and datacards through LAW.
 4. [Configuration Files](#configuration-files)
 5. [Building](#building)
 6. [Running Locally](#running-locally)
-7. [CMS Open Data — Full Dataset via LAW](#cms-open-data--full-dataset-via-law)
+7. [CMS Open Data production](#cms-open-data-production)
 8. [Z Peak Fit](#z-peak-fit)
 9. [Extending the Example](#extending-the-example)
 
@@ -49,7 +49,7 @@ CMS Open Data NanoAOD (XRootD — public)
          ▼
    output/dimuon_zpeak_fit.root (nominal TH1F slices)
          +
-   zpeak_workspace.yaml          law run AnalyticWorkspaceFitTask
+   zpeak_workspace.yaml          fit_zpeak.py
     (Voigtian+exp model) ──────────────────────────────────────►
                                  per-channel workspaces and cards
                                  combined datacard
@@ -182,7 +182,7 @@ Every config file in this analysis uses YAML:
 | `floats.yaml` | `parsePairBasedConfig` | key: value map |
 | `ints.yaml` | `parsePairBasedConfig` | key: value map |
 | `output.yaml` | `parseVectorConfig` | sequence of strings |
-| `dataset_manifest.yaml` | LAW manifest | structured YAML |
+| `dataset_manifest.yaml` | Dataset manifest | structured YAML |
 
 ---
 
@@ -197,8 +197,8 @@ Every config file in this analysis uses YAML:
 | `ints.yaml` | Integer constant columns |
 | `output.yaml` | Output tree branches |
 | `zpeak_workspace.yaml` | Generic fit model config (signal+background PDFs, channels) |
-| `dataset_manifest.yaml` | LAW OpenData task descriptor |
-| `fit_zpeak.py` | Standalone workspace builder; delegates to `AnalyticWorkspaceFitTask` |
+| `dataset_manifest.yaml` | CERN Open Data discovery manifest |
+| `fit_zpeak.py` | Channel workspaces, datacards and RooFit overlays |
 | `CMakeLists.txt` | CMake build (target: `cms_doublemu_analysis`) |
 
 ---
@@ -214,7 +214,7 @@ cmake -S . -B build -DRDF_REQUIRED_EXTENSIONS=cms -DRDF_ANALYSES=CMS_Run2016_Dou
 cmake --build build --target cms_doublemu_analysis --parallel
 ```
 
-For LAW fits with Combine, also configure with `-DBUILD_COMBINE=ON` and run
+For simultaneous fits with Combine, also configure with `-DBUILD_COMBINE=ON` and run
 `cmake --build build --parallel`. Standalone fits use PyROOT with RooFit,
 NumPy and PyYAML.
 
@@ -264,104 +264,36 @@ Paste the XRootD paths into `fileList` in `cfg.yaml` (comma-separated).
 
 ---
 
-## CMS Open Data — Full Dataset via LAW
+## CMS Open Data production
 
-Run the LAW commands below from the repository root.
-
-`dataset_manifest.yaml` uses `das: "30522"` as the CERN Open Data record ID.
-
-### Option A: File listing + local SkimTask (recommended for smaller datasets)
+Build the executable as above, then seal the configuration from the repository
+root. The bundle includes the sample manifest and all worker configuration files.
 
 ```bash
-source core/python/law/env.sh && law index
-
-# Discover files from the Open Data portal (one branch per sample, parallelized)
-law run GetOpenDataFileList \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis \
-    --workers 4
-
-# Skim all datasets (pre-flight test job runs automatically by default)
-# RunSkimTestJob → PrepareSkimJobs → SkimTask
-law run SkimTask \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/cfg.yaml \
-    --dataset-manifest analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --file-source opendata \
-    --file-source-name run2016g \
-    --workers 4
-
-# Disable the pre-flight test if desired
-law run SkimTask \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/cfg.yaml \
-    --dataset-manifest analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --no-make-test-job \
-    --workers 4
+PYTHONPATH=core/python python - <<'PYTHON'
+from pathlib import Path
+from run_bundle import compile_config_bundle
+analysis = Path("analyses/CMS_Run2016_DoubleMuon")
+compile_config_bundle(analysis / "cfg.yaml", analysis / "bundle",
+                      overrides={"sampleConfig": "dataset_manifest.yaml"},
+                      asset_keys=["sampleConfig", "triggerConfig", "saveConfig",
+                                  "histogramConfig", "floatConfig", "intConfig"],
+                      reuse=True)
+PYTHON
+snakemake -s examples/snakemake/Snakefile \
+  --configfile analyses/CMS_Run2016_DoubleMuon/campaign.yaml --cores 2 --dry-run
 ```
 
-### Option B: HTCondor batch submission (for large datasets)
-
-The `PrepareOpenDataSample` task queries
-`https://opendata.cern.ch/api/records/30522` to discover all files
-and create per-job configs for HTCondor batch submission.  File-existence
-verification during monitoring uses directory-level `xrdfs ls` queries for
-efficiency.
-
-```bash
-source core/python/law/env.sh && law index
-
-# Step 1 — Create per-job configs (30 files per job, one branch per sample)
-law run PrepareOpenDataSample \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis \
-    --files 30 \
-    --workers 4
-
-# Step 2 — Build HTCondor submission structure
-law run BuildOpenDataSubmission \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis
-
-# Step 3 — Submit jobs
-law run SubmitOpenDataJobs \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis
-
-# Step 4 — Monitor and auto-resubmit failed jobs
-#           (EOS file checks now use directory-level xrdfs ls for speed)
-law run MonitorOpenDataJobs \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis
-```
-
-Because law tracks task outputs, you can jump straight to step 4 and law will
-automatically run steps 1–3 if they haven't completed yet.
-
-### Entry-range splitting (for large files)
-
-```bash
-law run PrepareOpenDataSample \
-    --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-    --name run2016g_zpeak \
-    --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis \
-    --partition-mode entry_range \
-    --files 500000   # entries per job
-```
-
----
+Remove `--dry-run` to run the full record. The `production` target stops after
+verified partitions. The default target also merges their metadata. To use
+HTCondor, give the run a fresh name, set `backend: htcondor`, and configure
+the site's output destination and worker environment in `production.yaml`.
+See the [campaign guide](../../examples/snakemake/README.md).
 
 ## Z Peak Fit
 
 The fit is driven entirely by `zpeak_workspace.yaml` and the generic
-`AnalyticWorkspaceFitTask` in `core/python/law/combine_tasks.py`.  To fit a different
+workspace builder in `core/python/statistical_inference/manifest_fits.py`.  To fit a different
 resonance (J/ψ, Υ, H→γγ, …) you only need a different workspace config YAML
 — no code changes.
 
@@ -418,32 +350,7 @@ starting at 1. The reference rates above are illustrative yields for the
 70–110 GeV window. Use independent signal predictions for the dataset and
 luminosity being fitted before interpreting `r` as a measurement.
 
-### Step 1 — Build workspaces and cards via LAW
-
-```bash
-source core/python/law/env.sh && law index
-
-law run AnalyticWorkspaceFitTask \
-    --name zpeak_run2016g \
-    --workspace-config analyses/CMS_Run2016_DoubleMuon/zpeak_workspace.yaml \
-    --histogram-file analyses/CMS_Run2016_DoubleMuon/output/dimuon_zpeak_fit.root \
-    --skip-fit
-```
-
-Outputs land in `analyticFit_zpeak_run2016g/`:
-
-```
-analyticFit_zpeak_run2016g/
-  ws_0j.root / ws_1j.root / ws_2j.root / ws_ge3j.root
-  datacard_0j.txt / datacard_1j.txt / datacard_2j.txt / datacard_ge3j.txt
-  datacard_combined.txt
-  provenance.json
-  analytic_fit.perf.json
-```
-
-### Step 1 (alternative) — Standalone `fit_zpeak.py`
-
-For quick workspace inspection without a LAW environment:
+### Step 1 — Build workspaces and datacards
 
 ```bash
 python analyses/CMS_Run2016_DoubleMuon/fit_zpeak.py \
@@ -455,9 +362,7 @@ python analyses/CMS_Run2016_DoubleMuon/fit_zpeak.py \
 The explicit-rate model requires a 1D histogram with at least 10 finite
 in-range events in every configured channel. With `--strict`, the standalone
 builder also requires RooFit status 0 from each per-channel overlay. The fit log
-and plots report covariance quality (`covQual`). LAW records the active
-channels and reference rates in `provenance.json`. `--skip-fit` prepares the
-inputs for a separate Combine invocation.
+and plots report covariance quality (`covQual`).
 
 ### Step 2 — Run the simultaneous Combine fit
 
@@ -471,7 +376,7 @@ export PATH="$combine_dir/bin:$PATH"
 export PYTHONPATH="$combine_dir/python:$PYTHONPATH"
 export LD_LIBRARY_PATH="$combine_dir/lib:$LD_LIBRARY_PATH"
 
-cd zpeak_fit  # or analyticFit_zpeak_run2016g for the LAW inputs
+cd zpeak_fit
 combine -M FitDiagnostics datacard_combined.txt -n _combined \
     --rMin 0 --rMax 5 --saveShapes --saveNormalizations --skipBOnlyFit
 ```
@@ -479,11 +384,7 @@ combine -M FitDiagnostics datacard_combined.txt -n _combined \
 Inspect `fitDiagnostics_combined.root` for the `fit_s` result and
 `norm_fit_s` per-process yields. Check fit status, covariance quality and
 whether the solution touches a bound. Use `r` and the four `bkg_scale_*`
-parameters to read the fitted normalizations. LAW can also invoke Combine
-directly by omitting `--skip-fit` and supplying the same fit options with
-`--combine-options='--rMin 0 --rMax 5 --saveShapes --saveNormalizations --skipBOnlyFit'`.
-Use a new LAW run name for the fit so it does not reuse the preparation
-directory.
+parameters to read the fitted normalizations.
 
 ### Inspect the standalone RooFit overlays
 
@@ -515,15 +416,7 @@ background:
     a2: {init: 0.0, min: -5.0, max: 5.0, shared: false}
 ```
 
-Then re-run with `--skip-fit` to build workspaces without requiring Combine:
-
-```bash
-law run AnalyticWorkspaceFitTask \
-    --name zpeak_cb_cheb \
-    --workspace-config /tmp/cb_cheb_workspace.yaml \
-    --histogram-file analyses/CMS_Run2016_DoubleMuon/output/dimuon_zpeak_fit.root \
-    --skip-fit
-```
+Run `fit_zpeak.py` again with `--workspace-config /tmp/cb_cheb_workspace.yaml` and a fresh output directory.
 
 ### Combine datacard structure (analytic shapes)
 
@@ -604,7 +497,7 @@ cfm->bindToRegionManager(rm);   // per-region cutflow tables
 
 - [Config Reference](../../docs/CONFIG_REFERENCE.md)
 - [Combine Integration](../../docs/COMBINE_INTEGRATION.md)
-- [LAW Batch Submission](../../docs/LAW_TASKS.md)
+- [Snakemake campaigns](../../examples/snakemake/README.md)
 - [PhysicsObjectCollection](../../core/interface/PhysicsObjectCollection.h)
 - [CutflowManager](../../core/plugins/CutflowManager/CutflowManager.h)
 - [TriggerManager](../../core/plugins/TriggerManager/TriggerManager.h)

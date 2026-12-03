@@ -7,12 +7,9 @@ import json
 import os
 import stat
 
-from output_schema import write_cache_sidecar
 from submission_backend import ensure_xrootd_redirector
 from submission_backend import read_config
-from . import provenance as _job_provenance
 import rdfproduction.transport as _transport
-from . import staging as _job_staging
 import derivation_correctionlib as _derivation_correctionlib
 
 
@@ -199,52 +196,3 @@ def _skim_job_output_errors(
                     f"metadata output {meta_path!r} has invalid {description}: {exc}"
                 )
     return errors
-
-
-def _run_skim_job_with_output_contract(
-    job_runner,
-    job_args: list,
-    job_kwargs: dict,
-    dataset_manifest_path: str,
-    submit_config_path: str,
-    dataset_name: str,
-    save_path: str,
-    meta_path: str,
-    tree_name: str,
-    write_cache: bool,
-    extra_input_paths: Optional[list[str]] = None,
-) -> str:
-    """Run a Dask skim and validate outputs before the proxy writes its marker."""
-    result = job_runner(*job_args, **job_kwargs)
-    dataset = _job_staging._find_dataset_entry(dataset_manifest_path, dataset_name)
-    if dataset is None:
-        raise RuntimeError(
-            f"Skim output contract cannot find dataset {dataset_name!r} in "
-            f"{dataset_manifest_path!r}."
-        )
-
-    require_skim = _config_enables_skim(submit_config_path)
-    errors = _skim_job_output_errors(
-        dataset_name=dataset_name,
-        dtype=dataset.dtype,
-        save_path=save_path,
-        meta_path=meta_path,
-        tree_name=tree_name,
-        require_skim=require_skim,
-    )
-    if errors:
-        raise RuntimeError(
-            f"Skim output contract failed for dataset {dataset_name!r}: "
-            + "; ".join(errors)
-        )
-
-    if write_cache and require_skim:
-        manifest = _job_provenance._build_skim_manifest(
-            dataset=dataset,
-            submit_config_path=submit_config_path,
-            dataset_manifest_path=dataset_manifest_path,
-            skim_output_file=save_path,
-            extra_input_paths=extra_input_paths,
-        )
-        write_cache_sidecar(save_path, manifest)
-    return result

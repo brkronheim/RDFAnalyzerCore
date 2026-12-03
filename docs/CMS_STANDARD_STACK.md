@@ -136,12 +136,7 @@ for version-dependent type differences.
 | `applyBTagScaleFactors` | false | B-tag fixed-WP or shape SFs |
 | `applyCTagScaleFactors` | false | C-tag fixed-WP or shape SFs |
 | `applyTriggerScaleFactors` | false | POG generic trigger SFs (muon×electron) |
-| `applyTauScaleFactors` | false | Tau ID (VSjet), anti-e (VSe), anti-mu (VSmu) SFs |
-| `applyPhotonScaleFactors` | false | Photon ID + CSEV SFs (Run 3 only) |
-| `applyJetPuIdScaleFactors` | false | Jet pileup ID efficiency SFs (Run 2 only) |
 | `applyL1PrefireWeights` | false | L1 prefiring weights (2016/2017) |
-| `applyPileupMinbiasXsec` | false | Pileup min-bias cross-section uncertainty |
-| `channels` | empty | Multi-channel SF masks for per-channel weights |
 
 ---
 
@@ -182,13 +177,7 @@ for version-dependent type differences.
 | `btag_weight_nominal/up/down` | B-tag SF | `applyBTagScaleFactors` |
 | `btag_weight_<src>_up/down` | Per-source b-tag variations | `applyBTagScaleFactors` |
 | `ctag_weight_nominal/up/down` | C-tag SF | `applyCTagScaleFactors` |
-| `tau_id_weight_nominal/up/down` | Tau ID SF | `applyTauScaleFactors` |
-| `photon_id_weight_nominal/up/down` | Photon ID SF | `applyPhotonScaleFactors` |
-| `photon_csev_weight_nominal/up/down` | Photon CSEV SF | `applyPhotonScaleFactors` |
-| `pu_id_weight_nominal/up/down` | Jet PU ID SF | `applyJetPuIdScaleFactors` |
-| `pileup_mb_xsec_weight_up/down` | PU min-bias xsec | `applyPileupMinbiasXsec` |
 | `weight_nominal` | Combined event weight | isMC |
-| `weight_nominal_<channel>` | Per-channel weight | `channels` configured |
 
 ### Generator Weight Columns
 
@@ -206,29 +195,10 @@ Produced by `setupCmsGenWeights()`.
 
 ## Per-Channel Weight Composition
 
-When `CmsWeightConfig::channels` is configured, `defineCmsNominalWeight()` creates
-per-channel nominal and systematically-varied weight columns:
-
-```cpp
-CmsWeightConfig wCfg;
-wCfg.channels["muon"] = {
-  .applyMuonSFs = true,
-  .applyElectronSFs = false,
-  .applyBTagSFs = true,
-  // ... all other flags false
-};
-wCfg.channels["electron"] = {
-  .applyMuonSFs = false,
-  .applyElectronSFs = true,
-  .applyBTagSFs = true,
-  // ...
-};
-```
-
-Produces:
-- `weight_nominal_muon` = genWeight × pileup × muon_id × muon_iso × trigger × btag × ...
-- `weight_nominal_electron` = genWeight × pileup × electron_id × electron_reco × trigger × btag × ...
-- Per-channel systematic variants: `weight_nominal_muon_pileupUp`, etc.
+The standard CMS weight recipe books one product named `weight_nominal`.
+For channel-dependent weights, define each analysis factor and its variations
+with the channel decision as an input. Use unity outside the intended channel.
+Register those columns with `WeightManager` before booking the analysis product.
 
 ---
 
@@ -305,10 +275,8 @@ The STXS stage-1.2 binning is configured via `stxsConfig`.
 
 ### 6. Boosted-Tag SFs (Fat Jets)
 
-Not centrally available in CAT CVMFS as of 2026.  When payloads become
-available, use the reserved `ChannelMask::applyBoostedTagSFs` flag and
-follow the b-tag SF pattern.  See [`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/plugins/cms/README.md)
-for the current status.
+An analysis can evaluate its boosted-tag payload with `CorrectionManager`,
+then register the resulting weight and variations with `WeightManager`.
 
 ### 7. Custom Correctionlib Payloads
 

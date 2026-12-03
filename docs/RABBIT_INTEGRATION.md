@@ -109,8 +109,7 @@ refer to internal coordinates, mapped by the saved `model.json`.
 
 ### Combine-compatible likelihood
 
-Select `--rabbit-likelihood combine` (API: `likelihood="combine"`, LAW:
-`rabbit_likelihood=combine`) to use the prepared card's Combine v11 template
+Select `--rabbit-likelihood combine` (API: `likelihood="combine"`) to use the prepared card's Combine v11 template
 semantics in the Rabbit CPU/GPU worker. The default `native` mode preserves
 the earlier Rabbit log-normal/gamma calculation and its saved benchmarks.
 
@@ -256,21 +255,13 @@ postfit covariance calculations can retain `minimized_point.json` for
 diagnosis without publishing completion or uncertainty results. A minimized
 point alone is not an accepted fit.
 
-`ManifestFitTask --fitting-backend rabbit` runs its cards jointly. Parameters
-`--rabbit-python`, `--rabbit-device`, `--rabbit-devices`, `--rabbit-n-devices`,
-`--rabbit-mc-stat`, and `--fit-dataset` also propagate through `FullAnalysisDAG`.
-The LAW default dataset remains observed. Rabbit task completion verifies task
-identity, current model/input hashes, and the native output. The historical
-`analysis` backend remains the separate lightweight chi-square calculation.
-Manifest Combine execution uses the shared standalone runner; its `--method`
-and `--combine-options` remain Combine-specific.
+The Snakemake downstream fit stage accepts `fitting_backend: rabbit`. See the [campaign fit options](../examples/snakemake/README.md).
 
 ## Validation
 
 ```bash
 PYTHONPATH=core/python .venv-rabbit/bin/python -m pytest \
-  core/tests/python/test_statistical_inference.py \
-  core/tests/law/test_combine_tasks.py core/tests/law/test_dag_tasks.py
+  core/tests/python/test_statistical_inference.py core/tests/python/test_production_downstream.py
 
 PYTHONPATH=core/python RDF_TEST_RABBIT=1 RDF_TEST_RABBIT_GPUS=1,4 \
   .venv-rabbit/bin/python -m pytest core/tests/python/test_rabbit_runtime.py

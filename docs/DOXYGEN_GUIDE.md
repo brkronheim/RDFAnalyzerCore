@@ -102,7 +102,7 @@ YAML keys:
 
 ## Testing
 - Unit test: `core/tests/cpp/test_{name}.cc`
-- Integration test: `core/tests/law/test_{name}.py`
+- Integration test: `core/tests/python/test_{name}.py`
 
 ## Examples
 ```cpp

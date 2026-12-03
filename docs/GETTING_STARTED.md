@@ -530,7 +530,6 @@ RDFAnalyzerCore/
 │           └── myAnalysis   ← your compiled executable
 ├── core/
 │   ├── python/
-│   │   └── law/         # compatibility adapters for existing LAW campaigns
 ├── docs/                # Documentation
 ├── cmake/               # CMake helper modules
 └── README.md            # Main technical documentation
@@ -934,7 +933,7 @@ Now that your first analysis is running, explore the full power of the framework
 7. **Tagger working-point corrections**: Apply b-tag / tagger SFs with WP-filtered collections and fraction reweighting — [TAGGER_WORKING_POINTS.md](TAGGER_WORKING_POINTS.md)
 8. **Physics object collections**: Overlap removal, combinatorics, corrected kinematics — [PHYSICS_OBJECTS.md](PHYSICS_OBJECTS.md)
 9. **Systematics & nuisance groups**: Register and propagate uncertainties — [NUISANCE_GROUPS.md](NUISANCE_GROUPS.md)
-10. **Batch processing**: Submit hundreds of jobs — [LAW_TASKS.md](LAW_TASKS.md) and [BATCH_SUBMISSION.md](BATCH_SUBMISSION.md)
+10. **Batch processing**: Submit hundreds of jobs — [BATCH_SUBMISSION.md](BATCH_SUBMISSION.md)
 11. **Output validation**: Validate and inspect outputs — [VALIDATION_REPORTS.md](VALIDATION_REPORTS.md)
 
 Happy analyzing!

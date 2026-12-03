@@ -234,21 +234,29 @@ def seal_bundle(root, *, metadata=None, assets=None, entrypoints=None):
             raise BundleError(f"bundle files must be materialized, not symlinks: {path}")
         if path.is_file():
             files[path.relative_to(root).as_posix()] = file_digest(path)
-    for path in (entrypoints or {}).values():
-        if path not in files:
-            raise BundleError(f"entrypoint is not a bundle file: {path}")
-    for path in (assets or {}).values():
-        if path not in files:
-            raise BundleError(f"asset is not a bundle file: {path}")
     record = dict(schema=SCHEMA, metadata=metadata or {}, files=files,
                   assets=assets or {}, entrypoints=entrypoints or {})
+    _validate_bundle_references(record)
     record["bundle_id"] = content_digest(record)
     write_json(root / MANIFEST, record)
     return record
 
 
+def _validate_bundle_references(record):
+    files = record.get("files")
+    if not isinstance(files, dict):
+        raise BundleError("bundle files must be a mapping")
+    for key, name in (("entrypoints", "entrypoint"), ("assets", "asset")):
+        references = record.get(key, {})
+        if not isinstance(references, dict):
+            raise BundleError(f"bundle {key} must be a mapping")
+        for relative in references.values():
+            if not isinstance(relative, str) or relative not in files:
+                raise BundleError(f"{name} is not a bundle file: {relative}")
+
+
 def verify_bundle(root):
-    root = Path(root)
+    root = Path(root).resolve()
     try:
         record = json.loads((root / MANIFEST).read_text())
     except (OSError, ValueError) as exc:
@@ -259,11 +267,16 @@ def verify_bundle(root):
     bundle_id = identity.pop("bundle_id", None)
     if content_digest(identity) != bundle_id:
         raise BundleError(f"bundle manifest identity mismatch: {root}")
-    for relative, expected in record.get("files", {}).items():
+    _validate_bundle_references(record)
+    for relative, expected in record["files"].items():
         path = root / relative
         if Path(relative).is_absolute() or ".." in Path(relative).parts or path.is_symlink():
             raise BundleError(f"invalid bundle member: {relative}")
-        if not path.is_file() or file_digest(path) != expected:
+        if not path.is_file():
+            raise BundleError(f"bundle member missing or changed: {path}")
+        if path.resolve() != path:
+            raise BundleError(f"bundle member uses a symbolic directory: {relative}")
+        if file_digest(path) != expected:
             raise BundleError(f"bundle member missing or changed: {path}")
     return record
 

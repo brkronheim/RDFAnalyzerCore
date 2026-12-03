@@ -2,22 +2,11 @@ import argparse
 import math
 import os
 import re
-import sys
 import struct
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-# Ensure yaml is available (LCG Python 3.12 may need system site-packages)
-try:
-    import yaml
-except ImportError:
-    for _candidate in [
-        "/usr/lib64/python3.9/site-packages",
-        "/usr/lib/python3.9/site-packages",
-    ]:
-        if os.path.isdir(_candidate) and _candidate not in sys.path:
-            sys.path.insert(0, _candidate)
-    import yaml  # will re-raise if still not found
+import yaml
 
 from native_config_io import read_config, load_yaml_document
 from dataset_manifest import DatasetManifest, FriendTreeConfig

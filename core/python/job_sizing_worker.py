@@ -28,8 +28,12 @@ def run_measurement(executable, config_path, base, label, entries=None):
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     start = time.monotonic()
     env = dict(os.environ, RDF_ANALYZER_SUMMARY='1')
+    command = [executable, str(path)]
+    loader = os.environ.get("RDF_WORKER_NATIVE_LOADER")
+    if loader:
+        command[:0] = [loader, "--inhibit-rpath", "", "--library-path", os.environ["LD_LIBRARY_PATH"]]
     with out.open('w') as stdout, err.open('w') as stderr:
-        result = subprocess.run([executable, str(path)], env=env, stdout=stdout, stderr=stderr)
+        result = subprocess.run(command, env=env, stdout=stdout, stderr=stderr)
     wall = time.monotonic() - start
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     text = out.read_text(errors='replace')

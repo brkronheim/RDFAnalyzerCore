@@ -65,10 +65,10 @@ cd analyses/ExampleAnalysis
 ../../build/analyses/ExampleAnalysis/analysis cfg.yaml
 ```
 
-The configured input files are remote EOS URLs, so a local run requires XRootD access to them or replacement with accessible ROOT files. This walkthrough does not describe a LAW or batch workflow for `ExampleAnalysis`; use production documentation only for analyses that define such tasks.
+The configured input files are remote EOS URLs, so a local run requires XRootD access to them or replacement with accessible ROOT files.
 
 ## Applying the method elsewhere
 
 For a larger analysis, the same trace may involve correction, trigger, certification, object-energy, weight, region, counter, or output managers. Find where each manager is constructed or retrieved, how it is configured, and which method adds columns or books actions. Follow those effects through the final histogram or skim rather than assuming all managers follow the same lifecycle.
 
-For production-enabled projects, connect the executable config to the dataset manifest and task graph, then distinguish per-job inputs, intermediate skims, merged histograms, metadata counters, and final statistical products. See [LAW Tasks](LAW_TASKS.md) and [Batch Submission](BATCH_SUBMISSION.md) for framework-level task patterns.
+For production-enabled projects, connect the executable config to the dataset manifest and task graph, then distinguish per-job inputs, intermediate skims, merged histograms, metadata counters, and final statistical products. See [Batch Submission](BATCH_SUBMISSION.md) for framework-level task patterns.

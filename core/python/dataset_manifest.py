@@ -5,7 +5,7 @@ Provides a rich metadata model for HEP datasets that supports year, era,
 campaign, process, sample grouping, stitching metadata, cross sections, sum of
 weights, filter efficiencies, data/MC typing, and derived dataset lineage.
 
-Analyses and law tasks can query datasets through this metadata rather than
+Analyses and production stages can query datasets through this metadata rather than
 relying only on flat file lists.
 
 Usage
@@ -215,7 +215,7 @@ class DatasetEntry:
     Mandatory fields
     ----------------
     name : str
-        Unique sample identifier used by submission scripts and law tasks.
+        Unique sample identifier used by production workflows.
 
     Optional metadata fields
     ------------------------

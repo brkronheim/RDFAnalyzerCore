@@ -9,58 +9,40 @@
 #ifndef PLOTS_H_INCLUDED
 #define PLOTS_H_INCLUDED
 
-#include <ROOT/RDF/HistoModels.hxx>
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <chrono>
-#include <cstdio>
-#include <ctime>
-#include <memory>
-#include <stdexcept>
-#include <string>
-#include <vector>
-
-#include <Math/MinimizerOptions.h>
-#include <cstdlib>
-#include <iostream>
-#include <ROOT/RDataFrame.hxx>
+#include <HistogramAccumulators.h>
+#include <ROOT/RDF/RActionImpl.hxx>
+#include <ROOT/RVec.hxx>
 #include <TAxis.h>
-#include <TCanvas.h>
-#include <TF1.h>
-#include <TFile.h>
-#include <TFitResult.h>
-#include <TGraphErrors.h>
-#include <TH1.h>
-#include <TH1D.h>
-#include <TH1F.h>
-#include <TH1I.h>
 #include <THn.h>
 #include <THnSparse.h>
-#include <TLegend.h>
-#include <TLine.h>
-#include <TPad.h>
-#include <TRatioPlot.h>
-#include <TText.h>
-#include <TVirtualFitter.h>
-
-#include <TBox.h>
-#include <TGraph.h>
-#include <TROOT.h>
-#include <TStyle.h>
 
 #include <boost/histogram.hpp>
 #include <boost/histogram/unsafe_access.hpp>
-#include <HistogramAccumulators.h>
 #if __has_include(<boost/unordered/unordered_flat_map.hpp>)
 #include <boost/unordered/unordered_flat_map.hpp>
 #define RDF_HAS_BOOST_FLAT_HISTOGRAM_STORAGE 1
 #endif
-#include <unordered_map>
-#include <variant>
 
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <functional>
+#include <iostream>
 #include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <variant>
+#include <vector>
 
+class TTreeReader;
 
 /// @brief Estimates the total memory in bytes required for dense per-thread histogram storage.
 ///
@@ -1371,90 +1353,6 @@ private:
   const float upperBound_m;
   /** @brief Regions for the selection. */
   const std::vector<std::string> regions_m;
-};
-
-/**
- * @class histHolder
- * @brief Holds and manages multiple histograms, providing booking and saving
- * utilities.
- *
- * This class manages a collection of histograms, allowing for booking
- * N-dimensional histograms and saving them to file.
- */
-class histHolder {
-public:
-  /**
-   * @brief Default constructor for histHolder.
-   */
-  histHolder() {}
-
-  /**
-   * @brief Book N-dimensional histograms based on provided info and selection.
-   * @tparam types Types of the variables to be histogrammed.
-   * @param infos Vector of histogram info objects.
-   * @param selection Vector of selection info objects.
-   * @param df ROOT RDataFrame node to use for histogramming.
-   * @param suffix Suffix to append to histogram names.
-   */
-  template <typename... types>
-  void bookND(std::vector<histInfo> &infos,
-              std::vector<selectionInfo> &selection, ROOT::RDF::RNode df,
-              std::string suffix) {
-
-    // Store the selection info in some vectors
-    std::vector<int> binVectorBase;
-    std::vector<double> lowerBoundVectorBase;
-    std::vector<double> upperBoundVectorBase;
-    std::vector<std::string> varVectorBase;
-
-    for (auto const &selectionInfo : selection) {
-      binVectorBase.push_back(selectionInfo.bins());
-      lowerBoundVectorBase.push_back(selectionInfo.lowerBound());
-      upperBoundVectorBase.push_back(selectionInfo.upperBound());
-      varVectorBase.push_back(selectionInfo.variable());
-    }
-
-    for (auto const &info : infos) {
-      std::string newName = info.name() + "." + suffix; // name of hist info
-      std::vector<int> binVector(binVectorBase); // vectors from selectionInfos
-      std::vector<double> lowerBoundVector(lowerBoundVectorBase);
-      std::vector<double> upperBoundVector(upperBoundVectorBase);
-      std::vector<std::string> varVector(varVectorBase);
-      // add selection info from the histInfos object
-      binVector.push_back(info.bins());
-      lowerBoundVector.push_back(info.lowerBound());
-      upperBoundVector.push_back(info.upperBound());
-      varVector.push_back(info.variable());
-      varVector.push_back(info.weight());
-
-      // Book the THnSparseD histo
-      const ROOT::RDF::THnDModel tempModel(
-          newName.c_str(), newName.c_str(), selection.size() + 1,
-          binVector.data(), lowerBoundVector.data(), upperBoundVector.data());
-
-      // histos_m.push_back(tempModel.GetResultPtr());
-      histos_m.emplace(histos_m.end(),
-                       df.HistoND<types..., float>(tempModel, varVector));
-    }
-  }
-
-  /**
-   * @brief Save all booked histograms to file.
-   *
-   * Iterates over all histograms and writes them to the output file.
-   * This triggers execution of the RDataFrame.
-   */
-  void save() {
-    for (auto &histo_m : histos_m) {
-      auto ptr = histo_m.GetPtr();
-      ptr->Write();
-      // histo_m->Write();
-    }
-  }
-
-private:
-  /** @brief Vector of histogram result pointers. */
-  std::vector<ROOT::RDF::RResultPtr<THnSparseD>> histos_m;
 };
 
 #endif

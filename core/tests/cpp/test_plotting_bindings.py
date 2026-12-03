@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.environ["RDFANALYZER_PYTHON_MODULE_DIR"])
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "python"))
 import rdfanalyzer as rdf
-from plot_config import apply_plot_options
 
 
 class PlottingBindingsTest(unittest.TestCase):
@@ -183,7 +182,7 @@ void replay() {
             with ThreadPoolExecutor(1) as executor:
                 with self.assertRaises(ValueError):
                     executor.submit(session.render, requests[0]).result()
-            request = apply_plot_options(requests[0], config, rdf)
+            request = requests[0]
             self.assertEqual(request.processes[0].colorHex, "#4477AA")
             self.assertTrue(session.render(request).success)
             self.assertGreater(Path(request.outputFile).stat().st_size, 0)

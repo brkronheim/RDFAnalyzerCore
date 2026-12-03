@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 from partial_merge import merge_completed_outputs, merge_verified_outputs
 from job_sizing import EntryCache
-from production_artifacts import verify_outputs
-from production_stitching import _verified_metadata
+from rdfproduction.artifacts import verify_outputs
+from rdfproduction.stitching import _verified_metadata
 from run_bundle import content_digest, execution_identity, file_digest, write_json
-from verified_outputs import load_verified_output_index, local_output_signature, write_verified_output_index
+from rdfproduction.output_index import load_verified_output_index, local_output_signature, write_verified_output_index
 
 
 class TestVerifiedOutputs(unittest.TestCase):
@@ -98,7 +98,7 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.publish()
         plan = {"task_parameters": {"name": "counters"}}
         write_json(self.run / "rdf_production.json", plan)
-        with patch("production_stitching.run_directory", return_value=self.run):
+        with patch("rdfproduction.stitching.run_directory", return_value=self.run):
             selected = _verified_metadata(plan, self.index_path)
             expected = [str(self.root / name) for name in ("meta_part0.root", "meta_part1.root")]
             self.assertEqual(selected, {"DY": expected})
@@ -174,11 +174,78 @@ class TestVerifiedOutputs(unittest.TestCase):
         self.assertEqual(set(group["jobs"]), {"0"})
         self.assertEqual(set(group["failures"]), {"1"})
         self.assertEqual(group["failures"]["1"]["partition"]["range"], [10, 20])
+        coverage = verify_outputs(self.index_path)["input_coverage"]
+        observed = coverage["datasets"]["DY"]
+        self.assertEqual(observed["status"], "partial")
+        self.assertEqual(observed["successful_partitions"], 1)
+        self.assertEqual(observed["missing_partitions"][0]["partition"]["range"], [10, 20])
+        self.assertEqual(coverage["index_id"], load_verified_output_index(self.index_path)["index_id"])
         self.index_path.unlink()
         self.jobs["0"]["status"] = "perm_fail"
         self.publish_inputs()
         with self.assertRaisesRegex(ValueError, "no successful partitions"):
             write_verified_output_index(self.run, self.index_path, validate=lambda: True, allow_partial=True)
+
+    def test_partial_coverage_survives_merge_and_plot_receipts(self):
+        from rdfproduction.downstream import merge_manifests, run_consumer
+
+        self.split()
+        self.jobs["1"]["status"] = "perm_fail"
+        self.publish_inputs()
+        manifests = self.root / "manifests"
+        stored = manifests / "primary" / "verified_index.json"
+        stored.parent.mkdir(parents=True)
+        write_verified_output_index(self.run, stored, validate=lambda: True, allow_partial=True)
+        from output_schema import (CutflowSchema, DatasetManifestProvenance, HistogramSchema,
+                                   MetadataSchema, OutputManifest)
+        meta = self.jobs["0"]["meta"]
+        manifest = OutputManifest(
+            dataset_manifest_provenance=DatasetManifestProvenance(resolved_entry_names=["DY"]),
+            metadata=MetadataSchema(output_file=meta), cutflow=CutflowSchema(output_file=meta),
+            histograms=HistogramSchema(output_file=meta))
+        job_manifest = stored.parent / "0-0.yaml"
+        manifest.save_yaml(str(job_manifest))
+        merged = self.root / "merged"
+        merged.mkdir()
+        with patch("rdfproduction.manifest_merge.merge_manifest_outputs"):
+            merge_manifests(merged, production=manifests)
+
+        plotted = self.root / "plots"
+        plotted.mkdir()
+        with patch("rdfproduction.manifest_plotting.render_manifest_plots"):
+            run_consumer("plots", merged, plotted, {"config": "fixture.yaml"})
+        receipt = json.loads((plotted / "receipt.json").read_text())
+        coverage = receipt["parents"]["input_coverage"]["primary"]
+        self.assertEqual(coverage["index_id"], load_verified_output_index(stored)["index_id"])
+        self.assertEqual(coverage["datasets"]["DY"]["missing_partitions"][0]["partition"]["range"], [10, 20])
+
+        cards = self.root / "cards"
+        with self.assertRaisesRegex(ValueError, "allow_partial_inputs.*DY"):
+            with patch("rdfproduction.downstream._manifest_path", return_value="fixture.yaml"):
+                run_consumer("datacards", merged, cards, {"config": "fixture.yaml"})
+
+        cards.mkdir()
+        def write_fixture_card():
+            (cards / "datacard.txt").write_text("imax 1\n")
+        with patch("statistical_inference.manifest_fits.ManifestDatacards") as generator:
+            generator.return_value.run.side_effect = write_fixture_card
+            run_consumer("datacards", merged, cards, {"config": "fixture.yaml", "allow_partial_inputs": True})
+        accepted = json.loads((cards / "receipt.json").read_text())
+        self.assertTrue(accepted["configuration"]["allow_partial_inputs"])
+        self.assertEqual(accepted["parents"]["input_coverage"]["primary"], coverage)
+
+        extra = stored.parent / "extra.yaml"
+        extra.write_bytes(job_manifest.read_bytes())
+        with self.assertRaisesRegex(ValueError, "membership differs"):
+            merge_manifests(merged, production=manifests)
+        extra.unlink()
+        manifest.histograms.output_file = str(self.meta)
+        manifest.save_yaml(str(job_manifest))
+        with self.assertRaisesRegex(ValueError, "differs from verified outputs"):
+            merge_manifests(merged, production=manifests)
+        job_manifest.unlink()
+        with self.assertRaises(FileNotFoundError):
+            merge_manifests(merged, production=manifests)
 
     def test_state_read_around_validation_and_destination_collision(self):
         self.split()

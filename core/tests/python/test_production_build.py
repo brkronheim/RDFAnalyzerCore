@@ -4,7 +4,7 @@ import shutil
 import tempfile
 import unittest
 
-from production_build import build_verified, inspect_build, verify_build_receipt
+from rdfproduction.build import build_verified, inspect_build, verify_build_receipt
 from run_bundle import file_digest
 
 

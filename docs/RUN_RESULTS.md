@@ -132,7 +132,7 @@ kernel execution time or whole steering-script latency. These durations must
 not be ranked as interchangeable event-loop measurements.
 
 This envelope is not a scheduler, progress callback or framework completion
-marker. Existing LAW, provenance, output validation, retry and merge contracts
+marker. Production, provenance, output validation, retry and merge contracts
 remain authoritative. Optional compiled-controller progress and status have
 their own observational scope. Production adapters and persisted summary
 adapters remain later UX-07 work.

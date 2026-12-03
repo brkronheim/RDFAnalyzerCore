@@ -304,7 +304,7 @@ TEST(XrdReadMemory, PoorFileHistorySaturatesWithoutForgettingBlacklist) {
   const std::string site = "memory-test-site";
   auto decision = monitor.observe(site, "/first", false, 0, 0);
   EXPECT_EQ(decision.poorFileCount, 1U);
-  EXPECT_FALSE(decision.blacklisted);
+  EXPECT_FALSE(monitor.isBlacklisted(site));
   decision = monitor.observe(site, "/first", false, 0, 0);
   EXPECT_EQ(decision.poorFileCount, 1U);
   EXPECT_FALSE(decision.newlyPoorFile);
@@ -313,7 +313,7 @@ TEST(XrdReadMemory, PoorFileHistorySaturatesWithoutForgettingBlacklist) {
   for (unsigned i = 0; i < 10000; ++i) {
     decision = monitor.observe(site, "/later/" + std::to_string(i), false, 0, 0);
     ASSERT_EQ(decision.poorFileCount, 2U);
-    ASSERT_TRUE(decision.blacklisted);
+    ASSERT_TRUE(monitor.isBlacklisted(site));
     ASSERT_FALSE(decision.newlyPoorFile);
   }
 }
@@ -607,5 +607,22 @@ TEST(XrdEndpointCooldown, FullReadWinnerCoolsPendingLoserAndSoleSourceCanRecover
   ASSERT_TRUE(only.registerEndpoints(0,{slow}));
   EXPECT_TRUE(only.complete(0,true,"slow","/f","root://file//f",10));
   EXPECT_FALSE(detail::endpointCooldown().active(slow));
+}
+} // namespace rdf::xrd
+
+namespace rdf::xrd {
+TEST(XrdInitialOpen, InitialRaceLimitDoesNotConsumeTheStandbyCatalogue) {
+  std::vector<detail::InitialCandidate> candidates;
+  for (unsigned i = 0; i != 7; ++i) {
+    candidates.push_back({"root://server" + std::to_string(i) + ".invalid//test",
+                          "site" + std::to_string(i / 2), {}});
+  }
+  candidates.push_back({"root://independent.invalid//test", "fifth-site", {}});
+  detail::rankLocated(candidates);
+  const auto initialRace = detail::rankInitial(candidates);
+  ASSERT_EQ(initialRace.size(), 4u);
+  EXPECT_EQ(candidates.size(), 8u);
+  EXPECT_EQ(candidates[1].site, candidates[0].site);
+  EXPECT_EQ(candidates.back().site, "fifth-site");
 }
 } // namespace rdf::xrd

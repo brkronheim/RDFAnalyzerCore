@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh prepared skim retry artifacts while their LAW monitors are stopped.
+"""Refresh prepared skim retry artifacts while their submission monitors are stopped.
 
 Defaults to a preview. With --apply, backs up originals and atomically replaces
 the worker input helpers and adaptor library. No jobs are submitted or removed.
@@ -162,7 +162,7 @@ def refresh_run(run_dir, library_path, apply=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", required=True, type=Path)
-    parser.add_argument("--apply", action="store_true", help="Apply after stopping LAW monitors")
+    parser.add_argument("--apply", action="store_true", help="Apply after stopping submission monitors")
     parser.add_argument("run_dirs", nargs="+", type=Path)
     args = parser.parse_args()
     for run_dir in args.run_dirs:

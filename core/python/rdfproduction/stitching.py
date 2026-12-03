@@ -161,32 +161,28 @@ def _verified_metadata(spec, index_path):
 
 
 def derive(spec, config, index, destination):
-    from .stitching_derivation import StitchingDerivation
+    from .stitching_derivation import derive_weights
     plan = inspect_spec(spec)
     parameters = plan["task_parameters"]
-    task = StitchingDerivation(name=parameters["name"], stitch_config=str(config),
-                               source_dataset_manifest=parameters["dataset_manifest"])
     with _credential_environment(parameters.get("x509")):
         metadata = _verified_metadata(plan, index)
-        task.derive(verified_meta_files=metadata, output_dir=destination)
+        derive_weights(config, parameters["dataset_manifest"], metadata, destination)
 
 
 def validate(spec, config, index, weights, cross_sections, destination, *, require_stitched_histograms=True):
-    from .stitching_validation import StitchingValidation
+    from .stitching_validation import validate_outputs
     plan = inspect_spec(spec)
     parameters = plan["task_parameters"]
     if (parameters.get("stitch_mode") != "correctionlib"
             or parameters.get("stitch_weights") != str(Path(weights).resolve())):
         raise ValueError("validation requires the correction bound to the application spec")
-    task = StitchingValidation(
-        name=parameters["name"], dataset_manifest=parameters["dataset_manifest"],
-        submit_config=parameters["submit_config"], stitch_config=str(config),
-        stitch_weights=str(weights), stitch_cross_sections=str(cross_sections),
-        require_stitched_histograms=require_stitched_histograms,
-    )
     with _credential_environment(parameters.get("x509")):
         metadata = _verified_metadata(plan, index)
-        task.validate_outputs(metadata, output_dir=destination)
+        validate_outputs(name=parameters["name"], dataset_manifest=parameters["dataset_manifest"],
+                         submit_config=parameters["submit_config"], stitch_config=config,
+                         weights_path=str(weights), cross_sections_path=str(cross_sections),
+                         meta_files=metadata, output_dir=destination,
+                         require_stitched_histograms=require_stitched_histograms)
 
 
 def main(argv=None):

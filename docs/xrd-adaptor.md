@@ -130,7 +130,7 @@ updated library; it does not change already staged archives.
 attempts use `role=ranked-primary`. Location advertisements do not establish
 current read throughput; actual reads continue to refine the ranking.
 
-To update an active LAW campaign's **idle, never-started jobs only**, preview:
+To update an active HTCondor campaign's **idle, never-started jobs only**, preview:
 
 ```sh
 python3 core/python/update_queued_xrd_runtime.py \
@@ -178,7 +178,7 @@ those counters. These records are accepted alongside older text tables by:
 
 ```sh
 python3 core/python/xrd_site_rankings.py /path/to/returned/run \
-  --base extensions/cms/data/xrd_site_rankings.tsv \
+  --base extensions/cms/python/rdfanalyzer_cms/data/xrd_site_rankings.tsv \
   --output /path/to/new_site_rankings.tsv
 ```
 
@@ -221,7 +221,7 @@ archives, loose transfers and container workers need no extension checkout or
 submit-side file. Already prepared/running scripts remain unchanged. This
 mechanism performs no worker redirector preflight scans or WAN probes.
 
-After `MonitorSkimJobs` verifies every job in a Condor production (including
+After the production monitor verifies every job in a Condor production (including
 the Snakemake batch stage and the inherited stitching monitor), it
 automatically refines the user cache.
 The default path is `$XDG_CACHE_HOME/rdfanalyzer/xrd_site_rankings.tsv`, or
@@ -250,7 +250,7 @@ warning/receipt without invalidating verified physics outputs. Completion
 checks are read-only; existing completed targets are not backfilled or rerun.
 Runs with no site measurements leave the user cache untouched. This completion
 hook runs in newly started Condor skim and stitching monitors, including
-ones launched by `rdf_production execute`.
+ones launched by `rdfproduction execute`.
 
 Controls:
 
@@ -534,3 +534,28 @@ cannot be assigned to a site.
 ROOT's cache size and asynchronous prefetch settings remain in effect for the
 active file. The XrdAdaptor backend does not change the framework's threading
 configuration.
+
+### Bounded source audit
+
+Enable `RDF_XRD_READ_AUDIT=1` on an isolated worker to record compact
+`read-audit-summary` and `read-audit-site` records. The audit samples up to
+16 catalogues (16 endpoint identities each) and 128 slow, hedge, or failed
+attempts per process. It keeps counters for up to 8,192 file transports and
+128 named sites plus an overflow bucket. Existing open traces still identify
+attempted endpoints. The default leaves this audit disabled.
+
+Candidate endpoints represent Locate results. Distinct standbys are alternate
+site names actually admitted by the manager after Open. Neither establishes
+that the endpoint can deliver the whole file at a useful rate. Counters
+distinguish time past the adaptive deadline with no eligible standby, payload
+and per-site slot deferrals, and process rescue-cap deferrals. Per-site
+response rate is successful XrdCl callback payload divided by the sum of
+those attempts' elapsed times. It does not measure NIC utilization. Request
+timestamps use a worker-local monotonic clock. XrdCl reports completion of a
+vector response and does not expose first-byte time here.
+
+The initial connection race still limits independent site attempts. The
+file manager retains the separately ranked Locate catalogue for standby
+discovery. Exhausting the initial shortlist or removing a failed primary no
+longer discards its untried endpoints. Existing endpoint cooldown,
+site-level race limits, and global fallback still govern their use.

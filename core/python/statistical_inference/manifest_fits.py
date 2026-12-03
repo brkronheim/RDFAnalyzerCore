@@ -167,7 +167,7 @@ def _resolve_manifest_histogram_file(
     """Return the absolute merged histogram ROOT path referenced by *manifest*."""
     if manifest.histograms is None or not manifest.histograms.output_file:
         raise RuntimeError(
-            "ManifestDatacardTask requires a manifest with a 'histograms.output_file' entry."
+            "ManifestDatacards requires a manifest with a 'histograms.output_file' entry."
         )
 
     hist_path = manifest.histograms.output_file
@@ -387,7 +387,17 @@ def _prepare_manifest_datacard_config(
     return handle.name
 
 
-class _ManifestDatacardOperations:
+@dataclass
+class ManifestDatacards:
+    """Generate datacards and shape files from a merged output manifest."""
+
+    manifest_path: str
+    datacard_config: str
+    output_dir: str
+    name: str = "manifest"
+    dataset_manifest: str = ""
+    strict_coverage: bool = False
+
     def _validate_nuisance_coverage(
         self, manifest: "OutputManifest"
     ) -> Optional[Dict[str, int]]:
@@ -414,19 +424,19 @@ class _ManifestDatacardOperations:
             If ``--strict-coverage`` is set and any coverage issues are found.
         """
         if not manifest.nuisance_groups:
-            self.publish_message("No nuisance groups declared in manifest; skipping coverage validation.")
+            print("No nuisance groups declared in manifest; skipping coverage validation.")
             return None
 
         try:
             from nuisance_groups import NuisanceGroup, NuisanceGroupRegistry  # noqa: E402
         except ImportError:
-            self.publish_message(
+            print(
                 "WARNING: nuisance_groups module not available; skipping coverage validation."
             )
             return None
 
         available = _derive_available_variations(manifest)
-        self.publish_message(
+        print(
             f"Coverage validation: {len(manifest.nuisance_groups)} nuisance group(s), "
             f"{len(available)} detected variation base(s): {sorted(available.keys())}"
         )
@@ -446,7 +456,7 @@ class _ManifestDatacardOperations:
         issues = registry.validate_coverage(available)
 
         if not issues:
-            self.publish_message("Nuisance coverage validation passed: all systematics have up+down coverage.")
+            print("Nuisance coverage validation passed: all systematics have up+down coverage.")
             return {"pass": len(available), "fail": 0, "warn": 0}
 
         lines = ["Nuisance coverage issues detected:"]
@@ -460,7 +470,7 @@ class _ManifestDatacardOperations:
             raise RuntimeError(
                 report + f"\n{error_count} coverage error(s) found with --strict-coverage enabled."
             )
-        self.publish_message(report)
+        print(report)
         return {"pass": len(available) - error_count - warn_count, "fail": error_count, "warn": warn_count}
 
     def _preflight_combine_shapes(self, manifest: "OutputManifest") -> None:
@@ -479,12 +489,12 @@ class _ManifestDatacardOperations:
             Merged manifest whose histogram file is inspected.
         """
         if manifest.histograms is None or not manifest.histograms.output_file:
-            self.publish_message("No histograms in manifest; skipping shape preflight.")
+            print("No histograms in manifest; skipping shape preflight.")
             return
 
         hist_file = _resolve_manifest_histogram_file(manifest, self.manifest_path)
         if not hist_file.startswith("root://") and not os.path.exists(hist_file):
-            self.publish_message(
+            print(
                 f"WARNING: Shape file not found: {hist_file}. "
                 "Skipping shape preflight."
             )
@@ -494,7 +504,7 @@ class _ManifestDatacardOperations:
         try:
             import uproot  # type: ignore
         except ImportError:
-            self.publish_message(
+            print(
                 "WARNING: uproot not available; skipping shape preflight validation."
             )
             return
@@ -502,14 +512,14 @@ class _ManifestDatacardOperations:
         try:
             rf = uproot.open(hist_file)
         except Exception as e:
-            self.publish_message(
+            print(
                 f"WARNING: Cannot open shape file {hist_file}: {e}"
             )
             return
 
         hist_names = manifest.histograms.histogram_names or []
         if not hist_names:
-            self.publish_message("No histogram names in manifest; skipping shape preflight.")
+            print("No histogram names in manifest; skipping shape preflight.")
             return
         if all(name.startswith("nd_histograms_v1/") for name in hist_names):
             # The manifest lists the merge inputs, while the merge task adds
@@ -529,7 +539,7 @@ class _ManifestDatacardOperations:
                     continue
             hist_names = sorted(projected_names)
             if not hist_names:
-                self.publish_message(
+                print(
                     "No reconstructed 1D histograms found; skipping shape preflight."
                 )
                 return
@@ -559,7 +569,7 @@ class _ManifestDatacardOperations:
                 if neg_count > 0:
                     empty_negative_bins += 1
                     if empty_negative_bins <= 3:
-                        self.publish_message(
+                        print(
                             f"WARNING: Histogram '{hname}' has {neg_count} negative bin(s)."
                         )
 
@@ -570,7 +580,7 @@ class _ManifestDatacardOperations:
                     if not np.allclose(edges, ref_binning):
                         bin_mismatch_warnings += 1
                         if bin_mismatch_warnings <= 3:
-                            self.publish_message(
+                            print(
                                 f"WARNING: Histogram '{hname}' has different binning "
                                 f"than reference."
                             )
@@ -580,13 +590,13 @@ class _ManifestDatacardOperations:
                 if 0 < total < 10:
                     low_stat_warnings += 1
                     if low_stat_warnings <= 5:
-                        self.publish_message(
+                        print(
                             f"WARNING: Histogram '{hname}' has low statistics: "
                             f"{total:.1f} total events."
                         )
 
             except Exception as e:
-                self.publish_message(
+                print(
                     f"WARNING: Cannot inspect histogram '{hname}': {e}"
                 )
 
@@ -600,11 +610,11 @@ class _ManifestDatacardOperations:
         if empty_negative_bins:
             summary.append(f"{empty_negative_bins} histograms with negative bins")
         if summary:
-            self.publish_message(
+            print(
                 "Shape preflight warnings: " + "; ".join(summary)
             )
         else:
-            self.publish_message(
+            print(
                 f"Shape preflight passed: {len(hist_names)} histograms checked."
             )
 
@@ -621,7 +631,7 @@ class _ManifestDatacardOperations:
         self._preflight_combine_shapes(manifest)
 
         region_names: List[str] = [r.name for r in manifest.regions if r.name]
-        self.publish_message(
+        print(
             f"Manifest regions: {region_names or ['(none – single combined datacard)']}"
         )
 
@@ -633,11 +643,11 @@ class _ManifestDatacardOperations:
                 "Ensure core/python is on PYTHONPATH."
             ) from exc
 
-        out_dir = self._manifest_datacard_dir
+        out_dir = self.output_dir
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         provenance = {
-            "task": "ManifestDatacardTask",
+            "task": "ManifestDatacards",
             "name": self.name,
             "manifest_path": self.manifest_path,
             "dataset_manifest": self.dataset_manifest or None,
@@ -648,7 +658,7 @@ class _ManifestDatacardOperations:
             "coverage_result": coverage_result,
         }
 
-        with ExitStack() as cleanup, PerformanceRecorder("ManifestDatacardTask") as rec:
+        with ExitStack() as cleanup, PerformanceRecorder("ManifestDatacards") as rec:
             for region in region_names or [""]:
                 region_out_dir = os.path.join(out_dir, region) if region else out_dir
                 generated_config = _prepare_manifest_datacard_config(
@@ -658,12 +668,12 @@ class _ManifestDatacardOperations:
                     target_region=region,
                     dataset_manifest_path=self.dataset_manifest,
                     output_dir=region_out_dir,
-                    publish_message=self.publish_message,
+                    publish_message=print,
                 )
                 cleanup.callback(Path(generated_config).unlink, missing_ok=True)
                 generator = DatacardGenerator(generated_config)
                 description = f"datacard for region '{region}'" if region else "combined datacard"
-                self.publish_message(f"Generating {description} in {region_out_dir}")
+                print(f"Generating {description} in {region_out_dir}")
                 generator.run()
 
         rec.save(os.path.join(out_dir, "manifest_datacard.perf.json"))
@@ -679,55 +689,77 @@ class _ManifestDatacardOperations:
                 f"Datacard generation completed but no .txt files were found "
                 f"under {out_dir!r}.  Check the YAML config."
             )
-        self.publish_message(
-            f"ManifestDatacardTask: {len(datacards)} datacard(s) written under {out_dir}."
+        print(
+            f"ManifestDatacards: {len(datacards)} datacard(s) written under {out_dir}."
         )
 
 
 @dataclass
-class ManifestDatacards(_ManifestDatacardOperations):
-    """Generate datacards and shape files from a merged output manifest."""
+class ManifestFit:
+    """Fit a directory of datacards with the configured statistics backend."""
 
-    manifest_path: str
-    datacard_config: str
+    datacard_dir: str
     output_dir: str
     name: str = "manifest"
-    dataset_manifest: str = ""
-    strict_coverage: bool = False
+    manifest_path: str = ""
+    fitting_backend: str = "combine"
+    fit_dataset: str = "observed"
+    method: str = "AsymptoticLimits"
+    combine_exe: str = ""
+    combine_options: str = ""
+    rabbit_python: str = ""
+    rabbit_device: str = "gpu"
+    rabbit_devices: str = ""
+    rabbit_n_devices: int = 1
+    rabbit_mc_stat: str = "card"
+    rabbit_likelihood: str = "native"
+    rabbit_covariance: str = "auto"
+    rabbit_zero_shape_policy: str = "error"
+    rabbit_hvp_batch: int = 0
 
-    publish_message = staticmethod(print)
+    def __post_init__(self):
+        choices = {
+            "fitting_backend": ("combine", "rabbit", "analysis"),
+            "fit_dataset": ("observed", "asimov"),
+            "rabbit_device": ("cpu", "gpu"),
+            "rabbit_mc_stat": ("card", "none", "lite", "full"),
+            "rabbit_likelihood": ("native", "combine"),
+            "rabbit_covariance": ("auto", "analytic", "combine"),
+            "rabbit_zero_shape_policy": ("error", "native"),
+        }
+        for key, allowed in choices.items():
+            if getattr(self, key) not in allowed:
+                raise ValueError(f"{key} must be one of {', '.join(allowed)}")
 
     @property
-    def _manifest_datacard_dir(self) -> str:
-        return self.output_dir
+    def _completion_id(self) -> str:
+        return content_digest(asdict(self))
 
-
-class _ManifestFitOperations:
     @property
     def _rabbit_completion_path(self) -> Path:
-        return Path(self._manifest_fit_dir) / "rabbit" / "task_complete.json"
+        return Path(self.output_dir) / "rabbit" / "task_complete.json"
 
-    def _verify_rabbit_result(self):
+    def verify_rabbit_result(self) -> bool:
         try:
             from statistical_inference.model import cached_model, _file_digest
             marker = json.loads(self._rabbit_completion_path.read_text())
             return (marker["task_id"] == self._completion_id and
                     marker["model_identity"] == cached_model(self._collect_datacards(),
-                        Path(self._manifest_fit_dir) / "rabbit" / "prepared_model.json")["identity"] and
+                        Path(self.output_dir) / "rabbit" / "prepared_model.json")["identity"] and
                     Path(marker["native_output"]).is_file() and
                     _file_digest(marker["native_output"]) == marker["native_sha256"])
         except (OSError, ValueError, KeyError, RuntimeError):
             return False
 
     def _collect_datacards(self) -> List[str]:
-        search_dir = self.datacard_dir if self.datacard_dir else self._manifest_datacard_dir
+        search_dir = self.datacard_dir if self.datacard_dir else self.output_dir
         if Path(search_dir).is_file():
             return [str(Path(search_dir).resolve())]
         cards = sorted(Path(search_dir).glob("**/*.txt"))
         if not cards:
             raise RuntimeError(
                 f"No .txt datacard files found under {search_dir!r}.  "
-                "Run ManifestDatacardTask first or pass --datacard-dir."
+                "Run ManifestDatacards first or pass --datacard-dir."
             )
         return [str(c) for c in cards]
 
@@ -745,7 +777,7 @@ class _ManifestFitOperations:
                     asimov=self.fit_dataset == "asimov")
                 (Path(out_dir) / "combine" / tag / "fit_result.json").write_text(json.dumps(result, indent=2) + "\n")
             except RuntimeError as exc:
-                self.publish_message(f"ERROR: {exc}")
+                print(f"ERROR: {exc}")
                 all_ok = False
         return all_ok
 
@@ -779,7 +811,7 @@ class _ManifestFitOperations:
         summary_path = os.path.join(out_dir, "analysis_fit_results.json")
         with open(summary_path, "w") as fh:
             json.dump(results, fh, indent=2)
-        self.publish_message(f"Analysis fit results written to: {summary_path}")
+        print(f"Analysis fit results written to: {summary_path}")
         return True
 
     def _fit_single_card(self, datacard_path: str) -> Dict[str, object]:
@@ -811,12 +843,12 @@ class _ManifestFitOperations:
         }
 
     def run(self):
-        out_dir = self._manifest_fit_dir
+        out_dir = self.output_dir
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         datacards = self._collect_datacards()
-        self.publish_message(
-            f"ManifestFitTask[backend={self.fitting_backend}]: "
+        print(
+            f"ManifestFit[backend={self.fitting_backend}]: "
             f"{len(datacards)} datacard(s)."
         )
 
@@ -828,7 +860,7 @@ class _ManifestFitOperations:
             )
 
         provenance = {
-            "task": "ManifestFitTask",
+            "task": "ManifestFit",
             "name": self.name,
             "fitting_backend": backend,
             "method": self.method if backend == "combine" else None,
@@ -836,7 +868,7 @@ class _ManifestFitOperations:
             "manifest_path": self.manifest_path or None,
         }
 
-        with PerformanceRecorder(f"ManifestFitTask[{backend}]") as rec:
+        with PerformanceRecorder(f"ManifestFit[{backend}]") as rec:
             if backend == "combine":
                 all_ok = self._run_combine_fits(datacards, out_dir)
             elif backend == "rabbit":
@@ -875,74 +907,35 @@ class _ManifestFitOperations:
                 "model_identity": fit["model_identity"], "native_output": fit["hdf5_output"],
                 "native_sha256": _file_digest(fit["hdf5_output"])}) + "\n")
 
-        self.publish_message(
-            f"ManifestFitTask complete.  Results in: {out_dir}"
+        print(
+            f"ManifestFit complete.  Results in: {out_dir}"
         )
 
 
 @dataclass
-class ManifestFit(_ManifestFitOperations):
-    """Fit a directory of datacards with the configured statistics backend."""
+class AnalyticWorkspaceFit:
+    """Build a RooFit workspace and optionally run Combine on its cards."""
 
-    datacard_dir: str
+    workspace_config: str
+    histogram_file: str
     output_dir: str
     name: str = "manifest"
-    manifest_path: str = ""
-    fitting_backend: str = "combine"
-    fit_dataset: str = "observed"
-    method: str = "AsymptoticLimits"
+    method: str = "FitDiagnostics"
     combine_exe: str = ""
-    combine_options: str = ""
-    rabbit_python: str = ""
-    rabbit_device: str = "gpu"
-    rabbit_devices: str = ""
-    rabbit_n_devices: int = 1
-    rabbit_mc_stat: str = "card"
-    rabbit_likelihood: str = "native"
-    rabbit_covariance: str = "auto"
-    rabbit_zero_shape_policy: str = "error"
-    rabbit_hvp_batch: int = 0
+    combine_options: str = "--saveShapes --saveNormalizations"
+    skip_fit: bool = False
 
-    publish_message = staticmethod(print)
-
-    def __post_init__(self):
-        choices = {
-            "fitting_backend": ("combine", "rabbit", "analysis"),
-            "fit_dataset": ("observed", "asimov"),
-            "rabbit_device": ("cpu", "gpu"),
-            "rabbit_mc_stat": ("card", "none", "lite", "full"),
-            "rabbit_likelihood": ("native", "combine"),
-            "rabbit_covariance": ("auto", "analytic", "combine"),
-            "rabbit_zero_shape_policy": ("error", "native"),
-        }
-        for key, allowed in choices.items():
-            if getattr(self, key) not in allowed:
-                raise ValueError(f"{key} must be one of {', '.join(allowed)}")
-
-    @property
-    def _manifest_fit_dir(self) -> str:
-        return self.output_dir
-
-    @property
-    def _completion_id(self) -> str:
-        return content_digest(asdict(self))
-
-    def verify_rabbit_result(self) -> bool:
-        return self._verify_rabbit_result()
-
-
-class _AnalyticWorkspaceOperations:
     def run(self):
         try:
             import yaml  # noqa: F401
         except ImportError as exc:
             raise RuntimeError(
-                "PyYAML is required by AnalyticWorkspaceFitTask. "
+                "PyYAML is required by AnalyticWorkspaceFit. "
                 "Install it with: pip install pyyaml"
             ) from exc
         import yaml
 
-        out_dir = self._out_dir
+        out_dir = self.output_dir
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         # ---- Load workspace config ----------------------------------------
@@ -978,7 +971,7 @@ class _AnalyticWorkspaceOperations:
 
         active_channels: List[str] = []
 
-        with PerformanceRecorder("AnalyticWorkspaceFitTask") as rec:
+        with PerformanceRecorder("AnalyticWorkspaceFit") as rec:
             # ---- Build workspace + datacard per channel -------------------
             for ch_cfg in ws_cfg.get("channels", []):
                 channel = ch_cfg["name"]
@@ -989,7 +982,7 @@ class _AnalyticWorkspaceOperations:
                 if not hist or hist.IsZombie() or hist.GetDimension() != 1:
                     if rates is not None:
                         raise RuntimeError(f"Missing 1D histogram '{hist_name}' for channel '{channel}'")
-                    self.publish_message(
+                    print(
                         f"WARNING: histogram '{hist_name}' not "
                         f"found in {hist_path!r}; skipping channel '{channel}'."
                     )
@@ -1000,17 +993,17 @@ class _AnalyticWorkspaceOperations:
                 if not np.isfinite(n_obs) or n_obs < 10:
                     if rates is not None:
                         raise RuntimeError(f"Channel '{channel}' requires at least 10 finite in-range events")
-                    self.publish_message(
+                    print(
                         f"WARNING: channel '{channel}' ({label}) has only "
                         f"{n_obs:.0f} events; skipping."
                     )
                     continue
 
-                self.publish_message(
+                print(
                     f"Building workspace for '{channel}' ({label}): "
                     f"{n_obs:.0f} events"
                 )
-                self.publish_message(f"  Histogram : {hist_obj_path}")
+                print(f"  Histogram : {hist_obj_path}")
 
                 ws = _build_analytic_workspace(ws_cfg, hist, channel)
                 ws_path = os.path.join(out_dir, f"ws_{channel}.root")
@@ -1023,8 +1016,8 @@ class _AnalyticWorkspaceOperations:
                 else:
                     card_path = write_rate_card([channel], rates, out_dir, tag=channel)
                 active_channels.append(channel)
-                self.publish_message(f"  Workspace : {ws_path}")
-                self.publish_message(f"  Datacard  : {card_path}")
+                print(f"  Workspace : {ws_path}")
+                print(f"  Datacard  : {card_path}")
 
             root_file.Close()
 
@@ -1040,13 +1033,13 @@ class _AnalyticWorkspaceOperations:
                 combined_card = _write_analytic_combined_datacard(active_channels, out_dir)
             else:
                 combined_card = write_rate_card(active_channels, rates, out_dir, tag="combined")
-            self.publish_message(f"Combined datacard: {combined_card}")
+            print(f"Combined datacard: {combined_card}")
 
         rec.save(os.path.join(out_dir, "analytic_fit.perf.json"))
 
         # ---- Provenance --------------------------------------------------
         prov = {
-            "task": "AnalyticWorkspaceFitTask",
+            "task": "AnalyticWorkspaceFit",
             "name": self.name,
             "workspace_config": config_path,
             "histogram_file": hist_path,
@@ -1060,7 +1053,7 @@ class _AnalyticWorkspaceOperations:
             json.dump(prov, fh, indent=2)
 
         if self.skip_fit:
-            self.publish_message(
+            print(
                 "--skip-fit set: skipping combine invocations.  "
                 f"Datacards available in {out_dir!r}."
             )
@@ -1072,7 +1065,7 @@ class _AnalyticWorkspaceOperations:
         except RuntimeError as exc:
             if rates is not None:
                 raise
-            self.publish_message(
+            print(
                 f"WARNING: {exc}  "
                 "Skipping fits — datacards and workspaces are available in "
                 f"{out_dir!r}.  Re-run with Combine installed or pass "
@@ -1093,13 +1086,13 @@ class _AnalyticWorkspaceOperations:
             tag = Path(card_path).stem.removeprefix("datacard_")
             cmd = [combine_bin, "-M", self.method, card_path, "-n", f"_{tag}"] + extra_opts
             log_path = os.path.join(out_dir, f"combine_{tag}.log")
-            self.publish_message("Running: " + " ".join(cmd))
+            print("Running: " + " ".join(cmd))
             with open(log_path, "w") as log_fh:
                 result = subprocess.run(
                     cmd, stdout=log_fh, stderr=subprocess.STDOUT, cwd=out_dir, env=environment
                 )
             if combine_failed(result.returncode, Path(log_path).read_text(errors="replace")):
-                self.publish_message(
+                print(
                     f"ERROR: combine failed for '{tag}' "
                     f"(exit {result.returncode}).  Log: {log_path}"
                 )
@@ -1109,12 +1102,12 @@ class _AnalyticWorkspaceOperations:
                 with ROOT.TFile.Open(str(diagnostic), "READ") as fit_file:
                     fit = fit_file.Get("fit_s")
                     if not fit or fit.status() != 0:
-                        self.publish_message(f"ERROR: no successful signal-plus-background fit in {diagnostic}")
+                        print(f"ERROR: no successful signal-plus-background fit in {diagnostic}")
                         all_ok = False
                     else:
-                        self.publish_message(f"Fit complete: '{tag}'. covQual={fit.covQual()}. Log: {log_path}")
+                        print(f"Fit complete: '{tag}'. covQual={fit.covQual()}. Log: {log_path}")
             else:
-                self.publish_message(
+                print(
                     f"Fit complete: '{tag}'.  Log: {log_path}"
                 )
 
@@ -1123,29 +1116,9 @@ class _AnalyticWorkspaceOperations:
                 f"One or more combine fits failed.  See logs in {out_dir!r}."
             )
 
-        self.publish_message(
-            f"AnalyticWorkspaceFitTask complete.  Results in: {out_dir}"
+        print(
+            f"AnalyticWorkspaceFit complete.  Results in: {out_dir}"
         )
-
-
-@dataclass
-class AnalyticWorkspaceFit(_AnalyticWorkspaceOperations):
-    """Build a RooFit workspace and optionally run Combine on its cards."""
-
-    workspace_config: str
-    histogram_file: str
-    output_dir: str
-    name: str = "manifest"
-    method: str = "FitDiagnostics"
-    combine_exe: str = ""
-    combine_options: str = "--saveShapes --saveNormalizations"
-    skip_fit: bool = False
-
-    publish_message = staticmethod(print)
-
-    @property
-    def _out_dir(self) -> str:
-        return self.output_dir
 
 
 def _make_roo_var(

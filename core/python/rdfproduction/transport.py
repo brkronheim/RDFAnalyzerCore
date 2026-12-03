@@ -1,15 +1,7 @@
-"""
-Shared utility functions for dataset ingestion tasks.
-
-This module consolidates helpers that were previously duplicated across
-``rucio_tasks.py``, ``opendata_tasks.py``, and ``analysis_tasks.py``.
-All ingestion task modules should import from here instead of defining
-their own copies.
-"""
+"""File staging, XRootD checks and HTCondor status queries for production."""
 
 from __future__ import annotations
 
-from native_config_io import job_config_path, read_config
 import glob
 import json
 import os
@@ -21,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .condor_site import condor_run, current_scheduler
+
 
 
 # ---------------------------------------------------------------------------
@@ -28,14 +22,28 @@ from urllib.parse import urlsplit
 # ---------------------------------------------------------------------------
 
 
-def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
-    """Return local shared-library deps and ROOT dictionary sidecars.
+def native_worker_loader(executable: str) -> str:
+    """Return the glibc ELF interpreter for an isolated native worker."""
+    with open(executable, "rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            return ""
+    headers = subprocess.check_output(
+        ["readelf", "-lW", executable], text=True, stderr=subprocess.STDOUT,
+    )
+    match = re.search(r"\[Requesting program interpreter: ([^\]]+)\]", headers)
+    if not match:
+        return ""  # A static ELF has no dynamic library resolver.
+    loader = match[1]
+    if not re.fullmatch(r"/[\w./+-]+/ld-linux[\w.-]*\.so\.\d+", loader):
+        raise RuntimeError(f"Unsupported native worker interpreter {loader!r} in {executable!r}")
+    return loader
 
-    Collect libraries under *repo_root* and the non-CVMFS ONNX Runtime
-    selected through its CMake link directory inside *repo_root*.
-    Both the resolved basename and the declared SONAME are added as keys so
-    that the loader can find the library under either name. ROOT PCM/rootmap
-    files and referenced headers beside a library are staged with it.
+
+def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
+    """Return the resolved non-platform ELF dependency closure and ROOT sidecars.
+
+    An analysis build can be outside both the source and controller prefixes.
+    System and CVMFS dependencies remain part of the declared worker environment.
     """
     staged: dict[str, str] = {}
     try:
@@ -43,20 +51,24 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
             ["ldd", exe_path], text=True, stderr=subprocess.STDOUT
         )
     except Exception as err:
-        print(
-            f"Warning: failed to inspect shared-library deps via ldd "
-            f"for '{exe_path}': {err}"
-        )
+        if os.path.isfile(exe_path) and native_worker_loader(exe_path):
+            raise RuntimeError(f"Cannot resolve dynamic worker dependencies for {exe_path!r}") from err
         return staged
 
-    repo_prefix = os.path.abspath(repo_root)
-    if not repo_prefix.endswith(os.path.sep):
-        repo_prefix += os.path.sep
+    platform_directories = ("/cvmfs/", "/lib/", "/lib64/", "/usr/lib/", "/usr/lib64/")
+
+    def add(name, real_path):
+        previous = staged.get(name)
+        if previous is not None and previous != real_path:
+            raise RuntimeError(f"Conflicting worker dependencies named {name!r}: {previous}, {real_path}")
+        staged[name] = real_path
 
     for line in ldd_output.splitlines():
         line = line.strip()
-        if not line or "=> not found" in line:
+        if not line:
             continue
+        if "=> not found" in line:
+            raise RuntimeError(f"Unresolved worker dependency for {exe_path!r}: {line}")
         soname = resolved = None
         m = re.match(r"^(\S+)\s*=>\s*(\S+)", line)
         if m:
@@ -73,21 +85,14 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
         real_path = os.path.realpath(resolved)
         if not os.path.isfile(real_path):
             continue
-        # The CMake overlay can link to a configured package outside the repo.
-        configured_onnx = (
-            resolved.startswith(repo_prefix)
-            and Path(resolved).parent.parent.name == "_rdf_onnx_link"
-            and re.fullmatch(r"libonnxruntime\.so(?:\.\d+)*", soname)
-            and not real_path.startswith("/cvmfs/")
-        )
-        if not real_path.startswith(repo_prefix) and not configured_onnx:
+        if resolved.startswith(platform_directories) or real_path.startswith(platform_directories):
             continue
         real_name = os.path.basename(real_path)
         if ".so" not in real_name:
             continue
-        staged[real_name] = real_path
+        add(real_name, real_path)
         if soname and ".so" in soname:
-            staged[soname] = real_path
+            add(soname, real_path)
 
         library_stem = real_name.split(".so", 1)[0]
         library_dir = os.path.dirname(real_path)
@@ -98,7 +103,7 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
         ):
             sidecar_path = os.path.join(library_dir, sidecar_name)
             if os.path.isfile(sidecar_path):
-                staged[sidecar_name] = sidecar_path
+                add(sidecar_name, sidecar_path)
 
         if os.path.isfile(rootmap_path):
             try:
@@ -127,7 +132,7 @@ def collect_local_shared_libs(exe_path: str, repo_root: str) -> dict[str, str]:
                             or os.path.dirname(header_path) != local_library_dir):
                         continue
                     seen_headers.add(header_path)
-                    staged[os.path.basename(header_path)] = header_path
+                    add(os.path.basename(header_path), header_path)
 
                     with open(header_path, encoding="utf-8") as header_fh:
                         for header_line in header_fh:
@@ -355,7 +360,7 @@ def eos_files_exist_batch(
 def condor_q_ads(cluster_id: str) -> dict[int, dict]:
     """Query condor_q and return raw classads keyed by ProcId."""
     try:
-        r = subprocess.run(
+        r = condor_run(
             ["condor_q", str(cluster_id), "-json"],
             capture_output=True,
             text=True,
@@ -387,7 +392,7 @@ def condor_q_cluster(cluster_id: str) -> dict[int, int]:
 def condor_rm_job(cluster_id: str, proc_id: int, timeout: int = 30) -> bool:
     """Remove a specific held/failed condor job from the queue."""
     try:
-        r = subprocess.run(
+        r = condor_run(
             ["condor_rm", f"{cluster_id}.{proc_id}"],
             capture_output=True,
             text=True,
@@ -405,11 +410,11 @@ def condor_history_exit(cluster_id: str) -> dict[int, int]:
     value indicates failure.
     """
     try:
-        r = subprocess.run(
+        r = condor_run(
             ["condor_history", str(cluster_id), "-json"],
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=20 if current_scheduler() else 120,
         )
         if r.returncode != 0 or not r.stdout.strip():
             return {}
@@ -519,64 +524,3 @@ def read_failed_job_error(
         except Exception:
             continue
     return ""
-
-
-def submit_single_job(
-    job_index: int,
-    main_dir: str,
-    exe_relpath: str,
-    x509loc: str | None,
-    stage_inputs: bool,
-    max_runtime: int,
-    request_memory: int,
-    shared_dir_name: str,
-    config_dict: dict,
-    include_aux: bool = False,
-    shared_lib_names: list[str] | None = None,
-) -> str | None:
-    """Create a per-job condor submit file for resubmission and run condor_submit.
-
-    Returns the new cluster ID string on success, or ``None`` on failure.
-
-    The generated submit file transfers the job configuration and constants with the
-    whole ``shared_inputs/`` directory so that the worker node has access to
-    the executable and all supporting files without requiring a shared
-    filesystem.
-    """
-    from .jobs.condor_files import _submit_single_skim_job
-
-    job_dir = Path(main_dir) / f"job_{job_index}"
-    source = job_config_path(job_dir, include_manager=True)
-    if not source.is_file():
-        raise FileNotFoundError(f"Missing prepared worker config in {job_dir}")
-
-    if not any((Path(main_dir) / name).is_file() for name in ("condor_submit.sub", "condor_runscript.sh")):
-        raise FileNotFoundError(f"Missing prepared Condor submit file and worker launcher in {main_dir}")
-    cfg = read_config(source)
-    extra = [str(Path(main_dir) / shared_dir_name)] if shared_dir_name else []
-    for key, default in (("floatConfig", "floats.yaml"), ("intConfig", "ints.yaml")):
-        value = cfg.get(key, default)
-        if value and (job_dir / value).is_file():
-            extra.append(str(job_dir / value))
-    return _submit_single_skim_job(job_index, main_dir, max_runtime, request_memory,
-                                   extra_transfer_files=extra, config_file=source.name)
-
-
-# ---------------------------------------------------------------------------
-# Backward-compatible private-name aliases (used by existing callers)
-# ---------------------------------------------------------------------------
-
-_collect_local_shared_libs = collect_local_shared_libs
-_copy_file = copy_file
-_copy_dir = copy_dir
-_append_unique_lines = append_unique_lines
-_normalize_config_paths = normalize_config_paths
-_rechunk_urls = rechunk_urls
-_eos_file_exists = eos_file_exists
-_eos_files_exist_batch = eos_files_exist_batch
-_condor_q_ads = condor_q_ads
-_condor_q_cluster = condor_q_cluster
-_condor_rm_job = condor_rm_job
-_condor_history_exit = condor_history_exit
-_read_failed_job_error = read_failed_job_error
-_submit_single_job = submit_single_job

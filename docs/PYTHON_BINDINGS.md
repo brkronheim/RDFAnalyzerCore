@@ -114,7 +114,7 @@ analyzer = rdfanalyzer.Analyzer("config.yaml")
 
 # Define variables using C++ expressions
 analyzer.DefineJIT("pt_gev", "pt / 1000.0", ["pt"])
-analyzer.DefineJIT("delta_r", 
+analyzer.DefineJIT("delta_r",
                    "sqrt(delta_eta*delta_eta + delta_phi*delta_phi)",
                    ["delta_eta", "delta_phi"])
 
@@ -174,10 +174,10 @@ delta_r_ptr = ctypes.cast(compute_delta_r.address, ctypes.c_void_p).value
 analyzer = rdfanalyzer.Analyzer("config.yaml")
 
 # Use function pointers
-analyzer.DefineFromPointer("pt_gev", convert_ptr, 
+analyzer.DefineFromPointer("pt_gev", convert_ptr,
                            "double(double)", ["pt"])
 analyzer.DefineFromPointer("delta_r", delta_r_ptr,
-                           "double(double, double)", 
+                           "double(double, double)",
                            ["delta_eta", "delta_phi"])
 
 analyzer.save()
@@ -409,7 +409,7 @@ helpers are intended for bulk histogram adapters that need to avoid a Python
 call and tuple allocation for every sparse bin.
 
 See [Physics Plotting](PLOTTING.md) for configuration examples, systematic and
-normalization policies, allocation/resource limits, and LAW integration.
+normalization policies, allocation/resource limits, and Snakemake integration.
 
 ## API Reference
 
@@ -418,22 +418,22 @@ normalization policies, allocation/resource limits, and LAW integration.
 ```python
 class Analyzer:
     """Main analysis class for event processing."""
-    
+
     def __init__(self, configFile: str):
         """
         Construct analyzer from configuration file.
-        
+
         Parameters
         ----------
         configFile : str
             Path to configuration file
         """
-    
-    def DefineJIT(self, name: str, expression: str, 
+
+    def DefineJIT(self, name: str, expression: str,
                   columns: list = []) -> Analyzer:
         """
         Define variable using C++ expression string.
-        
+
         Parameters
         ----------
         name : str
@@ -442,18 +442,18 @@ class Analyzer:
             C++ expression
         columns : list of str
             Input column names
-            
+
         Returns
         -------
         Analyzer
             Self for method chaining
         """
-    
+
     def FilterJIT(self, name: str, expression: str,
                   columns: list = []) -> Analyzer:
         """
         Apply filter using C++ expression string.
-        
+
         Parameters
         ----------
         name : str
@@ -462,18 +462,18 @@ class Analyzer:
             C++ expression returning bool
         columns : list of str
             Input column names
-            
+
         Returns
         -------
         Analyzer
             Self for method chaining
         """
-    
+
     def DefineFromPointer(self, name: str, func_ptr: int,
                          signature: str, columns: list = []) -> Analyzer:
         """
         Define variable using function pointer (numba-compatible).
-        
+
         Parameters
         ----------
         name : str
@@ -484,18 +484,18 @@ class Analyzer:
             C++ function signature (e.g., "double(double, double)")
         columns : list of str
             Input column names
-            
+
         Returns
         -------
         Analyzer
             Self for method chaining
         """
-    
+
     def DefineFromVector(self, name: str, data_ptr: int,
                         size: int, element_type: str = "float") -> Analyzer:
         """
         Define variable from vector using pointer + size.
-        
+
         Parameters
         ----------
         name : str
@@ -506,25 +506,25 @@ class Analyzer:
             Number of elements
         element_type : str
             Type of elements (default: "float")
-            
+
         Returns
         -------
         Analyzer
             Self for method chaining
         """
-    
+
     def save(self) -> None:
         """Trigger computation and save results."""
-    
+
     def configMap(self, key: str) -> str:
         """
         Get configuration value by key.
-        
+
         Parameters
         ----------
         key : str
             Configuration key
-            
+
         Returns
         -------
         str

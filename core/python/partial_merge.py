@@ -1,4 +1,4 @@
-"""Stage and atomically merge completed LAW outputs into provenance-tracked snapshots."""
+"""Stage and atomically merge completed production outputs into provenance-tracked snapshots."""
 from __future__ import annotations
 import argparse
 import fcntl
@@ -22,6 +22,7 @@ from run_bundle import (
     write_json,
 )
 from rdfproduction.output_index import (
+    input_coverage,
     load_verified_output_index,
     local_output_signature,
     verify_output_signatures,
@@ -104,6 +105,7 @@ def _merge_outputs(state_path, merge_dir, *, verified=False, receipt=None, check
     try:
         if verified:
             inventory = load_verified_output_index(state_path)
+            coverage = input_coverage(inventory)["datasets"]
             verify_output_signatures(inventory, check_signatures)
             state = {"datasets": {dataset: {"jobs": {
                 slot: {"status": "done", "meta": job["outputs"]["meta"],
@@ -275,6 +277,8 @@ def _merge_outputs(state_path, merge_dir, *, verified=False, receipt=None, check
                 "jobs": {job: entry["meta"] for job, entry in
                          state["datasets"][dataset_name]["jobs"].items()
                          if entry.get("status") == "done"}}
+            if verified:
+                configuration["input_coverage"] = coverage[dataset_name]
             snapshot_path = output.with_suffix(".snapshot.json")
             if snapshot_path.is_file():
                 try:

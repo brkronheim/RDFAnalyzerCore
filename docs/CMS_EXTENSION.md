@@ -9,7 +9,7 @@ remain in RDFAnalyzerCore and do not require the CMS extension.
 
 The [CMS repository](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS) is private.
 Authenticate to CERN GitLab with an account that has read access.
-The fetch helper clones the `main` branch configured in `extensions/cms.lock.json`.
+The fetch helper checks out the release commit recorded in `extensions/cms.lock.json`.
 
 From the core checkout on a supported CVMFS-backed machine:
 
@@ -22,11 +22,10 @@ python -m pip install -r requirements-ci.txt
 source build.sh -DRDF_REQUIRED_EXTENSIONS=cms -DPython3_EXECUTABLE="$VIRTUAL_ENV/bin/python"
 ```
 
-Run the helper again to fast-forward a clean `main` checkout from its `origin`.
-Use `--revision <commit>` for a reproducible checkout. An existing destination
-must already be at that commit when `--revision` is set. For a new checkout,
-`--repository` selects a mirror or another URL such as
-`ssh://git@gitlab.cern.ch:7999/bkronhei/RDFAnalyzerCMS.git`.
+Re-running the helper verifies the existing checkout. To test a different
+commit, pass `--revision <commit>` and a separate `--destination`.
+For a new checkout, `--repository` accepts a local clone containing the
+selected commit, a Git bundle, or a mirror URL.
 
 For direct CMake builds, run
 `git submodule update --init --recursive -- core/extern` before configuring.
@@ -98,17 +97,15 @@ CMS recipes and payload selection are provided by the extension.
 
 ## Python, batch jobs, and provenance
 
-The existing `rdfanalyzer` native module exposes `has_extension("cms")`,
-`enabled_extensions`, and the compatibility `has_cms` attribute. CMS manager factory
-implementations are compiled from the extension only when enabled. Existing
-`rucio_discovery` and `rucio_tasks` imports and module
-entry points forward to the optional `rdfanalyzer_cms` package. Generic imports
-and Combine tasks do not load Rucio or CMS credentials.
+The native `rdfanalyzer` module exposes `has_extension("cms")` and
+`enabled_extensions`. CMS manager factories are compiled when the extension
+is enabled. Snakemake resolves the extension's `rucio_discovery` service
+when a campaign requests catalogue discovery. Source and installed
+extensions advertise services in `rdf-extension.json`.
 
 For source-based Python workflows, `RDF_BUILD_EXTENSIONS=OFF` disables all
-providers and `RDF_ENABLE_CMS=OFF` disables just CMS;
-`RDF_EXTENSION_PATHS` selects external checkouts (`RDF_CMS_SOURCE_DIR` remains
-a Python compatibility override). These are environment
+providers and `RDF_ENABLE_CMS=OFF` disables CMS.
+`RDF_EXTENSION_PATHS` selects external checkouts. These are environment
 variables for Python and `env.sh`, and CMake cache arguments for C++ builds.
 Set both when switching an entire mixed C++/Python workflow. Restart Python
 after changing providers; imported modules retain normal Python caching.

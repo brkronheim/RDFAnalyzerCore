@@ -8,7 +8,7 @@ Analysis main wires NanoAOD compatibility, CMS corrections/cleaning, trigger log
 
 For tagger efficiencies inspect [VHTaggerEfficiency.h](../../../../analyses/VH-RDF/VHTaggerEfficiency.h), its plugin registration in main, and the exporter/finalizer scripts actually called by the workflow. Keep numerator/denominator and selected reconstructed collection consistent with downstream weights.
 
-Read the selected `submit_condor*.sh`, local wrapper, or [submit_condor_parallel.py](../../../../analyses/VH-RDF/submit_condor_parallel.py) through delegated tasks before constructing a production command. [tests](../../../../analyses/VH-RDF/tests) include selection and efficiency-workflow coverage; CMake registers `VHSelectionsTest` for the C++ selection tests.
+Read the selected `submit_condor*.sh`, local wrapper, or [prepare_campaign.py](../../../../analyses/VH-RDF/prepare_campaign.py) through delegated tasks before constructing a production command. [tests](../../../../analyses/VH-RDF/tests) include selection and efficiency-workflow coverage; CMake registers `VHSelectionsTest` for the C++ selection tests.
 
 `AnalysisTools/` and `CMSRun3VHbbSTXS/` can be separate external projects under this checkout. If the request crosses into one, identify its own Git root and applicable AGENTS.md before reading its implementation. Do not infer that a neighboring Coffea/PocketCoffea workflow is executed by the RDF C++ analysis.
 

@@ -78,6 +78,21 @@ assert not {'ROOT','rdfanalyzer','numpy','numba','yaml'}.intersection(sys.module
         package = self.prefixes[True]/'python/rdfanalyzer_cms'
         for name in ('analysis.pyi', '__init__.pyi', 'py.typed'):
             self.assertEqual((package/name).read_bytes(), (CMS/'python/rdfanalyzer_cms'/name).read_bytes())
+        installed = self.prefixes[True] / 'share/rdfanalyzer/extensions/cms'
+        self.assertEqual((installed / 'rdf-extension.json').read_bytes(), (CMS / 'rdf-extension.json').read_bytes())
+        self.child('''
+import os
+os.environ.pop('RDF_EXTENSION_PATHS', None)
+os.environ['RDF_BUILD_EXTENSIONS'] = 'ON'
+os.environ['RDF_ENABLE_CMS'] = 'ON'
+from optional_extensions import extension_source, extension_checkouts, environment_scripts
+from pathlib import Path
+import sys
+root = Path(sys.path[1]).parent / 'share/rdfanalyzer/extensions/cms'
+assert extension_source('cms') == root
+assert extension_checkouts()['cms'][1]['python_services']['rucio_discovery'] == 'rucio_discovery'
+assert list(environment_scripts()) == [root / 'env.sh']
+''', cms=True)
         self.child('''
 import json,sys
 from pathlib import Path

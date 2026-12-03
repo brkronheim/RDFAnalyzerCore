@@ -66,7 +66,7 @@
 - [Region Binding](./REGION_BINDING.md) - Systematic regions
 
 **Production**
-- [Production Manager](./PRODUCTION_MANAGER.md) - Batch job management
+- [Snakemake campaigns](../examples/snakemake/README.md) - Production and downstream workflows
 - [Batch Submission](./BATCH_SUBMISSION.md) - HTCondor scripts
 - [Data Manifest](./DATASET_MANIFEST.md) - Dataset metadata
 

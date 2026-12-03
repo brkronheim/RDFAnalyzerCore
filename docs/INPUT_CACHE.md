@@ -1,7 +1,16 @@
 # ROOT input caching
 
+On a plain filesystem `TFile` (including an NFS mount), the worker uses a
+synchronous basket cache even when `treeCacheAsyncPrefetch` is requested.
+In the ROOT 6.40.04 local-file qualification, corrupt basket reads occurred
+with a background reader on the same file handle. The separate next-file
+warmup can still run on its own handle. The worker selects this policy from
+the actual ROOT file class; transport-specific readers retain their configured
+prefetch behavior.
+
+
 Enable the single-threaded input policy in the executable's normal text or flat
-YAML configuration (including a LAW submit-config template):
+YAML configuration (including a production submit-config template):
 
 ```yaml
 threads: 1

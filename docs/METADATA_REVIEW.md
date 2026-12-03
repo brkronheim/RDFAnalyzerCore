@@ -2,7 +2,7 @@
 
 Reviewed 2026-10-30. The historical inventory and prototype measurements below
 motivated the implemented [metadata contract](METADATA.md). Production writers,
-readers, LAW merges and the vjet wrapper now use that contract. Existing staged
+readers, manifest merges and the vjet wrapper now use that contract. Existing staged
 jobs and saved analysis products were not modified. The original experiment is
 in `benchmarks/metadata_20261030`.
 
@@ -170,8 +170,7 @@ It cannot express multiple jobs' differing values. A merged file therefore
 needs a separate aggregate-report interface; returning one arbitrary job's
 configuration/build value as the merged identity is misleading.
 
-[`MergeMetadata`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/law/merge_tasks.py) is already a separate LAW
-task, but its summary records only manifest path, framework hash, user-repository
+The [metadata merge](../core/python/rdfproduction/manifest_merge.py) has a separate output, but its summary records only manifest path, framework hash, user-repository
 hash and config mtime. It does not read the complete C++ provenance or reduce
 the numerical ROOT diagnostics. It cannot currently replace those records.
 `MergeHistograms` and `MergeCutflows` also each invoke unrestricted `hadd` on
@@ -266,7 +265,7 @@ just because they differ: physics-affecting settings must remain distinguishable
 ## Implementation order
 
 1. Add a shared metadata reader/reducer for legacy and versioned documents;
-   implement merge-time factoring and schema retention first. Use it in LAW
+   implement merge-time factoring and schema retention first. Use it in production
    merging and expose it to analysis wrappers, so each analysis does not need
    its own ROOT object exclusion list.
 2. Add typed statistical records and correct weight-audit reductions. Preserve

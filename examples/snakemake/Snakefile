@@ -159,7 +159,7 @@ rule verify:
             indexes=({input.indexes:q})
             receipts=({input.receipts:q})
             for i in "${{!indexes[@]}}"; do
-                {params.python:q} -m rdf_production verify --output-index "${{indexes[i]}}" \
+                {params.python:q} -m rdfproduction verify --output-index "${{indexes[i]}}" \
                     --merge-receipt "${{receipts[i]}}" {params.verify_options:q}
             done
         ) 2>&1 | tee {log:q}
@@ -199,11 +199,13 @@ rule prepare_era:
     params:
         python=python,
         core=workflow_root
+    resources:
+        prepare_runs=1
     log:
         str(output_root / "{era}" / "logs" / "prepare.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_campaign prepare {input.spec:q} --receipt {output:q} "
+        "{params.python:q} -m rdfproduction.campaign prepare {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
 rule smoke_era:
@@ -216,11 +218,13 @@ rule smoke_era:
     params:
         python=python,
         core=workflow_root
+    resources:
+        smoke_runs=1
     log:
         str(output_root / "{era}" / "logs" / "smoke.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_campaign smoke {input.spec:q} --receipt {output:q} "
+        "{params.python:q} -m rdfproduction.campaign smoke {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
 rule execute_era:
@@ -236,13 +240,14 @@ rule execute_era:
         completion=lambda wildcards: condor_completion if wildcards.era in condor_eras else []
     threads:
         lambda wildcards: execution_threads(inspection, wildcards.era)
+    priority: 1 if stitching else 0
     resources:
         condor_runs=lambda wildcards: int(wildcards.era in condor_eras)
     log:
         str(output_root / "{era}" / "logs" / "production.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m rdf_production execute {input.spec:q} --output-index {output:q} "
+        "{params.python:q} -m rdfproduction execute {input.spec:q} --output-index {output:q} "
         "--local-workers {threads} {params.completion:q} "
         "2>&1 | tee {log:q}"
 
@@ -262,7 +267,7 @@ rule submit_era:
         str(output_root / "{era}" / "logs" / "submit.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_campaign submit {input.spec:q} --receipt {output:q} "
+        "{params.python:q} -m rdfproduction.campaign submit {input.spec:q} --receipt {output:q} "
         "2>&1 | tee {log:q}"
 
 merge_eras = era_specs

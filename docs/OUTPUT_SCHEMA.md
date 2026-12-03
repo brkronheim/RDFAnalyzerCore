@@ -19,7 +19,6 @@ The framework covers six output categories:
 | **Histograms** | `NDHistogramManager` | `HistogramSchema` |
 | **Metadata / provenance** | `ProvenanceService` | `MetadataSchema` |
 | **Cutflows** | `CounterService` | `CutflowSchema` |
-| **LAW artifacts** | `core/python/law/analysis_tasks.py`, `core/python/law/rucio_tasks.py`, `core/python/law/opendata_tasks.py` | `LawArtifactSchema` |
 | **Intermediate artifacts** | Pipeline caching layer | `IntermediateArtifactSchema` |
 
 ---
@@ -37,7 +36,6 @@ The framework covers six output categories:
 | `histograms` | `HistogramSchema \| None` | Schema for the histogram ROOT file, if applicable. |
 | `metadata` | `MetadataSchema \| None` | Schema for the provenance metadata output, if applicable. |
 | `cutflow` | `CutflowSchema \| None` | Schema for the cutflow output, if applicable. |
-| `law_artifacts` | `list[LawArtifactSchema]` | Schemas for LAW task artifacts. Empty list if none. |
 | `intermediate_artifacts` | `list[IntermediateArtifactSchema]` | Schemas for cached intermediate artifacts. |
 | `regions` | `list[RegionDefinition]` | Named analysis regions declared by `RegionManager`. |
 | `nuisance_groups` | `list[NuisanceGroupDefinition]` | Nuisance / systematic group definitions. |
@@ -46,7 +44,7 @@ The framework covers six output categories:
 | `config_mtime` | `str \| None` | UTC ISO 8601 modification time of the job configuration file. |
 | `dataset_manifest_provenance` | `DatasetManifestProvenance \| None` | Identity and query record for the dataset manifest used. When present, its manifest hash is included in the recorded provenance used by `provenance()` and `resolve()`. |
 
-At least one of `skim`, `histograms`, `metadata`, `cutflow`, `law_artifacts`, or `intermediate_artifacts` must be populated; `validate()` returns an error if all are absent.
+At least one of `skim`, `histograms`, `metadata`, `cutflow`, or `intermediate_artifacts` must be populated; `validate()` returns an error if all are absent.
 
 ### Methods
 
@@ -57,7 +55,7 @@ At least one of `skim`, `histograms`, `metadata`, `cutflow`, `law_artifacts`, or
 | `validate` | `() -> list[str]` | Run structural validation on all contained schemas. Returns a (possibly empty) list of error strings. |
 | `check_version_compatibility` | `(manifest: OutputManifest) -> None` | Static method. Raise `SchemaVersionError` if any stored schema version differs from the current code version. |
 | `provenance` | `() -> ProvenanceRecord` | Build a `ProvenanceRecord` from the manifest's recorded hashes and timestamps. |
-| `resolve` | `(current_provenance=None) -> dict[str, ArtifactResolutionStatus]` | Convenience wrapper for `resolve_manifest()` that uses this manifest's stored provenance as the baseline. Returns statuses for scalar outputs, LAW artifacts, and intermediate artifacts. |
+| `resolve` | `(current_provenance=None) -> dict[str, ArtifactResolutionStatus]` | Convenience wrapper for `resolve_manifest()` that uses this manifest's stored provenance as the baseline. Returns statuses for scalar outputs and intermediate artifacts. |
 
 ### YAML Example
 
@@ -110,7 +108,6 @@ cutflow:
     - sample_0.total
     - sample_0.weighted
 
-law_artifacts: []
 intermediate_artifacts: []
 regions: []
 nuisance_groups: []
@@ -204,7 +201,7 @@ histograms = HistogramSchema(
 )
 ```
 
-These extra histogram fields are intended for downstream automation rather than ROOT I/O validation alone. In the LAW pipeline, `HistFillTask` now writes an `output_manifest.yaml` next to each histogram output and can populate these fields from an optional metadata YAML referenced by `manifestMetadataConfig` or `fitMetadataConfig` in the job configuration. `ManifestDatacardTask` can then reuse the stored `sample_metadata`, `sample_combinations`, and `processes` blocks when the fit YAML leaves them unspecified.
+The manifest datacard builder reads stored sample and process metadata when the fit configuration leaves those fields unspecified.
 
 ---
 
@@ -260,30 +257,6 @@ Describes event-count histograms written by `CounterService`.
 | `schema_version` | `int` | `1` | Schema format version. |
 | `output_file` | `str` | `""` | Path or pattern of the ROOT file containing counter objects. Typically the same as the meta-output file. Must not be empty. |
 | `counter_keys` | `list[str]` | `[]` | Ordered counter key names expected in the output. Empty list disables key-level validation. |
-
----
-
-### LawArtifactSchema
-
-Describes a single output file produced by a LAW workflow task (`PrepareNANOSample`, `BuildNANOSubmission`, `SubmitNANOJobs`, `MonitorNANOJobs`, `RunNANOAnalysisJob`, …).
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `schema_version` | `int` | `1` | Schema format version. |
-| `artifact_type` | `str` | `""` | Logical type of the artifact. Must be one of the recognised types (see below). |
-| `path_pattern` | `str` | `""` | Glob-compatible path pattern for the expected output file(s). |
-| `format` | `str` | `"text"` | Serialisation format: `"json"`, `"text"`, `"shell"`, or `"root"`. |
-
-**Recognised `artifact_type` values** (`LAW_ARTIFACT_TYPES`):
-
-| Value | LAW task |
-|---|---|
-| `prepare_sample` | `PrepareNANOSample` |
-| `build_submission` | `BuildNANOSubmission` |
-| `submit_jobs` | `SubmitNANOJobs` |
-| `monitor_jobs` | `MonitorNANOJobs` |
-| `run_job` | `RunNANOAnalysisJob` |
-| `monitor_state` | State-monitoring tasks |
 
 ---
 
@@ -417,7 +390,6 @@ Resolves all schemas in a manifest. Uses `manifest.provenance()` as the recorded
 {
     "skim": ArtifactResolutionStatus.COMPATIBLE,
     "histograms": ArtifactResolutionStatus.STALE,
-    "law_artifacts[0]": ArtifactResolutionStatus.COMPATIBLE,
     ...
 }
 ```
@@ -504,12 +476,10 @@ Validates a collection of manifests for merge compatibility. This is the **canon
 3. Every manifest passes `check_version_compatibility()` (no outdated schema versions).
 4. All manifests expose the **same set** of scalar artifact roles (`skim`, `histograms`, `metadata`, `cutflow`).
 5. For each shared scalar role, all manifests carry the **same** `schema_version`.
-6. All manifests contain the **same number** of `law_artifacts`.
-7. Corresponding `law_artifacts` entries share the same `schema_version`.
 8. Same count and version checks for `intermediate_artifacts`.
 9. If `required_roles` is supplied, every listed role must be present in every manifest.
 
-Valid values for `required_roles`: `"skim"`, `"histograms"`, `"metadata"`, `"cutflow"`, `"law_artifacts"`, `"intermediate_artifacts"`.
+Valid values for `required_roles`: `"skim"`, `"histograms"`, `"metadata"`, `"cutflow"`, `"intermediate_artifacts"`.
 
 ### merge_manifests()
 
@@ -563,7 +533,6 @@ Each schema class has a module-level version constant and a `CURRENT_VERSION` cl
 | `HISTOGRAM_SCHEMA_VERSION` | `1` | `HistogramSchema` |
 | `METADATA_SCHEMA_VERSION` | `1` | `MetadataSchema` |
 | `CUTFLOW_SCHEMA_VERSION` | `1` | `CutflowSchema` |
-| `LAW_ARTIFACT_SCHEMA_VERSION` | `1` | `LawArtifactSchema` |
 | `INTERMEDIATE_ARTIFACT_SCHEMA_VERSION` | `1` | `IntermediateArtifactSchema` |
 | `REGION_DEFINITION_VERSION` | `1` | `RegionDefinition` |
 | `NUISANCE_GROUP_DEFINITION_VERSION` | `1` | `NuisanceGroupDefinition` |
@@ -582,7 +551,6 @@ print(SCHEMA_REGISTRY)
 #   "histogram": 1,
 #   "metadata": 1,
 #   "cutflow": 1,
-#   "law_artifact": 1,
 #   "intermediate_artifact": 1,
 #   "region_definition": 1,
 #   "nuisance_group_definition": 1,

@@ -2,6 +2,7 @@
 #define RDF_DETAIL_DEFINE_VARIATIONS_H
 
 #include <api/ISystematicManager.h>
+#include <ObservationPlan.h>
 #include <ROOT/RDataFrame.hxx>
 #include <map>
 #include <sstream>
@@ -40,21 +41,36 @@ inline std::string checkedDefinitionContext(const std::string &name, const std::
   return "DefineChecked '" + name + "'" + (role.empty() ? "" : " (role '" + role + "')");
 }
 
+// Called immediately after a successful physical booking. A measured builder
+// returns its counter with the booked node so its observation can own both.
+inline ROOT::RDF::RNode finishDefinition(ROOT::RDF::RNode node, const IDataFrameProvider *observer,
+                                        const std::string &output, const std::vector<std::string> &inputs,
+                                        const std::string &logical, const std::string &label) {
+  if (observer) observeBooking(*observer, "define", output, inputs, logical, label);
+  return node;
+}
+
 template <typename DefineColumn, typename Prepare = NoVariationPreparation>
 ROOT::RDF::RNode defineWithVariations(
     ROOT::RDF::RNode df, const std::string &name,
     const std::vector<std::string> &columns, ISystematicManager &systematics,
-    DefineColumn defineColumn, Prepare prepare = {}) {
+    DefineColumn defineColumn, Prepare prepare = {},
+    const IDataFrameProvider *observer = nullptr) {
+  const auto attach = [&](ROOT::RDF::RNode node, const std::string &output,
+                          const std::vector<std::string> &inputs, const std::string &label) {
+    return finishDefinition(defineColumn(node, output, inputs), observer, output, inputs, name, label);
+  };
   constexpr bool checked = std::is_same_v<Prepare, CheckedVariationDefinition>;
   if (df.HasColumn(name)) {
     if constexpr (checked)
       throw std::invalid_argument(checkedDefinitionContext(name, prepare.role) +
           ": nominal column '" + name + "' already exists; requested inputs [" +
           describeVariationInputs(columns) + "]");
+    if (observer) observeBooking(*observer, "reuse", name, columns, name, "Nominal", {}, "existing column; producer ownership unknown");
     return df;
   }
   if constexpr (std::is_same_v<Prepare, NoVariationPreparation> || checked) {
-    if (columns.empty()) return defineColumn(df, name, columns);
+    if (columns.empty()) return attach(df, name, columns, "Nominal");
   }
 
   const auto resolve = [&](const std::string &label) {
@@ -125,7 +141,7 @@ ROOT::RDF::RNode defineWithVariations(
   const auto book = [&](const std::string &output) {
     const auto request = requests.find(output);
     if (request != requests.end() && !df.HasColumn(output))
-      df = defineColumn(df, output, request->second.inputs);
+      df = attach(df, output, request->second.inputs, request->second.label);
   };
   for (const auto &family : affectedFamilies) {
     book(name + "_" + family + "Up");
@@ -136,7 +152,7 @@ ROOT::RDF::RNode defineWithVariations(
     book(output);
     systematics.registerVariationColumn(name, label, output);
   }
-  return defineColumn(df, name, columns);
+  return attach(df, name, columns, "Nominal");
 }
 
 } // namespace rdf::detail

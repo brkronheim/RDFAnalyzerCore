@@ -9,7 +9,6 @@ Covers:
   (including nested axes)
 - MetadataSchema construction, validation, to_dict / from_dict round-trips
 - CutflowSchema construction, validation, to_dict / from_dict round-trips
-- LawArtifactSchema construction, validation, to_dict / from_dict round-trips
 - OutputManifest construction, to_dict / from_dict / save_yaml / load_yaml
   round-trips, validate(), and check_version_compatibility()
 - SchemaVersionError is raised for version mismatches
@@ -34,8 +33,6 @@ from output_schema import (
     HISTOGRAM_SCHEMA_VERSION,
     INTERMEDIATE_ARTIFACT_KINDS,
     INTERMEDIATE_ARTIFACT_SCHEMA_VERSION,
-    LAW_ARTIFACT_SCHEMA_VERSION,
-    LAW_ARTIFACT_TYPES,
     METADATA_SCHEMA_VERSION,
     NUISANCE_GROUP_DEFINITION_VERSION,
     NUISANCE_GROUP_OUTPUT_USAGES,
@@ -53,7 +50,6 @@ from output_schema import (
     HistogramAxisSpec,
     HistogramSchema,
     IntermediateArtifactSchema,
-    LawArtifactSchema,
     MergeInputValidationError,
     MetadataSchema,
     NuisanceGroupDefinition,
@@ -87,7 +83,6 @@ class TestConstants:
             "histogram",
             "metadata",
             "cutflow",
-            "law_artifact",
             "intermediate_artifact",
             "region_definition",
             "nuisance_group_definition",
@@ -101,7 +96,6 @@ class TestConstants:
         assert SCHEMA_REGISTRY["histogram"] == HISTOGRAM_SCHEMA_VERSION
         assert SCHEMA_REGISTRY["metadata"] == METADATA_SCHEMA_VERSION
         assert SCHEMA_REGISTRY["cutflow"] == CUTFLOW_SCHEMA_VERSION
-        assert SCHEMA_REGISTRY["law_artifact"] == LAW_ARTIFACT_SCHEMA_VERSION
         assert SCHEMA_REGISTRY["intermediate_artifact"] == INTERMEDIATE_ARTIFACT_SCHEMA_VERSION
         assert SCHEMA_REGISTRY["nuisance_group_definition"] == NUISANCE_GROUP_DEFINITION_VERSION
         assert SCHEMA_REGISTRY["systematic_column_inventory"] == SYSTEMATIC_COLUMN_INVENTORY_VERSION
@@ -116,10 +110,6 @@ class TestConstants:
         assert len(PROVENANCE_OPTIONAL_KEYS) > 0
         assert "analysis.git_hash" in PROVENANCE_OPTIONAL_KEYS
 
-    def test_law_artifact_types_non_empty(self):
-        assert len(LAW_ARTIFACT_TYPES) > 0
-        assert "prepare_sample" in LAW_ARTIFACT_TYPES
-        assert "submit_jobs" in LAW_ARTIFACT_TYPES
 
     def test_intermediate_artifact_kinds_non_empty(self):
         assert len(INTERMEDIATE_ARTIFACT_KINDS) > 0
@@ -461,89 +451,7 @@ class TestCutflowSchema:
 
 
 # ---------------------------------------------------------------------------
-# LawArtifactSchema
 # ---------------------------------------------------------------------------
-
-
-class TestLawArtifactSchema:
-    def test_defaults(self):
-        a = LawArtifactSchema()
-        assert a.schema_version == LAW_ARTIFACT_SCHEMA_VERSION
-        assert a.artifact_type == ""
-        assert a.path_pattern == ""
-        assert a.format == "text"
-
-    def test_current_version_matches_constant(self):
-        assert LawArtifactSchema.CURRENT_VERSION == LAW_ARTIFACT_SCHEMA_VERSION
-
-    def test_validate_valid(self):
-        a = LawArtifactSchema(
-            artifact_type="prepare_sample",
-            path_pattern="branch_outputs/sample_*.json",
-            format="json",
-        )
-        assert a.validate() == []
-
-    def test_validate_empty_artifact_type(self):
-        a = LawArtifactSchema(artifact_type="", path_pattern="x.txt", format="text")
-        errors = a.validate()
-        assert any("artifact_type" in e for e in errors)
-
-    def test_validate_unknown_artifact_type(self):
-        a = LawArtifactSchema(artifact_type="unknown_type", path_pattern="x.txt", format="text")
-        errors = a.validate()
-        assert any("recognised" in e for e in errors)
-
-    def test_validate_empty_path_pattern(self):
-        a = LawArtifactSchema(artifact_type="submit_jobs", path_pattern="", format="text")
-        errors = a.validate()
-        assert any("path_pattern" in e for e in errors)
-
-    def test_validate_unknown_format(self):
-        a = LawArtifactSchema(
-            artifact_type="submit_jobs",
-            path_pattern="submitted.txt",
-            format="xml",
-        )
-        errors = a.validate()
-        assert any("format" in e for e in errors)
-
-    def test_validate_version_mismatch(self):
-        a = LawArtifactSchema(
-            artifact_type="submit_jobs", path_pattern="x.txt", format="text"
-        )
-        a.schema_version = 999
-        errors = a.validate()
-        assert any("version mismatch" in e for e in errors)
-
-    def test_all_known_artifact_types_are_valid(self):
-        for at in LAW_ARTIFACT_TYPES:
-            a = LawArtifactSchema(artifact_type=at, path_pattern="x.txt", format="text")
-            errors = a.validate()
-            assert not any("recognised" in e for e in errors), f"Type '{at}' should be valid"
-
-    def test_to_dict_round_trip(self):
-        a = LawArtifactSchema(
-            artifact_type="run_job",
-            path_pattern="job_outputs/job_*.done",
-            format="text",
-        )
-        d = a.to_dict()
-        a2 = LawArtifactSchema.from_dict(d)
-        assert a2.artifact_type == a.artifact_type
-        assert a2.path_pattern == a.path_pattern
-        assert a2.format == a.format
-
-    def test_from_dict_ignores_unknown_keys(self):
-        d = {
-            "schema_version": LAW_ARTIFACT_SCHEMA_VERSION,
-            "artifact_type": "monitor_jobs",
-            "path_pattern": "all_outputs_verified.txt",
-            "format": "text",
-            "future_field": "ignored",
-        }
-        a = LawArtifactSchema.from_dict(d)
-        assert a.artifact_type == "monitor_jobs"
 
 
 # ---------------------------------------------------------------------------
@@ -559,7 +467,6 @@ class TestOutputManifestConstruction:
         assert m.histograms is None
         assert m.metadata is None
         assert m.cutflow is None
-        assert m.law_artifacts == []
 
     def test_with_skim(self):
         m = OutputManifest(skim=SkimSchema(output_file="out.root"))
@@ -572,19 +479,11 @@ class TestOutputManifestConstruction:
             histograms=HistogramSchema(output_file="meta.root"),
             metadata=MetadataSchema(output_file="meta.root"),
             cutflow=CutflowSchema(output_file="meta.root"),
-            law_artifacts=[
-                LawArtifactSchema(
-                    artifact_type="prepare_sample",
-                    path_pattern="branch_outputs/sample_*.json",
-                    format="json",
-                )
-            ],
         )
         assert m.skim is not None
         assert m.histograms is not None
         assert m.metadata is not None
         assert m.cutflow is not None
-        assert len(m.law_artifacts) == 1
 
 
 class TestOutputManifestValidation:
@@ -617,16 +516,6 @@ class TestOutputManifestValidation:
         errors = m.validate()
         assert len(errors) >= 2
 
-    def test_law_artifact_errors_indexed(self):
-        m = OutputManifest(
-            metadata=MetadataSchema(output_file="meta.root"),
-            law_artifacts=[
-                LawArtifactSchema(artifact_type="", path_pattern="", format="text"),
-            ],
-        )
-        errors = m.validate()
-        assert any("law_artifacts[0]" in e for e in errors)
-
 
 class TestOutputManifestSerialization:
     def test_to_dict_none_schemas_preserved(self):
@@ -636,7 +525,6 @@ class TestOutputManifestSerialization:
         assert d["histograms"] is None
         assert d["metadata"] is None
         assert d["cutflow"] is None
-        assert d["law_artifacts"] == []
 
     def test_to_dict_round_trip(self):
         m = OutputManifest(
@@ -649,13 +537,6 @@ class TestOutputManifestSerialization:
             metadata=MetadataSchema(output_file="meta.root"),
             cutflow=CutflowSchema(output_file="meta.root", counter_keys=["s.total"]),
             task_config_hash="sha256:abc",
-            law_artifacts=[
-                LawArtifactSchema(
-                    artifact_type="prepare_sample",
-                    path_pattern="branch_outputs/sample_*.json",
-                    format="json",
-                )
-            ],
         )
         d = m.to_dict()
         m2 = OutputManifest.from_dict(d)
@@ -671,8 +552,6 @@ class TestOutputManifestSerialization:
         assert m2.metadata is not None
         assert m2.cutflow is not None
         assert m2.cutflow.counter_keys == ["s.total"]
-        assert len(m2.law_artifacts) == 1
-        assert m2.law_artifacts[0].artifact_type == "prepare_sample"
         assert m2.task_config_hash == "sha256:abc"
 
     def test_from_dict_none_schemas(self):
@@ -682,7 +561,6 @@ class TestOutputManifestSerialization:
             "histograms": None,
             "metadata": None,
             "cutflow": None,
-            "law_artifacts": [],
         }
         m = OutputManifest.from_dict(d)
         assert m.skim is None
@@ -707,7 +585,6 @@ class TestOutputManifestYAML:
         assert loaded.metadata.output_file == "meta.root"
         assert loaded.histograms is None
         assert loaded.cutflow is None
-        assert loaded.law_artifacts == []
 
     def test_load_yaml_invalid_type_raises(self, tmp_path):
         p = tmp_path / "bad.yaml"
@@ -733,20 +610,12 @@ class TestOutputManifestYAML:
             ),
             metadata=MetadataSchema(output_file="meta.root"),
             cutflow=CutflowSchema(output_file="meta.root"),
-            law_artifacts=[
-                LawArtifactSchema(
-                    artifact_type="monitor_state",
-                    path_pattern="monitor_state.json",
-                    format="json",
-                )
-            ],
         )
         path = str(tmp_path / "full_manifest.yaml")
         m.save_yaml(path)
         m2 = OutputManifest.load_yaml(path)
         assert m2.histograms is not None
         assert m2.histograms.axes[0].variable == "pt"
-        assert m2.law_artifacts[0].format == "json"
 
 
 class TestOutputManifestVersionCheck:
@@ -789,14 +658,6 @@ class TestOutputManifestVersionCheck:
         with pytest.raises(SchemaVersionError, match="cutflow"):
             OutputManifest.check_version_compatibility(m)
 
-    def test_law_artifact_version_mismatch_raises(self):
-        a = LawArtifactSchema(
-            artifact_type="submit_jobs", path_pattern="submitted.txt", format="text"
-        )
-        a.schema_version = 999
-        m = OutputManifest(metadata=MetadataSchema(output_file="meta.root"), law_artifacts=[a])
-        with pytest.raises(SchemaVersionError, match="law_artifacts"):
-            OutputManifest.check_version_compatibility(m)
 
     def test_schema_version_error_is_runtime_error(self):
         assert issubclass(SchemaVersionError, RuntimeError)
@@ -969,14 +830,6 @@ class TestResolveArtifact:
         status = resolve_artifact(artifact, recorded, current)
         assert status == ArtifactResolutionStatus.MUST_REGENERATE
 
-    def test_law_artifact_compatible(self):
-        artifact = LawArtifactSchema(
-            artifact_type="submit_jobs",
-            path_pattern="submitted.txt",
-            format="text",
-        )
-        status = resolve_artifact(artifact)
-        assert status == ArtifactResolutionStatus.COMPATIBLE
 
     def test_metadata_schema_compatible(self):
         artifact = MetadataSchema(output_file="meta.root")
@@ -1026,25 +879,6 @@ class TestResolveManifest:
         statuses = resolve_manifest(m)
         assert statuses["skim"] == ArtifactResolutionStatus.MUST_REGENERATE
 
-    def test_law_artifacts_indexed_roles(self):
-        law1 = LawArtifactSchema(
-            artifact_type="prepare_sample",
-            path_pattern="branch_outputs/sample_*.json",
-            format="json",
-        )
-        law2 = LawArtifactSchema(
-            artifact_type="submit_jobs",
-            path_pattern="submitted.txt",
-            format="text",
-        )
-        m = OutputManifest(
-            metadata=MetadataSchema(output_file="meta.root"),
-            law_artifacts=[law1, law2],
-        )
-        statuses = resolve_manifest(m)
-        assert "law_artifacts[0]" in statuses
-        assert "law_artifacts[1]" in statuses
-        assert statuses["law_artifacts[0]"] == ArtifactResolutionStatus.COMPATIBLE
 
     def test_none_schemas_not_included(self):
         m = OutputManifest(skim=SkimSchema(output_file="s.root"))
@@ -1438,40 +1272,6 @@ class TestValidateMergeInputs:
         manifests = [self._make_full_manifest(f"out_{i}.root", f"meta_{i}.root") for i in range(5)]
         assert validate_merge_inputs(manifests) == []
 
-    # -- law_artifacts consistency --
-
-    def _make_law_manifest(self, artifact_type="prepare_sample"):
-        return OutputManifest(
-            metadata=MetadataSchema(output_file="meta.root"),
-            law_artifacts=[
-                LawArtifactSchema(
-                    artifact_type=artifact_type,
-                    path_pattern="branch_outputs/sample_*.json",
-                    format="json",
-                )
-            ],
-        )
-
-    def test_law_artifacts_count_mismatch_reported(self):
-        m1 = self._make_law_manifest()
-        m2 = OutputManifest(
-            metadata=MetadataSchema(output_file="meta.root"),
-            law_artifacts=[],
-        )
-        errors = validate_merge_inputs([m1, m2])
-        assert any("law_artifacts count" in e for e in errors)
-
-    def test_law_artifacts_version_mismatch_reported(self):
-        m1 = self._make_law_manifest()
-        m2 = self._make_law_manifest()
-        m2.law_artifacts[0].schema_version = 999
-        errors = validate_merge_inputs([m1, m2])
-        assert any("law_artifacts[0]" in e for e in errors)
-
-    def test_law_artifacts_compatible(self):
-        m1 = self._make_law_manifest()
-        m2 = self._make_law_manifest()
-        assert validate_merge_inputs([m1, m2]) == []
 
     # -- required_roles enforcement --
 
@@ -1484,14 +1284,6 @@ class TestValidateMergeInputs:
         errors = validate_merge_inputs([m], required_roles=["skim"])
         assert any("required role 'skim'" in e for e in errors)
 
-    def test_required_law_artifacts_present(self):
-        m = self._make_law_manifest()
-        assert validate_merge_inputs([m], required_roles=["law_artifacts"]) == []
-
-    def test_required_law_artifacts_empty_reported(self):
-        m = self._make_histogram_manifest()
-        errors = validate_merge_inputs([m], required_roles=["law_artifacts"])
-        assert any("law_artifacts" in e for e in errors)
 
     def test_unknown_required_role_reported(self):
         m = self._make_skim_manifest()
@@ -1669,22 +1461,6 @@ class TestMergeManifests:
         assert result.framework_hash is None
         assert result.user_repo_hash is None
 
-    def test_merge_with_law_artifacts(self):
-        def make_law():
-            return OutputManifest(
-                metadata=MetadataSchema(output_file="meta.root"),
-                law_artifacts=[
-                    LawArtifactSchema(
-                        artifact_type="prepare_sample",
-                        path_pattern="branch_outputs/sample_*.json",
-                        format="json",
-                    )
-                ],
-            )
-
-        result = merge_manifests([make_law(), make_law()])
-        assert len(result.law_artifacts) == 1
-        assert result.law_artifacts[0].artifact_type == "prepare_sample"
 
     def test_merged_manifest_is_valid(self):
         manifests = [self._make_full_manifest(f"o{i}.root", f"m{i}.root") for i in range(3)]
@@ -2508,3 +2284,8 @@ class TestValidateMergeInputsIntermediateArtifacts:
         m1 = OutputManifest(skim=SkimSchema(output_file="s.root"))
         errors = validate_merge_inputs([m1], required_roles=["intermediate_artifacts"])
         assert any("intermediate_artifacts" in e for e in errors)
+
+
+def test_retired_scheduler_products_fail_closed():
+    with pytest.raises(SchemaVersionError, match="Retired scheduler artifacts"):
+        OutputManifest.from_dict({"law_artifacts": [{"path_pattern": "monitor.json"}]})

@@ -1,6 +1,14 @@
 # pybind11 is provided by core/extern.
 pybind11_add_module(rdfanalyzer python_bindings.cpp histogram_io_bindings.cpp)
 
+# PyROOT can load modules into the global ELF namespace. Keep the embedded
+# correctionlib ABI private so an independently installed wheel uses its own.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(_correction_map "${CMAKE_CURRENT_SOURCE_DIR}/correctionlib.map")
+    target_link_options(rdfanalyzer PRIVATE "LINKER:--version-script=${_correction_map}")
+    set_property(TARGET rdfanalyzer APPEND PROPERTY LINK_DEPENDS "${_correction_map}")
+endif()
+
 # Link against the core library
 target_link_libraries(rdfanalyzer PRIVATE
     coreAll

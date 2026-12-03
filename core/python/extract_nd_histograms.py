@@ -472,7 +472,7 @@ def extract_nd_histograms(
                         if output_hist is None:
                             continue
                         output_hist.SetBinContent(observable_bin, content)
-                        output_hist.SetBinError(observable_bin, math.sqrt(max(0.0, sumw2)))
+                        output_hist.GetSumw2().SetAt(max(0.0, sumw2), observable_bin)
 
                     # Write after filling; pre-created objects preserve empty
                     # category and systematic combinations in the output.

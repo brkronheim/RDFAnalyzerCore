@@ -87,7 +87,7 @@ protected:
   }
 };
 
-TEST_F(InputCacheTest, PhysicalDependenciesAndAsyncSurviveFileTransitions) {
+TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransitions) {
   for (bool async : {false, true}) {
     auto cfg = config("treeCacheEnabled=1\ntreeCacheSizeMB=8\ntreeCacheAsyncPrefetch=" +
                       std::to_string(async) + "\n");
@@ -104,8 +104,8 @@ TEST_F(InputCacheTest, PhysicalDependenciesAndAsyncSurviveFileTransitions) {
       if (!files.insert(file).second) return;
       ASSERT_NE(cache(data), nullptr);
       EXPECT_FALSE(cache(data)->IsLearning());
-      EXPECT_EQ(cache(data)->IsEnablePrefetching(), async);
-      if (async) EXPECT_GT(cache(data)->GetPrefetchedBlocks(), 0);
+      EXPECT_FALSE(cache(data)->IsEnablePrefetching());
+      EXPECT_EQ(cache(data)->GetPrefetchedBlocks(), 0);
       EXPECT_EQ(branches(data), (std::set<std::string>{"Jet_pt", "Jet_eta", "Muon_pt", "MET_pt"}));
       EXPECT_FALSE(ROOT::IsImplicitMTEnabled());
       // Check metadata pointers were rebound to the new tree, not just names.
@@ -177,7 +177,7 @@ TEST_F(InputCacheTest, DefaultCacheBudgetsAndExplicitSizesSurviveFileTransitions
       if (!files.insert(file).second) return;
       ASSERT_NE(cache(data), nullptr);
       EXPECT_EQ(cache(data)->GetBufferSize(), rootBytes);
-      EXPECT_TRUE(cache(data)->IsEnablePrefetching());
+      EXPECT_FALSE(cache(data)->IsEnablePrefetching());
     }, {"Jet_pt"});
     EXPECT_EQ(files, (std::set<int>{0, 1}));
   }

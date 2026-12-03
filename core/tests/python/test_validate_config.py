@@ -7,28 +7,19 @@ Covers:
   explicit, valid, and invalid inputs)
 - validate_submit_config routing to YAML validation when sampleConfig is a
   YAML file
-- _parse_opendata_config (in law/opendata_tasks) for both legacy
+- parse_opendata_config for both legacy
   text format and YAML manifest format
 """
 from __future__ import annotations
 
 import os
-import sys
 import textwrap
 import tempfile
 
 import pytest
 
-# Make core/python and law/ importable when running from repo root
-_HERE = os.path.dirname(os.path.abspath(__file__))
-_REPO_ROOT = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
-_LAW_DIR = os.path.join(_REPO_ROOT, "core", "python", "law")
-for _p in (_HERE, _LAW_DIR):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
-
 from validate_config import _validate_yaml_sample_config, validate_submit_config
-from opendata_discovery import _parse_opendata_config
+from opendata_discovery import parse_opendata_config
 
 
 # ---------------------------------------------------------------------------
@@ -301,24 +292,8 @@ threads=2147483648
         assert any("threads" in error and "Invalid" in error for error in errors)
 
 
-class TestLoadSampleConfigLegacyCompatibility:
-    """Verify the explicit legacy .txt compatibility adapter behavior."""
-
-    def test_load_sample_config_txt_emits_deprecation_warning(self, tmp_path):
-        from rucio_discovery import load_sample_config
-
-        sample_txt = _write(tmp_path, "samples.txt", """\
-            name=ttbar das=/TTto2L2Nu/Run3/NANO xsec=98.34 type=0 sum_weights=100000.0
-        """)
-        with pytest.warns(DeprecationWarning, match="Legacy text sample configs are deprecated"):
-            data = load_sample_config(sample_txt)
-
-        assert data.entries["ttbar"].name == "ttbar"
-        assert data.entries["ttbar"].das == "/TTto2L2Nu/Run3/NANO"
-
-
 # ---------------------------------------------------------------------------
-# _parse_opendata_config tests
+# parse_opendata_config tests
 # ---------------------------------------------------------------------------
 
 class TestParseOpendataConfig:
@@ -330,7 +305,7 @@ class TestParseOpendataConfig:
             name=mydata das=CMS_Run2012B xsec=1.0 type=1
         """)
         with pytest.raises(ValueError, match="Open Data sample manifests must be YAML"):
-            _parse_opendata_config(str(path))
+            parse_opendata_config(str(path))
 
     def test_yaml_manifest_format(self, tmp_path):
         path = _write(tmp_path, "samples.yaml", """\
@@ -346,7 +321,7 @@ class TestParseOpendataConfig:
                 das: /TTto2L2Nu/Run3/NANO
                 xsec: 98.34
         """)
-        samples, recids, lumi = _parse_opendata_config(str(path))
+        samples, recids, lumi = parse_opendata_config(str(path))
         assert lumi == 41.5
         assert "mydata" in samples
         assert "mymc" in samples
@@ -364,14 +339,14 @@ class TestParseOpendataConfig:
               - name: s1
                 das: "111,222,333"
         """)
-        samples, recids, lumi = _parse_opendata_config(str(path))
+        samples, recids, lumi = parse_opendata_config(str(path))
         assert "111" in recids
         assert "222" in recids
         assert "333" in recids
 
     def test_yaml_empty_datasets(self, tmp_path):
         path = _write(tmp_path, "samples.yaml", "lumi: 1.0\ndatasets: []\n")
-        samples, recids, lumi = _parse_opendata_config(str(path))
+        samples, recids, lumi = parse_opendata_config(str(path))
         assert samples == {}
         assert recids == []
         assert lumi == 1.0
@@ -382,5 +357,5 @@ class TestParseOpendataConfig:
               - name: s1
                 das: /TTto2L2Nu
         """)
-        samples, recids, lumi = _parse_opendata_config(str(path))
+        samples, recids, lumi = parse_opendata_config(str(path))
         assert lumi == 1.0  # default from DatasetManifest

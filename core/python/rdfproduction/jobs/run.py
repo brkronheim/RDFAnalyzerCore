@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 import os
 
-from .branches import BranchOperations
 from .monitor import MonitorOperations
 from .paths import WORKSPACE
 from .pilots import PilotOperations
@@ -15,7 +14,7 @@ from .smoke import SmokeOperations
 
 @dataclass
 class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
-                    MonitorOperations, BranchOperations):
+                    MonitorOperations):
     """Settings and operations for one prepared production run."""
 
     submit_config: str
@@ -51,9 +50,12 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     stitch_mode: str = ''
     stitch_weights: str = ''
     dask_scheduler: str = ''
+    dask_max_in_flight: int | None = None
     dask_workers: int = 1
     max_runtime: int = 7200
     request_memory: int = 2000
+    request_cpus: int = 1
+    submission_backend: str = "auto"
     max_retries: int = 50
     poll_interval: int = 120
 
@@ -62,8 +64,6 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     xrdfs_recursive: bool = True
     dask_threads_per_worker: int = 1
     workspace: str = WORKSPACE
-    branch: int = 0
-    branch_data: dict | None = None
 
     @property
     def _workspace(self):
@@ -76,9 +76,6 @@ class ProductionRun(PreparationOperations, PilotOperations, SmokeOperations,
     @staticmethod
     def publish_message(message):
         print(message, flush=True)
-
-    def for_branch(self, index, entry):
-        return replace(self, branch=index, branch_data=entry)
 
     def pilot_run(self, batch):
         return replace(self, name=batch["name"], dataset_manifest=batch["manifest"],

@@ -15,6 +15,7 @@ import time
 
 from dataset_manifest import DatasetEntry
 from dataset_manifest import DatasetManifest
+from job_sizing import load_profile
 from ..performance import PerformanceRecorder
 from submission_backend import read_config
 from run_bundle import execution_identity
@@ -35,6 +36,35 @@ class PreparationOperations(SkimPaths):
     def _prepared_config_hash_path(self) -> str:
         return os.path.join(self._run_dir, "prep_submission.config.sha256")
 
+    @property
+    def _workload_plan_path(self):
+        return Path(self._run_dir) / "workload_partition_plan.json"
+
+    def _plan_discovered_inputs(self, manifest, template_config, profile, report=None):
+        fl_dir = self._file_list_dir()
+        if not os.path.isdir(fl_dir):
+            raise RuntimeError(
+                f"File list directory not found: {fl_dir!r}.\n"
+                f"Discover {self.file_source} inputs for {self._effective_file_source_name!r} before preparation."
+            )
+        start = time.monotonic()
+        jobs = _job_config._plan_file_source_jobs(
+            dataset_manifest_path=self.dataset_manifest,
+            file_list_dir=fl_dir,
+            partition=self.partition,
+            files_per_job=self.files_per_job,
+            entries_per_job=self.entries_per_job,
+            jobs_dir=self._jobs_dir,
+            outputs_dir=self._outputs_dir,
+            manifest=manifest,
+            partition_profile=profile,
+            input_metadata_cache=self._planning_metadata_cache(),
+            tree_name=str(template_config.get("treeList", "Events")),
+            workload_report=report,
+        )
+        self.publish_message(f"prepare: planned {len(jobs)} job(s) in {time.monotonic() - start:.1f}s.")
+        return jobs
+
     def _submit_config_hash(self) -> str:
         digest = hashlib.sha256()
         with open(self.submit_config, "rb") as config_fh:
@@ -50,6 +80,8 @@ class PreparationOperations(SkimPaths):
             for key in ("profile", "metadata_seed"):
                 if selected.get(key):
                     digest.update(file_digest(selected[key]).encode())
+        if self._workload_plan_path.is_file():
+            digest.update(file_digest(self._workload_plan_path).encode())
         return digest.hexdigest()
 
     def _bundle_execution_identity(self, bundle_record):
@@ -72,6 +104,8 @@ class PreparationOperations(SkimPaths):
             partition_options["selected_profile_sha256"] = file_digest(selected["profile"])
         if selected.get("metadata_seed") and self.partition in {"auto", "events", "entry_range"}:
             partition_options["selected_metadata_sha256"] = file_digest(selected["metadata_seed"])
+        if self._workload_plan_path.is_file():
+            partition_options["workload_plan_sha256"] = file_digest(self._workload_plan_path)
         if self.entry_range_mode != "filter":
             partition_options["entry_range_mode"] = self.entry_range_mode
         if self.sizing_pilots:
@@ -170,7 +204,7 @@ class PreparationOperations(SkimPaths):
         return True
 
     def prepare(self):
-        with PerformanceRecorder("PrepareSkimJobs") as rec:
+        with PerformanceRecorder("prepare") as rec:
             self._run_impl()
         rec.save(os.path.join(self._run_dir, "prep_submission.perf.json"))
 
@@ -180,7 +214,7 @@ class PreparationOperations(SkimPaths):
         if not os.path.isfile(exe_path):
             raise RuntimeError(
                 f"Analysis executable not found: {exe_path!r}. "
-                "Build the analysis before running PrepareSkimJobs."
+                "Build the analysis before running prepare."
             )
         if self.prepare_workers < 1:
             raise ValueError("--prepare-workers must be at least 1")
@@ -188,6 +222,12 @@ class PreparationOperations(SkimPaths):
         manifest = DatasetManifest.load(self.dataset_manifest)
         template_config = read_config(self.submit_config)
         self._sizing_selection(freeze=True)
+        planned_jobs = None
+        profile = self._planning_profile() if self.file_source else ""
+        if self.partition == "auto" and load_profile(profile).get("packing") == "workload":
+            report = {}
+            planned_jobs = self._plan_discovered_inputs(manifest, template_config, profile, report)
+            record_execution(self._workload_plan_path, report)
         if bundle_record:
             # Lock source identity before modifying staged workers. Discovery
             # and the partition plan are recorded once preparation is complete.
@@ -271,7 +311,7 @@ class PreparationOperations(SkimPaths):
                     if count % 500 == 0 or count == len(items):
                         elapsed = time.monotonic() - start_time
                         self.publish_message(
-                            f"PrepareSkimJobs: prepared {count}/{len(items)} job "
+                            f"prepare: prepared {count}/{len(items)} job "
                             f"configs in {elapsed:.1f}s ({worker_count} thread(s))."
                         )
             return prepared
@@ -285,11 +325,7 @@ class PreparationOperations(SkimPaths):
         shutil.copy2(exe_path, os.path.join(shared_dir, self._exe_relpath))
 
         # Copy local shared libraries
-        local_libs, _ = _job_staging._local_shared_libs_with_signature(exe_path)
-        for lib_name, lib_src in sorted(local_libs.items()):
-            lib_dst = os.path.join(shared_dir, lib_name)
-            if not _job_staging._staged_copy_is_current(lib_src, lib_dst):
-                shutil.copy2(lib_src, lib_dst)
+        local_libs = _job_staging._stage_worker_libraries(exe_path, shared_dir)
         if local_libs:
             self.publish_message(
                 f"Staged {len(local_libs)} local shared lib(s) into {shared_dir}/"
@@ -318,7 +354,7 @@ class PreparationOperations(SkimPaths):
         _job_staging._bundle_analysis_aux_dir(self.submit_config, shared_dir)
         _job_staging._build_shared_inputs_archive(shared_dir, self._shared_archive_path)
         self.publish_message(
-            "PrepareSkimJobs: shared inputs and archive ready in "
+            "prepare: shared inputs and archive ready in "
             f"{time.monotonic() - shared_inputs_start:.1f}s."
         )
 
@@ -326,32 +362,8 @@ class PreparationOperations(SkimPaths):
         job_entries: list = []
 
         if self.file_source:
-            fl_dir = self._file_list_dir()
-            if not os.path.isdir(fl_dir):
-                raise RuntimeError(
-                    f"File list directory not found: {fl_dir!r}.\n"
-                    f"Discover {self.file_source} inputs for {self._effective_file_source_name!r} before preparation."
-                )
-
-            planning_start = time.monotonic()
-            metadata_cache = self._planning_metadata_cache()
-            planned_jobs = _job_config._plan_file_source_jobs(
-                dataset_manifest_path=self.dataset_manifest,
-                file_list_dir=fl_dir,
-                partition=self.partition,
-                files_per_job=self.files_per_job,
-                entries_per_job=self.entries_per_job,
-                jobs_dir=self._jobs_dir,
-                outputs_dir=self._outputs_dir,
-                manifest=manifest,
-                partition_profile=self._planning_profile(),
-                input_metadata_cache=metadata_cache,
-                tree_name=str(template_config.get("treeList", "Events")),
-            )
-            self.publish_message(
-                f"PrepareSkimJobs: planned {len(planned_jobs)} job(s) in "
-                f"{time.monotonic() - planning_start:.1f}s."
-            )
+            if planned_jobs is None:
+                planned_jobs = self._plan_discovered_inputs(manifest, template_config, profile)
 
             manifest_entries = {entry.name: entry for entry in manifest.datasets}
 
@@ -426,7 +438,7 @@ class PreparationOperations(SkimPaths):
                 runtime=identity["runtime"], options=identity["options"]))
 
         self.publish_message(
-            f"PrepareSkimJobs: {len(job_entries)} job dir(s) prepared.\n"
+            f"prepare: {len(job_entries)} job dir(s) prepared.\n"
             f"  shared_inputs/ ready at {shared_dir}"
         )
 
@@ -577,14 +589,14 @@ class PreparationOperations(SkimPaths):
             )
 
         # Keep the historic config filename for manual inspection and older
-        # tooling; RunSkimTestJob uses the explicit per-type manifest above.
+        # tooling; smoke uses the explicit per-type manifest above.
         primary_config = os.path.join(test_dir, test_jobs[0]["config"])
         shutil.copy2(primary_config, os.path.join(test_dir, "submit_config.yaml"))
         with open(self._test_jobs_manifest_path, "w", encoding="utf-8") as manifest_fh:
             json.dump({"schema_version": 1, "jobs": test_jobs}, manifest_fh, indent=2)
 
         self.publish_message(
-            f"[PrepareSkimJobs] Test jobs created in {test_dir}/ for "
+            f"[prepare] Test jobs created in {test_dir}/ for "
             f"{', '.join(test_types)}.\n"
             f"  Inputs: "
             + "; ".join(f"{job['dataset']} ({job['dtype']}): {job['input']}" for job in test_jobs)

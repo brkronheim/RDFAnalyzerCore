@@ -464,8 +464,7 @@ void ObjectEnergyManagerBase::execute() {
     const std::string evtCol  = step.eventColumn;
     const uint64_t saltHash   = step.saltHash;
 
-    ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-    auto newDf = df.Define(
+    dataManager_m->DefineColumn(
         outCol,
         [saltHash](UInt_t run, UInt_t lumi, ULong64_t event,
                    const ROOT::VecOps::RVec<Float_t> &sizeVec)
@@ -495,45 +494,39 @@ void ObjectEnergyManagerBase::execute() {
           return result;
         },
         {runCol, lumiCol, evtCol, sizeCol});
-    dataManager_m->setDataFrame(newDf);
   }
 
   // 1. Scale correction steps: output_pt = input_pt × sf  [and mass × sf].
   for (const auto &step : correctionSteps_m) {
     {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
       const std::string inPt  = step.inputPtColumn;
       const std::string sf    = step.sfColumn;
       const std::string outPt = step.outputPtColumn;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outPt,
           [](const ROOT::VecOps::RVec<Float_t> &pt,
              const ROOT::VecOps::RVec<Float_t> &sf) { return pt * sf; },
           {inPt, sf});
-      dataManager_m->setDataFrame(newDf);
     }
     if (!step.inputMassColumn.empty() && !step.outputMassColumn.empty()) {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
       const std::string inMass  = step.inputMassColumn;
       const std::string sf      = step.sfColumn;
       const std::string outMass = step.outputMassColumn;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outMass,
           [](const ROOT::VecOps::RVec<Float_t> &mass,
              const ROOT::VecOps::RVec<Float_t> &sf) { return mass * sf; },
           {inMass, sf});
-      dataManager_m->setDataFrame(newDf);
     }
   }
 
   // 2. Resolution smearing steps: output_pt = input_pt + sigma × u.
   for (const auto &step : smearingSteps_m) {
-    ROOT::RDF::RNode df = dataManager_m->getDataFrame();
     const std::string inPt  = step.inputPtColumn;
     const std::string sigma = step.sigmaColumn;
     const std::string rnd   = step.randomColumn;
     const std::string outPt = step.outputPtColumn;
-    auto newDf = df.Define(
+    dataManager_m->DefineColumn(
         outPt,
         [](const ROOT::VecOps::RVec<Float_t> &pt,
            const ROOT::VecOps::RVec<Float_t> &sig,
@@ -550,7 +543,6 @@ void ObjectEnergyManagerBase::execute() {
           return result;
         },
         {inPt, sigma, rnd});
-    dataManager_m->setDataFrame(newDf);
   }
 
   // 3. MET propagation steps.
@@ -568,8 +560,7 @@ void ObjectEnergyManagerBase::execute() {
 
     // Intermediate: RVec<float>{new_MET_x, new_MET_y}.
     {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           tmpCol,
           [threshold](Float_t baseMETPt, Float_t baseMETPhiArg,
                       const ROOT::VecOps::RVec<Float_t> &nomObjPt,
@@ -588,31 +579,26 @@ void ObjectEnergyManagerBase::execute() {
             return ROOT::VecOps::RVec<float>{metX, metY};
           },
           {basePt, basePhi, nomPt, varPt, objPhi});
-      dataManager_m->setDataFrame(newDf);
     }
     // Output MET pT.
     {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
       const std::string outPt = step.outputMETPtColumn;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outPt,
           [](const ROOT::VecOps::RVec<float> &xy) -> Float_t {
             return std::sqrt(xy[0] * xy[0] + xy[1] * xy[1]);
           },
           {tmpCol});
-      dataManager_m->setDataFrame(newDf);
     }
     // Output MET phi.
     {
-      ROOT::RDF::RNode df = dataManager_m->getDataFrame();
       const std::string outPhi = step.outputMETPhiColumn;
-      auto newDf = df.Define(
+      dataManager_m->DefineColumn(
           outPhi,
           [](const ROOT::VecOps::RVec<float> &xy) -> Float_t {
             return std::atan2(xy[1], xy[0]);
           },
           {tmpCol});
-      dataManager_m->setDataFrame(newDf);
     }
   }
 
@@ -688,24 +674,20 @@ void ObjectEnergyManagerBase::execute() {
       const std::string dnCol = prefix + "_" + var.name + "Down";
 
       if (upCol != sourceUpCol) {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             upCol,
             [](const PhysicsObjectCollection &col) -> PhysicsObjectCollection {
               return col;
             },
             {sourceUpCol});
-        dataManager_m->setDataFrame(newDf);
       }
       if (dnCol != sourceDnCol) {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             dnCol,
             [](const PhysicsObjectCollection &col) -> PhysicsObjectCollection {
               return col;
             },
             {sourceDnCol});
-        dataManager_m->setDataFrame(newDf);
       }
 
       systematicManager_m->registerVariationColumns(prefix, var.name, upCol,
@@ -719,8 +701,7 @@ void ObjectEnergyManagerBase::execute() {
     // Build PhysicsObjectVariationMap if requested.
     if (!mapCol.empty()) {
       {
-        ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-        auto newDf = df.Define(
+        dataManager_m->DefineColumn(
             mapCol,
             [](const PhysicsObjectCollection &nominalCol)
                 -> PhysicsObjectVariationMap {
@@ -729,14 +710,12 @@ void ObjectEnergyManagerBase::execute() {
               return m;
             },
             {nomCol});
-        dataManager_m->setDataFrame(newDf);
       }
       for (std::size_t i = 0; i < varNames.size(); ++i) {
         const std::string keyUp = varNames[i] + "Up";
         const std::string keyDn = varNames[i] + "Down";
         {
-          ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-          auto newDf = df.Redefine(
+          dataManager_m->Redefine(
               mapCol,
               [keyUp](PhysicsObjectVariationMap m,
                       const PhysicsObjectCollection &upCol)
@@ -745,11 +724,9 @@ void ObjectEnergyManagerBase::execute() {
                 return m;
               },
               {mapCol, upColNames[i]});
-          dataManager_m->setDataFrame(newDf);
         }
         {
-          ROOT::RDF::RNode df = dataManager_m->getDataFrame();
-          auto newDf = df.Redefine(
+          dataManager_m->Redefine(
               mapCol,
               [keyDn](PhysicsObjectVariationMap m,
                       const PhysicsObjectCollection &dnCol)
@@ -758,7 +735,6 @@ void ObjectEnergyManagerBase::execute() {
                 return m;
               },
               {mapCol, dnColNames[i]});
-          dataManager_m->setDataFrame(newDf);
         }
       }
     }

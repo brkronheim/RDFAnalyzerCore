@@ -110,7 +110,7 @@ A `DatasetEntry` is a Python dataclass (`@dataclass`) that models a single HEP d
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `name` | `str` | *(required)* | Unique sample identifier. Used by submission scripts and LAW tasks. Must be unique within a manifest. |
+| `name` | `str` | *(required)* | Unique sample identifier. Used by discovery and job preparation. Must be unique within a manifest. |
 | `year` | `int \| None` | `None` | Data-taking or MC production year (e.g. `2022`, `2023`). |
 | `era` | `str \| None` | `None` | Run era within the year (e.g. `"Run2018C"`). Set to `None` for MC. |
 | `campaign` | `str \| None` | `None` | MC production campaign tag (e.g. `"Run3Summer22NanoAODv12"`). |
@@ -521,60 +521,12 @@ assert reloaded.friend_trees[0].alias == "calib"
 
 ---
 
-## Integration with LAW Tasks
+## Production discovery
 
-LAW workflow tasks (`PrepareNANOSample`, `BuildNANOSubmission`, `RunNANOAnalysisJob`, …) accept the dataset manifest via the `--dataset-manifest` command-line parameter:
-
-```bash
-law run RunNANOAnalysisJob \
-    --dataset-manifest datasets.yaml \
-    --config config/analysis.yaml \
-    --sample DYJets_2022 \
-    --branch 0
-```
-
-Within a LAW task, the manifest is typically loaded, queried, and the resolved dataset selection is recorded in `DatasetManifestProvenance` for full reproducibility:
-
-```python
-from dataset_manifest import DatasetManifest
-from output_schema import DatasetManifestProvenance, OutputManifest
-
-# Load the manifest
-manifest = DatasetManifest.load(self.dataset_manifest)
-manifest_hash = DatasetManifest.file_hash(self.dataset_manifest)
-
-# Query the relevant subset
-query = {"year": self.year, "dtype": "mc", "process": self.process}
-entries = manifest.query(**query)
-
-# Record provenance for the output manifest
-prov = DatasetManifestProvenance(
-    manifest_path=self.dataset_manifest,
-    manifest_hash=manifest_hash,
-    query_params=query,
-    resolved_entry_names=[e.name for e in entries],
-)
-
-output_manifest = OutputManifest(
-    skim=...,
-    dataset_manifest_provenance=prov,
-    framework_hash=current_fw_hash,
-)
-output_manifest.save_yaml(self.output_manifest_path)
-```
-
-The `DatasetManifestProvenance` records:
-
-| Field | Description |
-|---|---|
-| `manifest_path` | Path to the manifest file. |
-| `manifest_hash` | SHA-256 hex digest of the manifest file (from `DatasetManifest.file_hash()`). |
-| `query_params` | Dict of keyword arguments passed to `DatasetManifest.query()`. |
-| `resolved_entry_names` | Ordered list of `DatasetEntry.name` values selected by the query. |
-
-This makes every dataset selection fully auditable and reproducible: given the manifest hash and query parameters, the resolved entry list can be independently verified.
-
----
+Set `dataset_manifest` in the production spec to the sealed bundle's dataset
+entrypoint. The discovery stage reads the declared datasets and groups the
+resolved file inventory before partitioning. Configure the source in
+`options.file_source`. See the [campaign guide](../examples/snakemake/README.md).
 
 ## Legacy Format Compatibility
 

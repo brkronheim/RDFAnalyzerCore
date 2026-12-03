@@ -1,9 +1,9 @@
 """
-Fine-grained partitioning utilities for RDFAnalyzerCore law tasks.
+Fine-grained partitioning utilities for RDFAnalyzerCore production.
 
 Provides :func:`_make_partitions` (split a file list into job partitions) and
 :func:`_query_tree_entries` (query TTree entry counts via ``uproot``) used by
-both :mod:`rucio_tasks` and :mod:`opendata_tasks`.
+job preparation.
 
 Partition modes
 ---------------
@@ -31,11 +31,12 @@ Partition modes
 Determinism and reproducibility
 --------------------------------
 All modes sort the input URL list before partitioning, so the same
-input always produces the same partition layout.  Failed partitions can be
-rerun by specifying the corresponding law branch number.
+input always produces the same partition layout.
 """
 
 from __future__ import annotations
+
+import heapq
 
 
 def _query_tree_entries(url: str, tree_name: str = "Events") -> int:
@@ -215,3 +216,38 @@ def _make_partitions(
                     "last_entry": last,
                 })
         return partitions
+
+
+def balance_whole_files(entry_counts: dict[str, int], target_entries: int, max_files: int) -> list[dict]:
+    """Balance whole sources under both caps, preserving oversized singletons.
+
+    Fit files in decreasing workload order into the lightest available job.
+    Start with the arithmetic lower bound on the number of jobs, then open a
+    new job when no available job can fit a file. URL order breaks size ties.
+    """
+    for name, value in (("target_entries", target_entries), ("max_files", max_files)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    for url, count in entry_counts.items():
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError(f"Invalid entry count for {url}: {count!r}")
+    fit = [(count, url) for url, count in entry_counts.items() if count <= target_entries]
+    oversized = [([url], count) for url, count in entry_counts.items() if count > target_entries]
+    jobs = max((sum(count for count, _ in fit) + target_entries - 1) // target_entries,
+               (len(fit) + max_files - 1) // max_files)
+    bins = [([], 0) for _ in range(jobs)]
+    available = [(0, index) for index in range(jobs)]
+    for count, url in sorted(fit, key=lambda item: (-item[0], item[1])):
+        if available and available[0][0] + count <= target_entries:
+            load, index = heapq.heappop(available)
+        else:
+            load, index = 0, len(bins)
+            bins.append(([], 0))
+        files = bins[index][0]
+        files.append(url)
+        bins[index] = (files, load + count)
+        if len(files) < max_files:
+            heapq.heappush(available, (load + count, index))
+    ordered = sorted((sorted(files), count) for files, count in bins + oversized if files)
+    return [{"files": ",".join(files), "first_entry": 0, "last_entry": 0,
+             "planned_entries": count} for files, count in ordered]
