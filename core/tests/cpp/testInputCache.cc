@@ -117,6 +117,18 @@ TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransition
   }
 }
 
+TEST_F(InputCacheTest, NextFileWarmupSkipsPlainRootFiles) {
+  auto cfg = config("treeCacheEnabled=1\ntreeCachePrefetchNextFile=1\n"
+                    "treeCacheAsyncPrefetch=0\n");
+  testing::internal::CaptureStdout();
+  {
+    DataManager data(cfg);
+    EXPECT_EQ(*data.getDataFrame().Sum<float>("Jet_pt"), 780);
+  }
+  const auto log = testing::internal::GetCapturedStdout();
+  EXPECT_EQ(log.find("warming next file"), std::string::npos);
+}
+
 TEST_F(InputCacheTest, StartupKeepsLaterFileMetadataLazy) {
   auto cfg = config("treeCacheEnabled=1\ntreeCacheStats=0\n");
   DataManager data(cfg);

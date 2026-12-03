@@ -3,8 +3,8 @@
 On a plain filesystem `TFile` (including an NFS mount), the worker uses a
 synchronous basket cache even when `treeCacheAsyncPrefetch` is requested.
 In the ROOT 6.40.04 local-file qualification, corrupt basket reads occurred
-with a background reader on the same file handle. The separate next-file
-warmup can still run on its own handle. The worker selects this policy from
+with a background reader on the same file handle. Next-file data warmup
+runs only on the XRootD adaptor path. The worker selects this policy from
 the actual ROOT file class; transport-specific readers retain their configured
 prefetch behavior.
 
@@ -47,7 +47,8 @@ is retained. New adaptor configurations use a separate registry generation.
 
 The adaptor warmup reports `open_strategy=shared-transport`. It does not queue
 ROOT's `TFile::AsyncOpen`, which does not provide async-open adoption for this
-custom backend. Native ROOT backends retain their existing async-open path.
+custom backend. The separate explicit native async-open option continues to
+use ROOT's open path.
 
 The policy applies to the primary input chain, regardless of local or remote
 protocol. It does not enable IMT or parallel decompression. If IMT is already

@@ -432,7 +432,8 @@ void InputCacheChain::releaseWarmFileFor(const std::string &url) {
 
 void InputCacheChain::scheduleNextFilePrefetch() {
   if (!prefetchNextFile_ || GetTreeNumber() < 0 || !GetTree() ||
-      !GetCurrentFile() || warmCacheLimitBytes_ <= 0)
+      !GetCurrentFile() || warmCacheLimitBytes_ <= 0 ||
+      std::string(GetCurrentFile()->ClassName()) != "RDFXrdFile")
     return;
 
   for (auto task = warmTasks_.begin(); task != warmTasks_.end();) {
@@ -467,6 +468,7 @@ void InputCacheChain::scheduleNextFilePrefetch() {
   auto *element = dynamic_cast<TChainElement *>(files->At(nextTree));
   if (!element || !element->GetTitle() || !*element->GetTitle()) return;
   const std::string url = element->GetTitle();
+  if (url.rfind("root://", 0) != 0) return;
   if (std::any_of(warmTasks_.begin(), warmTasks_.end(), [&](const auto &task) {
         return task.url == url;
       }))
@@ -516,29 +518,14 @@ void InputCacheChain::scheduleNextFilePrefetch() {
                     << " total_ms=" << elapsedMs(scheduledAt, openedAt) << '\n';
           return {};
         }
-        // RDFXrdFile shares the live transport with the next TChain file. Its
-        // ROOT objects and cursors stay independent; ROOT's AsyncOpen does not
-        // provide asynchronous open adoption for this custom TFile backend.
-        // Retain native async-open queuing for other ROOT backends.
-        const auto asyncQueueStarted = std::chrono::steady_clock::now();
-        const bool sharedTransport = std::string(opened->ClassName()) == "RDFXrdFile";
-        auto *asyncHandle = sharedTransport ? nullptr : TFile::AsyncOpen(url.c_str(), "READ");
-        const auto asyncStatus = asyncHandle
-                                     ? TFile::GetAsyncOpenStatus(asyncHandle)
-                                     : sharedTransport ? TFile::kAOSNotAsync : TFile::kAOSFailure;
-        const auto asyncQueuedAt = std::chrono::steady_clock::now();
-        if (!sharedTransport && !asyncHandle)
-          std::cerr << "[InputCache] next-file warmup could not queue ROOT open for "
-                    << url << '\n';
+        // Warmup only benefits an adaptor file whose transport can be shared.
+        if (std::string(opened->ClassName()) != "RDFXrdFile") return {};
         const auto treeSetupStarted = std::chrono::steady_clock::now();
         auto *tree = dynamic_cast<TTree *>(opened->Get(treeName.c_str()));
         if (!tree || tree->GetEntries() <= 0) {
           std::cerr << "[InputCache] next-file warmup failed file=" << url
                     << " reason=missing-or-empty-tree tree=" << treeName
                     << " open_ms=" << elapsedMs(openStarted, openedAt)
-                    << " async_open_queue_ms="
-                    << elapsedMs(asyncQueueStarted, asyncQueuedAt)
-                    << " async_open_status=" << asyncOpenStatusName(asyncStatus)
                     << " total_ms=" << elapsedMs(scheduledAt,
                                                  std::chrono::steady_clock::now())
                     << '\n';
@@ -571,8 +558,6 @@ void InputCacheChain::scheduleNextFilePrefetch() {
           std::cerr << "[InputCache] next-file warmup could not read entry 0 "
                     << "from " << url
                     << " open_ms=" << elapsedMs(openStarted, openedAt)
-                    << " async_open_queue_ms="
-                    << elapsedMs(asyncQueueStarted, asyncQueuedAt)
                     << " tree_setup_ms=" << elapsedMs(treeSetupStarted, treeSetupAt)
                     << " get_entry0_ms="
                     << elapsedMs(entryReadStarted, std::chrono::steady_clock::now())
@@ -587,12 +572,9 @@ void InputCacheChain::scheduleNextFilePrefetch() {
         const auto completedAt = std::chrono::steady_clock::now();
         std::ostringstream warmupLog;
         warmupLog << "[InputCache] next-file warmup complete file=" << url
-                  << " open_strategy=" << (sharedTransport ? "shared-transport" : "root-async")
+                  << " open_strategy=shared-transport"
                   << " status=ready"
                   << " open_ms=" << elapsedMs(openStarted, openedAt)
-                  << " async_open_queue_ms="
-                  << elapsedMs(asyncQueueStarted, asyncQueuedAt)
-                  << " async_open_status=" << asyncOpenStatusName(asyncStatus)
                   << " tree_setup_ms=" << elapsedMs(treeSetupStarted, treeSetupAt)
                   << " get_entry0_ms=" << elapsedMs(entryReadStarted, entryReadAt)
                   << " prefetch_drain_ms="
@@ -633,6 +615,7 @@ void InputCacheChain::scheduleAheadFileOpens() {
     auto *element = dynamic_cast<TChainElement *>(files->At(index));
     if (!element || !element->GetTitle()) continue;
     const std::string url = element->GetTitle();
+    if (url.rfind("root://", 0) != 0) continue;
     if (std::any_of(openTasks_.begin(), openTasks_.end(),
                     [&](const auto &task) { return task.url == url; })) continue;
     OpenTask task;
