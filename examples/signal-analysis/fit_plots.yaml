@@ -1,0 +1,46 @@
+schema_version: 1
+plots:
+  - outputFile: fit-signal/plots/signal-region.png
+    additionalOutputs: [fit-signal/plots/signal-region.pdf]
+    experiment: custom
+    experimentLabel: ""
+    title: Tutorial signal region
+    xAxisTitle: "Leading selected jet p_{T} [GeV]"
+    yAxisTitle: Expected events / bin
+    drawRatio: false
+    processes:
+      - files: [fit-background/events.metadata.root]
+        directory: python_histograms
+        histogramName: fit_pt_sr
+        legendLabel: Tutorial background
+        color: "#4477AA"
+        readSystematics: true
+      - files: [fit-signal/events.metadata.root]
+        directory: python_histograms
+        histogramName: fit_pt_sr
+        legendLabel: Tutorial signal
+        color: "#CC8855"
+        isSignal: true
+        readSystematics: true
+  - outputFile: fit-signal/plots/control-region.png
+    additionalOutputs: [fit-signal/plots/control-region.pdf]
+    experiment: custom
+    experimentLabel: ""
+    title: Tutorial control region
+    xAxisTitle: "Leading selected jet p_{T} [GeV]"
+    yAxisTitle: Expected events / bin
+    drawRatio: false
+    processes:
+      - files: [fit-background/events.metadata.root]
+        directory: python_histograms
+        histogramName: fit_pt_cr
+        legendLabel: Tutorial background
+        color: "#4477AA"
+        readSystematics: true
+      - files: [fit-signal/events.metadata.root]
+        directory: python_histograms
+        histogramName: fit_pt_cr
+        legendLabel: Tutorial signal
+        color: "#CC8855"
+        isSignal: true
+        readSystematics: true

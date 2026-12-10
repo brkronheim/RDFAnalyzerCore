@@ -1,0 +1,30 @@
+output_dir: cards
+input_files:
+  signal_mc: {path: fit-signal/events.metadata.root, type: signal}
+  background_mc: {path: fit-background/events.metadata.root, type: background}
+processes:
+  signal: {samples: [signal_mc]}
+  background: {samples: [background_mc]}
+control_regions:
+  sr:
+    observable: fit_pt
+    processes: [signal, background]
+    signal_processes: [signal]
+  cr:
+    observable: fit_pt
+    processes: [signal, background]
+    signal_processes: [signal]
+systematics:
+  jetScale:
+    type: shape
+    distribution: shape
+    applies_to: {signal: true, background: true}
+  efficiency:
+    type: shape
+    distribution: shape
+    applies_to: {signal: true, background: true}
+  background_norm:
+    type: rate
+    distribution: lnN
+    value: 1.10
+    applies_to: {signal: false, background: true}
