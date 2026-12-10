@@ -170,7 +170,7 @@ It cannot express multiple jobs' differing values. A merged file therefore
 needs a separate aggregate-report interface; returning one arbitrary job's
 configuration/build value as the merged identity is misleading.
 
-The [metadata merge](../core/python/rdfproduction/manifest_merge.py) has a separate output, but its summary records only manifest path, framework hash, user-repository
+The [metadata merge](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/rdfproduction/manifest_merge.py) has a separate output, but its summary records only manifest path, framework hash, user-repository
 hash and config mtime. It does not read the complete C++ provenance or reduce
 the numerical ROOT diagnostics. It cannot currently replace those records.
 `MergeHistograms` and `MergeCutflows` also each invoke unrestricted `hadd` on

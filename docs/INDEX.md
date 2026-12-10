@@ -66,7 +66,7 @@
 - [Region Binding](./REGION_BINDING.md) - Systematic regions
 
 **Production**
-- [Snakemake campaigns](../examples/snakemake/README.md) - Production and downstream workflows
+- [Snakemake campaigns](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md) - Production and downstream workflows
 - [Batch Submission](./BATCH_SUBMISSION.md) - HTCondor scripts
 - [Data Manifest](./DATASET_MANIFEST.md) - Dataset metadata
 
