@@ -69,24 +69,39 @@ std::string authorObjects(Analyzer &analysis) {
   // The photon and tau recipes use explicit Summer22 payloads and category choices.
   if (settings.canonicalYear != "2022_preEE")
     throw std::invalid_argument("This payload recipe expects era 22pre");
+  const bool photonWeight = recipe == "photon-id" || recipe == "photon-csev" ||
+                            recipe == "photon-pixel-veto";
   if ((recipe == "photon-scale" && dtype != "data") ||
-      ((recipe == "photon-id" || recipe == "tau-energy" || recipe == "tau-id") && dtype != "mc"))
-    throw std::invalid_argument("photon-scale is a data example; photon-id and tau recipes are simulation");
+      ((photonWeight || recipe == "tau-energy" || recipe == "tau-id") && dtype != "mc"))
+    throw std::invalid_argument("photon-scale is a data example; photon and tau SFs require simulation");
   const auto payload = config.get("payload");
   auto manager = CorrectionManager::create(analysis);
   auto &systematics = analysis.getSystematicManager();
   tutorial::recordPayload(analysis, recipe, payload);
   std::cout << "Using " << payload << '\n';
 
-  if (recipe == "photon-id") {
-    manager->registerCorrection("photon_id", payload, "Photon-ID-SF", {"Photon_eta", "Photon_pt"});
+  if (photonWeight) {
+    const bool id = recipe == "photon-id";
+    const std::string key = id ? "Photon-ID-SF" :
+                            recipe == "photon-csev" ? "Photon-CSEV-SF" : "Photon-PixVeto-SF";
+    const std::string prefix = id ? "photon_id" :
+                               recipe == "photon-csev" ? "photon_csev" : "photon_pixel_veto";
+    const std::string scenario = "2022Re-recoBCD";
+    const auto scEta = config.get("photonScEtaColumn");
     const auto wp = config.get("photonWorkingPoint");
-    manager->applyCorrectionsVec("photon_id",
-        {{"2022Re-recoBCD", "sf", wp}, {"2022Re-recoBCD", "sfup", wp},
-         {"2022Re-recoBCD", "sfdown", wp}},
-        {}, {"photon_id_nominal", "photon_id_up", "photon_id_down"});
-    systematics.registerVariationColumns("photon_id_nominal", "photonID", "photon_id_up", "photon_id_down");
-    return "photon_id_nominal";
+    if (scEta.empty() || wp.empty())
+      throw std::invalid_argument("Set photonScEtaColumn and photonWorkingPoint for " + key);
+    manager->registerCorrection(prefix, payload, key, {scEta, id ? "Photon_pt" : "Photon_r9"});
+    manager->requireCategoryKeys(prefix, "ValType", {"sf", "sfup", "sfdown"}, {{"year", scenario}});
+    for (const auto &direction : {"sf", "sfup", "sfdown"})
+      manager->requireCategoryKeys(prefix, "WorkingPoint", {wp},
+                                   {{"year", scenario}, {"ValType", direction}});
+    const auto nominal = prefix + "_nominal", up = prefix + "_up", down = prefix + "_down";
+    manager->applyCorrectionsVec(prefix,
+        {{scenario, "sf", wp}, {scenario, "sfup", wp}, {scenario, "sfdown", wp}},
+        {}, {nominal, up, down});
+    systematics.registerVariationColumns(nominal, prefix, up, down);
+    return nominal;
   }
 
   if (recipe == "photon-scale") {
@@ -117,6 +132,9 @@ std::string authorObjects(Analyzer &analysis) {
       manager->registerCorrection("tau_id", payload, "DeepTau2018v2p5VSjet",
                                   {"Tau_pt", "Tau_decayMode", "tau_match"});
       const auto source = config.get("tauIDSyst");
+      // In this payload the nominal value is the deliberate category default.
+      manager->requireCategoryKeys("tau_id", "syst", {source + "_up", source + "_down"},
+                                   {{"flag", "dm"}, {"wp", wp}, {"wp_VSe", vse}});
       manager->applyCorrectionsVec("tau_id",
           {{wp, vse, "nom", "dm"}, {wp, vse, source + "_up", "dm"},
            {wp, vse, source + "_down", "dm"}},

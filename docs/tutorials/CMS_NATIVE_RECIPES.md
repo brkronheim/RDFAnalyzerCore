@@ -117,7 +117,8 @@ The explicit Summer22 (`22pre`) choices are below. The base directory is
 | Recipe | Payload and inputs | Use the result |
 | --- | --- | --- |
 | `photon-scale` | Data-style test input, EGM `photonSS_EtDependent.json.gz`, `EGMScale_PhoPTsplit_2022preEE`, pT, r9 and an explicit supercluster eta column. | `photon_pt_calibrated` feeds into a photon selection. Register `photonScale` directions from `scale_up/down`. |
-| `photon-id` | MC, EGM `photon.json.gz`, `Photon-ID-SF`, eta, pT and the chosen ID. The test uses WP80. | `photon_id_nominal` is an aligned per-photon SF. Multiply selected entries for an event factor. Use the `sfup/sfdown` directions. |
+| `photon-id` | MC, EGM `photon.json.gz`, `Photon-ID-SF`, eta, pT and the chosen ID. The test uses `wp80`. Set `photonScEtaColumn` explicitly. | `photon_id_nominal` is an aligned per-photon SF. Multiply selected entries for an event factor. Use the `sfup/sfdown` directions. |
+| `photon-csev`, `photon-pixel-veto` | MC, the same EGM payload, supercluster eta and R9. The test uses `MVA80` for these veto corrections. | Use the selected veto's nominal and `sfup/sfdown` values. Check the working-point spelling independently of the photon ID key. |
 | `tau-energy` | MC, TAU `tau.json.gz`, `tau_energy_scale`, pT, eta, decay mode, gen-match flavor and explicit DeepTau/WP categories. | `tau_pt_calibrated` and `tau_mass_calibrated` build the selected tau four-vectors. `tauES` varies both fields. |
 | `tau-id` | MC, the same TAU payload, `DeepTau2018v2p5VSjet`, pT, decay mode, gen match, selected WP and VSe WP. | `tau_id_nominal` is the per-tau SF. The test uses the DM-based prescription and explicitly requests `syst_alleras_up/down`. |
 
@@ -313,7 +314,7 @@ supercluster coordinate contract. The veto factors take R9 in place of pT.
 For a user-selected correctionlib category, call
 `manager.requireCategoryKeys(handle, "syst", labels, selectors)` before
 booking the evaluation. For Summer22 DeepTau VSjet the `dm` flag needs a
-mode-appropriate source such as `syst_alleras_up/down`. A payload default
+mode-appropriate source such as `syst_alleras_up/down`. The default is the intended nominal for this specific payload. A payload default
 can otherwise return nominal for an unknown label. An explicitly configured
 `flag` selector restricts the check to the requested measurement mode.
 

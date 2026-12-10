@@ -63,13 +63,20 @@ def main():
     generator = Path(__file__).with_name("make_objects.py")
     run([sys.executable, str(generator)], Path("generate-objects.log"))
 
-    photon_id = BASE / "EGM" / CAMPAIGN / "photon.json.gz"
-    output = run_recipe(exe, "photon-id", {"payload": str(photon_id), "photonWorkingPoint": "wp80"})
-    evaluator = correctionlib.CorrectionSet.from_file(str(photon_id))["Photon-ID-SF"]
-    for label, shift in (("nominal", "sf"), ("up", "sfup"), ("down", "sfdown")):
-        check_vectors(output, f"photon_id_{label}", [
-            evaluator.evaluate("2022Re-recoBCD", shift, "wp80", eta, pt)
-            for eta, pt in ((0.2, 64.), (1.8, 82.))])
+    photon_sf = BASE / "EGM" / CAMPAIGN / "photon.json.gz"
+    payload = correctionlib.CorrectionSet.from_file(str(photon_sf))
+    for recipe, name, prefix, wp, coordinates in (
+        ("photon-id", "Photon-ID-SF", "photon_id", "wp80", (64., 82.)),
+        ("photon-csev", "Photon-CSEV-SF", "photon_csev", "MVA80", (.95, .92)),
+        ("photon-pixel-veto", "Photon-PixVeto-SF", "photon_pixel_veto", "MVA80", (.95, .92)),
+    ):
+        output = run_recipe(exe, recipe, {"payload": str(photon_sf),
+                                         "photonWorkingPoint": wp, "photonScEtaColumn": "Photon_eta"})
+        for label, shift in (("nominal", "sf"), ("up", "sfup"), ("down", "sfdown")):
+            check_vectors(output, f"{prefix}_{label}", [
+                payload[name].evaluate("2022Re-recoBCD", shift, wp, eta, coordinate)
+                for eta, coordinate in zip((.2, 1.8), coordinates)
+            ])
 
     photon_scale = BASE / "EGM" / CAMPAIGN / "photonSS_EtDependent.json.gz"
     output = run_recipe(exe, "photon-scale", {"dtype": "data", "payload": str(photon_scale),
@@ -89,6 +96,16 @@ def main():
             pt * evaluator.evaluate(pt, eta, dm, 5, "DeepTau2018v2p5", "Medium", "VVLoose", shift)
             for pt, eta, dm in ((48., .6, 0), (63., -.9, 10))])
     output = run_recipe(exe, "tau-id", {**options, "tauIDSyst": "syst_alleras"})
+    unknown = yaml.safe_load(Path("tau-id.yaml").read_text())
+    unknown.update(tauIDSyst="syst_allerass", saveFile="tau-id-typo.root",
+                   metaFile="tau-id-typo-metadata.root")
+    bad_config = Path("tau-id-typo.yaml")
+    bad_config.write_text(yaml.safe_dump(unknown))
+    result = subprocess.run([exe, str(bad_config)], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, timeout=90)
+    Path("tau-id-typo.log").write_text(result.stdout)
+    if result.returncode == 0 or "has no explicit category 'syst' key 'syst_allerass_up'" not in result.stdout:
+        raise ValueError("An unknown tau ID uncertainty did not fail category preflight")
     evaluator = correctionlib.CorrectionSet.from_file(str(tau))["DeepTau2018v2p5VSjet"]
     for label, shift in (("nominal", "nom"), ("up", "syst_alleras_up"), ("down", "syst_alleras_down")):
         check_vectors(output, f"tau_id_{label}", [
