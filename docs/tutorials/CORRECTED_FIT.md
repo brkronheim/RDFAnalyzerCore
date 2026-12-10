@@ -107,12 +107,12 @@ From the run directory generate plot requests and render them.
 ```bash
 python "$RDF_CORE/examples/signal-analysis/plot_fit.py" joint-full/injection.json \
   --combine joint-full/fitDiagnostics.Tutorial.root --output joint-full/combine-plots \
-  --combine-processes
+  --process-stacks
 "$plotter" --config joint-full/combine-plots/plots.yaml
 
 python "$RDF_CORE/examples/signal-analysis/plot_fit.py" joint-full/injection.json \
   --rabbit joint-full/rabbit-results/rabbit/observed/histograms.json \
-  --output joint-full/rabbit-plots
+  --output joint-full/rabbit-plots --process-stacks
 "$plotter" --config joint-full/rabbit-plots/plots.yaml
 ```
 
@@ -226,3 +226,8 @@ at the decoded Rabbit scan points. Compare ΔNLL from each backend's
 own minimum. For these fixed synthetic observations and the matching
 shape and Gaussian MC-statistics conventions, five matched points
 from r=0.795 to 2.390 differed by at most `2.7e-5` in ΔNLL.
+
+A second controlled run perturbed the three synthetic bins by
+`(+2, -3, +1)` in SR and `(-1, +2, -2)` in CR. With the same
+compatibility settings the fitted r was 1.5231 in Combine and 1.5226
+in Rabbit. The nuisance shifts include a nonzero JES pull.
