@@ -1,0 +1,14 @@
+schema_version: 1
+plots:
+  - metaFile: signal-cpp.root
+    outputFile: signal-cpp.png
+    additionalOutputs: [signal-cpp.pdf]
+    experiment: custom
+    experimentLabel: ""
+    xAxisTitle: Jet multiplicity
+    yAxisTitle: Events / bin
+    drawRatio: false
+    processes:
+      - histogramName: n_jet
+        legendLabel: Tutorial signal
+        color: "#275E9B"

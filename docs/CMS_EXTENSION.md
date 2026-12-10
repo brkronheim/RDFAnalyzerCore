@@ -1,5 +1,7 @@
 # Optional CMS extension
 
+For the first corrected signal plot, use [Apply CMS object corrections](tutorials/CMS_OBJECTS.md).
+
 CMS support lives in the independently versioned `extensions/cms` checkout
 (RDFAnalyzerCMS). RDFAnalyzerCore configures and builds without that checkout.
 Combine, CombineHarvester, datacard generation, and generic statistical workflows

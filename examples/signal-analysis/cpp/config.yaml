@@ -1,0 +1,7 @@
+fileList: inputs/signal.root
+treeList: Events
+enableSkim: false
+batch: true
+threads: 1
+saveFile: events-cpp.root
+metaFile: events-cpp.metadata.root
