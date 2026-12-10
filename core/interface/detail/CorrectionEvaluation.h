@@ -41,7 +41,7 @@ inline double evaluateWithScratch(const correction::CompoundCorrection::Ref &cor
 template <typename Output = float, typename CorrectionRef>
 Output safeEvaluate(const CorrectionRef &correction,
                      CorrectionScratch &scratch,
-                     Output fallback = Output(1)) {
+                     Output fallback = Output(1), bool strictCategories = false) {
   const auto &values = scratch.values;
   const auto reportFallback = [&](const char *type, const std::exception &error) {
     std::ostringstream warning;
@@ -73,6 +73,10 @@ Output safeEvaluate(const CorrectionRef &correction,
     // Preserve the neutral fallback, but report every failure: correctionlib
     // also uses this exception for missing string/category keys, which can
     // indicate a configuration error rather than an expected numeric range.
+    if (strictCategories &&
+        std::string_view(e.what()).rfind("Index not available in Category", 0) == 0)
+      throw std::runtime_error("CorrectionManager: missing category in '" +
+                               correction->name() + "': " + e.what());
     reportFallback("std::out_of_range", e);
     return fallback;
   } catch (const std::runtime_error &e) {

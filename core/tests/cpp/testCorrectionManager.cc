@@ -17,6 +17,7 @@
 #include <DataManager.h>
 #include <ROOT/RDataFrame.hxx>
 #include <ROOT/RVec.hxx>
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <stdexcept>
@@ -1617,4 +1618,31 @@ TEST_F(CorrectionManagerTest, GroupPreparationChecksBothAxesFlowAndFormula) {
   group->evaluate(0, 10, values, 2);
   EXPECT_EQ(values[0], 17.);
   EXPECT_EQ(values[1], 23.);
+}
+
+TEST_F(CorrectionManagerTest, ExplicitCategoriesRejectDefaultsAndRespectSelectedMode) {
+  const auto path = std::filesystem::temp_directory_path() /
+      ("rdf_category_keys_" + std::to_string(getpid()) + ".json");
+  {
+    std::ofstream file(path);
+    file << R"({"schema_version":2,"corrections":[{"name":"test","version":1,
+      "inputs":[{"name":"mode","type":"string"},{"name":"syst","type":"string"}],
+      "output":{"name":"sf","type":"real"},
+      "data":{"nodetype":"category","input":"mode","content":[
+        {"key":"dm","value":{"nodetype":"category","input":"syst","content":[
+          {"key":"nom","value":0.9},{"key":"dm_up","value":1.1}],"default":0.9}},
+        {"key":"pt","value":{"nodetype":"category","input":"syst","content":[
+          {"key":"nom","value":0.91},{"key":"up","value":1.1}],"default":0.91}}]}}]})";
+  }
+  correctionManager->registerCorrection("test", path.string(), "test", {});
+  EXPECT_NO_THROW(correctionManager->requireCategoryKeys("test", "syst", {"nom", "dm_up"},
+                                                        {{"mode", "dm"}}));
+  EXPECT_THROW(correctionManager->requireCategoryKeys("test", "syst", {"up"},
+                                                      {{"mode", "dm"}}), std::invalid_argument);
+  EXPECT_THROW(correctionManager->requireCategoryKeys("test", "syst", {"typo"}), std::invalid_argument);
+  const auto entries = correctionManager->collectProvenanceEntries();
+  EXPECT_EQ(entries.at("calibration.test.sha256").size(), 64u);
+  EXPECT_EQ(entries.at("calibration.test.key"), "test");
+  EXPECT_EQ(entries.at("calibration.test.missing_category_policy"), "error");
+  std::filesystem::remove(path);
 }

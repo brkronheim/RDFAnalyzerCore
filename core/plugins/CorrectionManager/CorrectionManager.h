@@ -1,6 +1,7 @@
 #ifndef CORRECTIONMANAGER_H_INCLUDED
 #define CORRECTIONMANAGER_H_INCLUDED
 
+#include <unordered_set>
 #include <api/IConfigurationProvider.h>
 #include <api/IDataFrameProvider.h>
 #include <NamedObjectManager.h>
@@ -283,7 +284,24 @@ public:
    */
   void reportMetadata() override;
 
+  /// Require each label to be an explicit key on the named correctionlib
+  /// string category. Fixed selectors restrict the search to their branches
+  /// (for example, a tau ID measurement mode and working point).
+  /// Binned or flavor-dependent branches may still use payload defaults.
+  void requireCategoryKeys(
+      const std::string &name, const std::string &category,
+      const std::vector<std::string> &keys,
+      const std::unordered_map<std::string, std::string> &selectors = {});
+  /// Reject missing categories during evaluation while retaining numeric bin-flow handling.
+  void rejectMissingCategories(const std::string &name);
+
+  std::unordered_map<std::string, std::string>
+  collectProvenanceEntries() const override;
+
 private:
+  void recordBinding(const std::string &correction, const std::string &output,
+                     const std::vector<std::string> &arguments,
+                     const std::vector<std::string> &inputs, bool propagate);
   void applyCorrectionImpl(const std::string &correctionName,
                            const std::vector<std::string> &stringArguments,
                            const std::vector<std::string> &inputColumns,
@@ -315,6 +333,15 @@ private:
   std::unordered_map<std::string,
                      std::shared_ptr<const correction::CorrectionSet>>
       correctionSets_m;
+
+  struct CalibrationAsset {
+    std::string path;
+    std::string key;
+  };
+  std::unordered_map<std::string, CalibrationAsset> calibrationAssets_m;
+  std::unordered_map<std::string, std::string> payloadDigests_m;
+  std::unordered_map<std::string, std::string> calibrationBindings_m;
+  std::unordered_set<std::string> strictCategories_m;
 
   std::size_t batchInputIndex_m = 0;
   bool initialized_m = false;

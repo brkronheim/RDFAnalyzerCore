@@ -284,6 +284,7 @@ def build_bundle(records, *, semantic_config_compatibility=None):
     definitions, jobs, seen, scopes = {}, [], set(), {}
     build_reference = None
     semantic_configs = {}
+    calibration_digests = {}
     for record in sorted(records, key=lambda r: r["id"]):
         if record["id"] in seen:
             raise ValueError(f"Duplicate logical job contribution: {record['source']}")
@@ -315,6 +316,14 @@ def build_bundle(records, *, semantic_config_compatibility=None):
             if build_reference is not None and build_reference != build:
                 raise ValueError("Incompatible framework/extension builds in merge group")
             build_reference = build
+        payloads = calibration_digests.setdefault(scope, {})
+        for key, value in prov.items():
+            if not (key.startswith("plugin.") and ".calibration." in key and key.endswith(".sha256")):
+                continue
+            previous = payloads.setdefault(key, value)
+            if previous != value:
+                raise ValueError(f"Incompatible calibration asset for {scope}: {key} "
+                                 f"SHA-256 {previous} != {value}")
         config = {k: v for k, v in prov.items() if k.endswith(".config_hash")}
         invariant = {"build": build, "plugins": config, "regions": record["regions"],
                      "normalizations": record["normalizations"]}

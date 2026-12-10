@@ -15,7 +15,7 @@ from metadata_io import (JOB_KEY, REFERENCE_KEY, canonical, build_bundle,
 
 
 def job(path, identity, *, sample="sample", norm=2., regions=None, audit=None,
-        legacy=False, cut_label="selected", revision="abc", semantic_hash=None, products=None):
+        legacy=False, cut_label="selected", revision="abc", semantic_hash=None, products=None, calibration_digest=None):
     path = Path(path)
     f = ROOT.TFile.Open(str(path), "RECREATE")
     h = ROOT.TH1D("observable", "observable", 2, 0., 2.)
@@ -34,6 +34,8 @@ def job(path, identity, *, sample="sample", norm=2., regions=None, audit=None,
             "framework.git_hash": revision, "config.hash": str(identity)}
     if semantic_hash is not None:
         prov["config.semantic_hash"] = semantic_hash
+    if calibration_digest is not None:
+        prov["plugin.correctionManager.calibration.pileup.sha256"] = calibration_digest
     if products is not None:
         prov["observation.products.v1"] = canonical(products)
     document = {"schema_version": 1, "format": "rdf-job-metadata", "provenance": prov,
@@ -395,3 +397,12 @@ def test_manifest_merge_checks_sidecars_and_selects_physical_roles(tmp_path):
     (root.parent/ref["file"]).unlink()
     with pytest.raises((ValueError, FileNotFoundError)):
         validate_metadata_bundle(root)
+
+
+def test_incompatible_calibrations_fail_before_root_reduction(tmp_path):
+    paths = [job(tmp_path / "first.root", 1, calibration_digest="a" * 64),
+             job(tmp_path / "second.root", 2, calibration_digest="b" * 64)]
+    output = tmp_path / "merged.root"
+    with pytest.raises(ValueError, match="Incompatible calibration asset for sample.*pileup"):
+        merge_root_files(output, paths)
+    assert not output.exists()
