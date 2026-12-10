@@ -388,3 +388,10 @@ endif()
 add_executable(testStxsManager testStxsManager.cc)
 target_link_libraries(testStxsManager PRIVATE coreAll gtest gtest_main)
 add_test(NAME StxsManagerTest COMMAND testStxsManager)
+
+# Exercise the public header operations used by the compiled onboarding project.
+add_executable(testNativeSignalPhysics
+    "${CMAKE_SOURCE_DIR}/examples/native-signal/test_physics.cc")
+target_include_directories(testNativeSignalPhysics PRIVATE "${CMAKE_SOURCE_DIR}/core/interface")
+target_link_libraries(testNativeSignalPhysics PRIVATE ROOT::ROOTVecOps ROOT::MathCore GTest::gtest_main)
+add_test(NAME NativeSignalPhysicsTest COMMAND testNativeSignalPhysics)

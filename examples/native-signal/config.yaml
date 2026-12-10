@@ -1,0 +1,16 @@
+fileList: inputs/signal.root
+treeList: Events
+dtype: mc
+enableSkim: false
+enableSystematics: true
+enableCounters: true
+counterWeightBranch: genWeight
+name: signal
+batch: true
+threads: 1
+saveFile: events.root
+metaFile: native-signal.root
+tutorialNormalization: 0.5
+# For a separately configured CMS build, set the campaign for your input.
+# era: 22pre
+# tutorialPileup: true

@@ -21,6 +21,20 @@ git clone https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 ```
 
+Choose a starting route before configuring CMake. Both use the qualified
+ROOT/compiler environment.
+
+- **Native C++** builds only the analysis executable and `rdf-plot`.
+  From the Core checkout run
+  `git submodule update --init --recursive -- core/extern`, set
+  `RDF_CVMFS_ROOT_RELEASE=6.40.04` and source `env.sh`. Continue with the
+  [standalone or checkout-linked C++ build](tutorials/NATIVE_CPP.md).
+  The native build needs no Python authoring pip packages. The shipped
+  generator uses PyROOT from the same ROOT environment.
+- **Python** builds the authoring module and plot renderer using the
+  commands below. The separate statistics and production environments
+  are only needed when you reach those tutorials.
+
 From the repository root, activate the qualified ROOT release explicitly and
 build the Python authoring module and plot renderer. The first build can take
 several minutes. CMake downloads its pinned CPU ONNX Runtime automatically.
@@ -94,6 +108,17 @@ Expect 168 events and a peak at two jets in `signal/plots/n_jet.png`.
 The PDF is beside it. The example generates two small ROOT files locally.
 See the [first signal plot](tutorials/SIGNAL_PLOTS.md) tutorial to inspect the
 histogram and replace the input. Choose a fresh directory on repeated runs.
+
+### Reopen an analysis environment
+
+`env.sh` is the shared native activation script. In each fresh shell use
+the same `RDF_CORE`, ROOT release and compiler used at build time. For C++
+run `source "$RDF_CORE/env.sh"` with the documented ROOT release set, then
+put your build's `core/` on `PATH` or use the absolute renderer path.
+For Python repeat the virtualenv and Python component exports above.
+When using a differently named build, point both paths at that build.
+Run `doctor` after switching prefixes. Avoid adding a Python module
+from an older build to a new ROOT environment.
 
 ## Other installation paths
 

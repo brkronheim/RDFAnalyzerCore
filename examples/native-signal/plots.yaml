@@ -1,0 +1,15 @@
+schema_version: 1
+plots:
+  - metaFile: native-signal.root
+    outputFile: candidate_mass.png
+    additionalOutputs: [candidate_mass.pdf]
+    experiment: custom
+    experimentLabel: ""
+    xAxisTitle: Best dijet mass [GeV]
+    yAxisTitle: Weighted events / bin
+    drawRatio: false
+    processes:
+      - histogramName: candidate_mass
+        legendLabel: Tutorial signal
+        color: "#275E9B"
+        readSystematics: true
