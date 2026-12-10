@@ -49,9 +49,20 @@ int main(int argc, char **argv) {
     auto &variations = analysis.getSystematicManager();
     auto weights = WeightManager::create(analysis);
     if (dtype == "mc") {
-      const double scale = std::stod(option("tutorialNormalization", "1"));
+      double scale = std::stod(option("tutorialNormalization", "1"));
+      const auto luminosity = option("tutorialLuminosityPb", "");
+      if (!luminosity.empty()) {
+        if (options.count("tutorialNormalization"))
+          throw std::invalid_argument("Choose tutorialNormalization or tutorialLuminosityPb.");
+        const double crossSection = std::stod(config.get("xsec"));
+        const double sumWeights = std::stod(config.get("sum_weights"));
+        if (!std::isfinite(crossSection) || crossSection <= 0 ||
+            !std::isfinite(sumWeights) || sumWeights == 0.)
+          throw std::invalid_argument("Production normalization needs a positive xsec and nonzero sum_weights.");
+        scale = std::stod(luminosity) * crossSection / sumWeights;
+      }
       if (!std::isfinite(scale))
-        throw std::invalid_argument("tutorialNormalization must be finite");
+        throw std::invalid_argument("Tutorial normalization must be finite");
       weights->addScaleFactor("generator", "genWeight");
       weights->addNormalization("sample", scale);
     }

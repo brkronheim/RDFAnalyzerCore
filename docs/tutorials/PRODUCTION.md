@@ -53,6 +53,24 @@ To resume an interrupted run, rerun with the same inputs and
 retrying. When changing the event definitions or the sample, prepare a new
 campaign directory.
 
+## Run the corrected native C++ worker
+
+Start from the same generated input files in a fresh campaign directory. Use
+the CMS build of `native_signal` from the
+[native correction tutorial](CMS_NATIVE_RECIPES.md). The command below selects
+that executable instead of the Python worker and uses the Summer22 JEC,
+JER, Type-1 PUPPI delta and pileup recipes.
+
+```bash
+python "$RDF_CORE/examples/signal-analysis/production.py" --prepare --native-exe "$native_signal"
+snakemake -s "$RDF_CORE/examples/snakemake/Snakefile" --configfile campaign.yaml --cores 2
+```
+
+The worker uses 1000 pb⁻¹ and the manifest's per-sample cross section and
+full generated sum of weights. Use the merged sample files as `path`
+inputs in the [corrected fit model](CORRECTED_FIT.md).
+The merge sidecar preserves each partition's payload SHA-256 and keys.
+
 ## Move to HTCondor
 
 Start with the local run and its verified ROOT files. Use an authenticated

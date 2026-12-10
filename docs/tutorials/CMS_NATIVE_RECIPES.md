@@ -251,3 +251,90 @@ original object order.
 
 Continue with the [joint corrected fit](CORRECTED_FIT.md) or use the
 [public NanoAOD example](SIGNAL_PLOTS.md#try-a-larger-public-sample).
+
+
+## Reviewed photon and tau workflows
+
+The following additions require the local CMS `cms-correction-safety` branch
+based on the lock revision. The lock remains usable for existing published
+recipes. Point the CMS-enabled Core build at the reviewed local CMS worktree.
+These C++ helpers use the Summer22 preEE NanoAODv12 payload schema. They do not
+infer the NanoAOD version from the branch types.
+
+Include `<CmsCorrections.h>`, `<CmsYearConfig.h>` and
+`<CorrectionManager.h>`. Create the analyzer and the correction manager first.
+
+```cpp
+cms::CmsYearRegistry registry;
+registry.setYear("22pre");
+auto year = registry.load();
+CorrectionManager::create(analysis);
+
+cms::CmsCorrectionConfig config;
+config.yearSettings = &year;
+// For dtype: mc, choose the working points used in your DeepTau selection.
+config.applyTauCorrections = true;
+config.tauEnergy = {"Medium", "VVLoose", true};
+cms::configureCmsCorrectionWorkflow(analysis, config);
+```
+
+This defines `Tau_pt_corr_nominal`, `Tau_mass_corr_nominal` and
+`CorrectedTaus`. Input branches are `Tau_pt/eta/phi/mass`,
+`Tau_decayMode` and the unsigned-byte `Tau_genPartFlav`. The registry
+resolves the Summer22 `tau.json.gz` payload. `TauES` varies pT and mass
+together. The input decay mode and generator match select the payload branch.
+Set selection thresholds on the corrected collection so objects can migrate.
+Validate dependence on the gen-match codes used in your analysis.
+
+For `dtype: data`, use the following setup instead. Name the column with the
+photon **supercluster** eta and use the era's pT-dependent EGM payload.
+`Photon_eta` is used as a controlled input in the numerical fixture.
+
+```cpp
+cms::CmsCorrectionConfig config;
+config.yearSettings = &year;
+config.applyPhotonCorrections = true;
+config.photonDataScale = {photonScalePayload, photonSuperclusterEtaColumn, true};
+cms::configureCmsCorrectionWorkflow(analysis, config);
+```
+
+The input columns also include `Photon_pt`, `Photon_r9`, `Photon_eta` and
+`Photon_phi`. Use `Photon_pt_corr_nominal` or `CorrectedPhotons`;
+`PhotonScale` gives the paired directions. These recipes leave MET unchanged.
+The EGM MC payload includes smearing categories. The official prescription
+needed to qualify a standard MC smearing recipe, including interplay with the
+pT scale and correlated stochastic terms, could not be verified here.
+Keep photon ID and veto factors on the simulation weights side. Their
+summer22 keys are `Photon-ID-SF`, `Photon-CSEV-SF`, and
+`Photon-PixVeto-SF`. Check the payload's `ValType`, ID working point and
+supercluster coordinate contract. The veto factors take R9 in place of pT.
+[CMS NanoAOD object conventions](https://twiki.cern.ch/twiki/bin/view/CMSPublic/WorkBookNanoAOD).
+
+For a user-selected correctionlib category, call
+`manager.requireCategoryKeys(handle, "syst", labels, selectors)` before
+booking the evaluation. For Summer22 DeepTau VSjet the `dm` flag needs a
+mode-appropriate source such as `syst_alleras_up/down`. A payload default
+can otherwise return nominal for an unknown label. An explicitly configured
+`flag` selector restricts the check to the requested measurement mode.
+
+## Read the correction preflight and provenance
+
+Print the requested settings with `config.print(std::cout)` and
+`weights.print(std::cout)`. Call
+`cms::validateCmsCorrectionStack(config, &weights).print()` for unavailable
+assets before defining the graph. Setup then checks registered correction
+keys and the declared category labels for the strict recipes. Product
+observations distinguish intentional disabled or data identity outputs
+from opt-in compatibility fallbacks. An enabled fixed-WP c-tag or single-path
+trigger with missing assets now fails setup by default. See the local
+CMS header for the explicit legacy fallback switch.
+
+A standard output's `plugin.correctionManager.calibration.*` entries record
+resolved paths, payload SHA-256, correction keys, argument bindings and
+input columns. Core hashes compressed payload bytes during setup. The
+standard merge preserves per-job entries and rejects different digests for
+the same registered asset within a sample. External Rochester text and
+other evaluations that bypass the manager need their own metadata. A
+numerical domain fallback can still occur when legacy correctionlib
+evaluators encounter flow errors; use values within the selected payload's
+measurement range and inspect runtime warnings.

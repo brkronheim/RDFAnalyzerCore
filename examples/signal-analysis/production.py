@@ -4,11 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from analysis import book_histograms
-from rdfanalysis import Analysis, AnalysisConfig
-
-
-def prepare():
+def prepare(native_exe):
     import ROOT
     from run_bundle import compile_config_bundle
 
@@ -27,13 +23,21 @@ def prepare():
         datasets.append({"name": sample, "files": files, "dtype": "mc",
                          "xsec": xsec, "sum_weights": sumw})
 
+    if native_exe:
+        native_exe = native_exe.resolve(strict=True)
+        runtime = {"exe": str(native_exe)}
+        settings = {"era": "22pre", "enableSystematics": True, "enableCounters": True,
+                    "counterWeightBranch": "genWeight", "treeList": "Events",
+                    "tutorialPileup": True, "tutorialLuminosityPb": 1000.}
+    else:
+        runtime = {"python": {"entrypoint": "production.py", "modules": {"analysis.py": "analysis.py"}}}
+        settings = {"tutorial_luminosity_pb": 1000.}
     for path, data in {
         "datasets.yaml": {"datasets": datasets},
-        "worker.yaml": {"enableSkim": False, "threads": 1, "tutorial_luminosity_pb": 1000.,
-                        "sampleConfig": "datasets.yaml"},
+        "worker.yaml": {"enableSkim": False, "threads": 1, "sampleConfig": "datasets.yaml", **settings},
         "production-spec.yaml": {
             "version": 1, "name": "tutorial", "backend": "local", "state_root": "state",
-            "python": {"entrypoint": "production.py", "modules": {"analysis.py": "analysis.py"}},
+            **runtime,
             "submit_config": "bundle/submit_config.yaml",
             "dataset_manifest": "bundle/dataset_manifest.yaml",
             "options": {"make_test_job": False, "file_source": "manifest",
@@ -46,6 +50,9 @@ def prepare():
 
 
 def run_job(path):
+    from analysis import book_histograms
+    from rdfanalysis import Analysis, AnalysisConfig
+
     config = yaml.safe_load(Path(path).read_text())
     sources = config["fileList"]
     if isinstance(sources, str):
@@ -65,11 +72,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config", nargs="?", help="staged worker settings")
     parser.add_argument("--prepare", action="store_true", help="prepare a fresh local campaign")
+    parser.add_argument("--native-exe", type=Path, help="prepare for the compiled CMS native_signal")
     args = parser.parse_args()
+    if args.native_exe and not args.prepare:
+        parser.error("--native-exe requires --prepare")
     if args.prepare == bool(args.config):
         parser.error("provide either --prepare or the staged settings file")
     if args.prepare:
-        prepare()
+        prepare(args.native_exe)
     else:
         run_job(args.config)
 

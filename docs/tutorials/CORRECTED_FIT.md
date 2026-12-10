@@ -106,7 +106,8 @@ From the run directory generate plot requests and render them.
 
 ```bash
 python "$RDF_CORE/examples/signal-analysis/plot_fit.py" joint-full/injection.json \
-  --combine joint-full/fitDiagnostics.Tutorial.root --output joint-full/combine-plots
+  --combine joint-full/fitDiagnostics.Tutorial.root --output joint-full/combine-plots \
+  --combine-processes
 "$plotter" --config joint-full/combine-plots/plots.yaml
 
 python "$RDF_CORE/examples/signal-analysis/plot_fit.py" joint-full/injection.json \
@@ -199,3 +200,29 @@ grids. The verified profiles share a minimum at 1.6. At r=2.4 the
 Combine ΔNLL is about 0.81 and the interpolated Rabbit ΔNLL is about 0.91.
 Differences away from the minimum include the effects of interpolation
 between grid points and the backend likelihood conventions described above.
+
+
+## Diagnose the pileup uncertainty
+
+```bash
+python "$RDF_CORE/examples/signal-analysis/diagnose_shape.py" cms-cards/template_summary.json
+```
+
+The synthetic fixture samples `Pileup_nTrueInt` only between 20 and 29.
+The actual Summer22 BCD payload yields an up/down rate response of
+about -23%/+27–28% after selection in each signal/control region and process.
+The nuisance is shared across all four templates. The local Poisson
+information estimate gives `sigma(r)=0.399` with the full pileup effect
+and `0.222` with its rate component removed. Its correlation with r is
+about 0.83. This diagnostic changes no templates. The increase reflects
+the fixture's narrow pileup population and the resulting common rate
+dependence.
+
+For a matched profile, copy the cards and use template-derived rates
+(`rate -1 -1` per card) on both backends. Use Rabbit's
+`--rabbit-likelihood combine --rabbit-mc-stat card` and evaluate
+Combine `MultiDimFit --algo fixed --fixedPointPOIs r=<physical point>`
+at the decoded Rabbit scan points. Compare ΔNLL from each backend's
+own minimum. For these fixed synthetic observations and the matching
+shape and Gaussian MC-statistics conventions, five matched points
+from r=0.795 to 2.390 differed by at most `2.7e-5` in ΔNLL.
