@@ -5,6 +5,8 @@ description: Locate the optional CMS extension's owned workflows for era resolut
 
 # CMS extension workflows
 
+For a human's first corrected distribution, use the [CMS signal tutorial](../../../docs/tutorials/CMS_OBJECTS.md).
+
 CMS implementation guidance ships in the independently versioned extension.
 Read [CMS extension skill](../../../extensions/cms/.agents/skills/rdfanalyzer-cms-extension/SKILL.md),
 which routes to its era, correction, cleaning, object, weight and production

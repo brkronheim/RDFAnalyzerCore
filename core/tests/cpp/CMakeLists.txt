@@ -272,6 +272,12 @@ add_test(NAME OnnxManagerGpuIntegrationTest COMMAND testOnnxManagerGpu)
 endif()
 
 if(TARGET rdfanalyzer AND Python_EXECUTABLE)
+add_test(NAME SignalOnboardingTest
+         COMMAND ${Python_EXECUTABLE} ${CMAKE_SOURCE_DIR}/examples/signal-analysis/verify.py
+                 --renderer $<TARGET_FILE:rdf-plot> --templates)
+set_tests_properties(SignalOnboardingTest PROPERTIES
+    ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/python:${CMAKE_SOURCE_DIR}/core/python:$ENV{PYTHONPATH}"
+    TIMEOUT 120)
 add_test(NAME ExtensionBuildIntegrationTest COMMAND ${Python_EXECUTABLE}
          ${CMAKE_CURRENT_SOURCE_DIR}/test_extension_build.py
          ${CMAKE_BINARY_DIR}/python "${RDF_ENABLED_EXTENSIONS}")

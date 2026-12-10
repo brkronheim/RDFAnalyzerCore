@@ -1,5 +1,7 @@
 # Analysis Guide
 
+For a first analysis, use [the NanoAOD-to-fit tutorials](tutorials/HOME.md). This guide is the reference for longer, checkout-linked C++ analyses.
+
 This comprehensive guide walks you through creating a complete analysis with RDFAnalyzerCore using the config-based approach.
 
 ## Table of Contents

@@ -1,297 +1,58 @@
-# RDFAnalyzerCore Documentation
+# RDFAnalyzerCore documentation
 
-Welcome to the RDFAnalyzerCore documentation! This framework provides a powerful, config-driven system for building physics analyses with ROOT RDataFrame.
+Analyze ROOT event trees with RDataFrame in Python or C++. Use one event
+processing graph to produce weighted histograms and systematic variations
+for plots, production and statistical fits.
 
-## Getting Started
+## Getting started
 
-New to RDFAnalyzerCore? Start here:
+- [Install and verify RDFAnalyzerCore](GETTING_STARTED.md)
+- [Make your first signal plot and create a project](tutorials/SIGNAL_PLOTS.md)
+- [Apply CMS object corrections](tutorials/CMS_OBJECTS.md)
 
-- **[Getting Started Guide](GETTING_STARTED.md)** - Installation, setup, and your first analysis
-- **[Source Extensions](EXTENSIONS.md)** - Generic discovery and extension-owned build options
-- **[Optional CMS Extension](CMS_EXTENSION.md)** - Separate checkout, build modes, and analysis compatibility
-- **[Run Bundles](RUN_BUNDLES.md)** - Frozen inputs, execution identities, shared workflow and physics helpers
-- **[Quick Start](GETTING_STARTED.md#quick-start)** - Get running in 5 minutes
+## Beginner tutorials
 
-## Who should read what?
+Follow the [NanoAOD-to-fit series](tutorials/HOME.md) using one local signal
+analysis. Start with a branch, build a jet selection, add CMS corrections, and
+[produce weighted systematic histograms for multiple samples](tutorials/WEIGHTS_AND_REGIONS.md).
 
-- **Developers**: [Architecture](ARCHITECTURE.md), [API Reference](API_REFERENCE.md), [Plugin Development](PLUGIN_DEVELOPMENT.md)
-- **Analyzers**: [Getting Started](GETTING_STARTED.md), [Analysis Guide](ANALYSIS_GUIDE.md), [Configuration Reference](CONFIG_REFERENCE.md)
-- **Agents/automation**: [INDEX](INDEX.md), [Errors and Tracing](ERRORS_AND_TRACING.md), [Validation Reports](VALIDATION_REPORTS.md)
+## Common analysis tasks
 
-## User Documentation
+- [Cookbook](COOKBOOK.md)
+- [Troubleshooting](TROUBLESHOOTING.md)
+- [Python authoring](PYTHON_AUTHORING.md)
+- [Compiled C++ and Python steering](COMPILED_CPP_WORKFLOWS.md)
+- [Analysis Guide](ANALYSIS_GUIDE.md)
 
-### Building Analyses
+## Production workflows
 
-- **[Analysis Guide](ANALYSIS_GUIDE.md)** - Comprehensive guide to building analyses
-  - Step-by-step tutorial
-  - Working with data
-  - Event selection
-  - Machine learning integration
-  - Histogramming
-  - Complete examples
+- [Run the tutorial on multiple files](tutorials/PRODUCTION.md)
+- [Batch and scheduler setup](BATCH_SUBMISSION.md)
+- [Dataset manifests](DATASET_MANIFEST.md) and [production status](PRODUCTION_OBSERVABILITY.md)
 
-- **[Configuration Reference](CONFIG_REFERENCE.md)** - Complete configuration documentation
-  - Main configuration options
-  - Plugin configurations (BDT, ONNX, corrections, triggers, WeightManager, RegionManager, GoldenJsonManager, CutflowManager)
-  - Configuration file format and YAML config overview
-  - Example configurations
+## Statistical inference
 
-- **[Configuration Validation](CONFIGURATION_VALIDATION.md)** - YAML analysis config schema and validation
-  - Full JSON Schema reference for the analysis YAML config
-  - Validation error messages and troubleshooting
-  - Nuisance group, region, and histogram config schema
+- [Prepare templates and fit with Combine or Rabbit](tutorials/FIRST_FIT.md)
+- [Datacard generator](DATACARD_GENERATOR.md) and [nuisance groups](NUISANCE_GROUPS.md)
+- [Combine integration](COMBINE_INTEGRATION.md) and [Rabbit integration](RABBIT_INTEGRATION.md)
 
-### Python Analysis
+## API and configuration reference
 
-- **[Python installation](PYTHON_INSTALLATION.md)** - Install the frontend and verify the native runtime
-- **[Python authoring](PYTHON_AUTHORING.md)** - Build an analysis with settings, filters and histograms
-- **[Compiled C++ workflows](COMPILED_CPP_WORKFLOWS.md)** - Steer an existing executable from Python
-- **[Python bindings](PYTHON_BINDINGS.md)** - Access the underlying native API
-- **[Python Bindings Testing](PYTHON_BINDINGS_TESTING.md)** - Validation and troubleshooting guide
-- **[Combine and Rabbit fits](RABBIT_INTEGRATION.md)** - Shared statistical tools, native CUDA and multi-GPU fitting, and vjet adapters
+- [API reference](API_REFERENCE.md), [function catalog](FUNCTION_CATALOG.md) and [Doxygen](doxygen/index.html)
+- [Configuration](CONFIG_REFERENCE.md), [histogram configuration](CONFIG_HISTOGRAMS.md) and [validation](CONFIGURATION_VALIDATION.md)
+- [Physics objects](PHYSICS_OBJECTS.md), [systematic authoring](SYSTEMATIC_AUTHORING.md) and [region binding](REGION_BINDING.md)
+- [Plotting](PLOTTING.md), [output format](OUTPUT_SCHEMA.md) and [metadata](METADATA.md)
 
-### Framework Features
+## Advanced functionality
 
-- **[Machine Learning](ANALYSIS_GUIDE.md#machine-learning-integration)**
-  - **[ONNX Models](ONNX_IMPLEMENTATION.md)** - Runtime ML from any framework (PyTorch, TensorFlow, scikit-learn)
-  - **[SOFIE Models](SOFIE_IMPLEMENTATION.md)** - C++ inference generated with the standalone PyPI package
-  - **[BDT Models](CONFIG_REFERENCE.md#bdt-manager-configuration)** - FastForest boosted decision trees
-  - **[ONNX Multi-Output](ONNX_MULTI_OUTPUT.md)** - Models with multiple outputs
+- [CMS extension](CMS_EXTENSION.md), [CMS stack reference](CMS_STANDARD_STACK.md) and [tagger working points](TAGGER_WORKING_POINTS.md)
+- [Run bundles](RUN_BUNDLES.md), [stitching](STITCHING.md) and [portable statistical models](PORTABLE_STATISTICAL_MODELS.md)
+- [Analyzer SDK](ANALYZER_SDK.md), [authoring compatibility](AUTHORING_COMPATIBILITY.md), and [native bindings](PYTHON_BINDINGS.md)
+- [ONNX Runtime](ONNX_IMPLEMENTATION.md), [SOFIE](SOFIE_IMPLEMENTATION.md) and [tag and probe](TAG_AND_PROBE.md)
+- [Release notes and migration](RELEASE_NOTES.md)
 
-- **[Batch Submission](BATCH_SUBMISSION.md)** - HTCondor job submission guide
-- **[XrdAdaptor input](xrd-adaptor.md)** - Default framework XRootD reader and worker runtime
-- **[ROOT input cache](INPUT_CACHE.md)** - TTree cache and next-file prefetch controls
+## Framework development
 
-### Data Management & Outputs
-
-- **[Dataset Manifest](DATASET_MANIFEST.md)** - Describing and managing input datasets
-  - Dataset manifest file format and schema
-  - Sample metadata, cross-sections, and grouping
-
-- **[Output Schema](OUTPUT_SCHEMA.md)** - Structure of framework output files
-  - ROOT output file layout (event tree, histograms, metadata)
-  - Histogram naming conventions and cutflow outputs
-
-- **[Validation Reports](VALIDATION_REPORTS.md)** - Automated output validation
-  - Interpreting validation report contents
-  - Checking histogram integrity and cutflow consistency
-
-### Systematics & Physics Objects
-
-- **[Nuisance Groups](NUISANCE_GROUPS.md)** - Configuring systematic nuisance groups
-  - Weight and shape systematic definitions
-  - Nuisance group YAML schema and examples
-
-- **[Region Binding](REGION_BINDING.md)** - Region-aware histogram and cutflow auto-binding
-  - Defining analysis regions and hierarchies
-  - Automatic per-region histogram booking
-
-- **[Physics Objects](PHYSICS_OBJECTS.md)** - Physics object collection reference
-  - Standard column names for leptons, jets, MET, and other objects
-  - Collection conventions and branch naming
-
-- **[Jet Energy Corrections](JET_ENERGY_CORRECTIONS.md)** - JES/JER correction plugin reference
-  - CMS NanoAOD JEC workflow (strip, apply, systematic sets)
-  - Type-1 MET propagation
-  - PhysicsObjectCollection integration and variation maps
-
-- **[CMS Correction Stack](CMS_CORRECTIONS.md)** - Unified CMS correction-manager workflow
-  - Regular and compound correctionlib support
-  - Mixed scalar/vector correction inputs
-  - Jet, electron, and muon correction patterns
-  - Corrected full-object collection plugins
-  - Minimal-code analysis integration
-
-### Reusable analysis operations
-
-[Source, friend and output contracts](SOURCE_AND_OUTPUT_CONTRACTS.md) explains configuration and migration.
-
-[Analysis function catalog](FUNCTION_CATALOG.md) — find matching C++ and Python operations by task.
-
-### Batch Processing & Performance
-
-- **[Snakemake campaigns](../examples/snakemake/README.md)** — production, merging, plotting and fits.
-
-- **[Performance Monitoring](PERFORMANCE_MONITORING.md)** - Profiling and tuning analysis jobs
-  - Identifying bottlenecks in RDataFrame processing
-  - Memory and CPU usage guidelines
-
-### API Reference
-
-- **[API Reference](API_REFERENCE.md)** - Complete API documentation
-  - Analyzer class
-  - Configuration interfaces
-  - Data management
-  - Plugin interfaces
-  - Manager implementations
-- **[Installed C++ SDK](ANALYZER_SDK.md)** - Build and link an external analysis with CMake
-- **[Search Documentation](SEARCH.html)** - Keyword search across all site pages
-- **[Doxygen API Documentation](doxygen/index.html)** - Generated C++ API docs from source
-
-## Developer Documentation
-
-### Extending the Framework
-
-
-- **[Architecture](ARCHITECTURE.md)** - Internal design and structure
-  - Design philosophy
-  - Core components
-  - Plugin system
-  - Data flow
-  - Build system
-
-- **[Plugin Development](PLUGIN_DEVELOPMENT.md)** - Creating custom plugins
-  - When to create a plugin
-  - Plugin types
-  - Step-by-step guide
-  - Advanced patterns
-  - Testing
-
-## Key Concepts
-
-### Config-Driven Design
-
-RDFAnalyzerCore separates configuration from code:
-
-```yaml
-# config.yaml
-fileList: data.root
-saveFile: output.root
-threads: -1
-onnxConfig: cfg/onnx_models.yaml
-```
-
-Same binary, different configs = different analyses. Version control your configs with Git for reproducibility.
-
-### Plugin Architecture
-
-Framework is extensible via plugins:
-
-- **BDTManager**: Boosted decision trees
-- **OnnxManager**: Neural networks and ML models
-- **SofieManager**: Compiled inference callables
-- **CorrectionManager**: Scale factors and corrections
-- **JetEnergyScaleManager**: JES/JER corrections, JER smearing, CMS systematic sets, MET propagation, and PhysicsObjectCollection integration
-- **ElectronEnergyScaleManager**: Electron scale and smearing workflows via ObjectEnergyManagerBase
-- **MuonRochesterManager**: Rochester and Run 3 muon scale-resolution workflows
-- **TriggerManager**: Trigger logic
-- **NDHistogramManager**: N-dimensional histograms
-- **WeightManager**: Nominal and varied event weights
-- **RegionManager**: Named analysis regions with hierarchy
-- **CutflowManager**: Sequential cutflow and N-1 tables
-- **GoldenJsonManager**: Data certification via golden JSON
-
-Add custom plugins without modifying core code.
-
-### Lazy Evaluation
-
-Built on ROOT RDataFrame's lazy evaluation:
-
-```cpp
-analyzer.Define("var", ...);    // Queued
-analyzer.Filter("cut", ...);    // Queued
-analyzer.run();                // Executes all at once
-```
-
-Efficient processing with automatic optimization.
-
-## Quick Links
-
-### For New Users
-
-1. [Installation](GETTING_STARTED.md#quick-start)
-2. [Create Your First Analysis](GETTING_STARTED.md#step-1-create-your-analysis-directory)
-3. [Configuration Basics](CONFIG_REFERENCE.md#main-configuration-file)
-4. [Analysis Tutorial](ANALYSIS_GUIDE.md#step-by-step-tutorial)
-
-### For Advanced Users
-
-1. [Architecture Overview](ARCHITECTURE.md#design-philosophy)
-2. [Creating Plugins](PLUGIN_DEVELOPMENT.md#plugin-shapes)
-3. [Systematic Uncertainties](ANALYSIS_GUIDE.md#systematics)
-4. [HTCondor Submission](ANALYSIS_GUIDE.md#advanced-topics)
-
-### Common Tasks
-
-- **Add ML model**: [ONNX Configuration](CONFIG_REFERENCE.md#onnx-manager-configuration)
-- **Apply corrections**: [CorrectionManager](CONFIG_REFERENCE.md#correction-manager-configuration)
-- **Apply JES/JER corrections**: [Jet Energy Corrections](JET_ENERGY_CORRECTIONS.md)
-- **Apply CMS object corrections**: [CMS Correction Stack](CMS_CORRECTIONS.md)
-- **Book histograms**: [Histogramming Guide](ANALYSIS_GUIDE.md#histogramming)
-- **Handle systematics**: [Systematics Guide](ANALYSIS_GUIDE.md#systematics)
-- **Submit to batch**: [HTCondor Scripts](ANALYSIS_GUIDE.md#advanced-topics)
-- **Validate my config**: [Configuration Validation](CONFIGURATION_VALIDATION.md)
-- **Understanding outputs**: [Output Schema](OUTPUT_SCHEMA.md)
-- **Physics object collections**: [Physics Objects](PHYSICS_OBJECTS.md)
-
-## Examples
-
-### Minimal Analysis
-
-```cpp
-#include <analyzer.h>
-
-int main(int argc, char **argv) {
-    Analyzer analyzer(argv[1]);
-
-    // Define variable
-    analyzer.Define("pt_gev",
-        [](float pt) { return pt / 1000.0; },
-        {"jet_pt"}
-    );
-
-    // Apply selection
-    analyzer.Filter("pt_cut",
-        [](float pt) { return pt > 25.0; },
-        {"pt_gev"}
-    );
-
-    // Apply ML model
-    auto onnx = analyzer.getPlugin<OnnxManager>("onnx");
-    onnx->applyAllModels();
-
-    // Save
-    analyzer.run();
-    return 0;
-}
-```
-
-### Full Analysis Example
-
-See [Complete Example](ANALYSIS_GUIDE.md#complete-example) in the Analysis Guide for a production-ready analysis with:
-- Event selection
-- Machine learning
-- Corrections
-- Histograms
-- Systematics
-
-## Requirements
-
-- **ROOT**: 6.30/02 or later
-- **CMake**: 3.19.0 or later
-- **Compiler**: C++17 compatible
-- **OS**: Linux, macOS
-
-ONNX Runtime is downloaded automatically during build.
-
-## Support
-
-- **Documentation**: Browse this site
-- **GitHub**: [RDFAnalyzerCore Repository](https://github.com/brkronheim/RDFAnalyzerCore)
-- **Issues**: [Report a bug](https://github.com/brkronheim/RDFAnalyzerCore/issues)
-- **Examples**: Check `analyses/ExampleAnalysis/` in the repository
-
-## Contributing
-
-Contributions welcome! See [Plugin Development Guide](PLUGIN_DEVELOPMENT.md) to get started.
-
-For framework design details, see the [Architecture Guide](ARCHITECTURE.md) and
-[Plugin Development Guide](PLUGIN_DEVELOPMENT.md).
-
-## License
-
-RDFAnalyzerCore uses the [MIT License](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/LICENSE). Third-party components retain their own licenses and notices.
-
----
-
-**Repository**: https://github.com/brkronheim/RDFAnalyzerCore
+Use [Architecture](ARCHITECTURE.md), [Plugin Development](PLUGIN_DEVELOPMENT.md)
+and [Performance Tuning](PERFORMANCE_TUNING.md). Find further references in the
+[documentation index](INDEX.md) or [search](SEARCH.md).

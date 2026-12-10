@@ -1,0 +1,68 @@
+# Troubleshoot an analysis
+
+## Environment failures
+
+`python -m rdfanalysis doctor` checks PyROOT, the interpreter ABI and the
+Python and native authoring modules. Use `--cms` for CMS corrections and
+`--numba` for the optional compiled Python kernels. A wrong path in the
+report usually means that the shell inherited a different ROOT, virtualenv
+or installation of `rdfanalyzer`. In a fresh shell, source the chosen ROOT
+environment, activate its virtualenv and add the matching local Python
+component. Reconfigure in a fresh build directory when changing toolchains.
+If the linker cannot find ONNX Runtime, check the CMake download error
+or supply the matching extracted package. [Installation](GETTING_STARTED.md).
+
+## Input and configuration failures
+
+- Run `python analysis.py inputs/signal.root --inspect` to check the tree and
+  original columns in the signal project. For many files, use the
+  [per-file input schema preflight](INPUT_SCHEMA_PREFLIGHT.md) to check presence
+  and types before processing. For a remote open failure, check the URL and
+  access independently with your site's XRootD tools.
+- Confirm all ROOT branches have the type your compiled code expects.
+  `analysis.describe(include_types=True)` reports types in a constructed
+  Python graph. Fix the source type or use an explicit compatible conversion.
+- Validate YAML before using it in production. From the Core checkout run
+  `python core/python/validate_config.py --analysis-config /path/to/config.yaml`.
+  For Python settings call `config.validate().raise_if_invalid()`.
+  [Configuration validation](CONFIGURATION_VALIDATION.md).
+- Use `analysis.explain("leading_pt")` to trace the named Python definition
+  and declared input columns before running. Inspect `analysis.variation_labels`
+  for variations. An event selection that removes nominal failures too early
+  can hide migrations. [Systematic authoring](SYSTEMATIC_AUTHORING.md).
+
+## Corrections, histograms and normalization
+
+- Check the campaign and data/MC mode against the input NanoAOD. A failing
+  CMS setup names the missing payload path or input column. Use
+  `recipe.validate("assets").raise_if_invalid()` for explicitly configured
+  local payload paths. Native setup resolves the era defaults and checks the
+  correction definitions. Start a fresh Analysis object after failed setup.
+  [CMS correction walkthrough](tutorials/CMS_OBJECTS.md).
+- Confirm the output directory is writable and inspect the **metadata file**
+  for histograms. If the plotter cannot find a histogram, check the case of
+  its name and the configured directory. For the tutorial this directory is
+  `python_histograms`. With native sparse output, inspect the schema and
+  explicit category selections. [Plot input formats](PLOTTING.md#native-sparse-output).
+- Inspect counts, sums and variances together. Check under/overflow and
+  signed generator weight cancellation, along with units for luminosity,
+  cross section and any filter efficiency. When sample normalization is
+  already applied, leave the plotter's scale at one.
+  [Normalization example](tutorials/WEIGHTS_AND_REGIONS.md#normalize-once).
+- For partition failures, read the worker log for the failing partition,
+  compare the recorded configuration with the intended input, and inspect
+  the verified index. `python -m rdfproduction production-status campaign.yaml`
+  summarizes the local records. [Production observability](PRODUCTION_OBSERVABILITY.md).
+
+## Fit failures
+
+| Failure | What to inspect |
+| --- | --- |
+| Shape file or template is missing | Keep shapes beside their card. Check the card's `shapes` expansion, nuisance suffixes and expected sample coverage. Regenerate the card and inspect the template summary before retrying. |
+| Negative nominal/varied bin or incompatible binning | Plot and inspect the affected process. Use consistent, reviewed binning for all directions and datasets. Preserve variances and check low-statistic bins and cancellations. |
+| Rabbit rejects zero yield | Check whether the bin has different support between nominal and variations. Review the interpolation and support policy. The tutorial uses positive common support in the fitted channel. |
+| Combine or Rabbit import fails | Check `command -v combine`, `command -v text2workspace.py` and `RDF_RABBIT_PYTHON`. Use the same ROOT for Combine and PyROOT. Use the pinned dedicated environment for Rabbit. |
+| Minimizer or covariance fails | Compare the expected and observed channel sums, then inspect the fit log, parameter bounds, gradient or EDM and covariance. An unconstrained or highly correlated process can leave the fit ill-conditioned. Start with the expected single-channel fit to isolate the difference. |
+| Fit output is missing or stale | Check the driver exit, fresh log and fit result paths. Verify the workspace/card and input identity before interpreting a saved result. |
+
+[Template validation and worked fits](tutorials/FIRST_FIT.md).
