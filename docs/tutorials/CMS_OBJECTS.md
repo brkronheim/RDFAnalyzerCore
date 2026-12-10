@@ -1,5 +1,9 @@
 # Apply CMS object corrections
 
+For the full [correction capability matrix](../CORRECTION_CATALOG.md),
+including photons, taus, tagging and MET XY, and for [native C++ recipes](CMS_NATIVE_RECIPES.md),
+start with those resources. This page follows the typed Python interface.
+
 From your [signal project](SIGNAL_PLOTS.md), activate the CMS-enabled
 installation and check it with `python -m rdfanalysis doctor --cms`.
 This checkpoint applies AK4 jet energy corrections (JEC), simulation jet
@@ -117,7 +121,7 @@ documents the pinned API.
 | Muon momentum | `jets=False, muons=True`. Use Run 3 with the registry's scale/resolution JSON. Supply `Muon_{pt,eta,phi,mass,charge}`, plus per-event identifiers and the inputs expected by the selected scale and resolution recipe. Use `muon_pt`. The physical `Muon_mass` is retained. Inspect `MuonScale` and `MuonSmear` families where emitted. Run 2 Rochester uses the separate native workflow, with the correct text payload and tracker-layer/matching inputs. |
 | Electron energy | `jets=False, electrons=True`. Run 3 data scale uses the selected EGM payload with run, seed gain, r9 and supercluster eta (typically `Electron_eta + Electron_deltaEtaSC`). MC uses resolution smearing and event identity. Supply the full electron four-vector. Use `electron_pt` and `electron_mass`, and inspect `ElectronScale` and `ElectronSmear`. Run 2 NanoAOD uses the extension's identity prescription because those input kinematics include the calibration. |
 | MET | `jets=True, met_type1=True` propagates the jet change from NanoAOD input to the corrected jets using `PuppiMET_{pt,phi}`. Use `met_pt` and `met_phi`. A raw Type-1 rebuild uses `rebuild_puppi_met=True` with additional raw MET and low-pT jet inputs for its recipe. Check the [MET inputs and prescription](../JET_ENERGY_CORRECTIONS.md) before choosing a rebuild. |
-| Photons | The pinned typed workflow has no photon energy scale/smearing recipe. For photon ID or energy calibrations, use an analysis-reviewed correctionlib payload and inputs. Payload availability alone does not establish a wired recipe. |
+| Photons | The typed CMS workflow has no photon recipe. Use a reviewed payload through the generic Python interface or the [native photon energy manager](CMS_NATIVE_RECIPES.md#photon-energy-photon-id-tau-energy-and-tau-id). |
 
 For C++ configurations, use the [native CMS stack recipe](../CMS_STANDARD_STACK.md)
 with `CmsYearRegistry`, `CmsCorrectionConfig` and the correction-workflow

@@ -22,7 +22,7 @@ std::string authorObjects(Analyzer &analysis) {
 
   cms::CmsYearRegistry registry;
   registry.setYear(era);
-  const auto settings = registry.load();
+  auto settings = registry.load();
   cms::CmsCorrectionConfig corrections;
   corrections.yearSettings = &settings;
   corrections.jesMode = cms::CmsCorrectionConfig::Total;
@@ -36,7 +36,37 @@ std::string authorObjects(Analyzer &analysis) {
     return recipe == "electron" ? "Electron_pt_corr_nominal" : "Muon_pt_corr_nominal";
   }
 
-  // These three recipes use explicit Summer22 payloads and category choices.
+  if (recipe == "muon-id" || recipe == "muon-iso" ||
+      recipe == "electron-id" || recipe == "electron-reco") {
+    if (dtype != "mc")
+      throw std::invalid_argument("Lepton efficiency scale factors require dtype: mc");
+    CorrectionManager::create(analysis);
+    cms::CmsWeightConfig weights;
+    weights.yearSettings = &settings;
+    weights.isMC = true;
+    auto &systematics = analysis.getSystematicManager();
+    if (recipe == "muon-id" || recipe == "muon-iso") {
+      settings.muonCorrection = config.get("muonIDCorrection");
+      weights.muonIsoCorrection = config.get("muonIsoCorrection");
+      weights.applyMuonScaleFactors = true;
+      cms::defineCmsMuonScaleFactors(analysis, weights);
+      tutorial::recordPayload(analysis, "muon_sf", settings.muonFile);
+      const std::string base = recipe == "muon-id" ? "muon_id_sf_" : "muon_iso_sf_";
+      systematics.registerVariationColumns(base + "nominal_vec", "muonSF",
+                                           base + "systup_vec", base + "systdown_vec");
+      return base + "nominal_vec";
+    }
+    settings.electronWorkingPoint = config.get("electronWorkingPoint");
+    weights.applyElectronScaleFactors = true;
+    cms::defineCmsElectronScaleFactors(analysis, weights);
+    tutorial::recordPayload(analysis, "electron_sf", settings.electronFile);
+    const std::string base = recipe == "electron-id" ? "electron_id_sf_" : "electron_reco_sf_";
+    systematics.registerVariationColumns(base + "nominal_vec", "electronSF",
+                                         base + "up_vec", base + "down_vec");
+    return base + "nominal_vec";
+  }
+
+  // The photon and tau recipes use explicit Summer22 payloads and category choices.
   if (settings.canonicalYear != "2022_preEE")
     throw std::invalid_argument("This payload recipe expects era 22pre");
   if ((recipe == "photon-scale" && dtype != "data") ||
@@ -45,7 +75,7 @@ std::string authorObjects(Analyzer &analysis) {
   const auto payload = config.get("payload");
   auto manager = CorrectionManager::create(analysis);
   auto &systematics = analysis.getSystematicManager();
-  analysis.setTaskMetadata("tutorial.correction.payload", payload);
+  tutorial::recordPayload(analysis, recipe, payload);
   std::cout << "Using " << payload << '\n';
 
   if (recipe == "photon-id") {

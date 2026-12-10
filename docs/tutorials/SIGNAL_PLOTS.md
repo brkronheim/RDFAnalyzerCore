@@ -58,6 +58,28 @@ example demonstrates the input format and uses signed generator weights.
 Its yields have no luminosity normalization.
 [CERN Open Data record, files and provenance](https://opendata.cern.ch/record/74114).
 
+### Try a larger public sample
+
+The same CERN Open Data record has a 25.8 MB file with 12,830 events.
+It provides a broader jet pT and multiplicity sample for educational plots.
+Set its path in the Python command or as `fileList` in the native
+project YAML. It remains a single slice of the published simulation.
+
+```bash
+public_signal='root://eospublic.cern.ch//eos/opendata/cms/mc/RunIISummer20UL16NanoAODv9/ZH_HToBB_ZToBB_M-125_TuneCP5_13TeV-powheg-pythia8/NANOAODSIM/106X_mcRun2_asymptotic_v17-v2/50000/B571BACC-60CE-4D41-BE9A-5B61AC352318.root'
+python analysis.py "$public_signal" --stage objects --weight gen \
+  --sample "CMS Open Data ZH" --output public-zh-larger
+rdf-plot --config public-zh-larger/plots.yaml
+```
+
+For the native correction example set `era: 2016post`, `dtype: mc`,
+and `tutorialNormalization: 1` for generator-weighted shapes. For an
+internal Run 3 input substitute its true campaign and check the
+NanoAOD schema and effective cross section. The synthetic fixtures
+are for deterministic tests. These public files illustrate workflows
+with realistic kinematics and have no tutorial measurement claim.
+[CERN Open Data record and complete sample](https://opendata.cern.ch/record/74114).
+
 ## Select jets and plot their kinematics
 
 ```bash
@@ -96,7 +118,8 @@ with the sample. Plot weights and normalization are explained in
 
 ## Compiled C++
 
-Use the same ROOT environment and synthetic input. The C++ example reads
+For the full [native project and CMS workflow](NATIVE_CPP.md), start on that route.
+The minimal C++ counterpart uses the same ROOT environment and synthetic input. It reads
 the same `Events/nJet` branch, uses the Analyzer's RDataFrame node to book a
 histogram and writes a flat TH1 for the same renderer.
 

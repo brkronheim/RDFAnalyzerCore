@@ -5,7 +5,7 @@ description: Apply or modify correctionlib evaluation, jet and lepton energy sca
 
 # Object corrections and collections
 
-Select the detail reference for the requested family:
+The [correction capability matrix](../../../docs/CORRECTION_CATALOG.md) records the pinned CMS interface scope and points to executable C++ and Python recipes. Select the detail reference for the requested family:
 
 - [Correctionlib and energy managers](references/energy-managers.md): CorrectionManager, JES/JER, electron/photon/tau scales, and muon Rochester corrections.
 - [Physics-object collections](references/collections.md): indices, overlap removal, corrected collection wrappers, and workflow actions.

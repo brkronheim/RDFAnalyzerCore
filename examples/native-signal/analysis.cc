@@ -82,7 +82,9 @@ int main(int argc, char **argv) {
     regions->declareRegion("cr", "cr");
     auto frame = analysis.getDataFrameProvider().getDataFrame();
     std::vector<ROOT::RDF::RResultPtr<TH1D>> histograms;
+    std::string labels;
     for (const auto &label : variations.getVariationLabels()) {
+      labels += labels.empty() ? label : "," + label;
       const auto column = [&](const std::string &name) {
         return label == "Nominal" ? name : variations.getVariationColumnName(name, label);
       };
@@ -109,6 +111,7 @@ int main(int argc, char **argv) {
           {"corrected_met", "Corrected PUPPI missing p_{T} [GeV]", 50, 0., 250.},
           "PuppiMET_pt_corr_nominal", "event_weight"));
 
+    analysis.setTaskMetadata("tutorial.variations", labels);
     analysis.run();
     // Save portable TH1 slices beside the Analyzer's counters and provenance.
     // Native sparse histograms are available with NDHistogramManager instead.

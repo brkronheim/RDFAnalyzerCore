@@ -1,5 +1,11 @@
 # CMS Standard Correction Stack — User Recipe
 
+Start with the [correction capability matrix](CORRECTION_CATALOG.md)
+and [executable native recipes](tutorials/CMS_NATIVE_RECIPES.md). They
+distinguish the pinned implementation from the older stack diagrams below.
+The native stack does not automatically configure Run 2 Rochester or a
+tau-energy recipe.
+
 This document is a quick-start recipe for applying the standard set of CMS
 corrections and weights in an RDFAnalyzerCore analysis.  It describes the
 exact call order, flags to enable, output columns produced, and extension
@@ -65,7 +71,7 @@ void setupCmsStack(Analyzer &an, const std::string &year, bool isMC) {
   wCfg.applyMuonScaleFactors = true;
   wCfg.applyElectronScaleFactors = true;
   wCfg.applyBTagScaleFactors = true;
-  wCfg.applyTriggerScaleFactors = true;     // POG generic trigger SFs
+  wCfg.applyTriggerScaleFactors = true;     // configured trigger SFs
 
   // 8. Configure and compute all weights
   setupCmsStandardWeights(an, wCfg);
@@ -116,7 +122,6 @@ for version-dependent type differences.
 | `applyFatJetCorrections` | false | JEC/JER for AK8 fat-jets |
 | `applyElectronCorrections` | false | Electron energy scale + smearing |
 | `applyMuonCorrections` | false | Muon scale/resolution (Run 3 correctionlib or Run 2 RoccoR) |
-| `applyTauCorrections` | false | Tau energy scale |
 | `applyBtagCorrections` | false | Create b-tag TaggerWorkingPointManager (required for b-tag SFs) |
 | `applyCtagCorrections` | false | Create c-tag TaggerWorkingPointManager (required for c-tag SFs) |
 | `applyHemIssueFilter` | false | 2018 HEM issue jet veto |
@@ -135,7 +140,7 @@ for version-dependent type differences.
 | `applyElectronScaleFactors` | false | Electron ID + reconstruction SFs |
 | `applyBTagScaleFactors` | false | B-tag fixed-WP or shape SFs |
 | `applyCTagScaleFactors` | false | C-tag fixed-WP or shape SFs |
-| `applyTriggerScaleFactors` | false | POG generic trigger SFs (muon×electron) |
+| `applyTriggerScaleFactors` | false | configured trigger SFs (muon×electron) |
 | `applyL1PrefireWeights` | false | L1 prefiring weights (2016/2017) |
 
 ---
@@ -153,11 +158,9 @@ for version-dependent type differences.
 | `PuppiMET_pt_corr_nominal` | Type-1 MET corrected pT | `applyMetType1` |
 | `Electron_pt_corr_nominal` | Scale/smear-corrected electron pT | `applyElectronCorrections` |
 | `Muon_pt_corr_nominal` | Scale-corrected muon pT | `applyMuonCorrections` |
-| `SelectedTau_pt_corr_nominal` | Energy-scale-corrected tau pT | `applyTauCorrections` |
 | `CorrectedJets` | PhysicsObjectCollection of AK4 jets | `applyJetCorrections` |
 | `CorrectedElectrons` | PhysicsObjectCollection of electrons | `applyElectronCorrections` |
 | `CorrectedMuons` | PhysicsObjectCollection of muons | `applyMuonCorrections` |
-| `CorrectedTaus` | PhysicsObjectCollection of taus | `applyTauCorrections` |
 | `CorrectedFatJets` | PhysicsObjectCollection of AK8 jets | `applyFatJetCorrections` |
 | `hem_veto_pass` | HEM filter pass flag | `applyHemIssueFilter` |
 | `met_filter_pass` | Combined MET filter flag | always (if columns exist) |
