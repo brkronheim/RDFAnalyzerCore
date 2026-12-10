@@ -1,10 +1,6 @@
 *.o
 *.png
 *.root
-*/.law
-*/.law/*
-.law
-.law/*
 !aux/*.root
 *x509*
 
@@ -44,7 +40,6 @@ analyses/*
 !/analyses/CMS_Run2016_DoubleMuon/
 /analyses/CMS_Run2016_DoubleMuon/*
 !/analyses/CMS_Run2016_DoubleMuon/rdf-dependencies.cmake
-core/python/law/index
 skimRun*/
 .skimRun_*.rdf-production.lock
 .snakemake/

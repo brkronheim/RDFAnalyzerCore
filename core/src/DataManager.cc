@@ -432,7 +432,10 @@ ROOT::RDF::RNode DataManager::getDataFrame() { return df_m; }
  * @brief Set the current RDataFrame node
  * @param node The RNode to set
  */
-void DataManager::setDataFrame(const ROOT::RDF::RNode &node) { df_m = node; }
+void DataManager::setDataFrame(const ROOT::RDF::RNode &node) {
+  installDataFrame(node);
+  rdf::detail::observeRawAssignment(*this);
+}
 
 void DataManager::markInputDependenciesIncomplete(const std::string &reason) {
   for (auto &chain : chain_vec_m)
@@ -483,7 +486,8 @@ void DataManager::defineVectorImpl(std::string name,
   // path.  Keeping this in one helper ensures systematic columns preserve all
   // existing type checks and scalar/RVec conversion behavior.
   auto defineVectorColumn = [&](const std::string &outputName,
-                                const std::vector<std::string> &inputColumns) {
+                                const std::vector<std::string> &inputColumns,
+                                const std::string &label) {
     if (df_m.HasColumn(outputName)) {
       return;
     }
@@ -529,10 +533,19 @@ void DataManager::defineVectorImpl(std::string name,
     const bool useJit = inputColumns.size() > 1 ||
         targetType == DefineVectorTypeToken::Unsupported ||
         (!inputTypes.empty() && inputTypes.front() == DefineVectorTypeToken::Unsupported);
+    const auto recordPack = [&] {
+      if (rdf::detail::fullObservationPlan(*this))
+        rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack", {},
+                                    {{"pack.layout", allScalar ? "scalars" : "concatenate"}, {"pack.type", type}});
+      else
+        rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
+    };
     if (useJit) {
       df_m = rdfcolumnpacker::definePackedVector(df_m, outputName, inputColumns,
           type, allScalar ? rdfcolumnpacker::PackingLayout::Scalars
                           : rdfcolumnpacker::PackingLayout::Concatenate);
+      pristineInputScope_ = false;
+      recordPack();
       return;
     }
 
@@ -585,9 +598,11 @@ void DataManager::defineVectorImpl(std::string name,
       throw std::runtime_error(
           "DefineVector: unsupported target type in compiled path.");
     }
+    pristineInputScope_ = false;
+    recordPack();
   };
 
-  defineVectorColumn(name, columns);
+  defineVectorColumn(name, columns, "Nominal");
   if (!propagateSystematics) {
     return;
   }
@@ -624,8 +639,8 @@ void DataManager::defineVectorImpl(std::string name,
                                      ? name + "_" + systematic + "Down"
                                      : mappedDownName;
 
-    defineVectorColumn(upName, upColumns);
-    defineVectorColumn(downName, downColumns);
+    defineVectorColumn(upName, upColumns, systematic + "Up");
+    defineVectorColumn(downName, downColumns, systematic + "Down");
     systematicManager.registerVariationColumns(name, systematic, upName,
                                                downName);
   }
@@ -639,7 +654,7 @@ void DataManager::defineVectorImpl(std::string name,
     if (inputs == columns) continue;
     const auto mapped = systematicManager.getVariationColumnName(name, label);
     const auto output = mapped == name ? name + "_" + label : mapped;
-    defineVectorColumn(output, inputs);
+    defineVectorColumn(output, inputs, label);
     systematicManager.registerVariationColumn(name, label, output);
   }
 
@@ -693,6 +708,8 @@ void DataManager::registerAliases(const IConfigurationProvider &configProvider, 
     }
     std::cout << "Aliasing " << existing << " to " << alias << std::endl;
     df_m = df_m.Alias(alias, existing);
+    pristineInputScope_ = false;
+    rdf::detail::observeBooking(*this, "alias", alias, {existing}, alias);
   }
 }
 
@@ -723,9 +740,13 @@ void DataManager::registerOptionalBranches(
       if (exists) {
 #ifdef HAS_DEFAULT_VALUE_FOR
         df_m = df_m.DefaultValueFor<decltype(fallback)>(name, fallback);
+        pristineInputScope_ = false;
+        rdf::detail::observeBooking(*this, "redefine", name, {name}, name, {}, {}, "optional branch default");
 #endif
       } else {
         df_m = saveVar(std::move(fallback), name, df_m);
+        pristineInputScope_ = false;
+        rdf::detail::observeBooking(*this, "define", name, {}, name, {}, {}, "absent optional branch default");
       }
     };
     // Each vector default is a one-element RVec, as in historical recipes.
@@ -868,17 +889,6 @@ void DataManager::attachSourceFriend(const FriendTreeSpec &spec) {
 
   // Retain ownership so the main chain's raw pointer remains valid.
   friend_chains_m.push_back(std::move(friendChain));
-}
-
-void DataManager::registerFriendTrees(const IConfigurationProvider &, const std::string &) {
-  throw std::logic_error("DataManager::registerFriendTrees: the input source already exists. "
-                         "Set friendConfig before constructing the Analyzer/DataManager, or use "
-                         "DataManager(config, friends).");
-}
-
-void DataManager::attachFriendTree(const FriendTreeSpec &) {
-  throw std::logic_error("DataManager::attachFriendTree: the input source already exists. "
-                         "Pass FriendTreeSpec values to DataManager(config, friends) at construction.");
 }
 
 // Add virtual destructor for DataManager

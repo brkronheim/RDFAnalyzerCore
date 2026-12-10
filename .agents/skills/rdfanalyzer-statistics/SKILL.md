@@ -19,11 +19,11 @@ and [run_fit.py](../../../core/python/run_fit.py). Keep TensorFlow imports in th
 dedicated worker. A GPU request must fail if devices are unavailable; preserve
 the reported interpolation and MC-stat policy when comparing backends.
 
-For the concrete datacard/fit task families and their backend/completion behavior, read [LAW fits](references/law-fits.md).
+For the concrete datacard/fit task families and their backend/completion behavior, read [downstream rules](../../../examples/snakemake/README.md#downstream-analysis).
 
 ## Find the statistical implementation
 
-Identify whether the caller uses generic [create_datacards.py](../../../core/python/create_datacards.py), LAW [combine_tasks.py](../../../core/python/law/combine_tasks.py), or analysis-owned response/polynomial tooling. Read [DATACARD_GENERATOR](../../../docs/DATACARD_GENERATOR.md), [COMBINE_INTEGRATION](../../../docs/COMBINE_INTEGRATION.md), and [NUISANCE_GROUPS](../../../docs/NUISANCE_GROUPS.md) only for the selected path. The [vjet fit reference](../rdfanalyzer-analysis-projects/references/vjet-fits.md) covers its separate implementation.
+Identify whether the caller uses generic [create_datacards.py](../../../core/python/create_datacards.py), [manifest fits](../../../core/python/statistical_inference/manifest_fits.py), or analysis-owned response/polynomial tooling. Read [DATACARD_GENERATOR](../../../docs/DATACARD_GENERATOR.md), [COMBINE_INTEGRATION](../../../docs/COMBINE_INTEGRATION.md), and [NUISANCE_GROUPS](../../../docs/NUISANCE_GROUPS.md) only for the selected path. The [vjet fit reference](../rdfanalyzer-analysis-projects/references/vjet-fits.md) covers its separate implementation.
 
 Trace input files/schema, process combinations, luminosity/normalization, regions, observable/bin edges, systematic templates, and nuisance correlations into the **final card and shapes**. Explain explicit bin/channel counts and boundaries for a saved result. Current default configs do not describe an already-prepared bundle; read its stored metadata and card first.
 
@@ -33,4 +33,4 @@ For fits, inspect the exact command, workspace/POI map, ranges, observed/Asimov 
 
 ## Verify
 
-Tests: [datacard generator](../../../core/tests/python/test_datacard_generator.py), [uproot datacards](../../../core/tests/python/test_uproot_datacard.py), [nuisance groups](../../../core/tests/python/test_nuisance_groups.py), and [Combine tasks](../../../core/tests/law/test_combine_tasks.py). Verify a small card's rates, binning, names, and shifted shapes; run a fit only when that execution is within the request and runtime is available. Use [build](../rdfanalyzer-build/SKILL.md) for optional Combine dependencies and [outputs](../rdfanalyzer-outputs/SKILL.md) for manifest compatibility.
+Tests: [datacard generator](../../../core/tests/python/test_datacard_generator.py), [uproot datacards](../../../core/tests/python/test_uproot_datacard.py), [nuisance groups](../../../core/tests/python/test_nuisance_groups.py), and [downstream stages](../../../core/tests/python/test_production_downstream.py). Verify a small card's rates, binning, names, and shifted shapes; run a fit only when that execution is within the request and runtime is available. Use [build](../rdfanalyzer-build/SKILL.md) for optional Combine dependencies and [outputs](../rdfanalyzer-outputs/SKILL.md) for manifest compatibility.

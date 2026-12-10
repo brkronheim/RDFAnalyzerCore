@@ -1,6 +1,0 @@
-# Compatibility environment for direct LAW workflow entry points.
--r requirements-workflow.txt
-law>=0.1.0
-luigi>=3.0.0
-
-# For Dask production, install dask[distributed] on the controller and workers.

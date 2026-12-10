@@ -142,6 +142,7 @@ def test_extraction_preserves_sparse_data_and_variable_binning(tmp_path, monkeyp
         assert projected.GetBinContent(3) == 5.0
         shifted = result_file.Get("signal_default/inclusive/h_pt_jesUp")
         assert shifted.GetBinContent(2) == 0.0
+        assert shifted.GetSumw2().At(2) == 8.0
         assert shifted.GetBinError(2) ** 2 == pytest.approx(8.0)
     finally:
         result_file.Close()

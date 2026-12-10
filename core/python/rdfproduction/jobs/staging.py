@@ -5,6 +5,7 @@ from __future__ import annotations
 from native_config_io import job_config_path
 from pathlib import Path
 from typing import Optional
+import gzip
 import hashlib
 import json
 import os
@@ -15,8 +16,6 @@ import subprocess
 import tarfile
 import tempfile
 
-from dataset_manifest import DatasetEntry
-from dataset_manifest import DatasetManifest
 from submission_backend import get_copy_file_list
 from submission_backend import read_config
 from submission_backend import write_config
@@ -31,7 +30,7 @@ from .. import REPOSITORY_ROOT
 
 def _stream_analysis_output() -> bool:
     """Return whether local analysis subprocess logs should be shown live."""
-    return os.environ.get("RDF_VERBOSE", os.environ.get("RDF_VH_VERBOSE", "")).strip().lower() in {
+    return os.environ.get("RDF_VERBOSE", "").strip().lower() in {
         "1", "true", "yes", "on",
     }
 
@@ -59,35 +58,6 @@ def _remove_mc_generator_config_for_data(config: dict[str, str]) -> None:
         return
     for key in _MC_GENERATOR_CONFIG_KEYS:
         config.pop(key, None)
-
-
-def _find_dataset_entry(
-    dataset_manifest_path: str, name: str
-) -> Optional[DatasetEntry]:
-    """Return the :class:`~dataset_manifest.DatasetEntry` named *name*, or ``None``."""
-    if not dataset_manifest_path or not os.path.isfile(dataset_manifest_path):
-        return None
-    try:
-        manifest = DatasetManifest.load(dataset_manifest_path)
-        for entry in manifest.datasets:
-            if entry.name == name:
-                return entry
-    except Exception:
-        pass
-    return None
-
-
-def _manifest_lumi_for_dataset(
-    dataset_manifest_path: str, dataset: DatasetEntry
-) -> Optional[float]:
-    """Return manifest luminosity when the manifest is available."""
-    if not dataset_manifest_path or not os.path.isfile(dataset_manifest_path):
-        return None
-    try:
-        manifest = DatasetManifest.load(dataset_manifest_path)
-    except (OSError, ValueError, TypeError):
-        return None
-    return manifest.lumi_for(dataset.year, dataset.era)
 
 
 def _resolve_analysis_config_path(
@@ -366,6 +336,31 @@ def _local_shared_libs_with_signature(exe_path: str) -> tuple[dict[str, str], st
     return local_libs, digest.hexdigest()
 
 
+def _stage_worker_libraries(exe_path, shared_dir):
+    """Copy the exact resolved dependency set and retire only previously managed files."""
+    libraries, _ = _local_shared_libs_with_signature(exe_path)
+    shared = Path(shared_dir)
+    receipt = shared / "rdf_worker_runtime.json"
+    previous = json.loads(receipt.read_text())["libraries"] if receipt.is_file() else {}
+    for name in previous.keys() - libraries.keys():
+        if Path(name).name != name:
+            raise ValueError(f"Invalid staged worker library name: {name!r}")
+        (shared / name).unlink(missing_ok=True)
+    dependencies = {}
+    for name, source in sorted(libraries.items()):
+        target = shared / name
+        if not _staged_copy_is_current(source, target):
+            shutil.copy2(source, target)
+        dependencies[name] = file_digest(target)
+    receipt.write_text(json.dumps({
+        "loader": _transport.native_worker_loader(exe_path),
+        "executable": Path(exe_path).name,
+        "executable_sha256": file_digest(exe_path),
+        "libraries": dependencies,
+    }, indent=2) + "\n")
+    return libraries
+
+
 def _ensure_local_analysis_runtime_layout(
     template_config_path: str,
     config_dict: dict[str, str],
@@ -421,7 +416,7 @@ def _validate_staged_skim_executable(shared_dir: str, exe_path: str) -> None:
     archive_path = os.path.join(os.path.dirname(shared_dir), _shared_inputs_archive_name())
     staged_path = os.path.join(shared_dir, exe_name)
     remedy = (
-        "Rerun PrepareSkimJobs to restage the executable and rebuild "
+        "Rerun prepare to restage the executable and rebuild "
         "shared_inputs.tar.gz before submitting; use a new run name if the "
         "sealed bundle's execution identity has changed."
     )
@@ -465,7 +460,7 @@ def _validate_x509_proxy(proxy_path: str, *, label: Optional[str] = None) -> Non
     description = label or proxy_path
     remedy = (
         "Renew the proxy (for CMS: voms-proxy-init -voms cms -rfc --valid 168:0) "
-        "and rerun PrepareSkimJobs to restage it and rebuild shared_inputs.tar.gz "
+        "and rerun prepare to restage it and rebuild shared_inputs.tar.gz "
         "before submitting."
     )
     try:
@@ -505,7 +500,7 @@ def _validate_staged_skim_proxy(shared_dir: str, *, required: bool = False) -> N
                 if required or os.path.lexists(proxy_path):
                     raise RuntimeError(
                         f"Staged X509 proxy is missing from {archive_path!r}. "
-                        "Rerun PrepareSkimJobs with --x509 to rebuild the archive "
+                        "Rerun prepare with options.x509 to rebuild the archive "
                         "with a proxy valid for at least 48 hours."
                     )
                 return
@@ -524,7 +519,7 @@ def _validate_staged_skim_proxy(shared_dir: str, *, required: bool = False) -> N
 
 
 def _build_shared_inputs_archive(shared_dir: str, archive_path: str) -> str:
-    """Create a tar.gz archive with materialized cfg/aux and shared runtime files."""
+    """Atomically publish a deterministic materialized worker archive."""
     cfg_bundle = os.path.join(shared_dir, "cfg_bundle.tar.gz")
     aux_bundle = os.path.join(shared_dir, "aux_bundle.tar.gz")
     excluded_files = {
@@ -546,15 +541,24 @@ def _build_shared_inputs_archive(shared_dir: str, archive_path: str) -> str:
         # the previous generation if copying any member fails.
         with tempfile.TemporaryDirectory(dir=Path(archive_path).parent) as staging:
             pending = Path(staging) / "shared_inputs.tar.gz"
-            with tarfile.open(pending, "w:gz") as archive:
+            def canonical(member):
+                member.mtime = 0
+                member.uid = member.gid = 0
+                member.uname = member.gname = ""
+                return member
+
+            with pending.open("xb") as stream, gzip.GzipFile(
+                filename="", fileobj=stream, mode="wb", mtime=0,
+            ) as compressed, tarfile.open(
+                fileobj=compressed, mode="w", dereference=True,
+            ) as archive:
                 for entry_name in ("cfg", "aux", "assets"):
                     entry_path = os.path.join(tmpdir, entry_name)
                     if os.path.isdir(entry_path):
-                        archive.add(entry_path, arcname=entry_name)
+                        archive.add(entry_path, arcname=entry_name, filter=canonical)
                 for entry in sorted(Path(shared_dir).iterdir()):
-                    if not entry.is_file() or entry.name in excluded_files:
-                        continue
-                    archive.add(str(entry), arcname=entry.name)
+                    if entry.is_file() and entry.name not in excluded_files:
+                        archive.add(str(entry), arcname=entry.name, filter=canonical)
             os.replace(pending, archive_path)
 
     return archive_path
@@ -697,7 +701,7 @@ def _copy_job_submission_files(
 ) -> None:
     """Copy per-job payloads without expanding shared configuration overlays.
 
-    ``PrepareSkimJobs`` keeps a local ``cfg/`` overlay so local execution can
+    ``prepare`` keeps a local ``cfg/`` overlay so local execution can
     use the same prepared job directory.  Remote skim jobs receive the
     equivalent payload through ``shared_inputs.tar.gz`` instead, so copying
     that overlay into every concrete Condor job would duplicate potentially

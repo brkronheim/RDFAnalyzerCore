@@ -406,6 +406,29 @@ def load_verified_output_index(path):
     return record
 
 
+def input_coverage(index):
+    """Summarize coverage of a verified index relative to its prepared inputs.
+
+    Failed terminal ranges remain ranges. They are never counted as entirely
+    lost files. Partition counts are not fractions of events or luminosity.
+    """
+    datasets = {}
+    for name, group in index["datasets"].items():
+        failures = group.get("failures", {})
+        missing = [
+            {"slot": slot, "partition": job["partition"], "attempt": job.get("attempt"),
+             "reason": job.get("reason")}
+            for slot, job in sorted(failures.items(), key=lambda pair: int(pair[0]))
+        ]
+        datasets[name] = {
+            "status": "partial" if missing else "complete",
+            "successful_partitions": len(group["jobs"]),
+            "missing_partitions": missing,
+        }
+    return {"index_id": index["index_id"], "plan_id": index["plan_id"],
+            "scope": "prepared partitions", "datasets": datasets}
+
+
 def local_output_signature(path):
     try:
         info = Path(path).stat()

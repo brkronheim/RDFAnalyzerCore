@@ -19,8 +19,8 @@ CMS standard scale-factor recipes and channel-mask policies are owned by the
 [CMS weights skill](../../../extensions/cms/.agents/skills/rdfanalyzer-cms-weights/SKILL.md).
 Use the [CMS router](../rdfanalyzer-cms/SKILL.md) to locate an external checkout.
 
-For sample stitching, read [STITCHING](../../../docs/STITCHING.md), the analysis's definitions, and `_derive_stitch_weights` in [analysis_tasks.py](../../../core/python/law/analysis_tasks.py). A selection acceptance counter, signed-generator sum, and raw event count are different denominators. [CounterService](../../../core/src/CounterService.cc) can capture the graph before the first filter; verify what the specific run records.
+For sample stitching, read [STITCHING](../../../docs/STITCHING.md), the analysis's definitions, and `_derive_stitch_weights` in [stitching derivation](../../../core/python/rdfproduction/stitching_derivation.py). A selection acceptance counter, signed-generator sum, and raw event count are different denominators. [CounterService](../../../core/src/CounterService.cc) can capture the graph before the first filter; verify what the specific run records.
 
 ## Verify
 
-Use [testWeightManager](../../../core/tests/cpp/testWeightManager.cc), [testGenWeightManager](../../../core/tests/cpp/testGenWeightManager.cc), and [test_dataset_manifest](../../../core/tests/python/test_dataset_manifest.py); production normalization changes also touch [test_analysis_tasks](../../../core/tests/law/test_analysis_tasks.py). Check signed and zero weights, substitution without double multiplication, denominator consistency, and at least one downstream varied yield for the changed path.
+Use [testWeightManager](../../../core/tests/cpp/testWeightManager.cc), [testGenWeightManager](../../../core/tests/cpp/testGenWeightManager.cc), and [test_dataset_manifest](../../../core/tests/python/test_dataset_manifest.py); production normalization changes also touch [stitching tests](../../../core/tests/python/test_stitching_derivation.py). Check signed and zero weights, substitution without double multiplication, denominator consistency, and at least one downstream varied yield for the changed path.

@@ -11,7 +11,6 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
-set(CMAKE_CXX_STANDARD 17)
 # Ensure static libraries are built position-independent so they can be linked
 # into shared objects (Python extension modules) without linker errors.
 # This prevents "recompile with -fPIC" errors in CI where CMake may not set PIC.
@@ -104,6 +103,20 @@ find_package(ZLIB)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 find_package(ROOT REQUIRED)
+# Cling and the compiled RDF callbacks share types across a library boundary.
+# Use the dialect exported by ROOT and catch a conflicting cache/toolchain
+# setting before generating any worker compile commands.
+if(DEFINED CMAKE_CXX_STANDARD AND NOT CMAKE_CXX_STANDARD STREQUAL ROOT_CXX_STANDARD)
+    message(FATAL_ERROR
+        "Requested C++${CMAKE_CXX_STANDARD}, but ROOT ${ROOT_VERSION} uses "
+        "C++${ROOT_CXX_STANDARD}. Select a matching ROOT installation or omit CMAKE_CXX_STANDARD.")
+endif()
+if(NOT ROOT_CXX_STANDARD MATCHES "^(17|20|23|26)$")
+    message(FATAL_ERROR "ROOT ${ROOT_VERSION} must export a supported C++ standard (got '${ROOT_CXX_STANDARD}')")
+endif()
+set(CMAKE_CXX_STANDARD "${ROOT_CXX_STANDARD}")
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+message(STATUS "RDF worker C++ standard: ${CMAKE_CXX_STANDARD} (ROOT ${ROOT_VERSION})")
 find_package(Boost REQUIRED CONFIG)
 include("${CMAKE_SOURCE_DIR}/cmake/SetupMimalloc.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/SetupRootRegistry.cmake")
@@ -149,7 +162,7 @@ endif()
 
 if(ROOT_CORE_LOCATION)
 	get_filename_component(ROOT_LIB_DIR "${ROOT_CORE_LOCATION}" DIRECTORY)
-	# Cache so subdirectory CMakeLists (core/test, law) can use it for
+	# Cache so subdirectory CMakeLists (including the framework tests) can use it for
 	# setting PYTHONPATH to include ROOT Python bindings.
 	set(ROOT_LIB_DIR "${ROOT_LIB_DIR}" CACHE INTERNAL "ROOT library directory")
 	set(CMAKE_BUILD_RPATH "${ROOT_LIB_DIR}")

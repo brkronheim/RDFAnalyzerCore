@@ -9,9 +9,11 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from time import time
 
 from run_bundle import content_digest, file_digest, find_bundle, record_execution, write_json
 from . import REPOSITORY_ROOT, SOURCE_LAYOUT
+from .stage_lifecycle import controller_transition
 from .specs import _json_object, _positive_integer, inspect_spec, normalize_spec_paths, validate_run_name
 
 
@@ -203,12 +205,16 @@ def _smoke(run):
         run.smoke()
 
 
-def _condor(run, *, submit_only=False, allow_partial=False):
+def _condor(run, *, submit_only=False, allow_partial=False, lifecycle=None):
     if not run.submitted_path.is_file():
         _build_submission(run)
+        if lifecycle:
+            lifecycle("PREPARED")
         if run.make_test_job:
             _smoke(run)
         run.submit()
+        if lifecycle:
+            lifecycle("SUBMISSION_RECORDED")
     if submit_only:
         return
     complete = run.monitoring_complete(allow_partial=True) if allow_partial else run.monitoring_complete()
@@ -217,31 +223,38 @@ def _condor(run, *, submit_only=False, allow_partial=False):
 
 
 def _execute_local(run, backend, workers, available_cores):
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+    from itertools import islice
     from .executors import dispatch_dask
+    from .jobs.branches import prepared_partitions
 
-    branches = {index: run.for_branch(index, entry)
-                for index, entry in enumerate(run._prepared_branch_entries())}
-    if not branches:
-        raise RuntimeError(f"No prepared partitions in {run._run_dir}")
+    branches = prepared_partitions(run)
     if backend == "dask":
         threads = min(run.dask_threads_per_worker, available_cores or run.dask_threads_per_worker)
         capacity = available_cores // threads if available_cores else run.dask_workers
         dispatch_dask(
-            {index: branch.branch_data for index, branch in branches.items()},
-            complete=lambda index: branches[index].branch_complete(),
-            work=run.get_dask_work,
-            output_path=lambda index: branches[index].branch_output_path(),
+            branches,
             scheduler=run.dask_scheduler,
             workers=min(run.dask_workers, capacity),
             threads_per_worker=threads,
+            max_in_flight=run.dask_max_in_flight,
         )
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            pending = [pool.submit(branch.run_branch) for branch in branches.values()
-                       if not branch.branch_complete()]
-            for future in pending:
-                future.result()
+            entries = (branch for branch in branches.values() if not branch.complete())
+            pending = {pool.submit(branch.run_local) for branch in islice(entries, 2 * workers)}
+            first_failure = None
+            while pending:
+                done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    try:
+                        future.result()
+                    except Exception as exc:
+                        if first_failure is None:
+                            first_failure = exc
+                pending.update(pool.submit(branch.run_local) for branch in islice(entries, len(done)))
+            if first_failure is not None:
+                raise first_failure
     return branches
 
 
@@ -284,11 +297,15 @@ def run_stage(path, *, output_index=None, submit_only=False, smoke_only=False, l
             raise ValueError("the output index must have its own path outside the sealed bundle")
     with _credential_environment(parameters.get("x509")), _claim_run(plan.get("state_root", _WORKSPACE), plan) as run_dir:
         parameters = _runtime_parameters(plan, run_dir)
+
+        def transition(kind, **fields):
+            controller_transition(run_dir, plan["spec_id"], kind, **fields)
+
         if retry_limit is not None:
             parameters["max_retries"] = retry_limit
         run = ProductionRun(**parameters, workspace=str(run_dir.parent))
         if submit_only:
-            _condor(run, submit_only=True)
+            _condor(run, submit_only=True, lifecycle=transition)
             return run.submitted_path
         if smoke_only:
             _prepare(run)
@@ -296,26 +313,44 @@ def run_stage(path, *, output_index=None, submit_only=False, smoke_only=False, l
             return run.smoke_path
         if output_index is None and not shared_filesystem:
             _build_submission(run)
+            transition("PREPARED")
             return run.submission_manifest_path
         if shared_filesystem:
-            _prepare(run)
+            if _prepare(run):
+                transition("PREPARED")
             if output_index is None:
                 return run.preparation_path
             if run.make_test_job:
                 _smoke(run)
             branches = _execute_local(run, backend, workers, local_workers)
-            write_local_output_index(run_dir, destination, backend=backend,
-                                     validate=lambda index: branches[index].branch_complete())
+            verified_index = write_local_output_index(
+                run_dir, destination, backend=backend, validate=lambda index: branches[index].complete()
+            )
         else:
             if allow_partial:
-                _condor(run, allow_partial=True)
-                write_verified_output_index(run_dir, destination, allow_partial=True,
-                                            validate=lambda: run.monitoring_complete(allow_partial=True))
+                _condor(run, allow_partial=True, lifecycle=transition)
+                verified_index = write_verified_output_index(
+                    run_dir, destination, allow_partial=True,
+                    validate=lambda: run.monitoring_complete(allow_partial=True),
+                )
             else:
-                _condor(run)
-                write_verified_output_index(run_dir, destination, validate=run.monitoring_complete)
-        write_json(run_dir / "published_output_index.json",
-                   {"path": str(destination), "sha256": file_digest(destination)})
+                _condor(run, lifecycle=transition)
+                verified_index = write_verified_output_index(run_dir, destination, validate=run.monitoring_complete)
+        published_path = run_dir / "published_output_index.json"
+        pointer = {"path": str(destination), "sha256": file_digest(destination),
+                   "index_id": verified_index["index_id"]}
+        try:
+            previous = _json_object(published_path)
+        except (OSError, ValueError):
+            previous = {}
+        if previous.get("sha256") == pointer["sha256"]:
+            if "accepted_at_epoch" in previous:
+                pointer["accepted_at_epoch"] = previous["accepted_at_epoch"]
+        else:
+            pointer["accepted_at_epoch"] = time()
+        write_json(published_path, pointer)
+        if previous.get("sha256") != pointer["sha256"]:
+            transition("STAGE_ACCEPTED", product_id=verified_index["index_id"])
         return destination
 
 
@@ -356,10 +391,3 @@ def status(run_dir):
 def _output_signatures(paths):
     from rdfproduction.jobs.output_validation import _output_file_info_batch
     return _output_file_info_batch(paths)
-
-
-def main(argv=None):
-    """Preserve the original rdf_production.main Python entry point."""
-    from .cli import main as command_main
-
-    return command_main(argv)

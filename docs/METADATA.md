@@ -37,7 +37,7 @@ inventory/axes, numerical histogram labels/edges, framework/extension labels,
 and per-sample region/plugin/normalization definitions. Different datasets can
 have different normalization constants. Configure timestamps are retained but
 are not compatibility IDs. Legacy Git labels cannot identify changes in dirty
-sources; compact jobs prepared by LAW additionally record the expected staged
+sources; compact jobs prepared for batch execution additionally record the expected staged
 executable's SHA-256. No automatic override accepts conflicting definitions.
 `--nominal-only` changes the exported view; it does not waive incompatible
 physical input binning.
@@ -109,12 +109,12 @@ job record. No event count is inferred from ROOT entries or from sum/mean.
 storage/document/reference fields, and validates embedded format versions
 separately. Schema compatibility and provenance/cache identity remain separate.
 Worker output checks validate compact documents without requiring another
-stage-out file. LAW merge completion and validation reports check the bundle
+stage-out file. Manifest merge completion and validation reports check the bundle
 companions. The vjet merge wrapper calls the same shared merger.
 
 `file.reference_fingerprint.*` explicitly names the inexpensive path/size/mtime
 evidence; `file.hash.*` remains a legacy alias. These are not content digests.
-`run.bundle_id` identifies an available sealed run bundle. LAW preparation
+`run.bundle_id` identifies an available sealed run bundle. Worker preparation
 records `run.expected_executable_sha256` and, for sealed executions,
 `run.execution_id`; the executable hash is the preparation-time expectation,
 not a C++ measurement of the running process. `config.hash` retains the complete

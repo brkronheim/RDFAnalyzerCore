@@ -9,9 +9,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: |
-            requirements-snakemake.txt
-            requirements-workflow.txt
+          cache-dependency-path: requirements-snakemake.txt
       - run: python -m pip install -r requirements-snakemake.txt
       - name: Install and relocate the standalone workflow controller
         run: |

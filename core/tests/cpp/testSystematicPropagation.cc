@@ -1,5 +1,9 @@
 #include <analyzer.h>
 #include <CheckedDefine.h>
+#include <Producer.h>
+#include <MeasuredDefine.h>
+#include <yaml-cpp/yaml.h>
+#include <TObjString.h>
 #include <DataManager.h>
 #include <SystematicManager.h>
 #include <test_util.h>
@@ -18,6 +22,7 @@
 #include <api/IPluggableManager.h>
 #include <DefaultLogger.h>
 #include <NullOutputSink.h>
+#include <RootOutputSink.h>
 #include <THnSparse.h>
 #include <map>
 /**
@@ -620,4 +625,419 @@ TEST_F(SystematicPropagationTest, CheckedDefinitionRejectsSharedRequestedOutput)
                                   {"checked_base"}), std::invalid_argument);
   EXPECT_FALSE(analyzer->getDataFrameProvider().getDataFrame().HasColumn("checked_score"));
   EXPECT_FALSE(analyzer->getDataFrameProvider().getDataFrame().HasColumn("shared_physical_score"));
+}
+
+TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMoments) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  std::map<std::string, std::size_t> summary;
+  std::string previousFull;
+  for (const std::string mode : {"disabled", "summary", "full", "full"}) {
+    const auto metaFile = mode + "_plan_meta.root";
+    const auto sidecar = mode + "_plan.json";
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", mode);
+    cfg->set("observationalPlanFile", sidecar);
+    cfg->set("metaFile", metaFile);
+    cfg->set("enableCounters", "true");
+    Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(3), {},
+                      std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                      std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+    auto &provider = analyzer.getDataFrameProvider();
+    auto &systs = analyzer.getSystematicManager();
+    analyzer.DefineNominal("jet_pt", [](ULong64_t i) { return i == 2 ? 5.f : 15.f; }, {"rdfentry_"});
+    analyzer.DefineNominal("jets_shifted", []() { return 20.f; });
+    analyzer.DefineNominal("weight", [](ULong64_t i) { return i == 0 ? -1.f : 1.f; }, {"rdfentry_"});
+    analyzer.DefineNominal("weight_alt", []() { return 2.f; });
+    systs.registerVariationColumn("jet_pt", "JESUp", "jets_shifted");
+    systs.registerVariationColumn("weight", "weightUp", "weight_alt");
+    systs.registerVariationColumn("weight", "weightShared", "weight_alt");
+    // Exercise legacy reuse of an existing nominal predicate. Filter still
+    // has to book the independently shifted predicate on its direct RDF path.
+    analyzer.DefineNominal("pass_threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
+    analyzer.Filter("threshold", [](float pt) { return pt > 10; }, {"jet_pt"});
+    rdf::observeProduct(provider, "jet_pt", "toy", "applied", "test calibration", {{"era","2022"}});
+    auto manager = NDHistogramManager::create(analyzer);
+    histInfo histogram("pt", "jet_pt", "jet pt", "weight", 1, 0.f, 30.f);
+    manager->BookSingleHistogram(histogram);
+    auto selected = provider.getDataFrame().Count();
+    analyzer.run();
+    EXPECT_EQ(*selected, 3u);
+    auto *result = manager->GetHistos().front().GetPtr();
+    const auto labels = systs.getVariationLabels();
+    std::map<std::string, std::pair<double, double>> moments;
+    std::vector<int> coordinate(result->GetNdimensions());
+    for (Long64_t bin = 0; bin < result->GetNbins(); ++bin) {
+      const auto value = result->GetBinContent(bin, coordinate.data());
+      moments[labels.at(coordinate[3] - 1)] = {value, result->GetBinError2(bin)};
+    }
+    EXPECT_EQ(moments["Nominal"], std::make_pair(0., 2.));
+    EXPECT_EQ(moments["JESUp"], std::make_pair(1., 3.));
+    EXPECT_EQ(moments["weightUp"], std::make_pair(4., 8.));
+    EXPECT_EQ(moments["weightShared"], std::make_pair(4., 8.));
+    if (mode == "disabled") {
+      EXPECT_FALSE(std::filesystem::exists(sidecar));
+      continue;
+    }
+    auto plan = YAML::LoadFile(sidecar);
+    EXPECT_EQ(plan["event_loops"].as<int>(), 1);
+    EXPECT_EQ(plan["slots"].as<int>(), 1);
+    EXPECT_EQ(plan["counts"]["action_input"].as<int>(), 6);
+    auto counts = plan["counts"].as<decltype(summary)>();
+    if (mode == "summary") {
+      summary = counts;
+      EXPECT_EQ(plan["records"].size(), 0u);
+      continue;
+    }
+    EXPECT_EQ(counts, summary);
+    std::ifstream stream(sidecar);
+    const std::string serialized{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    if (!previousFull.empty()) EXPECT_EQ(serialized, previousFull);
+    previousFull = serialized;
+    std::map<std::string, std::vector<std::string>> axes;
+    std::string histogramOutputKey;
+    std::set<std::string> weightLabels;
+    std::vector<std::string> shiftedPredicateInputs;
+    std::map<std::string, std::size_t> bookedMasks;
+    std::map<std::string, std::string> mappedMasks;
+    for (const auto &row : plan["records"]) {
+      const auto kind = row["kind"].as<std::string>();
+      if (kind == "action" && row["role"].as<std::string>() == "histogramManager")
+        histogramOutputKey = row["attributes"]["output.histogram"].as<std::string>();
+      if (kind == "define" && row["name"].as<std::string>() == "pass_threshold_JESUp")
+        shiftedPredicateInputs = row["inputs"].as<std::vector<std::string>>();
+      if (kind == "mask") ++bookedMasks[row["name"].as<std::string>()];
+      if (kind == "mask_mapping") mappedMasks[row["label"].as<std::string>()] = row["name"].as<std::string>();
+      if (row["kind"].as<std::string>() == "mapping" && row["name"].as<std::string>() == "weight_alt")
+        weightLabels.insert(row["label"].as<std::string>());
+      if (row["kind"].as<std::string>() == "action_input") {
+        EXPECT_EQ(row["labels"].as<std::vector<std::string>>(), labels);
+        axes[row["logical"].as<std::string>()] = row["inputs"].as<std::vector<std::string>>();
+      }
+    }
+    EXPECT_EQ(histogramOutputKey, std::string("nd_histograms_v1/") + result->GetName());
+    EXPECT_EQ(weightLabels, (std::set<std::string>{"weightUp", "weightShared"}));
+    EXPECT_EQ(shiftedPredicateInputs, (std::vector<std::string>{"jets_shifted"}));
+    EXPECT_EQ(bookedMasks.size(), 2u);
+    EXPECT_EQ(bookedMasks.at(systs.getSelectionMaskColumn("Nominal")), 1u);
+    EXPECT_EQ(bookedMasks.at(systs.getSelectionMaskColumn("JESUp")), 1u);
+    for (const auto &weight : weightLabels)
+      EXPECT_EQ(mappedMasks.at(weight), systs.getSelectionMaskColumn("Nominal"));
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+      EXPECT_EQ(axes.at("observable").at(i), labels[i] == "JESUp" ? "jets_shifted" : "jet_pt");
+      EXPECT_EQ(axes.at("weight").at(i), weightLabels.count(labels[i]) ? "weight_alt" : "weight");
+      EXPECT_EQ(axes.at("selection_mask").at(i), systs.getSelectionMaskColumn(labels[i]));
+    }
+    TFile metadata(metaFile.c_str(), "READ");
+    auto *stored = metadata.Get<TObjString>("__rdf_job_metadata_v1");
+    ASSERT_NE(stored, nullptr);
+    auto record = YAML::Load(stored->GetString().Data());
+    auto products = YAML::Load(record["provenance"]["observation.products.v1"].as<std::string>());
+    ASSERT_EQ(products.size(), 1u);
+    EXPECT_EQ(products[0]["name"].as<std::string>(), "jet_pt");
+    EXPECT_EQ(products[0]["attributes"]["era"].as<std::string>(), "2022");
+  }
+}
+
+TEST(ObservationPlanTest, RejectsUnrelatedFilesAndPreservesConstructionFailure) {
+  ChangeToTestSourceDir();
+  const std::string path = "observation_failure.json";
+  auto make = [&](const std::string &mode) {
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", mode);
+    cfg->set("observationalPlanFile", path);
+    return std::make_unique<Analyzer>(std::move(cfg), std::make_unique<DataManager>(1),
+        std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>{},
+        std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+        std::make_unique<NullOutputSink>(), std::make_unique<NullOutputSink>());
+  };
+  EXPECT_THROW(make("typo"), std::invalid_argument);
+  { std::ofstream(path) << "original"; }
+  EXPECT_THROW(make("full"), std::invalid_argument);
+  std::string original;
+  std::ifstream(path) >> original;
+  EXPECT_EQ(original, "original");
+  std::filesystem::remove(path);  // process-private test fixture
+  EXPECT_THROW({
+    auto analyzer = make("full");
+    rdf::observeProduct(analyzer->getDataFrameProvider(), "weight", "toy", "missing_required", "absent");
+    throw std::logic_error("missing payload");
+  }, std::logic_error);
+  auto plan = YAML::LoadFile(path);
+  EXPECT_EQ(plan["status"].as<std::string>(), "interrupted");
+  EXPECT_TRUE(plan["event_loops"].IsNull());
+  EXPECT_EQ(plan["counts"]["missing_required"].as<int>(), 1);
+}
+
+TEST(ObservationPlanTest, PublishesInterruptedRunWhileAnalyzerIsStillAlive) {
+  class FailingSink final : public NullOutputSink {
+    void writeDataFrame(ROOT::RDF::RNode &, const IConfigurationProvider &,
+                        const ISystematicManager *, OutputChannel) override {
+      throw std::runtime_error("test sink failed");
+    }
+  };
+  ChangeToTestSourceDir();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan", "full");
+  cfg->set("observationalPlanFile", "failed_run_plan.json");
+  cfg->set("enableSkim", "true");
+  Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(1), {},
+                    std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                    std::make_unique<FailingSink>(), std::make_unique<NullOutputSink>());
+  analyzer.DefineNominal("count_me", []() { return 1; });
+  try {
+    analyzer.run();
+    FAIL() << "expected sink failure";
+  } catch (const std::runtime_error &error) {
+    EXPECT_STREQ(error.what(), "test sink failed");
+  }
+  const auto outcome = YAML::LoadFile("failed_run_plan.json");
+  EXPECT_EQ(outcome["status"].as<std::string>(), "interrupted");
+  EXPECT_GE(outcome["counts"]["define"].as<int>(), 1);
+  EXPECT_TRUE(outcome["event_loops"].IsNull());
+}
+
+TEST(ObservationPlanTest, SavedBranchesShadowIndependentlyAndRawImportStopsAncestry) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan","full");
+  cfg->set("observationalPlanFile","identity_branches.json");
+  cfg->set("metaFile","identity_branches.root");
+  Analyzer analyzer(std::move(cfg), std::make_unique<DataManager>(3), {},
+                    std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                    std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+  auto &provider = analyzer.getDataFrameProvider();
+  provider.DefineColumn("seed", [](ULong64_t n){ return int(n); }, {"rdfentry_"});
+  const auto base = provider.captureBranch();
+  provider.DefineColumn("dup", [](int x){ return x + 1; }, {"seed"});
+  provider.FilterOnBranch([](int x){return x > 1;}, {"dup"}, "left selection");
+  const auto left = provider.captureBranch();
+  auto leftSum = left.node().Sum<int>("dup");
+  const auto leftAction = rdf::observeAction(left, "left", {"dup"}, {{"output.sumw","left_sum"}});
+  rdf::observeLane(left,leftAction,"nominal",{{"value",{0}},{"seed",{0,0}}});
+  provider.restoreBranch(base);
+  provider.DefineColumn("dup", [](int x){ return 2*x; }, {"seed"});
+  const auto right = provider.captureBranch();
+  auto rightSum = right.node().Sum<int>("dup");
+  const auto rightAction = rdf::observeAction(right, "right", {"dup"}, {});
+  provider.DefineAlias("alias1","dup");
+  provider.DefineAlias("alias2","alias1");
+  const auto before = provider.captureBranch();
+  auto beforeSum = before.node().Sum<int>("alias2");
+  auto beforeAction = rdf::observeAction(before, "original_alias", {"alias2"}, {});
+  provider.Redefine("dup", [](int x){return x+10;}, {"dup"});
+  const auto after = provider.captureBranch();
+  auto afterSum = after.node().Sum<int>("alias2");
+  auto afterAction = rdf::observeAction(after, "redefined_alias", {"alias2"}, {});
+  provider.setDataFrame(base.node().Define("dup", [] { return 20; }));
+  provider.DefineColumn("after_import", [](int x){ return x; }, {"dup"});
+  const auto imported = provider.captureBranch();
+  auto rawSum = imported.node().Sum<int>("after_import");
+  rdf::observeAction(imported,"raw", {"after_import"}, {});
+  // This API accepts no bound node and therefore cannot prove action ownership.
+  rdf::observeAction(provider,"compatibility",{"dup"},{});
+  analyzer.run();
+  EXPECT_EQ(*leftSum,5);
+  EXPECT_EQ(*rightSum,6);
+  EXPECT_EQ(*beforeSum,6);
+  EXPECT_EQ(*afterSum,36);
+  EXPECT_EQ(*rawSum,60);
+  auto data = YAML::LoadFile("identity_branches.json");
+  EXPECT_EQ(data["schema"].as<std::string>(),"rdf-observational-plan-v3");
+  std::map<std::string,YAML::Node> ids;
+  std::set<std::string> seen;
+  std::string importedId, laneId;
+  for (const auto &row : data["records"]) {
+    if (row["id"]) {
+      auto id = row["id"].as<std::string>();
+      EXPECT_TRUE(seen.insert(id).second);
+      ids.emplace(id,row);
+      if (row["kind"].as<std::string>() == "lane") laneId=id;
+      if (row["name"].as<std::string>() == "after_import") importedId=id;
+    }
+    if (row["name"].as<std::string>() == "compatibility") EXPECT_FALSE(row["branch_id"]);
+  }
+  auto parent = [](const YAML::Node &n) { return n["input_ids"][0].as<std::string>(); };
+  auto branch = [](const YAML::Node &n) { return n["branch_id"].as<std::string>(); };
+  ASSERT_NE(leftAction,rightAction);
+  const auto leftDup = parent(ids.at(leftAction)), rightDup = parent(ids.at(rightAction));
+  EXPECT_NE(leftDup,rightDup);
+  EXPECT_EQ(parent(ids.at(beforeAction)),rightDup);
+  const auto &redefined = ids.at(parent(ids.at(afterAction)));
+  EXPECT_EQ(redefined["kind"].as<std::string>(),"redefine");
+  EXPECT_EQ(parent(redefined),rightDup);
+  EXPECT_EQ(parent(ids.at(leftDup)),parent(ids.at(rightDup)));
+  EXPECT_EQ(ids.at(laneId)["action_id"].as<std::string>(),leftAction);
+  EXPECT_EQ(ids.at(laneId)["roles"]["seed"].as<std::string>(),parent(ids.at(leftDup)));
+  EXPECT_EQ(ids.at(branch(ids.at(leftAction)))["parent_branch_id"].as<std::string>(),branch(ids.at(leftDup)));
+  EXPECT_EQ(ids.at(branch(ids.at(leftAction)))["detail"].as<std::string>(),"filter");
+  EXPECT_EQ(ids.at(branch(ids.at(rightDup)))["detail"].as<std::string>(),"fork");
+  const auto &opaque = ids.at(parent(ids.at(importedId)));
+  EXPECT_EQ(opaque["kind"].as<std::string>(),"opaque_input");
+  EXPECT_EQ(ids.at(branch(opaque))["detail"].as<std::string>(),"opaque");
+  EXPECT_FALSE(ids.at(branch(opaque))["parent_branch_id"]);
+}
+
+TEST(ObservationPlanTest, PreconfiguredRawRootCannotAttestToSourcesOrPreviousFilters) {
+  ChangeToTestSourceDir();
+  auto data = std::make_unique<DataManager>(2);
+  data->setDataFrame(data->getDataFrame().Define("x",[]{return 1;}).Alias("ax","x")
+                         .Filter([](int x){return x==1;},{"ax"}));
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan","full");
+  cfg->set("observationalPlanFile","opaque_input.json");
+  Analyzer analyzer(std::move(cfg), std::move(data), {}, std::make_unique<SystematicManager>(),
+                    std::make_unique<DefaultLogger>(), std::make_unique<NullOutputSink>(),
+                    std::make_unique<NullOutputSink>());
+  analyzer.DefineNominal("output",[](int value){return value;},{"ax"});
+  auto sum = analyzer.getDataFrameProvider().getDataFrame().Sum<int>("output");
+  analyzer.run();
+  EXPECT_EQ(*sum,2);
+  auto plan = YAML::LoadFile("opaque_input.json");
+  bool import = false, unknown = false;
+  for (const auto &row : plan["records"]) {
+    const auto kind = row["kind"].as<std::string>();
+    if (kind == "branch" && row["detail"].as<std::string>() == "opaque") import = true;
+    if (row["name"].as<std::string>() == "ax" && kind == "opaque_input") unknown = true;
+    EXPECT_NE(kind,"source");
+  }
+  EXPECT_TRUE(import);
+  EXPECT_TRUE(unknown);
+}
+
+TEST(ObservationPlanTest, MeasuredDefinesCountActualSlotCallsAndKeepSiblingIdentity) {
+  ChangeToTestSourceDir();
+  ROOT::EnableImplicitMT(2);
+  struct RestoreIMT { ~RestoreIMT() { ROOT::DisableImplicitMT(); } } restore;
+  const auto run = [](bool measure) {
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    cfg->set("observationalPlan", "full");
+    cfg->set("observationalPlanFile", "evaluation_plan.json");
+    cfg->set("metaFile", "evaluation_plan.root");
+    if (measure) {
+      cfg->set("observationalPlanEvaluate", "result, result_shiftUp, unused, absent");
+      cfg->set("observationalPlanEvaluationTiming", "true");
+    }
+    Analyzer an(std::move(cfg), std::make_unique<DataManager>(10000), {},
+                std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+    auto &p = an.getDataFrameProvider();
+    an.DefineNominal("seed", [](ULong64_t entry) { return int(entry % 2); }, {"rdfentry_"});
+    an.DefineNominal("shifted", [] { return 3; });
+    an.getSystematicManager().registerVariationColumn("seed", "shiftUp", "shifted");
+    const auto root = p.captureBranch();
+    p.FilterOnBranch([](int n) { return n == 1; }, {"seed"}, "odd");
+    rdf::DefineMeasured(an, "result", [](const int &n) { return n + 10; }, {"seed"});
+    rdf::DefineMeasured(an, "unused", [] { return 7; });
+    const auto left = p.captureBranch();
+    auto sum = left.node().Sum<int>("result");
+    auto mean = left.node().Mean<int>("result");
+    auto shifted = left.node().Sum<int>("result_shiftUp");
+    p.restoreBranch(root);
+    rdf::DefineMeasured(an, "result", [] { return 2; });
+    auto other = p.getDataFrame().Sum<int>("result");
+    EXPECT_EQ(*sum, 55000);
+    EXPECT_DOUBLE_EQ(*mean, 11.);
+    EXPECT_EQ(*shifted, 65000);
+    EXPECT_EQ(*other, 20000);
+    an.run();
+    return YAML::LoadFile("evaluation_plan.json");
+  };
+  const auto control = run(false), measured = run(true);
+  EXPECT_EQ(measured["provenance"]["observation.records_md5"].as<std::string>(),
+            control["provenance"]["observation.records_md5"].as<std::string>());
+  EXPECT_FALSE(control["evaluations"]);
+  EXPECT_FALSE(control["provenance"]["observation.evaluations_md5"]);
+  EXPECT_TRUE(measured["provenance"]["observation.evaluations_md5"]);
+  EXPECT_EQ(measured["event_loops"].as<int>(), 1);
+  ASSERT_EQ(measured["evaluation_unmatched"].as<std::vector<std::string>>(),
+            std::vector<std::string>{"absent"});
+  ASSERT_EQ(measured["evaluations"].size(), 4u);
+  std::map<std::string, YAML::Node> producers;
+  for (const auto &r : measured["records"])
+    if (r["id"] && r["kind"].as<std::string>() == "define")
+      producers.emplace(r["id"].as<std::string>(), r);
+  std::set<std::string> measuredIds, resultBranches;
+  std::vector<int> resultCalls;
+  for (const auto &row : measured["evaluations"]) {
+    const auto id = row["producer_id"].as<std::string>();
+    EXPECT_TRUE(measuredIds.insert(id).second);
+    const auto &record = producers.at(id);
+    EXPECT_EQ(row["physical"].as<std::string>(), record["name"].as<std::string>());
+    EXPECT_EQ(row["label"].as<std::string>(), record["label"].as<std::string>());
+    EXPECT_EQ(row["branch_id"].as<std::string>(), record["branch_id"].as<std::string>());
+    ASSERT_EQ(row["slots"].size(), measured["slots"].as<unsigned>());
+    EXPECT_EQ(row["slots"].size(), 2u);
+    unsigned total = 0, nextSlot = 0;
+    for (const auto &slot : row["slots"]) {
+      EXPECT_EQ(slot["slot"].as<unsigned>(), nextSlot++);
+      total += slot["calls"].as<unsigned>();
+    }
+    EXPECT_EQ(row["calls"].as<unsigned>(), total);
+    if (row["physical"].as<std::string>() == "unused") EXPECT_EQ(total, 0u);
+    else {
+      EXPECT_GT(row["elapsed_ns"].as<uint64_t>(), 0u);
+      if (row["physical"].as<std::string>() == "result_shiftUp") EXPECT_EQ(total, 5000u);
+      else {
+        resultCalls.push_back(total);
+        resultBranches.insert(row["branch_id"].as<std::string>());
+      }
+    }
+  }
+  std::sort(resultCalls.begin(), resultCalls.end());
+  EXPECT_EQ(resultCalls, (std::vector<int>{5000, 10000}));
+  EXPECT_EQ(resultBranches.size(), 2u);
+}
+
+TEST(ProducerContractTest, TypedBookingsUseResolvedInputsAndOwnOnlyNewProducts) {
+  ChangeToTestSourceDir();
+  ROOT::DisableImplicitMT();
+  auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+  cfg->set("observationalPlan", "full");
+  cfg->set("observationalPlanFile", "typed_plan.json");
+  cfg->set("metaFile", "typed_plan.root");
+  Analyzer an(std::move(cfg), std::make_unique<DataManager>(4), {},
+              std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+              std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+  auto &provider = an.getDataFrameProvider();
+  EXPECT_THROW(rdf::DefineColumnProducer(provider, "implicit", [](int v) { return v; }), std::invalid_argument);
+  EXPECT_FALSE(provider.getDataFrame().HasColumn("implicit"));
+  rdf::DefineColumnProducer(provider, "nom", [](ULong64_t e) { return int(e); }, {"rdfentry_"});
+  rdf::DefineColumnProducer(provider, "shift", [] { return -1; });
+  an.getSystematicManager().registerVariationColumn("nom", "shapeUp", "shift");
+  const rdf::ProductDecision applied{rdf::ProductState::Applied, "unit test", "computed", {}};
+  rdf::DefineProduct(an, "v", [](int x) { return double(x + 1); }, {"nom"}, applied);
+  // A new decision cannot claim an already-owned column on the compatibility path.
+  const rdf::ProductDecision disabled{rdf::ProductState::Disabled, "unit test", "skipped", {}};
+  rdf::DefineProduct(an, "v", [] { return 1.; }, {}, disabled);
+  auto base = provider.captureBranch();
+  auto left = base.Filter([](double x) { return x > 2; }, {"v"}, "cut");
+  auto leftSum = left.node().Sum<double>("v");
+  auto inclusive = base.node().Sum<double>("v");
+  auto allShift = base.node().Sum<double>("v_shapeUp");
+  an.run();
+  EXPECT_EQ(*leftSum, 7.);
+  EXPECT_EQ(*inclusive, 10.);
+  EXPECT_EQ(*allShift, 0.);
+  const auto plan = YAML::LoadFile("typed_plan.json");
+  EXPECT_EQ(plan["schema"].as<std::string>(), "rdf-observational-plan-v3");
+  std::map<std::string, YAML::Node> byName;
+  std::set<std::string> attached;
+  for (const auto &r : plan["records"]) {
+    const auto kind = r["kind"].as<std::string>();
+    if (kind == "define") byName.emplace(r["name"].as<std::string>(), r);
+    if (kind == "applied") attached.insert(r["producer_id"].as<std::string>());
+    EXPECT_NE(kind, "disabled");
+  }
+  for (const auto &[output, input] : std::map<std::string,std::string>{{"v", "nom"}, {"v_shapeUp", "shift"}}) {
+    const auto row = byName.at(output);
+    const auto attrs = row["attributes"];
+    EXPECT_EQ(attrs["producer.operation"].as<std::string>(), "define");
+    EXPECT_EQ(attrs["producer.input_type.0"].as<std::string>(), "int");
+    EXPECT_EQ(attrs["producer.output_type"].as<std::string>(), "double");
+    EXPECT_EQ(row["input_ids"][0].as<std::string>(), byName.at(input)["id"].as<std::string>());
+    EXPECT_EQ(attached.count(row["id"].as<std::string>()), 1u);
+  }
+  EXPECT_EQ(attached.size(), 2u);
 }

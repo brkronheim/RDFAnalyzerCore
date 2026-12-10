@@ -18,6 +18,10 @@
  * and more flexible dependency injection patterns.
  */
 class IDataFrameProvider {
+    friend void rdf::detail::commitObservedFrame(IDataFrameProvider &, const ROOT::RDF::RNode &);
+protected:
+    // Native providers distinguish framework-owned advances from raw imports.
+    virtual void installDataFrame(const ROOT::RDF::RNode &node) { setDataFrame(node); }
 public:
     virtual ~IDataFrameProvider();
     
@@ -32,6 +36,63 @@ public:
      * @param node The RNode to set
      */
     virtual void setDataFrame(const ROOT::RDF::RNode &node) = 0;
+
+    virtual bool tracksBranchAssignments() const { return false; }
+
+    rdf::BranchHandle captureBranch() {
+        return rdf::BranchHandle(*this, getDataFrame(), rdf::detail::captureBranchState(*this));
+    }
+    void restoreBranch(const rdf::BranchHandle &saved) {
+        if (&saved.provider() != this) throw std::invalid_argument("RDF branch belongs to another provider");
+        rdf::detail::restoreBranchState(saved);
+        installDataFrame(saved.node());
+    }
+
+    // Builder must extend the supplied RDF node with the specified output and
+    // actual ordered operands. Internal transport is opaque. A transformation
+    // which may replace the parent or redefine unrelated columns uses setDataFrame.
+    template <typename Builder>
+    void DefineFromInputs(const std::string &name, const std::vector<std::string> &columns, Builder build) {
+        installDataFrame(build(getDataFrame(), name, columns));
+        rdf::detail::observeBooking(*this, "define", name, columns, name, {});
+    }
+    template <typename F>
+    void DefineColumn(const std::string &name, F f, const std::vector<std::string> &columns = {}) {
+        installDataFrame(getDataFrame().Define(name, std::move(f), columns));
+        rdf::detail::observeBooking(*this, "define", name, columns, name, {});
+    }
+    template <typename F>
+    void DefineSlotColumn(const std::string &name, F f, const std::vector<std::string> &columns = {}) {
+        installDataFrame(getDataFrame().DefineSlot(name, std::move(f), columns));
+        rdf::detail::observeBooking(*this, "define", name, columns, name, {}, {}, "slot callable");
+    }
+    void DefineExpression(const std::string &name, const std::string &expression) {
+        installDataFrame(getDataFrame().Define(name, expression));
+        rdf::detail::observeBooking(*this, "define_expression", name, {}, name, {}, {},
+                                    "expression inputs opaque");
+    }
+    void DefineAlias(const std::string &alias, const std::string &column) {
+        installDataFrame(getDataFrame().Alias(alias, column));
+        rdf::detail::observeBooking(*this, "alias", alias, {column}, alias);
+    }
+    template <typename Builder, typename Prepare = rdf::detail::NoVariationPreparation>
+    void DefineWithVariationsFromInputs(const std::string &name, const std::vector<std::string> &columns,
+                  ISystematicManager &systematics, Builder builder, Prepare prepare = {}) {
+        try {
+            installDataFrame(rdf::detail::defineWithVariations(getDataFrame(), name, columns, systematics,
+                                                              builder, prepare, this));
+        } catch (...) {
+            // Partial bookings on the local RNode may have been discarded.
+            // A caller which catches the error starts a fresh opaque scope.
+            rdf::detail::observeRawAssignment(*this);
+            throw;
+        }
+    }
+    template <typename F>
+    void FilterOnBranch(F f, const std::vector<std::string> &columns, const std::string &label) {
+        installDataFrame(getDataFrame().Filter(std::move(f), columns, label));
+        rdf::detail::observeBooking(*this, "filter", label, columns, {}, {}, {}, "row filter");
+    }
 
     /// Custom operations reading branches outside declared RDF inputs must
     /// request learning before running. Normal RDF expressions/actions need
@@ -58,7 +119,8 @@ public:
                        const std::vector<std::string> &columns = {}) {
         auto df = getDataFrame();
         if (df.HasColumn(name)) return;
-        setDataFrame(df.Define(name, std::move(f), columns));
+        installDataFrame(df.Define(name, std::move(f), columns));
+        rdf::detail::observeBooking(*this, "define", name, columns, name, "Nominal");
     }
 
     /**
@@ -68,12 +130,12 @@ public:
      */
     template <typename F>
     void Define(std::string name, F f, const std::vector<std::string> &columns, ISystematicManager &systematicManager) {
-        setDataFrame(rdf::detail::defineWithVariations(
-            getDataFrame(), name, columns, systematicManager,
+        DefineWithVariationsFromInputs(
+            name, columns, systematicManager,
             [&f](ROOT::RDF::RNode df, const std::string &output,
                  const std::vector<std::string> &inputs) {
                 return df.Define(output, f, inputs);
-            }));
+            });
     }
     
     /**
@@ -115,7 +177,8 @@ public:
         notifyBeforeFilter();
         auto df = getDataFrame();
         df = df.Filter(f, columns);
-        setDataFrame(df);
+        installDataFrame(df);
+        rdf::detail::observeBooking(*this, "filter", "", columns, {}, {}, {}, "nominal provider filter");
     }
     
     /**
@@ -130,7 +193,8 @@ public:
             return;
         }
         df = df.DefinePerSample(name, f);
-        setDataFrame(df);
+        installDataFrame(df);
+        rdf::detail::observeBooking(*this, "per_sample", name, {}, name, "Nominal");
     }
     
     /**
@@ -143,7 +207,8 @@ public:
     void Redefine(std::string name, F f, const std::vector<std::string> &columns = {}) {
         auto df = getDataFrame();
         df = df.Redefine(name, f, columns);
-        setDataFrame(df);
+        installDataFrame(df);
+        rdf::detail::observeBooking(*this, "redefine", name, columns, name, "Nominal");
     }
 };
 

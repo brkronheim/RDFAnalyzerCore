@@ -59,7 +59,6 @@ New to RDFAnalyzerCore? Start here:
   - **[ONNX Multi-Output](ONNX_MULTI_OUTPUT.md)** - Models with multiple outputs
 
 - **[Batch Submission](BATCH_SUBMISSION.md)** - HTCondor job submission guide
-- **[Production Manager](PRODUCTION_MANAGER.md)** - Production-scale job management and monitoring
 - **[XrdAdaptor input](xrd-adaptor.md)** - Default framework XRootD reader and worker runtime
 - **[ROOT input cache](INPUT_CACHE.md)** - TTree cache and next-file prefetch controls
 
@@ -111,9 +110,7 @@ New to RDFAnalyzerCore? Start here:
 
 ### Batch Processing & Performance
 
-- **[LAW Tasks](LAW_TASKS.md)** - Luigi/LAW workflow task reference
-  - Available LAW tasks and their parameters
-  - Running and monitoring large-scale batch workflows
+- **[Snakemake campaigns](../examples/snakemake/README.md)** — production, merging, plotting and fits.
 
 - **[Performance Monitoring](PERFORMANCE_MONITORING.md)** - Profiling and tuning analysis jobs
   - Identifying bottlenecks in RDataFrame processing
@@ -226,7 +223,6 @@ Efficient processing with automatic optimization.
 - **Validate my config**: [Configuration Validation](CONFIGURATION_VALIDATION.md)
 - **Understanding outputs**: [Output Schema](OUTPUT_SCHEMA.md)
 - **Physics object collections**: [Physics Objects](PHYSICS_OBJECTS.md)
-- **LAW task reference**: [LAW Tasks](LAW_TASKS.md)
 
 ## Examples
 
@@ -237,23 +233,23 @@ Efficient processing with automatic optimization.
 
 int main(int argc, char **argv) {
     Analyzer analyzer(argv[1]);
-    
+
     // Define variable
     analyzer.Define("pt_gev",
         [](float pt) { return pt / 1000.0; },
         {"jet_pt"}
     );
-    
+
     // Apply selection
     analyzer.Filter("pt_cut",
         [](float pt) { return pt > 25.0; },
         {"pt_gev"}
     );
-    
+
     // Apply ML model
     auto onnx = analyzer.getPlugin<OnnxManager>("onnx");
     onnx->applyAllModels();
-    
+
     // Save
     analyzer.run();
     return 0;

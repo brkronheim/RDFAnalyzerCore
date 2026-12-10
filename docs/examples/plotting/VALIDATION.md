@@ -25,13 +25,7 @@ Tests compare both directions of categorical/numeric canvas reuse against fresh
 PNG output. The session suite was also built and run with AddressSanitizer
 (`detect_leaks=0` because ROOT keeps process-global caches).
 
-The LAW plot/manifest suites (8 cases) and stitching plotting suite (9 cases)
-pass when run directly with `unittest`. Their existing CTest wrappers invoke
-pytest, which is absent from the repository virtualenv. The broader,
-pre-existing `PythonBindingsIntegrationTest` fails in its event-input fixture:
-the installed uproot writes `Events` as `ROOT::RNTuple`, while that test uses
-the framework's TTree input path. This failure is outside plotting; the event
-fixture and analysis lifecycle were not changed.
+
 
 ## Reuse benchmark
 

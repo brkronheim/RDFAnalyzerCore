@@ -6,8 +6,7 @@ their runtimes before starting any batch stage. RDFAnalyzerCore owns worker
 staging, Condor submission and retries, and the verified output inventory.
 
 Install the controller with `pip install -r requirements-snakemake.txt`.
-The workflow uses the shared framework services in `core/python` and
-requires no LAW or Luigi installation. Set up ROOT for the selected runtime.
+Set up ROOT for the selected runtime.
 See the [Python source map](../../core/python/README.md#production-package)
 for the implementation behind the workflow.
 For a Python worker environment archive, use
@@ -31,7 +30,7 @@ demo bundle with zero datasets and `/bin/false` as a placeholder executable.
 Inspect the complete plan from the checkout:
 
 ```bash
-PYTHONPATH="$PWD/core/python" python -m production_campaign inspect \
+PYTHONPATH="$PWD/core/python" python -m rdfproduction.campaign inspect \
   examples/snakemake/fixtures/campaign.yaml
 ```
 
@@ -69,6 +68,7 @@ era_options:
   "2024":
     output_directory: root://other.example.org//path/to/vjets/campaign/2024
     request_memory: 4096
+    request_cpus: 2
 metadata_merger: analyses/vjet-njetpt/aux/merge_joint_histograms.py
 data_merge_threads: 2
 hadd_jobs: 2
@@ -151,7 +151,7 @@ reference. Preview the campaign before running it:
 
 ```bash
 export PYTHONPATH="$PWD/core/python${PYTHONPATH:+:$PYTHONPATH}"
-python -m production_campaign inspect campaign.yaml
+python -m rdfproduction.campaign inspect campaign.yaml
 snakemake --snakefile examples/snakemake/Snakefile \
   --configfile campaign.yaml --cores 4 --dry-run
 ```
@@ -165,19 +165,43 @@ to submit and return without waiting for the production jobs. `verify` checks
 all merged artifacts and can refresh XRootD signatures when
 `verify_storage: true` is configured.
 For an explicit read-only check of existing receipts, invoke
-`rdf_production verify` directly. Snakemake builds dependencies requested by
+`rdfproduction verify` directly. Snakemake builds dependencies requested by
 the selected target.
 
-`max_parallel_eras` defaults to two and bounds concurrent batch-rule
-invocations. Override it for a run with `--resources condor_runs=1`.
-Submission, preparation, production and merge logs are retained under each
-era's `logs` directory. Use `data_merge_threads`, `hadd_jobs` and
-`xrdcp_jobs` to tune each merge's local resource use. Set `nominal_only: true`
+`max_parallel_eras` defaults to two and bounds active Condor controller
+rules in one invocation, including the counter pass and application when
+both use Condor. One controller occupies one local Snakemake core. An
+application ready after stitching takes priority over a new counter controller
+when a slot next becomes available. Preparation uses separate local rules
+ahead of the execute stage except when sizing pilots need to run in the execute
+stage.
+
+For four independent era controllers and one local slot for merge or other
+work, use an invocation such as
+
+```sh
+snakemake --snakefile examples/snakemake/Snakefile --configfile campaign.yaml \
+  --cores 5 --resources condor_runs=4 prepare_runs=2 smoke_runs=1 \
+  hadd_workers=4 xrdcp_workers=8
+```
+
+Choose the worker and controller limits to fit site policy and the sizes of
+the requested cohorts. A smaller fallback is `--cores 3 --resources
+condor_runs=2 prepare_runs=1 smoke_runs=1 hadd_workers=4 xrdcp_workers=8`.
+The optional Snakemake resources cap simultaneous preparations and smokes
+and the sum of per-rule `hadd_jobs` and `xrdcp_jobs` across overlapping merges.
+Each merge must fit within both global merge budgets for the invocation.
+`data_merge_threads` accounts for a merge's local core request separately.
+The resources belong to this Snakemake invocation. A separate workflow has
+its own resources.
+
+Submission, preparation, production, merge lifecycle, and merge timing logs
+are retained under each era's `logs` directory. Set `nominal_only: true`
 to merge nominal outputs only. Set `semantic_config_compatibility` to a
 reviewed JSON policy when explicitly allowing differing configuration
 identities in a merge.
 
-Use `python -m production_campaign status campaign.yaml` to see the recorded
+Use `python -m rdfproduction.campaign status campaign.yaml` to see the recorded
 batch state, cluster IDs, partition counts and artifact paths for the selected
 eras. The `stages` records follow each era through optional stitching, refill,
 and fit diagnostics. Each stage lists its expected products and log path.
@@ -476,7 +500,7 @@ snakemake -s examples/snakemake/DownstreamSnakefile --configfile downstream.yaml
 | Completed, verified production skims and original run state | `downstream.<era>.saved_production: {spec: source.yaml, index: output_index.json}` and `refill: refill.yaml` | `refill`, then `manifest_merge` |
 | Individual job manifests or an already merged manifest | `job_manifests: [a.yaml, b.yaml]` or `manifest: merged.yaml` | `manifest_merge` for job manifests, then `manifest_plots`, `datacards` or `analytic_fits` |
 | Completed histogram ROOT files | `datacards: {config: legacy-card-inputs.yaml, raw_inputs: true}` | `datacards` |
-| One completed external or LAW datacard | `input_card: old/datacard_SR.txt` and `fit: {fitting_backend: combine}` | `fits` |
+| A completed datacard | `input_card: old/datacard_SR.txt` and `fit: {fitting_backend: combine}` | `fits` |
 | A receipt plus its original datacard or fit directory | `saved_datacards` or `saved_fit` | `fits` or `fit_diagnostics` |
 | Local histograms and an rdf-plot YAML | Top-level `plotting` below | `plots` |
 
@@ -524,6 +548,10 @@ snakemake -s "$RDF_CONTROLLER/share/rdfanalyzer/snakemake/DownstreamSnakefile" -
 
 The language-free installer also exposes the smaller `PythonController` component for steering compiled analyses. `SnakemakeController` supplies the stage command modules, workflow files and requirements. Supply experiment-specific discovery providers through their installed Python package or `RDF_EXTENSION_PATHS`. Worker executables and optional native tools (ROOT with hadd, rdf-plot, CMS Combine) come from the selected runtime. Installed controllers default to the current working directory for new mutable state. Set an explicit absolute `state_root` in production for reproducible resume from different working directories.
 
+The controller component also installs the supported Boundary D stages.
+See [prepared sources and persisted products](../../docs/PERSISTED_PRODUCTS.md)
+for the workflow and execute-environment check.
+
 For event-level inference, use a production spec selecting the inference-enabled
 analysis executable and its YAML model configuration. The dataset manifest
 can list already-produced skims as its input files. Target `production` for
@@ -546,11 +574,16 @@ model list under `bdtConfig`. Set the production spec's `submit_config` to
 `bundle/dataset_manifest.yaml`. The worker gets the sealed model file even
 when its original analysis checkout is absent.
 
-### Completed LAW products and external wrappers
+### Import completed inventories
 
-Import existing per-sample inventory JSON with
-`python -m rdfproduction.filelist_manifest --base-manifest datasets.yaml --filelist-dir inventories --output resolved.yaml`.
-Existing scripts can continue to call `core/python/law/build_manifest_from_filelist_dir.py`.
-An existing dataset manifest named `law_dataset_manifest.yaml` is an ordinary data input.
+Resolve a dataset manifest from per-sample JSON inventories before sealing a new campaign bundle:
 
-The compatibility tasks and `requirements-production.txt` remain available for analysis-owned V+jets, VH and stitching wrappers, the separately maintained NLO training workflow, and finishing historical campaigns under their original scheduler ownership. They are excluded from the installed Snakemake component. Preserve existing monitor state, batch IDs, run directory names, and privately maintained submit scripts for those campaigns. New campaigns should use separate writable state and select completed artifacts as inputs. The core framework does not port or restart an externally owned campaign.
+```bash
+python -m rdfproduction.filelist_manifest --base-manifest datasets.yaml --filelist-dir inventories --output resolved.yaml
+```
+
+Manifest plotting reads the histogram file named in the merged manifest. Each
+request's `outputFile` and `additionalOutputs` are relative to the stage
+output directory (or its region subdirectory). Requests must have distinct
+output paths. The stage publishes the images, provenance, and performance
+record after all requested renders succeed.

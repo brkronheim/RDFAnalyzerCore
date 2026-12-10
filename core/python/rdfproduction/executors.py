@@ -1,17 +1,17 @@
-"""Local analysis subprocesses and Dask dispatch shared by production front ends."""
+"""Local analysis subprocesses and Dask dispatch for prepared production partitions."""
 
 from __future__ import annotations
 
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import warnings
+from itertools import chain, islice
 import traceback
 from pathlib import Path
 from typing import Optional
@@ -19,7 +19,6 @@ from typing import Optional
 from .performance import (
     PerformanceRecorder as _PerformanceRecorder,
     estimate_job_input_bytes as _estimate_job_input_bytes,
-    perf_path_for as _perf_path_for,
 )
 from .retry import DEFAULT_RETRY_POLICIES, DiagnosticSummary, classify_failure, run_with_retries
 
@@ -203,11 +202,11 @@ def _run_analysis_job(
 
     Performance metrics (wall time, peak RSS, throughput) are recorded to
     ``job.perf.json`` inside *job_dir* via
-    :class:`performance_recorder.PerformanceRecorder`.  The job directory is
+    :class:`rdfproduction.performance.PerformanceRecorder`.  The job directory is
     on a shared filesystem (EOS/NFS), so ``job.perf.json`` is accessible from
     both the worker node and the submit node after the job completes.
 
-    For **Dask** jobs, :class:`DaskWorkflowProxy` reads this file after the
+    For **Dask** jobs, the executor reads this file after the
     future resolves and copies it to the branch output location
     (``job_outputs/job_N.perf.json``) so all execution paths produce
     performance data at a consistent location.
@@ -274,7 +273,7 @@ def _run_analysis_job(
 
     gpu_devices = [
         device.strip()
-        for device in os.environ.get("RDF_GPU_DEVICE_IDS", os.environ.get("RDF_VH_GPU_DEVICE_IDS", "")).split(",")
+        for device in os.environ.get("RDF_GPU_DEVICE_IDS", "").split(",")
         if device.strip()
     ]
     gpu_setup: list[str] = []
@@ -451,7 +450,7 @@ def _run_analysis_job(
                 + (f"\nstderr:\n{stderr_tail}" if stderr_tail else "")
             )
 
-    if os.environ.get("RDF_JOB_SUMMARY", os.environ.get("RDF_VH_JOB_SUMMARY", "")).strip().lower() in {
+    if os.environ.get("RDF_JOB_SUMMARY", "").strip().lower() in {
         "1", "true", "yes", "on",
     }:
         output = "\n".join((stdout_data or "", stderr_data or ""))
@@ -493,39 +492,34 @@ def _run_analysis_job(
     return f"done:{job_dir}"
 
 
-def write_dask_result(path, result):
-    """Record a completed branch and copy performance measurements if present."""
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(f"status=done\n{result}\n")
-    if result.startswith("done:"):
-        src = Path(result.removeprefix("done:")) / "job.perf.json"
-        if src.is_file():
-            try:
-                shutil.copy2(src, _perf_path_for(str(path)))
-            except OSError:
-                pass
-
-
-def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
-                  scheduler="", workers=1, threads_per_worker=None,
+def dispatch_dask(branch_map, *, publish=print,
+                  scheduler="", workers=1, threads_per_worker=None, max_in_flight=None,
                   retry_policies=DEFAULT_RETRY_POLICIES):
     """Dispatch picklable branch calls and record verified completions locally."""
-    pending = {}
-    for index, entry in branch_map.items():
-        if complete(index):
-            publish(f"Branch {index}: already complete, skipping.")
-        else:
-            pending[index] = entry
-    if not pending:
+    window = max_in_flight if max_in_flight is not None else (64 if scheduler else 2 * workers)
+    if type(window) is not int or window < 1:
+        raise ValueError("max_in_flight must be a positive integer")
+
+    def unfinished():
+        for index, branch in branch_map.items():
+            if branch.complete():
+                publish(f"Branch {index}: already complete, skipping.")
+            else:
+                yield index, branch
+
+    entries = unfinished()
+    first = next(entries, None)
+    if first is None:
         publish("All branches are already complete.")
         return
+    entries = chain((first,), entries)
 
     try:
         from distributed import Client  # type: ignore
         from distributed import as_completed as dask_ac  # type: ignore
     except ImportError as exc:
         raise RuntimeError(
-            "--workflow dask requires dask[distributed]. "
+            "The Dask backend requires dask[distributed]. "
             "Install with:  pip install dask[distributed]"
         ) from exc
 
@@ -551,27 +545,26 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
     try:
         futures_to_branch: dict = {}
 
-        for branch_num, branch_data in pending.items():
-            func, args, kwargs = work(branch_num, branch_data)
-            future = client.submit(func, *args, **kwargs, pure=False)
-            futures_to_branch[future] = (branch_num, func, args, kwargs)
+        def submit(entry):
+            branch_num, branch = entry
+            future = client.submit(branch.execute, pure=False)
+            futures_to_branch[future] = (branch_num, branch)
+            return future
 
-        publish(
-            f"Submitted {len(futures_to_branch)} branch(es) to Dask "
-            f"scheduler {scheduler or '(local)'}."
-        )
-
-        summary = DiagnosticSummary()
+        completions = dask_ac([submit(entry) for entry in islice(entries, window)])
+        publish(f"Dask dispatch window {window}, scheduler {scheduler or '(local)'}.")
         errors: list[str] = []
+        failure_count = 0
 
-        for future in dask_ac(list(futures_to_branch.keys())):
-            branch_num, func, args, kwargs = futures_to_branch[future]
+        for future in completions:
+            branch_num, branch = futures_to_branch.pop(future)
+            summary = DiagnosticSummary()
             try:
                 # Retrieve the result from the completed future; if it
                 # failed, run_with_retries will classify and retry it
                 # locally (re-submitting to Dask for each retry).
-                def _submit_and_wait(f, a, k, _client=client):
-                    fut = _client.submit(f, *a, **k, pure=False)
+                def _submit_and_wait(execute):
+                    fut = client.submit(execute, pure=False)
                     return fut.result()
 
                 try:
@@ -581,7 +574,7 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
                     # subsequent attempts, submitting new futures to Dask.
                     result_text = run_with_retries(
                         fn=_submit_and_wait,
-                        args=[func, args, kwargs],
+                        args=[branch.execute],
                         branch_num=branch_num,
                         summary=summary,
                         policies=retry_policies,
@@ -598,7 +591,7 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
                         f"{category.value!r}; retrying…"
                     )
 
-                write_dask_result(output_path(branch_num), result_text)
+                branch.mark_complete(result_text)
 
                 publish(
                     f"Branch {branch_num}: complete ({result_text})."
@@ -608,16 +601,20 @@ def dispatch_dask(branch_map, *, complete, work, output_path, publish=print,
                 msg = f"Branch {branch_num} failed: {exc}"
                 if tb and tb.strip() != "NoneType: None":
                     msg = f"{msg}\n{tb}"
-                errors.append(msg)
+                failure_count += 1
+                if len(errors) < 20:
+                    errors.append(msg)
                 publish(f"ERROR: {msg}")
 
-        # Always emit the diagnostic summary so operators can inspect it.
-        if summary.total_failures() > 0:
-            publish(summary.report())
+            if summary.total_failures():
+                publish(summary.report())
+            next_entry = next(entries, None)
+            if next_entry is not None:
+                completions.add(submit(next_entry))
 
         if errors:
             raise RuntimeError(
-                f"Dask execution: {len(errors)} branch(es) failed.\n"
+                f"Dask execution: {failure_count} branch(es) failed.\n"
                 + "\n".join(errors)
             )
     finally:

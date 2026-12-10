@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Validate repository skills, routing links, plugin coverage, and LAW task routes.
+"""Validate repository skills, routing links, and plugin coverage.
 
 Requires Python 3.9+ and PyYAML. Defaults resolve from this file; --repo/--skills support a staged
 skill tree or another checkout. Optional analysis links are checked when present.
 """
 
 import argparse
-import ast
 from collections import deque
 from pathlib import Path
 import re
@@ -37,31 +36,6 @@ def read_yaml(path, errors):
 
 
 
-def discover_law_tasks(repo, errors):
-    """Find concrete task classes through local inheritance without importing LAW."""
-    tasks = set()
-    modules = list((repo/'core/python/law').glob('*_tasks.py'))
-    modules += list((repo/'extensions/cms/python/rdfanalyzer_cms').glob('*_tasks.py'))
-    for module in sorted(modules):
-        try:
-            tree = ast.parse(module.read_text(), filename=str(module))
-        except (OSError, SyntaxError) as exc:
-            errors.append(f'{module}: cannot inspect LAW task classes: {exc}')
-            continue
-        classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
-        selected = set()
-        changed = True
-        while changed:
-            changed = False
-            for node in classes:
-                bases = {ast.unparse(base) for base in node.bases}
-                if node.name not in selected and bases & ({'law.Task', 'law.LocalWorkflow', 'PlotTask'} | selected):
-                    selected.add(node.name)
-                    changed = True
-        tasks.update((str(module.relative_to(repo)), name) for name in selected)
-    return tasks
-
-
 def validate_reference(value, skill, skills, errors, context):
     if not isinstance(value, str) or Path(value).is_absolute():
         errors.append(f'{context}: reference must be skill-root relative')
@@ -73,47 +47,6 @@ def validate_reference(value, skill, skills, errors, context):
     if path.relative_to(skills).parts[0] != skill:
         errors.append(f'{context}: reference does not belong to routed skill: {value}')
     return path
-
-
-def validate_law_routes(inventory, repo, skills, names, component_paths, errors):
-    actual = discover_law_tasks(repo, errors)
-    routes = inventory.get('law_tasks', []) if isinstance(inventory, dict) else []
-    if not isinstance(routes, list):
-        errors.append('LAW task routes must be a list')
-        routes = []
-    documented = set()
-    for entry in routes:
-        if not isinstance(entry, dict):
-            errors.append('LAW task route must be a mapping')
-            continue
-        module, name = entry.get('module'), entry.get('class')
-        if not isinstance(module, str) or not isinstance(name, str):
-            errors.append('LAW task route requires module and class strings')
-            continue
-        key = (module, name)
-        context = f'LAW task {module}:{name}'
-        if key in documented:
-            errors.append(f'{context}: duplicate task route')
-        if not (entry.get("optional") and not (repo/module).exists()):
-            documented.add(key)
-        if entry.get('skill') not in names:
-            errors.append(f'{context}: unknown skill')
-        ref = validate_reference(entry.get('reference'), entry.get('skill'), skills, errors, context)
-        if ref and not re.search(r'\b' + re.escape(name) + r'\b', ref.read_text()):
-            errors.append(f'{context}: class not named in routed reference')
-    for module, name in sorted(actual - documented):
-        errors.append(f'LAW task has no skill route: {module}:{name}')
-    for module, name in sorted(documented - actual):
-        errors.append(f'LAW task route has no concrete class: {module}:{name}')
-    law_root = repo/'core/python/law'
-    runtime_files = {
-        str(path.relative_to(repo)) for path in law_root.iterdir()
-        if path.is_file() and not path.name.startswith('test_')
-        and (path.suffix in {'.py', '.sh'} or path.name == 'law.cfg')
-    } if law_root.is_dir() else set()
-    for module in sorted(runtime_files - component_paths):
-        errors.append(f'LAW runtime module has no explicit skill route: {module}')
-    return len(actual), len(runtime_files)
 
 
 def validate(repo, skills):
@@ -197,24 +130,20 @@ def validate(repo, skills):
         if component.get('kind') == 'plugin' and (path.exists() or not component.get('optional')):
             documented_plugins.add(raw_path)
 
-    law_count, law_modules = validate_law_routes(
-        inventory, repo, skills, names, seen_paths, errors
-    )
-
     actual_plugins = set()
     for plugin_root in (repo/'core/plugins', repo/'extensions/cms/plugins'):
         if not plugin_root.is_dir():
             continue
+        # Core and CMS both keep plugin sources in immediate child directories.
+        # CMS compiles them centrally, and some Core plugins are header-only.
         actual_plugins.update(
-            str(p.relative_to(repo)) for p in plugin_root.iterdir()
-            if p.is_dir() and (p/'CMakeLists.txt').exists()
+            str(header.parent.relative_to(repo)) for header in plugin_root.glob('*/*.h')
         )
+        # A plugin group can also contain a manager of its own (e.g. GoldenJsonManager).
         actual_plugins.update(
-            str(p.parent.relative_to(repo)) for p in plugin_root.rglob('*Manager.h')
-            if 'IPluggableManager' in p.read_text()
+            str(header.parent.relative_to(repo)) for header in plugin_root.rglob('*Manager.h')
+            if 'IPluggableManager' in header.read_text()
         )
-        if (plugin_root/'ObjectEnergyManagerBase').is_dir():
-            actual_plugins.add(str((plugin_root/'ObjectEnergyManagerBase').relative_to(repo)))
     for path in sorted(actual_plugins - documented_plugins):
         errors.append(f'Plugin has no skill route: {path}')
     for path in sorted(documented_plugins - actual_plugins):
@@ -262,8 +191,7 @@ def validate(repo, skills):
             errors.append(f'Unreachable instructions: {path}')
 
     counts = {'skills': len(entries), 'references': sum(1 for p in markdown if p.name != 'SKILL.md'),
-              'plugins': len(actual_plugins), 'components': len(components),
-              'LAW tasks': law_count, 'LAW runtime files': law_modules}
+              'plugins': len(actual_plugins), 'components': len(components)}
     return errors, notes, counts
 
 

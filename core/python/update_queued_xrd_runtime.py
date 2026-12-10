@@ -3,7 +3,7 @@
 
 Original archives remain unchanged unless --refresh-retries is requested. That
 option atomically replaces only their adaptor library, preserving worker helpers,
-executable, credentials and configuration. Active LAW monitors can remain running.
+executable, credentials and configuration. Active submission monitors can remain running.
 """
 from __future__ import annotations
 import argparse
@@ -253,7 +253,7 @@ def main():
     parser.add_argument('--library', required=True, type=Path)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--refresh-retries', action='store_true',
-                        help='Also atomically refresh the original library/archive used by future LAW retries')
+                        help='Also atomically refresh the original library/archive used by future retries')
     parser.add_argument('run_dirs', nargs='+', type=Path)
     args = parser.parse_args()
     print(json.dumps(update_queued(args.run_dirs, args.library, apply=args.apply,

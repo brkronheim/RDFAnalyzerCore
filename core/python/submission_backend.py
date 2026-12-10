@@ -1,8 +1,8 @@
 import base64
 import hashlib
 import os
+import re
 import shlex
-import warnings
 from pathlib import Path
 
 import yaml
@@ -106,6 +106,7 @@ def _worker_input_block(config_file, stage_inputs):
     return f"""
 run_helper_python - << 'RDFINPUT'
 import os
+import re
 import shutil
 import subprocess
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
@@ -175,26 +176,15 @@ RDFINPUT
 """
 
 
-def _warn_ignored_option(value, name):
-    if value:
-        warnings.warn(
-            f"{name} is deprecated and has no effect; remove this argument. "
-            "Nondefault values will be rejected at a future compatibility boundary.",
-            FutureWarning,
-            stacklevel=3,
-        )
-
-
-def stage_inputs_block(eos_sched=False, config_file="submit_config.yaml"):
-    _warn_ignored_option(eos_sched, 'eos_sched')
+def stage_inputs_block(*, config_file="submit_config.yaml"):
     return _worker_input_block(config_file, stage_inputs=True)
 
 
-def stage_outputs_blocks(eos_sched=False, config_file="submit_config.yaml"):
-    _warn_ignored_option(eos_sched, 'eos_sched')
+def stage_outputs_blocks(*, config_file="submit_config.yaml"):
     pre_block = f"""
 run_helper_python - << 'PY'
 import os
+import re
 
 {_worker_config_io()}
 cfg = read_config("{config_file}")
@@ -229,6 +219,7 @@ PY
     post_block = f"""
 run_helper_python - << 'PY'
 import os
+import re
 import subprocess
 import time
 
@@ -379,14 +370,8 @@ PY
     return pre_block, post_block
 
 
-def xrootd_optimize_block(config_file="submit_config.yaml", blacklisted_sites=None):
-    """Compatibility entry point: global URL routing, without site probing.
-
-    Site quality and blacklisting are handled by the input adaptor. The legacy
-    ``blacklisted_sites`` argument is accepted for source compatibility only;
-    nonempty requests warn because they have no effect in this helper.
-    """
-    _warn_ignored_option(blacklisted_sites, 'blacklisted_sites')
+def xrootd_optimize_block(config_file="submit_config.yaml"):
+    """Route unstaged worker inputs through the configured global redirector."""
     return _worker_input_block(config_file, stage_inputs=False)
 
 
@@ -466,17 +451,18 @@ def generate_condor_runscript(
     x509loc=None,
     pre_setup_lines="",
     use_shared_inputs=False,
-    eos_sched=False,
+    *,
     shared_dir_name=None,
     config_file="submit_config.yaml",
     python_env_tarball=None,
     shared_archive_name=None,
+    shared_archive_sha256="",
+    native_loader="",
     runtime_config_relpath=None,
     request_cpus=1,
     site_ranking_file=None,
     sizing_pilot_entries=0,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     request_cpus = int(request_cpus)
     if request_cpus < 1:
         raise ValueError("request_cpus must be positive")
@@ -542,10 +528,16 @@ def generate_condor_runscript(
         if x509_name:
             shared_block += f"if [ -f {shared_dir_name}/{x509_name} ]; then cp -f {shared_dir_name}/{x509_name} .; fi\n"
     elif shared_archive_name:
+        archive = shlex.quote(shared_archive_name)
+        if shared_archive_sha256:
+            if not re.fullmatch(r"[0-9a-f]{64}", shared_archive_sha256):
+                raise ValueError("Invalid shared archive SHA-256")
+            checksum = shlex.quote(f"{shared_archive_sha256}  {shared_archive_name}")
+            extract = f"printf '%s\\n' {checksum} | sha256sum -c -\ntar -xzf {archive}\n"
+        else:
+            extract = f"if [ -f {archive} ]; then tar -xzf {archive}; fi\n"
         shared_block = (
-            f"if [ -f \"{shared_archive_name}\" ]; then\n"
-            f"  tar -xzf \"{shared_archive_name}\"\n"
-            f"fi\n"
+            extract +
             f"if [ -f \"{exe_relpath}\" ]; then chmod +x \"{exe_relpath}\"; fi\n"
             "export LD_LIBRARY_PATH=\"$PWD:${LD_LIBRARY_PATH:-}\"\n"
         )
@@ -606,6 +598,38 @@ def generate_condor_runscript(
     )
 
     analysis_exec = "os.execv(sys.argv[2], sys.argv[2:])"
+    native_setup = ""
+    if native_loader:
+        if not shared_archive_sha256:
+            raise ValueError("Native worker isolation requires an authenticated archive")
+        native_setup = f"""
+import json, subprocess
+
+loader = {native_loader!r}
+os.environ['RDF_WORKER_NATIVE_LOADER'] = loader
+prefix = [loader, '--inhibit-rpath', '', '--library-path', os.environ['LD_LIBRARY_PATH']]
+with open('rdf_worker_runtime.json') as stream:
+    runtime = json.load(stream)
+if runtime['loader'] != loader or runtime['executable'] != os.path.basename(sys.argv[2]):
+    raise RuntimeError('Archived worker runtime differs from the launch identity')
+libraries = {{name: digest for name, digest in runtime['libraries'].items() if '.so' in name}}
+linkage = subprocess.check_output(prefix + ['--list', sys.argv[2]], text=True, timeout=30)
+verified = set()
+for line in linkage.splitlines():
+    fields = line.split()
+    if len(fields) < 3 or fields[1] != '=>' or fields[0] not in libraries:
+        continue
+    name, path = fields[0], fields[2]
+    basename = os.path.basename(path)
+    if (os.path.dirname(os.path.realpath(path)) != os.path.realpath('.')
+            or libraries.get(basename) != libraries[name]):
+        raise RuntimeError(f'Worker dependency {{name}} resolved outside its pinned archive: {{path}}')
+    verified.add(libraries[name])
+    print('[runtime] staged dependency', name, '=', path, flush=True)
+if verified != set(libraries.values()):
+    raise RuntimeError('Some archived worker shared libraries did not resolve')
+"""
+        analysis_exec = "os.execv(prefix[0], prefix + sys.argv[2:])"
     pilot_start, pilot_setup_report = "", ""
     if sizing_pilot_entries:
         if int(sizing_pilot_entries) < 1:
@@ -678,7 +702,7 @@ for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
     os.environ[key] = str(count)
 os.environ['OMP_THREAD_LIMIT'] = str(count)
 print('[cpu] requested={{}} allowed={{}} policy=inherited'.format(count, allowed), flush=True)
-{analysis_exec}
+{native_setup}{analysis_exec}
 RDF_CPU_EXEC
 rc=$?
 set -e
@@ -698,6 +722,10 @@ echo "Analysis time: $((analysis_end - analysis_start))s"
 stage_out_start=$(date +%s)
 {stage_out_post}
 stage_out_end=$(date +%s)
+if [ -n "${{RDF_EOSSUBMIT_RETURN:-}}" ]; then
+  mkdir -p condor_logs
+  cp {shlex.quote(config_file)} "$RDF_EOSSUBMIT_RETURN"
+fi
 echo "Stage-out time: $((stage_out_end - stage_out_start))s"
 echo "Done!"
 """
@@ -860,7 +888,7 @@ def generate_condor_submit(
     extra_transfer_files=None,
     use_shared_inputs=False,
     stream_logs=False,
-    eos_sched=False,
+    *,
     include_aux=True,
     shared_dir_name=None,
     shared_archive_name=None,
@@ -871,7 +899,6 @@ def generate_condor_submit(
     job_indices=None,
     runscript_path=None,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     Path(main_dir + "/condor_logs").mkdir(parents=True, exist_ok=True)
     job_selector = "$(Process)"
     queue = f"queue {jobs}"
@@ -1128,13 +1155,15 @@ def write_submit_files(
     extra_transfer_files=None,
     use_shared_inputs=False,
     stream_logs=False,
-    eos_sched=False,
+    *,
     include_aux=True,
     shared_dir_name=None,
     config_file=None,
     container_setup="",
     python_env_tarball=None,
     shared_archive_name=None,
+    shared_archive_sha256="",
+    native_loader="",
     runtime_config_relpath=None,
     sample_name="",
     run_name="",
@@ -1142,7 +1171,6 @@ def write_submit_files(
     job_indices=None,
     launch_dir=None,
 ):
-    _warn_ignored_option(eos_sched, 'eos_sched')
     config_file = config_file or _config_io.job_config_path(Path(main_dir) / "job_0").name
     launch_dir = launch_dir or main_dir
     submit_path = os.path.join(launch_dir, "condor_submit.sub")
@@ -1168,6 +1196,8 @@ def write_submit_files(
         config_file=config_file,
         python_env_tarball=python_env_tarball,
         shared_archive_name=shared_archive_name,
+        shared_archive_sha256=shared_archive_sha256,
+        native_loader=native_loader,
         runtime_config_relpath=runtime_config_relpath,
         request_cpus=request_cpus,
         sizing_pilot_entries=sizing_pilot_entries,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from native_config_io import job_config_path
+from ..condor_site import condor_run, current_scheduler, validate_eos_submit
 from pathlib import Path
 from typing import Optional
 import math
@@ -82,7 +83,7 @@ def _split_skim_file_list(file_list: list[str]) -> list[list[str]]:
     return [file_list[:midpoint], file_list[midpoint:]]
 
 
-def _split_skim_partition(job_dir: str, metadata_cache: str = "") -> list[dict]:
+def _split_skim_partition(job_dir: str, metadata_cache: str = "", *, split_single_file: bool = True) -> list[dict]:
     """Bisect bounded entry ranges before considering whole-file bisection."""
     files = _skim_job_file_list(job_dir)
     config_path = str(job_config_path(job_dir))
@@ -94,7 +95,7 @@ def _split_skim_partition(job_dir: str, metadata_cache: str = "") -> list[dict]:
             raise ValueError("Retry entry bounds must be nonnegative")
         if (first or last) and last <= first:
             raise ValueError("Retry entry interval must be increasing")
-    if last <= first and len(files) == 1:
+    if last <= first and len(files) == 1 and split_single_file:
         last = int(config.get("plannedInputEntries", 0))
         if not last and metadata_cache and os.path.isfile(metadata_cache):
             last = EntryCache(metadata_cache).get(files[0], str(config.get("treeList", "Events"))) or 0
@@ -231,6 +232,7 @@ def _submit_single_skim_job(
     config_file: Optional[str] = None,
     source_job_dir: Optional[str] = None,
     log_label: Optional[str] = None,
+    request_cpus: int = 1,
 ) -> Optional[str]:
     """Submit a single prepared skim job for monitor-driven resubmission."""
     job_dir = source_job_dir or os.path.join(submission_dir, f"job_{job_index}")
@@ -315,7 +317,7 @@ Notification = never
 transfer_input_files = {transfer_str}
 environment = "CONDOR_PROC={job_index} CONDOR_CLUSTER=$(Cluster)"
 +RequestMemory={request_memory}
-+RequestCpus=1
++RequestCpus={request_cpus}
 +RequestDisk=20000
 +MaxRuntime={max_runtime}
 max_transfer_input_mb = 10000
@@ -339,11 +341,13 @@ queue 1
         else f"{resub_label}.sub"
     )
     sub_path = os.path.join(resub_dir, submit_filename)
+    if current_scheduler():
+        sub_content = validate_eos_submit(sub_content, submission_dir, stock_config=True)
     with open(sub_path, "w") as fh:
         fh.write(sub_content)
 
     try:
-        result = subprocess.run(
+        result = condor_run(
             ["condor_submit", sub_path],
             capture_output=True,
             text=True,

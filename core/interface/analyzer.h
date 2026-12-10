@@ -13,8 +13,6 @@
 
 #include <ROOT/RResultPtr.hxx>
 #include <RtypesCore.h>
-#include <correction.h>
-#include <fastforest.h>
 #include <algorithm>
 #include <cstddef>
 #include <memory>
@@ -69,15 +67,6 @@ public:
            std::unique_ptr<IOutputSink> skimSink,
            std::unique_ptr<IOutputSink> metaSink);
 
-  /// @brief Dependency-injected constructor (unique_ptr plugin map — backward compat).
-  Analyzer(std::unique_ptr<IConfigurationProvider> configProvider,
-           std::unique_ptr<IDataFrameProvider> dataFrameProvider,
-           std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& plugins,
-           std::unique_ptr<ISystematicManager> systematicManager,
-           std::unique_ptr<ILogger> logger,
-           std::unique_ptr<IOutputSink> skimSink,
-           std::unique_ptr<IOutputSink> metaSink);
-
   /**
    * @brief Construct a new Analyzer object with a config file and optional plugins.
    *
@@ -89,10 +78,6 @@ public:
    */
   Analyzer(std::string configFile,
            std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>&& plugins = {});
-
-  /// @brief Config-file constructor (unique_ptr plugin map — backward compat).
-  Analyzer(std::string configFile,
-           std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& plugins);
 
   // ManagerContext and injected plugin/service contexts are bound to this
   // object's address, so moving an initialized Analyzer would leave dangling
@@ -160,7 +145,7 @@ public:
    */
   template <typename F>
   Analyzer *Filter(std::string name, F f,
-                  const std::vector<std::string> &columns = {}) {
+                  const std::vector<std::string> &columns = {}) try {
     bookPreFilterActions();
 
     const std::string filterLabel = name;
@@ -203,12 +188,14 @@ public:
       if (std::find(availableColumns.begin(), availableColumns.end(),
                     variedName) == availableColumns.end()) {
         df = df.Define(variedName, f, variedColumns);
+        rdf::detail::observeBooking(*dataFrameProvider_m, "define", variedName, variedColumns,
+                                    name, label);
       }
       systematics.registerVariationColumn(name, label, variedName);
       definedExplicitVariation = true;
     }
     if (definedExplicitVariation) {
-      dataFrameProvider_m->setDataFrame(df);
+      rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
     }
 
     auto variationLabels = systematics.getVariationLabels();
@@ -241,9 +228,10 @@ public:
       const auto &previous = previousMasks[index];
       const std::string key = std::to_string(previous.size()) + ":" +
                               previous + passColumn;
-      auto cachedMask = maskByInputs.find(key);
+      const auto cachedMask = maskByInputs.find(key);
+      const bool sharedMask = cachedMask != maskByInputs.end();
       std::string cumulative;
-      if (cachedMask != maskByInputs.end()) {
+      if (sharedMask) {
         cumulative = cachedMask->second;
       } else {
         cumulative = "__rdf_filter_mask_" + std::to_string(filterCount_m) +
@@ -263,6 +251,15 @@ public:
       }
       cumulativeMasks.push_back(cumulative);
       systematics.registerSelectionMaskColumn(label, cumulative);
+      if (rdf::observationPlanEnabled(*dataFrameProvider_m)) {
+        std::vector<std::string> maskInputs;
+        if (!previous.empty()) maskInputs.push_back(previous);
+        maskInputs.push_back(passColumn);
+        // Several labels can share one physical cumulative mask. Only an
+        // actual Define is a producer; later labels refer to that booking.
+        rdf::detail::observeBooking(*dataFrameProvider_m, sharedMask ? "mask_mapping" : "mask",
+                                    cumulative, maskInputs, filterLabel, label);
+      }
       if (systematics.getSelectionMaskColumn(label) != cumulative) {
         throw std::logic_error(
             "Analyzer::Filter requires the systematic manager to store "
@@ -281,9 +278,14 @@ public:
       uniqueMasks.push_back(mask);
     }
     df = rdf::detail::filterAnyMask(df, uniqueMasks, filterLabel);
-    dataFrameProvider_m->setDataFrame(df);
+    rdf::detail::observeBooking(*dataFrameProvider_m, "filter", filterLabel, uniqueMasks,
+                                filterLabel, {}, {}, "any cumulative mask");
+    rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
     ++filterCount_m;
     return this;
+  } catch (...) {
+    rdf::detail::observeRawAssignment(*dataFrameProvider_m);
+    throw;
   }
 
   /**
@@ -441,14 +443,6 @@ public:
    */
   std::string configMap(std::string key);
 
-  ///**
-  // * @brief Get a correction object by key.
-  // * @param key Correction key
-  // * @return Correction reference
-  // */
-  //correction::Correction::Ref correctionMap(std::string key);
-
-
   /**
    * @brief Get the systematic manager interface
    * @return Reference to the systematic manager interface
@@ -509,15 +503,7 @@ public:
    * @return Pointer to this Analyzer (for chaining)
    */
   Analyzer *addPlugin(const std::string &role, std::shared_ptr<IPluggableManager> plugin);
-  /// Accept any unique_ptr<T> (T must derive from IPluggableManager).
-  /// Template avoids ambiguity with the shared_ptr overload when T is a derived type.
-  template<typename T>
-  Analyzer *addPlugin(const std::string &role, std::unique_ptr<T> plugin) {
-    return addPlugin(role, std::shared_ptr<IPluggableManager>(std::move(plugin)));
-  }
-
   Analyzer *addPlugins(std::unordered_map<std::string, std::shared_ptr<IPluggableManager>>&& newPlugins);
-  Analyzer *addPlugins(std::unordered_map<std::string, std::unique_ptr<IPluggableManager>>&& newPlugins);
 
   /**
    * @brief Expose the configuration provider used by this Analyzer.
@@ -551,10 +537,6 @@ private:
   // Grant the Python binding wrappers access to the no-warning getDF().
   friend class AnalyzerPythonWrapper;
 
-  /**
-   * @brief Verbosity level for logging and debug output (higher = more verbose)
-   */
-  UInt_t verbosityLevel_m;
   /**
    * @brief Unique pointer to the configuration provider.
    */
@@ -613,10 +595,7 @@ private:
   bool preFilterNotified_m = false;
   bool eventLoopTriggered_m = false;
   std::size_t filterCount_m = 0;
-  ///**
-  // * @brief Initialize the analyzer with the provided dependencies
-  // */
-  //void initialize();
+  void initialize();
   /**
    * @brief Wire up plugin manager pointers to core managers
    */

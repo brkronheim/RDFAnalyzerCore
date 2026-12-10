@@ -12,18 +12,12 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
-#include <ROOT/RDFHelpers.hxx>
-#include <ROOT/RDataFrame.hxx>
 #include <TChain.h>
 #include <TError.h>
 
 #include <api/IConfigurationProvider.h>
-
-#include <plots.h>
 
 /**
  * @brief RAII guard that temporarily suppresses ROOT non-fatal warnings.
@@ -122,12 +116,12 @@ parseFriendTreeConfig(const std::string &configFile);
  * @param directory Directory to scan
  * @param globs List of substrings to match (include)
  * @param antiglobs List of substrings to exclude
- * @param base If true, only scan the top-level directory
+ * @param warnIfEmpty Log a warning if the recursive search finds no files
  * @return Number of files found and added
  */
 int scan(TChain &chain, const std::string &directory,
          const std::vector<std::string> &globs,
-         const std::vector<std::string> &antiglobs, bool base = true);
+         const std::vector<std::string> &antiglobs, bool warnIfEmpty = true);
 
 /**
  * @brief Create TChain objects from configuration
@@ -140,10 +134,5 @@ int scan(TChain &chain, const std::string &directory,
  */
 std::vector<std::unique_ptr<TChain>>
 makeTChain(const IConfigurationProvider &configProvider);
-
-void save(std::vector<std::vector<histInfo>> &fullHistList,
-          const histHolder &hists,
-          const std::vector<std::vector<std::string>> &allRegionNames,
-          const std::string &fileName);
 
 #endif

@@ -1,7 +1,7 @@
 """Build origin-specific XrdAdaptor ranking snapshots from returned job logs.
 
 Usage: python3 core/python/xrd_site_rankings.py RUN_DIRECTORY --output sites.tsv
-       --base extensions/cms/data/xrd_site_rankings.tsv
+       --base extensions/cms/python/rdfanalyzer_cms/data/xrd_site_rankings.tsv
 
 Only observed measurements are aggregated; loaded priors and process blacklists
 are never converted to outage evidence. No network requests are performed.
@@ -107,7 +107,7 @@ def _atomic_json(path, value):
 
 
 def update_after_run(run_dir, *, seed=None, min_jobs=5):
-    """Learn only when the caller has verified the entire LAW production run.
+    """Learn only when the caller has verified the entire production run.
 
     Keep a bounded registry of completed runs, re-aggregate their available logs
     for exact job-level medians, and retain previous cache rows when old logs

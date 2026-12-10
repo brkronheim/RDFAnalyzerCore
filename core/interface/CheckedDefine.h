@@ -14,12 +14,12 @@ Analyzer *DefineChecked(Analyzer &analyzer, const std::string &name, F function,
                         const std::vector<std::string> &columns = {},
                         const std::string &role = {}) {
   auto &provider = analyzer.getDataFrameProvider();
-  provider.setDataFrame(detail::defineWithVariations(
-      provider.getDataFrame(), name, columns, analyzer.getSystematicManager(),
+  provider.DefineWithVariationsFromInputs(
+      name, columns, analyzer.getSystematicManager(),
       [&function](ROOT::RDF::RNode node, const std::string &output,
                   const std::vector<std::string> &inputs) {
         return node.Define(output, function, inputs);
-      }, detail::CheckedVariationDefinition{role}));
+      }, detail::CheckedVariationDefinition{role});
   return &analyzer;
 }
 

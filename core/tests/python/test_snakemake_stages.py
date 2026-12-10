@@ -33,12 +33,17 @@ class TestWorkflowInputs(unittest.TestCase):
                 describe_campaign(config)
 
     def test_manifest_plot_accepts_yaml_requests(self):
-        from rdfproduction.manifest_plotting import ManifestPlotter
+        from rdfproduction.manifest_plotting import load_plot_configs
         with TemporaryDirectory() as directory:
             cfg = Path(directory) / "plots.yaml"
             cfg.write_text("- title: Example\n  logY: false\n")
-            plot = ManifestPlotter(name="plots", manifest_path="merged.yaml", output_dir=directory, plot_config=str(cfg))
-            self.assertEqual(plot._load_plot_configs(), [{"title": "Example", "logY": False}])
+            expected = [{"title": "Example", "logY": False}]
+            self.assertEqual(load_plot_configs(cfg), expected)
+            cfg.write_text(yaml.safe_dump({"schema_version": 1, "plots": expected}))
+            self.assertEqual(load_plot_configs(cfg), expected)
+            cfg.write_text(yaml.safe_dump({"schema_version": 2, "plots": expected}))
+            with self.assertRaisesRegex(ValueError, "schema_version"):
+                load_plot_configs(cfg)
 
     def test_fit_rejects_unrecorded_sibling_card_before_running(self):
         with TemporaryDirectory() as directory:
@@ -79,13 +84,29 @@ class TestWorkflowInstallation(unittest.TestCase):
                     self.assertTrue(installed.is_file(), installed)
                     self.assertEqual(path.read_bytes(), installed.read_bytes(), installed)
         source_python = REPO / "core/python"
+        qualification_only = {"rdfproduction/condor_window.py", "rdfproduction/control_fixture.py"}
         for package in ("rdfproduction", "statistical_inference"):
             for script in (source_python / package).rglob("*.py"):
-                installed = MODULES / script.relative_to(source_python)
+                relative = script.relative_to(source_python)
+                installed = MODULES / relative
+                if relative.as_posix() in qualification_only:
+                    self.assertFalse(installed.exists(), installed)
+                    continue
                 self.assertTrue(installed.is_file(), installed)
                 self.assertEqual(script.read_bytes(), installed.read_bytes(), installed)
-        for name in ("requirements-workflow.txt", "requirements-snakemake.txt"):
-            self.assertEqual((REPO / name).read_bytes(), (WORKFLOWS.parent / name).read_bytes())
+        requirements = "requirements-snakemake.txt"
+        self.assertEqual((REPO / requirements).read_bytes(), (WORKFLOWS.parent / requirements).read_bytes())
+        if (MODULES / "rdfanalyzer_cms").is_dir():
+            code = """from optional_extensions import load_extension_service
+assert load_extension_service("rucio_discovery").query_rucio
+assert load_extension_service("io_policy").SITE_RANKING_FILE.is_file()
+assert load_extension_service("config_schemas").settings_specs()
+"""
+            with TemporaryDirectory() as directory:
+                subprocess.run([sys.executable, "-c", code], cwd=directory, check=True,
+                               env={**os.environ, "RDF_BUILD_EXTENSIONS": "ON",
+                                    "RDF_ENABLE_CMS": "ON", "RDF_EXTENSION_PATHS": "",
+                                    "PYTHONPATH": str(MODULES)})
         for script in sorted(MODULES.rglob("*.py")):
             for node in ast.walk(ast.parse(script.read_text())):
                 names = []
@@ -154,6 +175,36 @@ for product in ["main.png", "main.pdf", sys.argv[sys.argv.index("--report") + 1]
             self.run_workflow(root, config, "plots")
             self.assertTrue((root / "main.pdf").is_file())
             self.assertFalse((root / "results/era/merged").exists())
+
+    @unittest.skipUnless(find_spec("rdfanalyzer") and find_spec("uproot"), "requires native plotting and uproot")
+    def test_manifest_plots_publish_each_region_and_secondary_image(self):
+        import numpy as np
+        import uproot
+        from output_schema import HistogramSchema, OutputManifest, RegionDefinition
+        from rdfproduction.manifest_plotting import render_manifest_plots
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            with uproot.recreate(root / "hist.root") as output:
+                output["mass_signal"] = np.array([4., 8.]), np.array([0., 1., 2.])
+            manifest = root / "merged.yaml"
+            OutputManifest(histograms=HistogramSchema(output_file="hist.root"),
+                           regions=[RegionDefinition(name="signal", filter_column="pass")]).save_yaml(str(manifest))
+            request = {"outputFile": "mass.svg", "additionalOutputs": ["detail/mass.pdf"], "drawRatio": False,
+                       "processes": [{"histogramName": "mass_{region}", "legendLabel": "MC"}]}
+            cfg = root / "plots.yaml"
+            cfg.write_text(yaml.safe_dump([request]))
+            self.run_workflow(root, {"downstream": {"era": {"manifest": "merged.yaml", "plots": "plots.yaml"}}},
+                              "manifest_plots")
+            products = root / "results/era/downstream/plots"
+            receipt = verify_artifact(products.with_suffix(".json"))
+            for name in ("mass.svg", "detail/mass.pdf"):
+                self.assertIn(str(products / "signal" / name), receipt["files"])
+
+            cfg.write_text(yaml.safe_dump([{**request, "additionalOutputs": ["../outside.pdf"]}]))
+            with self.assertRaisesRegex(ValueError, "unique output inside"):
+                render_manifest_plots(manifest, cfg, root / "invalid")
+            self.assertFalse((root / "invalid").exists())
 
     @unittest.skipUnless(os.environ.get("RDF_SNAKEMAKE_TEST_NATIVE_BDT"),
                          "requires matching installed authoring bindings, BDT plugin and ROOT runtime")

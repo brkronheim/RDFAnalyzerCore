@@ -5,13 +5,13 @@ description: Use or develop RDFAnalyzerCore PlottingUtility, persistent plot ses
 
 # Plotting and rendering
 
-For `MakePlot`, `MakePlots`, or `ManifestPlotTask`, read [LAW plotting](references/law-plots.md), including branch/session grouping and completion stubs.
+For manifest-driven plotting, follow the [downstream rules](../../../examples/snakemake/downstream.smk) into the production renderer.
 
 ## Identify the layer
 
 Separate histogram reading/projection, normalization/aggregation/uncertainty calculations, and ROOT drawing/export. Start with the requested analysis wrapper before selecting the shared renderer. Read [PLOTTING](../../../docs/PLOTTING.md) and [PlottingUtility.h](../../../core/interface/PlottingUtility.h); inspect implementation files actually included by [src/CMakeLists.txt](../../../core/src/CMakeLists.txt). This checkout includes ongoing plotting work, so verify exports against the built module/executable.
 
-[PlottingInput.cc](../../../core/src/PlottingInput.cc) prepares inputs; [PlottingConfig.cc](../../../core/src/PlottingConfig.cc) parses shared requests; [PlottingSession.cc](../../../core/src/PlottingSession.cc) manages persistent rendering; [PlottingUtility.cc](../../../core/src/PlottingUtility.cc) contains supporting behavior. The CLI is [core/tools/plot.cc](../../../core/tools/plot.cc). Python request parsing is exposed through the bindings and [plot_config.py](../../../core/python/plot_config.py).
+[PlottingInput.cc](../../../core/src/PlottingInput.cc) prepares inputs; [PlottingConfig.cc](../../../core/src/PlottingConfig.cc) parses shared requests; [PlottingSession.cc](../../../core/src/PlottingSession.cc) manages persistent rendering; [PlottingUtility.cc](../../../core/src/PlottingUtility.cc) contains supporting behavior. The CLI is [core/tools/plot.cc](../../../core/tools/plot.cc). Python request parsing is exposed through the compiled bindings.
 
 ## Preserve the physics contract
 
@@ -24,4 +24,4 @@ For schema decoding/projection use [histograms](../rdfanalyzer-histograms/SKILL.
 
 ## Verify
 
-Use [testPlottingUtility](../../../core/tests/cpp/testPlottingUtility.cc), [testPlottingSession](../../../core/tests/cpp/testPlottingSession.cc), [binding tests](../../../core/tests/cpp/test_plotting_bindings.py), and the relevant [LAW plot tests](../../../core/tests/law/test_plot_tasks.py). Validate successful files plus the numerical input/result contract; visually inspect a representative plot if layout changed. See [project map](../rdfanalyzer-analysis-projects/SKILL.md) for analysis-specific wrappers.
+Use [testPlottingUtility](../../../core/tests/cpp/testPlottingUtility.cc), [testPlottingSession](../../../core/tests/cpp/testPlottingSession.cc), [binding tests](../../../core/tests/cpp/test_plotting_bindings.py), and the relevant [downstream tests](../../../core/tests/python/test_production_downstream.py). Validate successful files plus the numerical input/result contract; visually inspect a representative plot if layout changed. See [project map](../rdfanalyzer-analysis-projects/SKILL.md) for analysis-specific wrappers.

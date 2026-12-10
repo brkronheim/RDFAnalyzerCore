@@ -5,6 +5,7 @@
 #include <NDHistogramManager.h>
 #include <api/IPluggableManager.h>
 #include <ROOT/RDataFrame.hxx>
+#include <TFile.h>
 #include <TH1D.h>
 #include <TH2D.h>
 #include <TH3D.h>

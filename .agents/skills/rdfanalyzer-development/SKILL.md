@@ -7,6 +7,8 @@ description: Develop RDFAnalyzerCore itself, including its public API, Analyzer 
 
 Use this skill when changing reusable behavior in the RDFAnalyzerCore framework: `Analyzer`, data/configuration management, output handling, systematic support, plugins, CMS integration, or framework utilities. For a task focused on understanding or editing a physics analysis, use `rdfanalyzer-analysis` and keep the change in that analysis project unless the framework is missing a general capability.
 
+For branch-aware typed authoring, product decisions and the shared Python lowering contract see [Authoring producers](../../../docs/PRODUCERS.md).
+
 ## Select a focused workflow
 
 Read only the skill relevant to the changed contract, then inspect its source and closest tests. The [component inventory](references/components.yaml) maps every plugin directory and major framework/workflow surface to its skill; it is an index, not a list of modules to load by default.
@@ -27,7 +29,7 @@ Read only the skill relevant to the changed contract, then inspect its source an
 | Kinematic fitter and CUDA path | [Kinematic fits](../rdfanalyzer-kinematic-fit/SKILL.md) |
 | STXS columns and acceptance/migration derivation | [STXS](../rdfanalyzer-stxs/SKILL.md) |
 | Sinks, counters, reports, provenance and versioned merging | [Outputs](../rdfanalyzer-outputs/SKILL.md) |
-| Snakemake, legacy LAW, Condor/Dask/discovery, staging and monitors | [Production](../rdfanalyzer-production/SKILL.md) |
+| Snakemake, Condor/Dask/discovery, staging and monitors | [Production](../rdfanalyzer-production/SKILL.md) |
 | ROOT chains, InputCache, XrdAdaptor/read performance | [Input I/O](../rdfanalyzer-input-io/SKILL.md) |
 | Cards, nuisance groups and fit tooling | [Statistics](../rdfanalyzer-statistics/SKILL.md) |
 | Python authoring, pybind11 and native runtime | [Python](../rdfanalyzer-python/SKILL.md) |
@@ -41,7 +43,7 @@ For logging, exceptions and local failure tracing, read [diagnostics](references
 - `core/interface/` contains public C++ interfaces and headers. Treat these as the API contract.
 - `core/src/` implements the central `Analyzer`, configuration, data, output, and systematic behavior.
 - `core/plugins/` contains optional managers; CMS-specific corrections and weights are under `extensions/cms/plugins/cms/`.
-- [`core/python/`](../../../core/python/README.md) contains the bindings, analysis authoring APIs, and shared services. `core/python/rdfproduction/` owns the production implementation and [the Snakemake rules](../../../examples/snakemake/README.md) define new campaigns. `core/python/law/` retains legacy task names and existing run support.
+- [`core/python/`](../../../core/python/README.md) contains the bindings, analysis authoring APIs, and shared services. `core/python/rdfproduction/` owns the production implementation and [the Snakemake rules](../../../examples/snakemake/README.md) define new campaigns.
 - `core/tests/` contains C++ and Python tests. `core/extern/` is vendored dependency code; avoid editing it unless the requested change is specifically there.
 - `analyses/` holds analysis-specific code and is not the place for reusable framework behavior.
 
@@ -89,7 +91,7 @@ Run the repository-local checker after changing the skill tree:
 python .agents/skills/rdfanalyzer-development/scripts/validate_skill_tree.py
 ```
 
-It validates frontmatter/UI metadata, local Markdown links, reference/skill reachability from the two main skills, plugin-directory coverage, explicit LAW runtime-file routes, and concrete LAW task classes against their focused references. Task discovery uses Python AST and local inheritance without importing or running LAW. Optional analysis targets are checked when their checkout exists. Coverage checks establish navigation and class/module consistency; they do not prove that every repository file has procedural guidance, payloads are available, or runtime behavior is correct.
+It validates frontmatter/UI metadata, local Markdown links, reference/skill reachability from the two main skills, plugin-directory coverage, and the component inventory.
 
 CMS support is an optional separate source checkout. See [CMS extension integration](../../../docs/CMS_EXTENSION.md) for ownership, AUTO/ON/OFF builds, public targets, Python providers, and worker packaging. Combine integration remains in core.
 

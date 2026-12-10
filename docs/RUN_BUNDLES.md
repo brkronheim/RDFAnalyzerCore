@@ -25,17 +25,11 @@ fallback search locations. Conflicting basenames remain distinct.
 ```bash
 PYTHONPATH=core/python .venv/bin/python -m run_bundle /path/to/bundle
 
-.venv/bin/python analyses/VH-RDF/prepare_run.py \
-  --config analyses/VH-RDF/submit_config_zll.yaml \
-  --manifest analyses/VH-RDF/dataset_manifest_zll.yaml \
-  --destination /tmp/vh-zll-bundle
+.venv/bin/python analyses/VH-RDF/prepare_campaign.py /tmp/vh-campaign \
+  --profiles zll --backend local --exe build/analyses/VH-RDF/vh_mumu_hbb
 ```
 
-These commands verify or prepare local files; they do not submit jobs. Vjet's
-existing compiler emits the shared manifest alongside its analysis-specific
-`run_manifest.json` and `bin_map.json`. VH's local and Condor wrappers prepare
-their selected profile before invoking LAW. The VH efficiency preparation
-wrapper also uses atomic publication and exact-request reuse.
+These commands verify or prepare local inputs. V+jets writes its sealed manifest alongside the analysis-specific `run_manifest.json` and `bin_map.json`. VH seals each selected profile, including the MC-only manifest for the efficiency measurement, before publishing the campaign configuration.
 
 CMS registry defaults and the external software environment remain separately
 resolved dependencies. Explicitly supplied calibration assets are copied;
@@ -47,11 +41,9 @@ is required.
 
 `collection_manifest.json` identifies independently sealed children. It is
 deliberately distinct from a job bundle. Vjet retains `era_inputs.yaml` for its
-era routing and writes the shared collection record as well. Both analyses use
-shared member-name/output derivation and bounded concurrent launching. VH
-checks every selected profile's dependencies before launching the first child.
+fit inputs and writes the shared collection record for production. A Snakemake campaign expands selected V+jets collection members or explicit VH profile specs into independent production and merge rules.
 
-For sealed bundles, LAW verifies inputs before preparing jobs and records:
+For sealed bundles, the controller verifies inputs before preparing jobs and records:
 
 - `execution_identity.json`: bundle identity, dataset/discovery hashes,
   partition settings, executable and local-library content signatures,
@@ -60,25 +52,21 @@ For sealed bundles, LAW verifies inputs before preparing jobs and records:
 - `runBundleId` and execution metadata in worker configuration.
 
 An exact resume is accepted. Changed execution inputs require a new run name;
-they do not silently refresh an existing run's workers. Existing legacy runs
-remain supported through their previous preparation path. Credentials are
-handled by the submission workflow rather than copied into an analysis bundle.
+they do not silently refresh an existing run's workers. The controller reads credentials at submission time.
 
 Staging uses the declared dependency closure for sealed bundles and rewrites
 nested configuration references for either direct or `cfg/` worker layouts.
 Mutable text configurations are materialized before rewriting. The source
-bundle is never rewritten through a symlink. Legacy configs retain legacy
-resolution behavior.
+bundle is never rewritten through a symlink. New production specs require sealed entry points.
 
-During LAW preparation, sealed YAML/text payloads are rewritten once when the
+During job preparation, sealed YAML/text payloads are rewritten once when the
 shared archive is built. Their rewritten bytes are reused for independent
 per-job files, so creating more partitions does not repeat YAML parsing. This
 cache exists only for that preparation invocation; subsequent preparations
 still verify bundle integrity and construct a fresh cache.
 
 The generic executor accepts `RDF_GPU_DEVICE_IDS`, `RDF_VERBOSE`, and
-`RDF_JOB_SUMMARY`. The historical `RDF_VH_*` equivalents remain aliases; a set
-generic variable takes precedence.
+`RDF_JOB_SUMMARY`.
 
 ## Reductions, plotting, and fits
 
@@ -155,15 +143,4 @@ The subsequent failure-repair pass corrected local legacy `aux/` staging and
 made both monitor polling and completion validate ROOT contents. It also
 updated old preflight fixtures, removed core tests' dependency on an optional
 analysis adapter, and corrected statistics fixtures for the current response
-layout and stack limit. The complete LAW test directory passed 543 tests;
-the complete vjet auxiliary test directory passed 109 tests, with nine opt-in
-Combine integration tests skipped.
-The labelled-response reader also reserves explicit packed-coordinate values
-for ttbar's negative truth sentinels, preventing a failed classification from
-decoding as a physical bin of another decay. Existing affected cards need fresh
-preparation from the saved histograms; their run bundles are unchanged.
-Muon working-point nuisance masks also match the physical channel underlying
-each `ge1b` category, retaining those stored ID/isolation variations in cards.
-These results do not establish that the full checkout test suite passes.
-These checks do not certify remote submission, all CMS eras/channels, or a new
-production campaign.
+layout and stack limit.

@@ -28,14 +28,20 @@ rule merge_era:
         destination=lambda wildcards: str(output_root / wildcards.era / "merged"),
         options=[merge_mode, *merger_options, *compatibility_options],
         hadd_jobs=merge_resources["hadd_jobs"],
-        xrdcp_jobs=merge_resources["xrdcp_jobs"]
+        xrdcp_jobs=merge_resources["xrdcp_jobs"],
+        lifecycle=str(output_root / "{era}" / "logs" / "merge-lifecycle.json"),
+        timing=str(output_root / "{era}" / "logs" / "merge-timing.json")
     threads:
         merge_resources["data_merge_threads"]
+    resources:
+        hadd_workers=merge_resources["hadd_jobs"],
+        xrdcp_workers=merge_resources["xrdcp_jobs"]
     log:
         str(output_root / "{era}" / "logs" / "merge.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m rdf_production merge --output-index {input.index:q} "
+        "{params.python:q} -m rdfproduction stage-run merge"
+        " --record {params.lifecycle:q} -- {params.python:q} -m rdfproduction merge --output-index {input.index:q} "
         "--destination {params.destination:q} --receipt {output:q} "
         "--data-merge-threads {threads} --hadd-jobs {params.hadd_jobs} --xrdcp-jobs {params.xrdcp_jobs} "
-        "{params.options:q} 2>&1 | tee {log:q}"
+        "--performance-receipt {params.timing:q} {params.options:q} 2>&1 | tee {log:q}"

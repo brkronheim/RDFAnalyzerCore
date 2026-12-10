@@ -1,5 +1,5 @@
 """
-Failure classification and smart retry handling for RDFAnalyzerCore law workflows.
+Failure classification and smart retry handling for RDFAnalyzerCore production workflows.
 
 This module provides:
 

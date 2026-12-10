@@ -73,8 +73,18 @@ def test_truncated_final_record_does_not_discard_completed_observations(tmp_path
     assert read_snapshot(output)[0]["cluster-a", "t2_example"]["quality_ms"] == 40
 
 
-@pytest.mark.parametrize("site_tag", ["T2_REMOTE_WORKER", ""])
-def test_worker_ships_immutable_snapshot_and_uses_worker_origin(tmp_path, monkeypatch, site_tag):
+@pytest.mark.parametrize(("site_variables", "site_tag", "expected_origin"), [
+    (("GLIDEIN_CMSSite",), "T2_REMOTE_WORKER", "T2_REMOTE_WORKER"),
+    (("GLIDEIN_CMSSite",), "", "worker-name.privnet"),
+    (("SITE_NAME",), "T2_REMOTE_WORKER", "worker-name.privnet"),
+])
+def test_worker_ships_immutable_snapshot_and_uses_worker_origin(
+        tmp_path, monkeypatch, site_variables, site_tag, expected_origin):
+    from core.python.submission_backend import _io_policy
+
+    # Exercise both an extension-owned site tag and the Core-only fallback,
+    # independently of which optional extension happens to be checked out.
+    monkeypatch.setattr(_io_policy, "SITE_ENV_VARS", site_variables)
     source = tmp_path / "source.tsv"
     payload = MAGIC + "\nsite cluster-a t2_example 40 5 100000\n"
     source.write_text(payload)
@@ -96,7 +106,7 @@ def test_worker_ships_immutable_snapshot_and_uses_worker_origin(tmp_path, monkey
     env.pop("SITE_NAME", None)
     subprocess.run(["bash"], input=script, cwd=tmp_path, env=env, text=True, check=True, capture_output=True)
     assert (tmp_path / "consumed.tsv").read_text() == payload
-    assert (tmp_path / "origin.txt").read_text() == (site_tag or "worker-name.privnet")
+    assert (tmp_path / "origin.txt").read_text() == expected_origin
 
 
 def test_snapshot_validation_rejects_invalid_and_duplicate_rows(tmp_path):

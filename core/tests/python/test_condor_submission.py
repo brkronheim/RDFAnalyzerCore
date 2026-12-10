@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from condor_submission import submit_skim_batches
+from rdfproduction.condor_submission import submit_skim_batches
 
 
 class CondorSubmissionTests(unittest.TestCase):
@@ -18,10 +18,10 @@ class CondorSubmissionTests(unittest.TestCase):
         self.receipt = self.directory / "submitted.json"
         self.journal = self.directory / "submission_journal.json"
         self.context = {"owner": "researcher", "host": "submit.example", "condor": {}}
-        context_patch = patch("condor_submission._submission_context", return_value=self.context)
+        context_patch = patch("rdfproduction.condor_submission._submission_context", return_value=self.context)
         self.context_mock = context_patch.start()
         self.addCleanup(context_patch.stop)
-        run_patch = patch("condor_submission.subprocess.run")
+        run_patch = patch("rdfproduction.condor_submission.subprocess.run")
         self.run_tool = run_patch.start()
         self.addCleanup(run_patch.stop)
         self.validate = Mock()
@@ -128,3 +128,59 @@ class CondorSubmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Another controller"):
                 self._submit()
         self.run_tool.assert_not_called()
+
+
+def test_shared_outstanding_limit_checks_live_queue_before_submission(tmp_path, monkeypatch):
+    from rdfproduction import condor_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    counts = iter(((7, 0), (6, 0)))
+    owners = []
+    pauses = []
+
+    def occupancy(owner):
+        owners.append(owner)
+        return next(counts)
+
+    monkeypatch.setattr(condor_admission, "_outstanding", occupancy)
+    monkeypatch.setattr(condor_admission, "sleep", pauses.append)
+    with condor_admission.submission_admission(2, owner="test"):
+        assert owners == ["test", "test"]
+        assert len(pauses) == 1
+
+
+def test_shared_outstanding_limit_rejects_unsplittable_batch(tmp_path, monkeypatch):
+    import pytest
+
+    from rdfproduction.condor_admission import submission_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    with pytest.raises(ValueError, match="cannot enter queue cap"):
+        with submission_admission(9, owner="test"):
+            raise AssertionError("launch would exceed the cap")
+
+
+def test_capacity_recovery_defers_instead_of_blocking_monitor(tmp_path, monkeypatch):
+    import pytest
+
+    from rdfproduction import condor_admission
+
+    monkeypatch.setenv("RDF_CONDOR_MAX_OUTSTANDING", "8")
+    monkeypatch.setenv("RDF_CONDOR_LAUNCH_LOCK", str(tmp_path / "owner.lock"))
+    monkeypatch.setattr(condor_admission, "_outstanding", lambda owner: (8, 8))
+    with pytest.raises(condor_admission.AdmissionDeferred):
+        with condor_admission.submission_admission(2, owner="test", wait=False):
+            raise AssertionError("recovery would exceed the cap")
+    with pytest.raises(RuntimeError, match="blocked by 8 held jobs"):
+        with condor_admission.submission_admission(1, owner="test"):
+            raise AssertionError("initial submission would exceed the cap")
+
+
+def test_site_empty_queue_can_be_reported_as_blank_stdout(monkeypatch):
+    from types import SimpleNamespace
+    from rdfproduction import condor_admission
+
+    monkeypatch.setattr(condor_admission.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout="\n"))
+    assert condor_admission._outstanding("new-owner") == (0, 0)

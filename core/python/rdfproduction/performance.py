@@ -1,5 +1,5 @@
 """
-Performance recording utilities for RDFAnalyzerCore law tasks.
+Performance recording utilities for RDFAnalyzerCore production stages.
 
 Provides :class:`PerformanceRecorder`, a context manager that captures:
 
@@ -12,7 +12,7 @@ Provides :class:`PerformanceRecorder`, a context manager that captures:
     :meth:`PerformanceRecorder.set_throughput` is called with a positive
     ``input_bytes`` value).
 
-Typical usage inside a law task ``run()`` method::
+Typical usage inside a production stage::
 
     from .performance import PerformanceRecorder
 

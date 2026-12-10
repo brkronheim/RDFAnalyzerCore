@@ -17,7 +17,7 @@
  * - **CutflowManager** plugin for sequential cutflow and N-1 tables.
  * - **NDHistogramManager** plugin for config-driven histogram booking.
  * - **YAML configuration** (cfg.yaml and all subconfigs) as the sole format.
- * - **LAW batch submission** via dataset_manifest.yaml (see README.md).
+ * - **Snakemake production** via dataset_manifest.yaml (see README.md).
  *
  * ## Data source
  *
@@ -32,6 +32,7 @@
  */
 
 #include "analyzer.h"
+#include <Producer.h>
 #include <CutflowManager.h>
 #include <NDHistogramManager.h>
 #include <PhysicsObjectCollection.h>
@@ -245,15 +246,15 @@ int main(int argc, char **argv) {
     // -----------------------------------------------------------------------
 
     // Tight muon collection built from NanoAOD branches
-    an.Define("goodMuons", buildMuonCollection,
+    rdf::DefineProducer(an, "goodMuons", buildMuonCollection,
         {"Muon_pt", "Muon_eta", "Muon_phi", "Muon_mass",
          "Muon_tightId", "Muon_pfRelIso04_all"});
 
     // Event-level cut booleans (evaluated with guards for safety)
-    an.Define("hasTwoMuons",     hasExactlyTwoMuons, {"goodMuons"});
-    an.Define("hasOppositeSign", hasOppositeSign,    {"goodMuons", "Muon_charge"});
-    an.Define("DimuonMass",      dimuonMass,         {"goodMuons"});
-    an.Define("inMassWindow",    inMassWindow,       {"DimuonMass"});
+    rdf::DefineProducer(an, "hasTwoMuons",     hasExactlyTwoMuons, {"goodMuons"});
+    rdf::DefineProducer(an, "hasOppositeSign", hasOppositeSign,    {"goodMuons", "Muon_charge"});
+    rdf::DefineProducer(an, "DimuonMass",      dimuonMass,         {"goodMuons"});
+    rdf::DefineProducer(an, "inMassWindow",    inMassWindow,       {"DimuonMass"});
 
     // -----------------------------------------------------------------------
     // 5. Register analysis cuts with CutflowManager.

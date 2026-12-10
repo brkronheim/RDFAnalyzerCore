@@ -1131,7 +1131,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
             needed=('define','_define_compiled','project','book_histogram','register_variation','_configure_weights','_declare_region')
             missing=[name for name in needed if not hasattr(native.Analyzer,name)]
             if missing:raise RuntimeError('Native module is older than this frontend; rebuild rdfanalyzer: '+', '.join(missing))
-            return {'has_cms':bool(getattr(native,'has_cms',False)),
+            return {'enabled_extensions':list(native.enabled_extensions),
                     'native_api_version':native.python_authoring_api_version,'frontend_required_api':_NATIVE_API_VERSION,
                     'optional_capabilities':_native_features(native.Analyzer),
                     'source_entry_ranges':source_entry_ranges}
@@ -1146,7 +1146,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
             check('required native capabilities',feature_check)
         if cms:
             def cms_api():
-                if not getattr(native,'has_cms',False) or not hasattr(native.Analyzer,'configure_extension'):
+                if not native.has_extension('cms') or not hasattr(native.Analyzer,'configure_extension'):
                     raise RuntimeError('CMS Python authoring is unavailable; enable the CMS extension and rebuild rdfanalyzer')
                 return load('rdfanalyzer_cms')
             check('CMS authoring',cms_api)

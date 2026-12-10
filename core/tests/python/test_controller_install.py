@@ -37,9 +37,10 @@ class ControllerInstallTests(unittest.TestCase):
         cache = (self.build/'CMakeCache.txt').read_text()
         self.assertNotIn('CMAKE_CXX_COMPILER:', cache)
         self.assertNotIn('CMAKE_C_COMPILER:', cache)
-        expected = {'_rdfjson.py', 'rdfworkflow.py', 'rdfworkflow.pyi', 'rdfresults.py', 'rdfresults.pyi',
-            'rdfschema.py', 'rdfschema.pyi',
-            'native_config_io.py', 'sample_config.py', 'dataset_manifest.py', 'run_bundle.py', 'run_collection.py'}
+        expected = {'_rdfjson.py', 'rdfplan.py', 'rdfplan_structural.py', 'rdfworkflow.py', 'rdfworkflow.pyi', 'rdfresults.py', 'rdfresults.pyi',
+            'rdfschema.py', 'rdfschema.pyi', 'rdfplan_boundary.py', 'rdfplan_resources.py',
+            'rdfplan_physics.py', 'rdf_normalization.py', 'campaign_closure.py', 'analysis_inputs.py',
+            'metadata_io.py', 'native_config_io.py', 'sample_config.py', 'dataset_manifest.py', 'run_bundle.py', 'run_collection.py'}
         self.assertEqual({p.name for p in (self.prefix/'python').iterdir()
             if p.is_file()}, expected)
         for name in expected:
@@ -47,6 +48,24 @@ class ControllerInstallTests(unittest.TestCase):
         self.assertFalse(list(self.prefix.rglob('*.so')))
         self.assertFalse(list(self.prefix.rglob('*.a')))
         self.assertTrue((self.prefix/'share/rdfanalyzer/examples/compiled-controller/steer.py').is_file())
+
+    def test_snakemake_component_installs_the_legacy_config_converter(self):
+        prefix = self.directory/'snakemake prefix'
+        subprocess.run([self.cmake, '--install', str(self.build), '--prefix', str(prefix),
+            '--component', 'SnakemakeController'], check=True, capture_output=True, env=self.env)
+        receipt = self.directory/'historical-config.txt'
+        receipt.write_text('fileList=old.root\nthreads=1\n')
+        converted = self.directory/'converted.yaml'
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest('PyYAML is required by the Snakemake controller')
+        dependency_path = Path(yaml.__file__).resolve().parents[1]
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(prefix/'python'), str(dependency_path))))
+        subprocess.run([sys.executable, '-m', 'convert_config', str(receipt), str(converted)],
+            cwd=self.directory, env=env, check=True, capture_output=True, text=True)
+        self.assertEqual(receipt.read_text(), 'fileList=old.root\nthreads=1\n')
+        self.assertIn('old.root', converted.read_text())
 
     def test_installed_cli_and_result_imports_need_no_checkout_or_event_runtime(self):
         code = '''

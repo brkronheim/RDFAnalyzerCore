@@ -22,7 +22,7 @@ def extension(source, name, api=1):
 option(DEMO_{name.upper()} "Enable {name}" ON)
 rdf_register_extension(NAME {name} ENABLED "${{DEMO_{name.upper()}}}" TARGET {name}
     PYTHON_PLUGIN_HEADER {name}.h PYTHON_PLUGIN_FACTORY {name}Factory
-    PYTHON_CAPABILITY has_{name} TEST_DIRECTORY tests)
+    TEST_DIRECTORY tests)
 ''')
     (source / "CMakeLists.txt").write_text(f'''
 if(NOT RDF_EXTENSION_NAME STREQUAL "{name}" OR NOT RDF_EXTENSION_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -134,8 +134,8 @@ def test_optional_python_configurator_dispatch_and_disabled_errors(tmp_path):
     source=project(tmp_path)
     alpha=extension(source/'extensions/alpha','alpha')
     config=alpha/'Configure.cmake'
-    config.write_text(config.read_text().replace('PYTHON_CAPABILITY',
-        'PYTHON_ANALYZER_CONFIGURATOR alphaConfigure PYTHON_CAPABILITY'))
+    config.write_text(config.read_text().replace('TEST_DIRECTORY',
+        'PYTHON_ANALYZER_CONFIGURATOR alphaConfigure TEST_DIRECTORY'))
     header=alpha/'alpha.h'
     header.write_text(header.read_text()+'''
 #include <unordered_map>
@@ -261,14 +261,15 @@ assert any(p.name == 'env.sh' for p in environment_scripts())
 
 def test_core_imports_without_extensions(tmp_path):
     env = dict(os.environ, RDF_BUILD_EXTENSIONS="OFF", RDF_EXTENSION_PATHS="",
-               PYTHONPATH=os.pathsep.join([str(ROOT / "core/python"), str(ROOT / "core/python/law"), os.environ.get("PYTHONPATH", "")]))
+               PYTHONPATH=os.pathsep.join([str(ROOT / "core/python"), os.environ.get("PYTHONPATH", "")]))
     result = run(sys.executable, "-c", '''
 import io_policy, submission_backend, validate_config
 assert io_policy.GENERIC_REDIRECTOR_HOSTS == set()
 assert io_policy.SITE_DOMAINS == {}
 assert 'GoldenJsonManager' not in validate_config._KNOWN_PLUGINS
 try:
-    from rucio_discovery import query_rucio
+    from optional_extensions import load_extension_module
+    load_extension_module("cms", "rucio_discovery", required=True)
 except ImportError as error:
     assert 'disabled' in str(error)
 else:
@@ -287,7 +288,7 @@ def test_download_preserves_existing_directories(tmp_path):
     assert (destination / "user-work.txt").read_text() == "preserve me"
 
 
-def test_cms_fetch_tracks_main_and_preserves_local_work(tmp_path):
+def test_cms_fetch_uses_release_revision_and_preserves_local_work(tmp_path):
     origin = tmp_path / "origin"
     destination = tmp_path / "cms"
     run("git", "init", "--initial-branch=main", str(origin), check=True)
@@ -303,37 +304,36 @@ def test_cms_fetch_tracks_main_and_preserves_local_work(tmp_path):
         return git(origin, "rev-parse", "HEAD")
 
     initial = commit(1)
-    git(origin, "switch", "-c", "development")
-    commit(2)
-    fetch = (sys.executable, str(ROOT / "scripts/fetch_cms.py"), "--repository", str(origin))
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode == 0, result.stderr
-    assert git(destination, "branch", "--show-current") == "main"
-    assert git(destination, "rev-parse", "HEAD") == initial
-
-    git(origin, "switch", "main")
     updated = commit(1)
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode == 0, result.stderr
-    assert git(destination, "rev-parse", "HEAD") == updated
+    incompatible = commit(2)
 
-    commit(2)
+    # Run an isolated copy with a release pin reachable in the local fixture.
+    root = tmp_path / "core"
+    (root / "extensions").mkdir(parents=True)
+    (root / "scripts").mkdir()
+    script = root / "scripts/fetch_cms.py"
+    script.write_bytes((ROOT / "scripts/fetch_cms.py").read_bytes())
+    (root / "extensions/cms.lock.json").write_text(json.dumps({
+        "repository": str(origin), "revision": initial, "core_api_version": 1,
+    }))
+    fetch = (sys.executable, str(script), "--destination", str(destination))
+    for _ in range(2):
+        result = run(*fetch)
+        assert result.returncode == 0, result.stderr
+        assert git(destination, "rev-parse", "HEAD") == initial
+        assert git(destination, "branch", "--show-current") == ""
+
     local = destination / "user-work.txt"
     local.write_text("preserve me")
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode != 0 and "local changes" in result.stderr
+    result = run(*fetch, "--revision", updated)
+    assert result.returncode != 0 and "leaving it untouched" in result.stderr
     assert local.read_text() == "preserve me"
-    local.unlink()
-    result = run(*fetch, "--destination", str(destination))
-    assert result.returncode != 0 and "incompatible framework API" in result.stderr
-    assert git(destination, "rev-parse", "HEAD") == updated
+    assert git(destination, "rev-parse", "HEAD") == initial
 
-    pinned = tmp_path / "pinned"
-    for _ in range(2):
-        result = run(*fetch, "--destination", str(pinned), "--revision", initial)
-        assert result.returncode == 0, result.stderr
-        assert git(pinned, "rev-parse", "HEAD") == initial
-        assert git(pinned, "branch", "--show-current") == ""
+    other = tmp_path / "incompatible"
+    result = run(sys.executable, str(script), "--revision", incompatible, "--destination", str(other))
+    assert result.returncode != 0 and "incompatible framework API" in result.stderr
+    assert not other.exists()
 
 
 def test_worker_scripts_embed_policy_without_extension_imports():

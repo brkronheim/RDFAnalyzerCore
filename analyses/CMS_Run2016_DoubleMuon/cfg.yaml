@@ -15,17 +15,11 @@
 #   mkdir -p output
 #   ../../build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis cfg.yaml
 #
-# ── LAW batch run (CERN Open Data portal) ─────────────────────────────────────
-#   source core/python/law/env.sh && law index
-#   law run PrepareOpenDataSample \
-#       --submit-config analyses/CMS_Run2016_DoubleMuon/dataset_manifest.yaml \
-#       --name run2016g_zpeak \
-#       --exe build/analyses/CMS_Run2016_DoubleMuon/cms_doublemu_analysis
 # =============================================================================
 
 # ---- Input file (CMS Open Data XRootD) -------------------------------------
 # One public input for the local example. Use dataset record 30522 for the
-# complete file list or follow the LAW workflow in README.md.
+# complete file list or follow the Snakemake workflow in README.md.
 fileList: >-
   root://eospublic.cern.ch//eos/opendata/cms/Run2016G/DoubleMuon/NANOAOD/UL2016_MiniAODv2_NanoAODv9-v2/2430000/05DD095C-F6C3-9A4F-9FB3-348A5A6403D5.root
 

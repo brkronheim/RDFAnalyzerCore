@@ -27,7 +27,6 @@ from extract_nd_histograms import (
     read_embedded_histogram_schema,
     validate_compatible_histogram_schemas,
 )
-from run_bundle import write_json
 
 
 from . import REPOSITORY_ROOT
@@ -192,11 +191,23 @@ def _group_files_by_basename(
     return {k: sorted(v) for k, v in groups.items()}
 
 
-# ---------------------------------------------------------------------------
-# Shared parameter mixin
+@dataclass
+class _MergeRequest:
+    input_dir: str
+    output_dir: str
+    manifest_glob: str
+    group_production_outputs: bool
+    framework_hash: str
+    user_repo_hash: str
 
+    @property
+    def _effective_input_dir(self) -> str:
+        return os.path.abspath(self.input_dir)
 
-class _ManifestMergeOperations:
+    @property
+    def _merge_dir(self) -> str:
+        return os.path.abspath(self.output_dir)
+
     def _manifest_path(self, role):
         return os.path.join(self._merge_dir, MERGED_SUBDIRECTORIES[role], "output_manifest.yaml")
 
@@ -214,7 +225,7 @@ class _ManifestMergeOperations:
         if not os.path.isdir(input_dir):
             raise RuntimeError(
                 f"Input directory not found: {input_dir!r}.  "
-                "Run the analysis jobs first (e.g. RunSkimJobs or RunOpenDataJobs)."
+                "Run production first or supply a completed manifest directory."
             )
         pattern = os.path.join(input_dir, self.manifest_glob)
         paths = sorted(_glob.glob(pattern, recursive=True))
@@ -365,7 +376,7 @@ class _ManifestMergeOperations:
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         manifest_paths = self._find_manifest_paths()
-        self.publish_message(f"Found {len(manifest_paths)} manifest(s).")
+        print(f"Found {len(manifest_paths)} manifest(s).")
 
         loaded = self._load_manifests(manifest_paths)
         all_manifests = [m for _, m in loaded]
@@ -377,7 +388,7 @@ class _ManifestMergeOperations:
                 "None of the discovered manifests contain a 'skim' schema.  "
                 "Pass --required-roles skim to enforce this requirement."
             )
-        self.publish_message(
+        print(
             f"{len(skim_manifests)} manifest(s) contain a skim schema."
         )
 
@@ -403,7 +414,7 @@ class _ManifestMergeOperations:
                 groups.setdefault(f"{names[0]}.root", []).append(path)
         else:
             groups = _group_files_by_basename(skim_files)
-        self.publish_message(
+        print(
             f"Merging {len(skim_files)} skim file(s) in "
             f"{len(groups)} group(s): {sorted(groups.keys())}"
         )
@@ -418,7 +429,7 @@ class _ManifestMergeOperations:
             staged = Path(staging)
             with PerformanceRecorder("MergeSkims") as rec:
                 for basename, paths in groups.items():
-                    self.publish_message(f"hadd: {len(paths)} → {out / basename}")
+                    print(f"hadd: {len(paths)} → {out / basename}")
                     _run_hadd(str(staged / basename), paths)
 
             rec.save(str(staged / perf_name))
@@ -439,14 +450,14 @@ class _ManifestMergeOperations:
             finally:
                 os.close(directory)
 
-        self.publish_message(f"Merged manifest written to: {self._manifest_path('skim')}")
+        print(f"Merged manifest written to: {self._manifest_path('skim')}")
 
     def merge_histograms(self):
         out_dir = os.path.join(self._merge_dir, "histograms")
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         manifest_paths = self._find_manifest_paths()
-        self.publish_message(f"Found {len(manifest_paths)} manifest(s).")
+        print(f"Found {len(manifest_paths)} manifest(s).")
 
         loaded = self._load_manifests(manifest_paths)
 
@@ -455,7 +466,7 @@ class _ManifestMergeOperations:
             raise RuntimeError(
                 "None of the discovered manifests contain a 'histograms' schema."
             )
-        self.publish_message(
+        print(
             f"{len(hist_manifests)} manifest(s) contain a histograms schema."
         )
 
@@ -472,7 +483,7 @@ class _ManifestMergeOperations:
 
         groups = ({"histograms.root": hist_files} if self.group_production_outputs
                   else _group_files_by_basename(hist_files))
-        self.publish_message(
+        print(
             f"Merging {len(hist_files)} histogram file(s) in "
             f"{len(groups)} group(s): {sorted(groups.keys())}"
         )
@@ -512,7 +523,7 @@ class _ManifestMergeOperations:
             n_complete = sum(
                 1 for directions in coverage_prediction.values() if len(directions) == 2
             )
-            self.publish_message(
+            print(
                 f"Pre-merge coverage prediction: {len(coverage_prediction)} systematic "
                 f"base(s) detected, {n_complete} with both up+down variations."
             )
@@ -521,7 +532,7 @@ class _ManifestMergeOperations:
         with PerformanceRecorder("MergeHistograms") as rec:
             for basename, paths in groups.items():
                 out_path = os.path.join(out_dir, basename)
-                self.publish_message(f"hadd: {len(paths)} → {out_path}")
+                print(f"hadd: {len(paths)} → {out_path}")
                 merge_root_files(
                     out_path, paths, role="histograms", hadd=_find_hadd(),
                     postprocess=(lambda path: extract_nd_histograms(path, path))
@@ -597,21 +608,21 @@ class _ManifestMergeOperations:
                 merged.column_inventory = SystematicColumnInventory(
                     entries=list(syst_entries.values())
                 )
-                self.publish_message(
+                print(
                     f"Built systematic column inventory with "
                     f"{len(syst_entries)} entries: "
                     f"{sorted(syst_entries.keys())}"
                 )
 
         merged.save_yaml(self._manifest_path('histograms'))
-        self.publish_message(f"Merged manifest written to: {self._manifest_path('histograms')}")
+        print(f"Merged manifest written to: {self._manifest_path('histograms')}")
 
     def merge_cutflows(self):
         out_dir = os.path.join(self._merge_dir, "cutflows")
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         manifest_paths = self._find_manifest_paths()
-        self.publish_message(f"Found {len(manifest_paths)} manifest(s).")
+        print(f"Found {len(manifest_paths)} manifest(s).")
 
         loaded = self._load_manifests(manifest_paths)
 
@@ -620,7 +631,7 @@ class _ManifestMergeOperations:
             raise RuntimeError(
                 "None of the discovered manifests contain a 'cutflow' schema."
             )
-        self.publish_message(
+        print(
             f"{len(cf_manifests)} manifest(s) contain a cutflow schema."
         )
 
@@ -637,7 +648,7 @@ class _ManifestMergeOperations:
 
         groups = ({"cutflows.root": cf_files} if self.group_production_outputs
                   else _group_files_by_basename(cf_files))
-        self.publish_message(
+        print(
             f"Merging {len(cf_files)} cutflow file(s) in "
             f"{len(groups)} group(s): {sorted(groups.keys())}"
         )
@@ -646,7 +657,7 @@ class _ManifestMergeOperations:
         with PerformanceRecorder("MergeCutflows") as rec:
             for basename, paths in groups.items():
                 out_path = os.path.join(out_dir, basename)
-                self.publish_message(f"hadd: {len(paths)} → {out_path}")
+                print(f"hadd: {len(paths)} → {out_path}")
                 merge_root_files(out_path, paths, role="cutflow", hadd=_find_hadd())
                 merged_output_files[basename] = out_path
 
@@ -660,14 +671,14 @@ class _ManifestMergeOperations:
             json.dump(groups_meta, fh, indent=2)
 
         merged.save_yaml(self._manifest_path('cutflow'))
-        self.publish_message(f"Merged manifest written to: {self._manifest_path('cutflow')}")
+        print(f"Merged manifest written to: {self._manifest_path('cutflow')}")
 
     def merge_metadata(self):
         out_dir = os.path.join(self._merge_dir, "metadata")
         Path(out_dir).mkdir(parents=True, exist_ok=True)
 
         manifest_paths = self._find_manifest_paths()
-        self.publish_message(f"Found {len(manifest_paths)} manifest(s).")
+        print(f"Found {len(manifest_paths)} manifest(s).")
 
         loaded = self._load_manifests(manifest_paths)
 
@@ -721,67 +732,35 @@ class _ManifestMergeOperations:
             merged.metadata.output_file = summary_path
 
         merged.save_yaml(self._manifest_path('metadata'))
-        self.publish_message(
+        print(
             f"Provenance summary written to: {summary_path}\n"
             f"Merged manifest written to: {self._manifest_path('metadata')}"
         )
 
 
-@dataclass
-class _MergeRequest(_ManifestMergeOperations):
-    input_dir: str
-    output_dir: str
-    manifest_glob: str
-    group_production_outputs: bool
-    framework_hash: str
-    user_repo_hash: str
-
-    publish_message = staticmethod(print)
-
-    @property
-    def _effective_input_dir(self) -> str:
-        return os.path.abspath(self.input_dir)
-
-    @property
-    def _merge_dir(self) -> str:
-        return os.path.abspath(self.output_dir)
-
-
-def write_merge_summary(out_dir, name, merged_manifests):
-    """Publish the summary last, once the individual manifests are ready."""
-    out_dir = Path(out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    summary = {"name": name, "merge_dir": str(out_dir), "merged_manifests": merged_manifests}
-    write_json(out_dir / "merge_summary.json", summary)
-    write_json(out_dir / "merge_all.done", summary)
-
-
 def merge_manifest_outputs(input_dir, output_dir, *, manifest_glob=DEFAULT_MANIFEST_GLOB,
                            group_production_outputs=False, metadata_manifest_glob="",
-                           framework_hash="", user_repo_hash="", name="manifest"):
+                           framework_hash="", user_repo_hash=""):
     """Merge and validate each role present in a directory of manifests."""
     request = _MergeRequest(str(input_dir), str(output_dir), manifest_glob, group_production_outputs,
                             framework_hash, user_repo_hash)
     inventory = request._load_manifests(request._find_manifest_paths())
     merged = {}
-    for task_name, role, operation in (
-        ("MergeSkims", "skim", "merge_skims"),
-        ("MergeHistograms", "histograms", "merge_histograms"),
-        ("MergeCutflows", "cutflow", "merge_cutflows"),
-        ("MergeMetadata", "metadata", "merge_metadata"),
+    for role, operation in (
+        ("skim", request.merge_skims),
+        ("histograms", request.merge_histograms),
+        ("cutflow", request.merge_cutflows),
+        ("metadata", (replace(request, manifest_glob=metadata_manifest_glob) if metadata_manifest_glob
+                      else request).merge_metadata),
     ):
         if role != "metadata" and not any(getattr(manifest, role) for _, manifest in inventory):
             continue
-        current = request
-        if role == "metadata" and metadata_manifest_glob:
-            current = replace(request, manifest_glob=metadata_manifest_glob)
-        getattr(current, operation)()
-        manifest_path = current._manifest_path(role)
-        complete = (current._skim_merge_complete(manifest_path) if role == "skim"
-                    else current._merge_complete(manifest_path, role))
+        operation()
+        manifest_path = request._manifest_path(role)
+        complete = (request._skim_merge_complete(manifest_path) if role == "skim"
+                    else request._merge_complete(manifest_path, role))
         if not complete:
             raise RuntimeError(f"merged {role} artifact failed verification: {manifest_path}")
-        merged[task_name] = manifest_path
+        merged[role] = manifest_path
 
-    write_merge_summary(request._merge_dir, name, merged)
     return merged

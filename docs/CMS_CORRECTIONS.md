@@ -1,18 +1,11 @@
 # CMS Correction Stack
 
-> **Note:** This document describes the **generic correction manager patterns** — how
-> the `CorrectionManager`, `JetEnergyScaleManager`, `ElectronEnergyScaleManager`, etc.
-> work at the framework level.  For the **CMS-specific convenience functions** that
-> wire these managers up for standard CMS analysis years (payload paths, flags,
-> column names), see:
-> - [`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/plugins/cms/README.md) — implementation status matrix
-> - [`docs/CMS_STANDARD_STACK.md`](CMS_STANDARD_STACK.md) — user recipe with call order and flags
->
-> Key distinction: photon energy scale is available through the generic
-> `PhotonEnergyScaleManager` framework plugin but is **not** centrally wired by
-> `CmsCorrections` — only photon ID/CSEV scale factors are part of the default
-> CMS stack (via `defineCmsPhotonScaleFactors()`).  Analyses needing photon
-> energy corrections should configure them directly using the patterns below.
+This guide covers correction managers. For CMS payload selection, configuration
+flags, and the standard call order, see the [CMS standard stack](CMS_STANDARD_STACK.md).
+
+Analyses can configure photon energy corrections through the CMS extension's
+`PhotonEnergyScaleManager`. Photon identification and electron-veto (CSEV)
+weights require analysis-supplied corrections and weight columns.
 
 This guide documents the current RDFAnalyzerCore workflow for CMS correctionlib payloads and the object-energy managers built on top of it. The goal is to keep analysis code short while still exposing the full correction content from the JSON payloads shipped with the analysis.
 

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from native_config_io import job_config_path
-from dataclasses import dataclass
 import json
 import math
 import os
@@ -21,10 +19,6 @@ from derivation_correctionlib import _derive_stitch_weights as _shared_derive_st
 from derivation_correctionlib import _normalize_sample_names as _shared_normalize_sample_names
 from derivation_correctionlib import _read_intweight_sign_hist as _shared_read_intweight_sign_hist
 from derivation_correctionlib import _read_weight_sign_sum as _shared_read_weight_sign_sum
-from submission_backend import read_config
-from rdfproduction.jobs.paths import WORKSPACE
-from rdfproduction.jobs.staging import _resolve_analysis_config_path
-from rdfproduction.jobs.condor_files import _safe_dataset_submission_name
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -105,7 +99,6 @@ def _resolve_stitch_cross_section_era(
     group_cfg: dict[str, Any],
     sample_names: list[str],
     source_dataset_manifest: str = "",
-    source_skim_name: str = "",
 ) -> str:
     configured = group_cfg.get("cross_section_era")
     if configured is not None:
@@ -138,12 +131,6 @@ def _resolve_stitch_cross_section_era(
         if years and years <= {2022, 2023, 22, 23}:
             return "run3_22_23"
 
-    if source_skim_name:
-        lowered = source_skim_name.lower()
-        if "run2" in lowered:
-            return "run2"
-        if re.search(r"(?:^|[^0-9])24(?:[^0-9]|$)", lowered):
-            return "run3_24"
     return "run3_22_23"
 
 
@@ -275,84 +262,15 @@ def _stitch_meta_read_path(path: str) -> str:
     return path
 
 
-def _stitch_meta_files_for_sample(
-    run_name: str,
-    sample_name: str,
-) -> list[str]:
-    """Return local metadata files or staged Condor metadata destinations."""
-    output_dir = Path(WORKSPACE) / f"skimRun_{run_name}" / "outputs" / sample_name
-    local_paths = sorted(
-        str(path)
-        for path in output_dir.rglob("meta.root")
-        if path.is_file()
-    )
-    if local_paths:
-        return local_paths
-
-    submission_dir = (
-        Path(WORKSPACE)
-        / f"skimRun_{run_name}"
-        / "condor_submissions"
-        / _safe_dataset_submission_name(sample_name)
-    )
-    staged_paths: list[str] = []
-    for job_dir in sorted(submission_dir.glob("job_*/")):
-        config_path = job_config_path(job_dir)
-        if not config_path.is_file():
-            continue
-        config = read_config(str(config_path))
-        meta_path = str(
-            config.get("__orig_metaFile", config.get("metaFile", "")) or ""
-        ).strip()
-        if not meta_path:
-            continue
-        if (
-            os.path.isfile(meta_path)
-            or meta_path.startswith("root://")
-            or meta_path.startswith(("/eos/", "/store/"))
-        ):
-            staged_paths.append(_stitch_meta_read_path(meta_path))
-    return sorted(dict.fromkeys(staged_paths))
-
-
 def _resolve_stitch_meta_files(
     group_name: str,
     group_cfg: dict[str, Any],
-    stitch_config_path: str,
-    source_skim_name: str = "",
-    source_dataset_manifest: str = "",
-    verified_meta_files: Optional[dict[str, list[str]]] = None,
+    source_dataset_manifest: str,
+    verified_meta_files: dict[str, list[str]],
 ) -> dict[str, Union[str, list[str]]]:
     """Resolve one stitch group to sample names and metadata ROOT files."""
-    raw_meta_files = group_cfg.get("meta_files")
-    if isinstance(raw_meta_files, dict):
-        if verified_meta_files is not None:
-            raise ValueError(f"Stitch group {group_name!r} must use samples or select with a verified counter pass")
-        resolved: dict[str, Union[str, list[str]]] = {}
-        for sample_name, raw_paths in raw_meta_files.items():
-            paths = raw_paths if isinstance(raw_paths, list) else [raw_paths]
-            resolved_paths = [
-                _resolve_analysis_config_path(stitch_config_path, str(path))
-                for path in paths
-            ]
-            resolved[str(sample_name)] = (
-                resolved_paths[0]
-                if len(resolved_paths) == 1
-                else resolved_paths
-            )
-        return resolved
-
-    if not source_skim_name and verified_meta_files is None:
-        raise RuntimeError(
-            f"Group '{group_name}' must contain 'meta_files' unless "
-            "source_skim_name is configured."
-        )
-    if not source_dataset_manifest:
-        raise RuntimeError(
-            "source_dataset_manifest is required when resolving stitch metadata "
-            "from a source skim run."
-        )
-
+    if "meta_files" in group_cfg:
+        raise ValueError(f"Stitch group {group_name!r} must use samples or select with a verified counter pass")
     manifest = DatasetManifest.load(source_dataset_manifest)
     sample_names = group_cfg.get("samples", [])
     if sample_names and not isinstance(sample_names, list):
@@ -382,170 +300,143 @@ def _resolve_stitch_meta_files(
     resolved = {}
     for sample_name in sample_names:
         sample = str(sample_name)
-        meta_paths = (verified_meta_files.get(sample, []) if verified_meta_files is not None
-                      else _stitch_meta_files_for_sample(source_skim_name, sample))
-        if verified_meta_files is not None and not meta_paths:
-            raise ValueError(f"Verified counter outputs contain no metadata for stitch sample {sample!r}")
+        meta_paths = verified_meta_files.get(sample)
         if not meta_paths:
-            raise RuntimeError(
-                f"No meta.root files found for stitch sample '{sample}' under "
-                f"'skimRun_{source_skim_name}/outputs/{sample}' or its Condor "
-                "submission metadata."
-            )
+            raise ValueError(f"Verified counter outputs contain no metadata for stitch sample {sample!r}")
         resolved[sample] = meta_paths[0] if len(meta_paths) == 1 else meta_paths
     return resolved
 
 
-class StitchingDerivationOperations(object):
-    @property
-    def _output_dir(self) -> str:
-        return os.path.join(WORKSPACE, f"stitchWeights_{self.name}")
-
-    def derive(self, *, verified_meta_files=None, output_dir=None):
-        import yaml  # type: ignore
-
-        publish = self.publish_message if output_dir is None else print
-        config_path = os.path.abspath(self.stitch_config)
-        if not os.path.isfile(config_path):
-            raise RuntimeError(
-                f"Stitch configuration file not found: '{config_path}'"
-            )
-
-        with open(config_path) as fh:
-            config = yaml.safe_load(fh)
-
-        if "groups" not in config or not isinstance(config["groups"], dict):
-            raise RuntimeError(
-                f"Stitch config '{config_path}' must contain a top-level "
-                "'groups' mapping.  See the task docstring for the format."
-            )
-
-        all_scale_factors: dict[str, dict[str, list[float]]] = {}
-        all_binned_cross_sections: dict[str, dict[str, Any]] = {}
-
-        with PerformanceRecorder("StitchingDerivationTask") as rec:
-            for group_name, group_cfg in config["groups"].items():
-                if not isinstance(group_cfg, dict):
-                    raise RuntimeError(
-                        f"Group '{group_name}' in '{config_path}' must be a mapping."
-                    )
-
-                meta_files = _resolve_stitch_meta_files(
-                    str(group_name),
-                    group_cfg,
-                    config_path,
-                    source_skim_name=self.source_skim_name,
-                    source_dataset_manifest=self.source_dataset_manifest,
-                    verified_meta_files=verified_meta_files,
-                )
-
-                publish(
-                    f"Processing group '{group_name}' "
-                    f"({len(meta_files)} sample(s): {list(meta_files)})…"
-                )
-
-                scale_factors = _derive_stitch_weights(group_name, meta_files)
-                all_scale_factors[group_name] = scale_factors
-
-                cross_section_era = _resolve_stitch_cross_section_era(
-                    group_cfg,
-                    list(meta_files),
-                    source_dataset_manifest=self.source_dataset_manifest,
-                    source_skim_name=self.source_skim_name,
-                )
-                inclusive_sample = _resolve_stitch_inclusive_sample(
-                    str(group_name),
-                    group_cfg,
-                    list(meta_files),
-                    cross_section_era,
-                )
-                inclusive_cross_section = _resolve_stitch_inclusive_cross_section(
-                    str(group_name), group_cfg, config, cross_section_era
-                )
-                sample_fractions = _resolve_stitch_inclusive_sample_fractions(
-                    str(group_name), group_cfg, inclusive_sample, cross_section_era
-                )
-                if sample_fractions is not None and inclusive_cross_section is None:
-                    raise RuntimeError(
-                        f"Inclusive sample fractions for '{group_name}' require a total cross section."
-                    )
-                if inclusive_sample and inclusive_cross_section is not None:
-                    binned_cross_sections = _derive_stitch_cross_sections(
-                        str(group_name),
-                        meta_files,
-                        inclusive_sample,
-                        inclusive_cross_section,
-                        inclusive_sample_fractions=sample_fractions,
-                    )
-                    all_binned_cross_sections[str(group_name)] = {
-                        "era": cross_section_era,
-                        "inclusive_sample": inclusive_sample,
-                        "inclusive_samples": _shared_normalize_sample_names(
-                            inclusive_sample, "inclusive_sample"
-                        ),
-                        "inclusive_cross_section_pb": inclusive_cross_section,
-                        "bin_fractions": [
-                            value / inclusive_cross_section
-                            for value in binned_cross_sections
-                        ],
-                        "binned_cross_sections_pb": binned_cross_sections,
-                    }
-                    if sample_fractions is not None:
-                        all_binned_cross_sections[str(group_name)]["inclusive_sample_fractions"] = (
-                            sample_fractions
-                        )
-                    publish(
-                        f"  group '{group_name}': binned cross sections computed from "
-                        f"inclusive sample '{inclusive_sample}' for {cross_section_era}."
-                    )
-                elif inclusive_cross_section is not None:
-                    publish(
-                        f"  group '{group_name}': no unambiguous inclusive sample; "
-                        "binned cross sections were not written for this group."
-                    )
-
-                publish(
-                    f"  group '{group_name}': scale factors computed for "
-                    f"{len(scale_factors)} sample(s)."
-                )
-
-        # ---- build and write correctionlib JSON ----------------------------
-        output_dir = Path(output_dir or self._output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-
-        cset = _build_correctionlib_cset(all_scale_factors)
-        json_path = output_dir / "stitch_weights.json"
-        with open(json_path, "w") as fh:
-            fh.write(cset.model_dump_json(indent=2))
-
-        cross_sections_path = output_dir / "stitch_cross_sections.json"
-        with open(cross_sections_path, "w") as fh:
-            json.dump(
-                {
-                    "schema_version": 1,
-                    "description": (
-                        "Cross sections split into stitch bins using the "
-                        "nonnegative net signed event fractions of each "
-                        "inclusive sample."
-                    ),
-                    "groups": all_binned_cross_sections,
-                },
-                fh,
-                indent=2,
-            )
-
-        rec.save(str(output_dir / "stitch_derivation.perf.json"))
-        publish(
-            f"Stitch weights (correctionlib) written to: {json_path}; "
-            f"binned cross sections written to: {cross_sections_path}"
+def derive_weights(stitch_config, source_dataset_manifest, verified_meta_files, output_dir):
+    """Derive all configured corrections from the verified counter partitions."""
+    config_path = os.path.abspath(stitch_config)
+    if not os.path.isfile(config_path):
+        raise RuntimeError(
+            f"Stitch configuration file not found: '{config_path}'"
         )
 
+    with open(config_path) as fh:
+        config = yaml.safe_load(fh)
 
-@dataclass
-class StitchingDerivation(StitchingDerivationOperations):
-    name: str
-    stitch_config: str
-    source_dataset_manifest: str = ""
-    source_skim_name: str = ""
+    if not isinstance(config, dict) or not isinstance(config.get("groups"), dict):
+        raise RuntimeError(
+            f"Stitch config '{config_path}' must contain a top-level "
+            "'groups' mapping."
+        )
 
-    publish_message = staticmethod(print)
+    all_scale_factors: dict[str, dict[str, list[float]]] = {}
+    all_binned_cross_sections: dict[str, dict[str, Any]] = {}
+
+    with PerformanceRecorder("stitching derivation") as rec:
+        for group_name, group_cfg in config["groups"].items():
+            if not isinstance(group_cfg, dict):
+                raise RuntimeError(
+                    f"Group '{group_name}' in '{config_path}' must be a mapping."
+                )
+
+            meta_files = _resolve_stitch_meta_files(
+                str(group_name),
+                group_cfg,
+                source_dataset_manifest=source_dataset_manifest,
+                verified_meta_files=verified_meta_files,
+            )
+
+            print(
+                f"Processing group '{group_name}' "
+                f"({len(meta_files)} sample(s): {list(meta_files)})…"
+            )
+
+            scale_factors = _derive_stitch_weights(group_name, meta_files)
+            all_scale_factors[group_name] = scale_factors
+
+            cross_section_era = _resolve_stitch_cross_section_era(
+                group_cfg,
+                list(meta_files),
+                source_dataset_manifest=source_dataset_manifest,
+            )
+            inclusive_sample = _resolve_stitch_inclusive_sample(
+                str(group_name),
+                group_cfg,
+                list(meta_files),
+                cross_section_era,
+            )
+            inclusive_cross_section = _resolve_stitch_inclusive_cross_section(
+                str(group_name), group_cfg, config, cross_section_era
+            )
+            sample_fractions = _resolve_stitch_inclusive_sample_fractions(
+                str(group_name), group_cfg, inclusive_sample, cross_section_era
+            )
+            if sample_fractions is not None and inclusive_cross_section is None:
+                raise RuntimeError(
+                    f"Inclusive sample fractions for '{group_name}' require a total cross section."
+                )
+            if inclusive_sample and inclusive_cross_section is not None:
+                binned_cross_sections = _derive_stitch_cross_sections(
+                    str(group_name),
+                    meta_files,
+                    inclusive_sample,
+                    inclusive_cross_section,
+                    inclusive_sample_fractions=sample_fractions,
+                )
+                all_binned_cross_sections[str(group_name)] = {
+                    "era": cross_section_era,
+                    "inclusive_sample": inclusive_sample,
+                    "inclusive_samples": _shared_normalize_sample_names(
+                        inclusive_sample, "inclusive_sample"
+                    ),
+                    "inclusive_cross_section_pb": inclusive_cross_section,
+                    "bin_fractions": [
+                        value / inclusive_cross_section
+                        for value in binned_cross_sections
+                    ],
+                    "binned_cross_sections_pb": binned_cross_sections,
+                }
+                if sample_fractions is not None:
+                    all_binned_cross_sections[str(group_name)]["inclusive_sample_fractions"] = (
+                        sample_fractions
+                    )
+                print(
+                    f"  group '{group_name}': binned cross sections computed from "
+                    f"inclusive sample '{inclusive_sample}' for {cross_section_era}."
+                )
+            elif inclusive_cross_section is not None:
+                print(
+                    f"  group '{group_name}': no unambiguous inclusive sample; "
+                    "binned cross sections were not written for this group."
+                )
+
+            print(
+                f"  group '{group_name}': scale factors computed for "
+                f"{len(scale_factors)} sample(s)."
+            )
+
+    # ---- build and write correctionlib JSON ----------------------------
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    cset = _build_correctionlib_cset(all_scale_factors)
+    json_path = output_dir / "stitch_weights.json"
+    with open(json_path, "w") as fh:
+        fh.write(cset.model_dump_json(indent=2))
+
+    cross_sections_path = output_dir / "stitch_cross_sections.json"
+    with open(cross_sections_path, "w") as fh:
+        json.dump(
+            {
+                "schema_version": 1,
+                "description": (
+                    "Cross sections split into stitch bins using the "
+                    "nonnegative net signed event fractions of each "
+                    "inclusive sample."
+                ),
+                "groups": all_binned_cross_sections,
+            },
+            fh,
+            indent=2,
+        )
+
+    rec.save(str(output_dir / "stitch_derivation.perf.json"))
+    print(
+        f"Stitch weights (correctionlib) written to: {json_path}; "
+        f"binned cross sections written to: {cross_sections_path}"
+    )

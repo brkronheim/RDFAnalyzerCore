@@ -27,7 +27,7 @@ blacklist: []
 # Each entry is a DatasetEntry.  All fields except 'name' are optional.
 #
 # Required fields:
-#   name         – unique identifier used by submission scripts and law tasks
+#   name         – unique identifier used by production workflows
 #
 # Metadata fields (all optional, but strongly recommended):
 #   year         – data-taking / MC-production year   (int, e.g. 2022)

@@ -45,6 +45,9 @@ python core/python/convert_config.py --kind list output.txt output.yaml
 python core/python/convert_config.py --kind samples samples.txt datasets.yaml
 ```
 
+With the installed Snakemake controller and its dependencies on the Python
+path, the same interface is available as `python -m convert_config`.
+
 Then update paths in the main YAML and submit template, including `histogramConfig`, `saveConfig` and `sampleConfig`. The converter operates on the named file. If a legacy record includes ambiguous free text, the converter reports the line and token so the author can write the intended YAML string. Legacy `prefix_cern` entries map to `base_dirs`. The optional `record_ids` list preserves historical Open Data `recids` discovery requests, and per-sample analysis metadata is retained in `extra`. Use `--kind stxs_bins` or `--kind stxs_migration` for historical positional STXS tables. The converter emits the field names shown above, preserving category order and the acceptance-fallback flag.
 
 ## Worker configuration
@@ -53,7 +56,7 @@ New Snakemake jobs receive `submit_config.yaml`. All native job writers use `nat
 
 | Producer or execution path | YAML artifacts and compatibility |
 | --- | --- |
-| Snakemake, LAW compatibility adapters, local and Dask execution | Partition, smoke-test and worker configs are YAML. When executing an archived text input directly, a new sibling `*.runtime.yaml` preserves config-relative references. Provenance continues to hash the original input bytes. |
+| Snakemake local, HTCondor and Dask execution | Partition, smoke-test and worker configs are YAML. When executing an archived text input directly, a new sibling `*.runtime.yaml` preserves config-relative references. Provenance continues to hash the original input bytes. |
 | Condor preparation and staged input/output handling | New transfer bundles carry YAML. Worker helpers stage inputs and update output paths in the working copy. A config returned by Condor is remapped to the job logs. |
 | Historical Condor retries | Split retries get an isolated `submit_config.yaml`. Repeating the same retry preserves existing receipts. A conflicting partition requires a new attempt. Retrying a recognized historical wrapper materializes its YAML, reader and launcher under `resubmissions/`. For a custom historical launcher, prepare a new campaign from its execution settings. Already-running workers keep their original submission. The XRootD runtime refresh tool requires a YAML worker before replacing its config helpers. |
 | Standalone ProductionManager | New jobs use `job_config.yaml`, `floats.yaml` and `ints.yaml`. Mixed or historical prepared inputs get separate runtime YAMLs during submission. A retry keeps the original launch descriptor and uses the selected job directories. Condor process numbers identify attempts within each new cluster. |

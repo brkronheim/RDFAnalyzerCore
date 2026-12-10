@@ -47,34 +47,11 @@ shows Python steering of a separately compiled C++ executable. Its controller
 installation needs no native Python bindings; execution uses the analysis's
 native runtime. The binding prerequisites below apply to the other examples.
 
-## Analysis Workflow Scripts
+## Production and statistical workflows
 
-### Complete Analysis Workflow
-
-**File**: `complete_analysis_workflow.sh`
-
-Template script showing a complete end-to-end analysis:
-1. Run RDFAnalyzerCore analysis to create histograms
-2. Generate CMS Combine datacards
-3. Run statistical analysis with Combine
-4. Extract results
-
-**Usage**:
-```bash
-# First, build with Combine support
-cmake -S . -B build -DBUILD_COMBINE=ON
-cmake --build build -j$(nproc)
-
-# Customize the script for your analysis
-vim examples/complete_analysis_workflow.sh
-
-# Run the workflow
-./examples/complete_analysis_workflow.sh
-```
-
-See [Combine Integration Guide](../docs/COMBINE_INTEGRATION.md) for complete documentation.
-
----
+See the [Snakemake examples](snakemake/README.md) for production stages and the
+[Combine integration guide](../docs/COMBINE_INTEGRATION.md) for datacard
+generation and statistical analysis.
 
 ## Advanced binding examples
 

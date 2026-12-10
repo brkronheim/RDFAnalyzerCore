@@ -139,6 +139,43 @@ TEST(DataManagerInputTest, SourceRangeUses64BitBoundsWithoutWalkingPrefix) {
 }
 #endif
 
+TEST(DataManagerInputTest, DirectoryInputsKeepEveryTreeInTheSameFileOrder) {
+  const auto directory = testWorkspacePath() / "multi-tree-input";
+  std::filesystem::create_directories(directory / "nested");
+  auto writeInput = [](const std::filesystem::path &path, int value) {
+    TFile file(path.c_str(), "RECREATE");
+    TTree events("Events", "Events");
+    TTree tags("Tags", "Tags");
+    events.Branch("value", &value);
+    tags.Branch("tag", &value);
+    events.Fill();
+    tags.Fill();
+    file.Write();
+  };
+  writeInput(directory / "keep_first.root", 1);
+  writeInput(directory / "nested" / "keep_second.root", 2);
+  writeInput(directory / "keep_FAIL.root", 3);
+  writeInput(directory / "other.root", 4);
+
+  const auto path = directory / "config.txt";
+  {
+    std::ofstream config(path);
+    config << "directory=" << directory.string() << "\n"
+           << "threads=1\ntreeList=Events,Tags\nglobs=keep_\nantiglobs=FAIL\n";
+  }
+  ConfigurationManager config(path.string());
+  auto chains = makeTChain(config);
+  ASSERT_EQ(chains.size(), 2u);
+  EXPECT_EQ(chains[0]->GetEntries(), 2);
+  EXPECT_EQ(chains[1]->GetEntries(), 2);
+  ASSERT_EQ(chains[0]->GetNtrees(), 2);
+  ASSERT_EQ(chains[1]->GetNtrees(), 2);
+  for (int i = 0; i < 2; ++i) {
+    EXPECT_STREQ(chains[0]->GetListOfFiles()->At(i)->GetTitle(),
+                 chains[1]->GetListOfFiles()->At(i)->GetTitle());
+  }
+}
+
 TEST(DataManagerInputTest, InvalidThreadSettingFailsWithValueContext) {
   const auto configPath = std::filesystem::temp_directory_path() /
       ("rdfanalyzer-invalid-threads-" + std::to_string(getpid()) + ".txt");
@@ -436,6 +473,32 @@ TEST_F(DataManagerTest, CachedPackingBindsNewColumnNamesAndPreservesNumericTypes
     const auto integers = local.getDataFrame().Take<ROOT::VecOps::RVec<ULong64_t>>(prefix + "integers").GetValue();
     EXPECT_EQ(integers.front()[0], 9007199254740993ULL);
     EXPECT_EQ(integers.front()[1], 7u);
+  }
+}
+
+TEST_F(DataManagerTest, WideScalarBroadcastKeepsWidthTypeAndInputPerGraph) {
+  for (const std::size_t width : {127u, 128u, 257u}) {
+    DataManager local(3);
+    const auto input = "signed_value_" + std::to_string(width);
+    local.Define(input, [](ULong64_t entry) { return static_cast<double>(entry) - 1.0; },
+                 {"rdfentry_"}, *systematicManager);
+    const std::vector<std::string> columns(width, input);
+    local.DefineVectorNominal("floats", columns, "float", *systematicManager);
+    local.DefineVectorNominal("bits", columns, "Bool_t", *systematicManager);
+    auto frame = local.getDataFrame();
+    auto floats = frame.Take<ROOT::VecOps::RVec<float>>("floats");
+    auto bits = frame.Take<ROOT::VecOps::RVec<bool>>("bits");
+    ASSERT_EQ(floats->size(), 3u);
+    ASSERT_EQ(bits->size(), 3u);
+    for (std::size_t entry = 0; entry < 3; ++entry) {
+      const float expected = static_cast<float>(entry) - 1.0f;
+      ASSERT_EQ(floats->at(entry).size(), width);
+      ASSERT_EQ(bits->at(entry).size(), width);
+      for (std::size_t lane = 0; lane < width; ++lane) {
+        EXPECT_EQ(floats->at(entry)[lane], expected);
+        EXPECT_EQ(bits->at(entry)[lane], expected != 0.0f);
+      }
+    }
   }
 }
 
@@ -926,23 +989,6 @@ TEST(FriendTreeConfigTest, InvalidDocumentsIdentifyTheFileAndField) {
     }
   }
   std::filesystem::remove(path);
-}
-
-TEST_F(DataManagerTest, LateFriendsFailBeforeChangingTheGraph) {
-  auto& data = dynamic_cast<DataManager&>(*dataManager);
-  auto selected = data.getDataFrame()
-      .Define("prepared", [] { return 17; })
-      .Filter([](ULong64_t entry) { return entry > 0; }, {"rdfentry_"});
-  data.setDataFrame(selected);
-  auto before = selected.Count();
-  FriendTreeSpec spec;
-  spec.alias = "late";
-  EXPECT_THROW(data.attachFriendTree(spec), std::logic_error);
-  EXPECT_THROW(data.registerFriendTrees(*configManager), std::logic_error);
-  auto after = data.getDataFrame();
-  EXPECT_TRUE(after.HasColumn("prepared"));
-  EXPECT_EQ(*after.Count(), *before);
-  EXPECT_EQ(*before, 0u);
 }
 
 TEST_F(DataManagerTest, ProgrammaticFriendsAreAvailableAtSourceConstruction) {

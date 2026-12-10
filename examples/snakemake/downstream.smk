@@ -140,7 +140,7 @@ if downstream_uses_production:
             str(output_root / "{era}" / "logs" / "refill-bind.log")
         shell:
             "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-            "{params.python:q} -m production_downstream refill --spec {input.spec:q} --index {input.index:q} "
+            "{params.python:q} -m rdfproduction.downstream refill --spec {input.spec:q} --index {input.index:q} "
             "--template {input.template:q} --destination {output:q} 2>&1 | tee {log:q}"
 
     rule downstream_execute_refill:
@@ -160,7 +160,7 @@ if downstream_uses_production:
             str(output_root / "{era}" / "logs" / "refill.log")
         shell:
             "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-            "{params.python:q} -m rdf_production execute {params.spec:q} --output-index {output:q} "
+            "{params.python:q} -m rdfproduction execute {params.spec:q} --output-index {output:q} "
             "--local-workers {threads} 2>&1 | tee {log:q}"
 
     rule downstream_publish_manifests:
@@ -181,7 +181,7 @@ if downstream_uses_production:
             str(output_root / "{era}" / "logs" / "publish-manifests.log")
         shell:
             "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-            "{params.python:q} -m production_downstream manifests --spec {input.spec:q} --index {input.index:q} "
+            "{params.python:q} -m rdfproduction.downstream manifests --spec {input.spec:q} --index {input.index:q} "
             "{params.refill:q} --destination {output:q} 2>&1 | tee {log:q}"
 
 rule downstream_manifest_merge:
@@ -199,7 +199,7 @@ rule downstream_manifest_merge:
         str(output_root / "{era}" / "logs" / "manifest-merge.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_downstream merge {params.input_flag:q} {input.manifests:q} "
+        "{params.python:q} -m rdfproduction.downstream merge {params.input_flag:q} {input.manifests:q} "
         "--destination {output.products:q} --receipt {output.receipt:q} 2>&1 | tee {log:q}"
 
 rule downstream_consume:
@@ -222,6 +222,6 @@ rule downstream_consume:
         str(output_root / "{era}" / "logs" / "downstream-{stage}.log")
     shell:
         "PYTHONPATH={params.core:q}\"${{PYTHONPATH:+:$PYTHONPATH}}\" "
-        "{params.python:q} -m production_downstream {wildcards.stage:q} --input {input.source:q} "
+        "{params.python:q} -m rdfproduction.downstream {wildcards.stage:q} --input {input.source:q} "
         "--options {params.options:q} {params.receipt:q} "
         "--destination {output.products:q} --receipt {output.receipt:q} 2>&1 | tee {log:q}"

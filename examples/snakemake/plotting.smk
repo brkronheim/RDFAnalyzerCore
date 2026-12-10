@@ -1,4 +1,4 @@
-from native_config_io import load_yaml_document
+from rdfproduction.manifest_plotting import load_plot_configs
 from run_collection import isolated_name
 
 
@@ -31,15 +31,10 @@ if type(plot_workers) is not int or plot_workers < 1:
 plot_products = []
 for era, plot_config in plot_configs.items():
     isolated_name("plots", era)
-    document = load_yaml_document(plot_config, typed=True)
-    requests = document.get("plots") if isinstance(document, dict) else document
-    if not isinstance(requests, list) or not requests:
-        raise ValueError(f"{plot_config}: expected a nonempty sequence of plot requests")
+    requests = load_plot_configs(plot_config)
     histograms = list(plot_inputs.get(era, []))
     images = []
     for request in requests:
-        if not isinstance(request, dict):
-            raise ValueError(f"{plot_config}: each plot request must be a mapping")
         for process in request.get("processes", []):
             if not isinstance(process, dict):
                 raise ValueError(f"{plot_config}: plot processes must be mappings")

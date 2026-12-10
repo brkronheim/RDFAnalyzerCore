@@ -471,7 +471,7 @@ populates the following sections automatically:
 | Section | What is populated |
 |---------|-------------------|
 | **Errors** | Any errors returned by `manifest.validate()`. |
-| **Output integrity** | One `OutputIntegrityEntry` per declared output file (`skim`, `histograms`, `metadata`, `cutflow`, `law_artifacts`, `intermediate_artifacts`).  When `check_files=True`, file existence and size are checked on disk. |
+| **Output integrity** | One `OutputIntegrityEntry` per declared output file (`skim`, `histograms`, `metadata`, `cutflow`, `intermediate_artifacts`).  When `check_files=True`, file existence and size are checked on disk. |
 | **Missing branches** | One `MissingBranchEntry` stub per schema that declares a branch/column list (`skim.branches`, `intermediate_artifacts[i].columns`).  The `missing_branches` list is empty at generation time; callers fill it after comparing against the actual file. |
 | **Config mismatches** | One `ConfigMismatchEntry` per schema version that does not match the expected constant (e.g. `SKIM_SCHEMA_VERSION`). |
 | **Cutflow** | One `CutflowEntry` stub per counter key in `manifest.cutflow.counter_keys` (event counts are not available without reading the ROOT file). |

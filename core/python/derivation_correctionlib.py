@@ -1,7 +1,7 @@
 """Reusable correctionlib builders for stage-1 derivations.
 
 This module currently hosts the stitching derivation helpers extracted from the
-LAW task implementation. The functions are kept deliberately small and
+production controller. The functions are kept deliberately small and
 framework-facing so later tagger and STXS builders can live beside them.
 """
 
@@ -225,7 +225,7 @@ def _derive_stitch_weights(
         )
         if not meta_paths:
             raise RuntimeError(
-                f"[StitchingDerivationTask] No meta files supplied for sample "
+                f"Stitching derivation: No meta files supplied for sample "
                 f"'{sample_name}' in group '{group_name}'"
             )
 
@@ -233,7 +233,7 @@ def _derive_stitch_weights(
         for meta_file in meta_paths:
             if not _meta_file_exists(meta_file):
                 raise RuntimeError(
-                    f"[StitchingDerivationTask] Meta file not found for sample "
+                    f"Stitching derivation: Meta file not found for sample "
                     f"'{sample_name}' in group '{group_name}': '{meta_file}'"
                 )
             values = read_intweight_sign_hist(meta_file, sample_name)
@@ -242,7 +242,7 @@ def _derive_stitch_weights(
                 arr = current
             elif len(current) != len(arr):
                 raise RuntimeError(
-                    f"[StitchingDerivationTask] Histogram length mismatch in "
+                    f"Stitching derivation: Histogram length mismatch in "
                     f"sample '{sample_name}' of group '{group_name}': "
                     f"job histogram has {len(current)} bins but previous files "
                     f"had {len(arr)} bins."
@@ -256,7 +256,7 @@ def _derive_stitch_weights(
             ref_len = len(arr)
         elif len(arr) != ref_len:
             raise RuntimeError(
-                f"[StitchingDerivationTask] Histogram length mismatch in "
+                f"Stitching derivation: Histogram length mismatch in "
                 f"group '{group_name}': sample '{sample_name}' has "
                 f"{len(arr)} bins but previous samples had {ref_len} bins. "
                 "All samples in a group must use the same stitch variable "
@@ -349,7 +349,7 @@ def _derive_stitch_cross_sections(
         for meta_file in meta_paths:
             if not _meta_file_exists(meta_file):
                 raise RuntimeError(
-                    f"[StitchingDerivationTask] Meta file not found for sample "
+                    f"Stitching derivation: Meta file not found for sample "
                     f"'{inclusive_sample}' in group '{group_name}': '{meta_file}'"
                 )
             values = np.array(
@@ -360,7 +360,7 @@ def _derive_stitch_cross_sections(
                 inclusive_counts = values
             elif len(values) != len(inclusive_counts):
                 raise RuntimeError(
-                    f"[StitchingDerivationTask] Histogram length mismatch in "
+                    f"Stitching derivation: Histogram length mismatch in "
                     f"inclusive sample '{inclusive_sample}' of group '{group_name}'"
                 )
             else:

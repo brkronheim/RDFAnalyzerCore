@@ -337,7 +337,7 @@ Read a YAML sequence of plugin records. The result contains one map for each rec
 auto configs = config->parseMultiKeyConfig(
     config->get("onnxConfig"),
     {"file", "name", "inputVariables", "runVar"});
-// Returns: [{{"file": "model.onnx", "name": "score", 
+// Returns: [{{"file": "model.onnx", "name": "score",
 //             "inputVariables": "pt,eta", "runVar": "has_jets"}}]
 ```
 {% endraw %}
@@ -436,9 +436,9 @@ per variation is not expanded a second time. Analysis code should normally use
 **Example**:
 ```cpp
 // Combine scalars into vector
-dataManager->DefineVector("lepton_pts", 
-    {"lep1_pt", "lep2_pt"}, 
-    "Float_t", 
+dataManager->DefineVector("lepton_pts",
+    {"lep1_pt", "lep2_pt"},
+    "Float_t",
     sysMgr);
 
 // Result: column "lepton_pts" of type ROOT::VecOps::RVec<float>
@@ -544,11 +544,11 @@ public:
     void setContext(ManagerContext& ctx) override {
         context_ = &ctx;
     }
-    
+
     void initialize() override {
         context_->logger.log(ILogger::Level::Info, "MyPlugin initialized");
     }
-    
+
 private:
     ManagerContext* context_ = nullptr;
 };
@@ -1167,10 +1167,15 @@ triggerMgr->applyAllTriggers();
 
 **Header**: `core/plugins/NDHistogramManager/NDHistogramManager.h`
 
+Include `NDHistogramManager.h` for histogram booking and saving. The SDK retired
+the experimental `plotsNew.h` prototype, the `histHolder` class, and its
+undefined free `save` declaration. Code that uses histogram descriptors directly
+can include `plots.h`.
+
 Concrete `IPluggableManager` plugin for N-dimensional histogram management. `Analyzer::run()` automatically saves its booked histograms when it is registered under the `histogramManager` role.
 
 `saveHists()` writes the mergeable `THnSparseF` objects and their axis schema
-to the meta ROOT file. After merging job outputs, the LAW merge task or
+to the meta ROOT file. After merging job outputs, the manifest merge stage or
 `core/python/extract_nd_histograms.py` reconstructs the standard `TH1F`
 objects used by plotting and datacard tools.
 
@@ -1296,7 +1301,7 @@ with `enableCounters=true`; it is disabled by default, and setting only
 `counterWeightBranch` does not create it. CounterService writes the total sum
 of weights (`counter_weightSum_<sample>`) and the sum of weight signs
 (`counter_weightSignSum_<sample>`) to the meta ROOT file.  These are consumed by
-`StitchingDerivationTask` to derive per-bin stitching scale factors.  The two
+the stitching derivation stage to derive per-bin stitching scale factors.  The two
 roles are complementary:
 
 | Mechanism | Purpose |
@@ -2232,13 +2237,13 @@ Factory for creating core managers.
 ```cpp
 class ManagerFactory {
 public:
-    static std::unique_ptr<IConfigurationProvider> 
+    static std::unique_ptr<IConfigurationProvider>
         createConfigurationManager(const std::string& configFile);
-    
-    static std::unique_ptr<IDataFrameProvider> 
+
+    static std::unique_ptr<IDataFrameProvider>
         createDataManager(IConfigurationProvider& config);
-    
-    static std::unique_ptr<ISystematicManager> 
+
+    static std::unique_ptr<ISystematicManager>
         createSystematicManager();
 };
 ```

@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from production_campaign import (
+from rdfproduction.campaign import (
     campaign_status, describe_campaign, format_campaign_status, inspect_campaign, preflight_campaign,
     publish_plan,
 )
-from production_stitching import bind_application, describe_stitching
-from rdf_production import inspect_spec
+from rdfproduction.stitching import bind_application, describe_stitching
+from rdfproduction.specs import inspect_spec
 from run_bundle import derived_artifact, seal_bundle, seal_collection, write_json
 
 
@@ -102,16 +102,16 @@ class TestProductionCampaign(unittest.TestCase):
         campaign = describe_campaign({"eras": specs}, base=self.work)
         publish_plan(campaign)
         log = self.work / "preflight.log"
-        failure = subprocess.CalledProcessError(1, ["python", "-m", "rdf_production"])
-        with patch("production_campaign.subprocess.run", side_effect=failure):
+        failure = subprocess.CalledProcessError(1, ["python", "-m", "rdfproduction"])
+        with patch("rdfproduction.campaign.subprocess.run", side_effect=failure):
             with self.assertRaises(subprocess.CalledProcessError):
                 preflight_campaign(campaign, python=sys.executable, log=log)
         self.assertFalse(campaign["preflight_path"].exists())
-        with patch("production_campaign.subprocess.run") as run:
+        with patch("rdfproduction.campaign.subprocess.run") as run:
             preflight_campaign(campaign, python=sys.executable, log=log)
         run.assert_called_once()
         command = run.call_args.args[0]
-        self.assertEqual(command[1:4], ["-m", "rdf_production", "preflight"])
+        self.assertEqual(command[1:4], ["-m", "rdfproduction", "preflight"])
         self.assertEqual(command[4:], [str(self.work / path) for path in specs.values()])
         self.assertEqual(json.loads(campaign["preflight_path"].read_text())["eras"], ["2024", "2025"])
 
@@ -124,7 +124,7 @@ class TestProductionCampaign(unittest.TestCase):
         spec.write_text(json.dumps(settings))
         run = self.work / "skimRun_run_2024"
         run.mkdir()
-        with patch("rdf_production._WORKSPACE", self.work):
+        with patch("rdfproduction.controller._WORKSPACE", self.work):
             unstarted = campaign_status(campaign)["eras"]
             self.assertEqual(unstarted["2024"]["state"], "unclaimed")
             self.assertEqual(unstarted["2025"]["state"], "missing")

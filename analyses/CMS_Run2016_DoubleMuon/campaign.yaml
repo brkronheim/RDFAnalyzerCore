@@ -1,0 +1,3 @@
+output_root: results/doublemuon
+eras:
+  Run2016G: analyses/CMS_Run2016_DoubleMuon/production.yaml

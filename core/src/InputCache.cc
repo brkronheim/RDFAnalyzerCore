@@ -47,16 +47,12 @@ Long64_t number(const IConfigurationProvider &config, const char *key,
   } catch (const std::exception &) {}
   throw std::runtime_error(std::string("Invalid ") + key + ": " + value);
 }
-// Public API present in ROOT 6.26--6.36. Older builds without this API keep
-// ordinary synchronous caching; no ROOT internals or worker pool required.
-template <class Cache>
-auto prefetch(Cache &cache, bool enabled, int)
-    -> decltype(cache.SetEnablePrefetching(enabled), bool()) {
-  cache.SetEnablePrefetching(enabled);
-  return cache.IsEnablePrefetching() == enabled;
+// Plain TFile uses a shared seek position for ordinary filesystem reads.
+// Keep basket caching, but do not start an additional reader on that handle.
+// Transport implementations such as the XRootD adaptor have their own I/O.
+bool allowAsyncBasketReads(const TFile &file) {
+  return file.IsA() != TFile::Class();
 }
-template <class Cache> bool prefetch(Cache &, bool enabled, long) { return !enabled; }
-
 const char *asyncOpenStatusName(TFile::EAsyncOpenStatus status) {
   switch (status) {
   case TFile::kAOSNotAsync: return "not-async";
@@ -358,7 +354,11 @@ void InputCacheChain::configureCurrentTree() {
     if (verbosity_) std::cout << "[InputCache] fallback: no cache (size zero or unavailable)\n";
     return;
   }
-  if (!prefetch(*cache, asyncPrefetch_, 0))
+  const bool async = asyncPrefetch_ && allowAsyncBasketReads(*file);
+  if (asyncPrefetch_ && !async && verbosity_)
+    std::cout << "[InputCache] using synchronous basket cache for plain TFile\n";
+  cache->SetEnablePrefetching(async);
+  if (cache->IsEnablePrefetching() != async)
     std::cerr << "[InputCache] fallback: asynchronous prefetch unavailable\n";
   // The RDF Range node does not set the TTreeReader range. Translate the
   // configured global interval into this file's coordinates on every switch.
@@ -562,7 +562,7 @@ void InputCacheChain::scheduleNextFilePrefetch() {
                     << '\n';
           return {};
         }
-        cache->SetEnablePrefetching(true);
+        cache->SetEnablePrefetching(allowAsyncBasketReads(*opened));
         tree->StopCacheLearningPhase();
         tree->SetCacheEntryRange(0, tree->GetEntries());
         const auto treeSetupAt = std::chrono::steady_clock::now();

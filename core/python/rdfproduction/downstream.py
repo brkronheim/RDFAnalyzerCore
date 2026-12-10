@@ -19,10 +19,10 @@ from run_bundle import (
 )
 from submission_backend import ensure_xrootd_redirector, read_config
 from statistical_inference.diagnostic_plots import PLOT_TYPES
-from .output_index import _execution_plan, load_verified_output_index, verify_output_signatures
+from .output_index import _execution_plan, input_coverage, load_verified_output_index, verify_output_signatures
 
 
-_BOOL = {"strict_coverage", "skip_fit"}
+_BOOL = {"strict_coverage", "skip_fit", "allow_partial_inputs"}
 _FIT_OPTIONS = {
     "fitting_backend", "fit_dataset", "method", "combine_exe", "combine_options",
     "rabbit_python", "rabbit_device", "rabbit_devices", "rabbit_n_devices", "rabbit_mc_stat",
@@ -210,7 +210,7 @@ def describe_downstream(settings, eras, *, base=Path(".")):
             if len(result["job_manifests"]) != len(set(result["job_manifests"])):
                 raise ValueError(f"{era}.job_manifests contains duplicate inputs")
         allowed = {
-            "datacards": {"config", "strict_coverage", "dataset_manifest", "raw_inputs"},
+            "datacards": {"config", "strict_coverage", "dataset_manifest", "raw_inputs", "allow_partial_inputs"},
             "fit": _FIT_OPTIONS,
             "analytic_fit": {"config", "method", "combine_exe", "combine_options", "skip_fit"},
         }
@@ -346,6 +346,10 @@ def _production_manifests(spec, index_path, directory, *, roles):
                 if roles != "histograms" and "save" in outputs:
                     manifest.skim = SkimSchema(output_file=_root_path(outputs["save"]), tree_name=tree)
                 manifest.save_yaml(str(directory / f"{sample_id}-{partition}.yaml"))
+        # Preserve the sealed input alongside the generated manifest collection.
+        # A later merge can verify its digest and split lineage after the
+        # original controller directory has been retired.
+        write_json(directory / "verified_index.json", index)
 
 
 def publish_manifests(spec, index, destination, *, refill_spec=None, refill_index=None):
@@ -354,6 +358,50 @@ def publish_manifests(spec, index, destination, *, refill_spec=None, refill_inde
                               roles="skim" if refill_spec else "all")
         if refill_spec:
             _production_manifests(refill_spec, refill_index, staging / "refill", roles="histograms")
+
+
+def _manifest_input_coverage(source):
+    """Bind coverage to the same successful leaves and ROOT files the merger reads."""
+    from .jobs.output_validation import _output_file_info_batch
+
+    indices = sorted(source.glob("*/verified_index.json"))
+    if not indices:
+        return {}
+    refill = (source / "refill").is_dir()
+    groups = {"primary", "refill"} if refill else {"primary"}
+    if {path.parent.name for path in indices} != groups:
+        raise ValueError("Incomplete set of verified indexes for the production manifests")
+
+    expected = set()
+    coverage = {}
+    for path in indices:
+        group = path.parent.name
+        index = load_verified_output_index(path)
+        verify_output_signatures(index, _output_file_info_batch)
+        coverage[group] = input_coverage(index)
+        skim_only = refill and group == "primary"
+        for sample_id, (sample, dataset) in enumerate(index["datasets"].items()):
+            for partition, job in dataset["jobs"].items():
+                outputs = job["outputs"]
+                if skim_only and "save" not in outputs:
+                    continue
+                manifest_path = path.parent / f"{sample_id}-{partition}.yaml"
+                expected.add(manifest_path)
+                manifest = OutputManifest.load_yaml(str(manifest_path))
+                role_paths = {} if skim_only else {
+                    role: _root_path(outputs["meta"]) for role in ("metadata", "cutflow", "histograms")
+                }
+                if group == "primary" and "save" in outputs:
+                    role_paths["skim"] = _root_path(outputs["save"])
+                actual = {role: getattr(manifest, role).output_file
+                          for role in ("skim", "metadata", "cutflow", "histograms") if getattr(manifest, role)}
+                provenance = manifest.dataset_manifest_provenance
+                if (actual != role_paths or not provenance
+                        or provenance.resolved_entry_names != [sample]):
+                    raise ValueError(f"Job manifest differs from verified outputs: {manifest_path}")
+    if set(source.rglob("*.yaml")) != expected:
+        raise ValueError("Job manifest membership differs from verified outputs")
+    return coverage
 
 
 def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
@@ -374,12 +422,17 @@ def merge_manifests(destination, *, production=None, supplied=(), receipt=None):
             manifest.save_yaml(str(source_dir / f"{slot}.yaml"))
     else:
         source_dir = production
+    parents = {"input": str(source_dir)}
+    if production:
+        coverage = _manifest_input_coverage(source_dir)
+        if coverage:
+            parents["input_coverage"] = coverage
     merge_manifest_outputs(
-        source_dir, destination, name="snakemake", manifest_glob="**/*.yaml",
+        source_dir, destination, manifest_glob="**/*.yaml",
         group_production_outputs=bool(production),
         metadata_manifest_glob="refill/*.yaml" if production and (source_dir / "refill").is_dir() else "",
     )
-    _publish_receipt("manifest_merge", destination, {"input": str(source_dir)}, {}, receipt)
+    _publish_receipt("manifest_merge", destination, parents, {}, receipt)
 
 
 def _manifest_path(source):
@@ -411,6 +464,8 @@ def run_consumer(stage, source, destination, options, *, receipt=None, source_re
                                                   for path in recorded["files"]):
             raise ValueError(f"downstream receipt does not describe {source}")
         parent["artifact_id"] = recorded["artifact_id"]
+        if "input_coverage" in recorded["parents"]:
+            parent["input_coverage"] = recorded["parents"]["input_coverage"]
     if stage == "fit_diagnostics":
         from statistical_inference.diagnostic_plots import render_fit_diagnostics
         with atomic_directory(destination) as staging:
@@ -423,18 +478,19 @@ def run_consumer(stage, source, destination, options, *, receipt=None, source_re
     settings = dict(options)
     common = {"name": "snakemake", "output_dir": str(destination)}
     if stage == "plots":
-        from .manifest_plotting import ManifestPlotter
+        from .manifest_plotting import render_manifest_plots
 
-        task = ManifestPlotter(**common, manifest_path=str(manifest_path), plot_config=settings["config"])
-        task.run()
-        report = json.loads((destination / "provenance.json").read_text())
-        plots = [Path(path) for path in report["plots_created"]]
-        if any(path.name.endswith(".stub.json") for path in plots):
-            raise RuntimeError("manifest plot stage produced stubs")
-        _check_products(plots, "plot")
+        render_manifest_plots(manifest_path, settings["config"], destination)
     elif stage == "datacards":
         from statistical_inference.manifest_fits import ManifestDatacards
 
+        if not settings.pop("allow_partial_inputs", False):
+            partial = sorted({sample for group in parent.get("input_coverage", {}).values()
+                              for sample, coverage in group["datasets"].items()
+                              if coverage["status"] == "partial"})
+            if partial:
+                raise ValueError("Datacards need allow_partial_inputs for verified incomplete input: "
+                                 + ", ".join(partial))
         if settings.pop("raw_inputs", False):
             from create_datacards import DatacardGenerator
 

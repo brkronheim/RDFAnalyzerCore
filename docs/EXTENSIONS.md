@@ -67,7 +67,6 @@ enabled together without adding cases to the framework's CMake files.
   function taking `Analyzer&`, a role string, and a normalized type string.
   Return false for types the extension does not own. The framework generates
   the dispatch calls and compiles them into the existing native Python module.
-- `PYTHON_CAPABILITY`: an optional module attribute such as `has_example`.
 - `TEST_ENVIRONMENT`: environment assignments appended to framework Python
   tests, for example the extension's enable option and selected source path.
 - `XRD_OPEN_POLICY_HEADER`: an optional header implementing the transport's
@@ -100,7 +99,7 @@ See [module composition](MODULES_AND_PLUGINS.md) and the
 [external example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/authoring-extension/README.md). Native manager
 metadata remains optional and does not change C++ plugin contracts.
 
-LAW snapshots the marked extension-environment block in the framework
+Job preparation snapshots the marked extension-environment block in the framework
 `env.sh` before embedding it in local or Condor setup scripts. Enabled hook
 contents travel with the setup, so relocated scripts do not invoke the
 repository's discovery helper on workers. Presets used this way should be

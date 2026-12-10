@@ -636,41 +636,21 @@ cfm->bindToRegionManager(analyzer->getPlugin<RegionManager>("regions"));
 
 ## Analysis YAML Configuration
 
-In addition to the text-based config file, RDFAnalyzerCore supports an **analysis YAML config** as a newer, structured alternative for specifying regions, nuisance groups, histogram configuration, friend trees, and plugin settings.
+YAML is the standard format for worker settings and configuration records. A
+worker file is a mapping. Each referenced file uses the document shape expected
+by its consumer. For example, `histogramConfig` names a sequence of histogram
+records and `saveConfig` names a sequence of output columns.
 
-**Main config option**
 ```yaml
-analysisConfig: cfg/analysis.yaml
+threads: 1
+treeList: [Events]
+histogramConfig: cfg/histograms.yaml
+saveConfig: cfg/columns.yaml
 ```
 
-**YAML config capabilities** (partial list):
-```yaml
-plugins:
-  WeightManager:
-    nominal_weight: weight_nominal
-    scale_factors:
-      - column: pu_weight
-        label: "Pileup SF"
-
-regions:
-  - name: signal
-    filter: pass_signal
-  - name: control
-    filter: pass_control
-    parent: signal
-
-nuisance_groups:
-  - name: pileup
-    type: weight
-    up: pu_weight_up
-    down: pu_weight_down
-
-friend_trees:
-  - file: friends.root
-    tree: Friends
-```
-
-The YAML config is validated at startup against a JSON Schema. See **[CONFIGURATION_VALIDATION.md](CONFIGURATION_VALIDATION.md)** for the full schema reference and validation error messages.
+New production jobs stage YAML worker configs. For document shapes, path
+resolution and explicit conversion of saved text configurations, see
+[Native YAML configuration and migration](YAML_CONFIG_SUPPORT.md).
 
 ## Advanced Configuration
 
@@ -776,7 +756,7 @@ For MC datasets, the manifest field `generator_weight_mode` selects the raw
 generator-weight factor and normalization denominator. It defaults to `sign`:
 the event factor is `sign(genWeight)` and the denominator is
 `sum(sign(genWeight))`. Set it to `full` to use `genWeight` and
-`sum(genWeight)` instead. The LAW skim workflow writes the selected mode to
+`sum(genWeight)` instead. Job preparation writes the selected mode to
 `genWeightMode` in each MC job config. Downstream consumers calculate the
 normalization from the counters in their input files; skim monitoring does not
 collect a separate normalization result. Keep `counterWeightBranch=genWeight`

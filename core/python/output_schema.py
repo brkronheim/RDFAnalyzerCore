@@ -8,8 +8,6 @@ Provides explicit, versioned schema definitions for all framework output types:
   - **Metadata / provenance** – ``TNamed`` objects in the ``"provenance"``
     ``TDirectory`` of the meta-output ROOT file, written by ``ProvenanceService``.
   - **Cutflows** – Event-count histograms written by ``CounterService``.
-  - **LAW artifacts** – Task output files produced by the law workflow tasks
-    in ``law/rucio_tasks.py`` and ``law/opendata_tasks.py``.
   - **Intermediate artifacts** – Cached intermediate results such as
     preselection outputs, reduced skims, column snapshots, and
     object-enriched skims that can be reused across workflow stages.
@@ -40,9 +38,6 @@ Version history
    * - ``CutflowSchema``
      - 1
      - Initial definition: output_file, counter_keys.
-   * - ``LawArtifactSchema``
-     - 1
-     - Initial definition: artifact_type, path_pattern, format.
    * - ``IntermediateArtifactSchema``
      - 1
      - Initial definition: artifact_kind, output_file, tree_name, columns.
@@ -62,7 +57,7 @@ Build a manifest from configuration and validate it::
 
     from output_schema import (
         OutputManifest, SkimSchema, HistogramSchema, MetadataSchema,
-        CutflowSchema, LawArtifactSchema,
+        CutflowSchema,
     )
 
     manifest = OutputManifest(
@@ -125,8 +120,6 @@ HISTOGRAM_SCHEMA_VERSION: int = 1
 METADATA_SCHEMA_VERSION: int = 1
 #: Current version of :class:`CutflowSchema`.
 CUTFLOW_SCHEMA_VERSION: int = 1
-#: Current version of :class:`LawArtifactSchema`.
-LAW_ARTIFACT_SCHEMA_VERSION: int = 1
 #: Current version of :class:`IntermediateArtifactSchema`.
 INTERMEDIATE_ARTIFACT_SCHEMA_VERSION: int = 1
 #: Current version of :class:`RegionDefinition`.
@@ -144,7 +137,6 @@ SCHEMA_REGISTRY: Dict[str, int] = {
     "histogram": HISTOGRAM_SCHEMA_VERSION,
     "metadata": METADATA_SCHEMA_VERSION,
     "cutflow": CUTFLOW_SCHEMA_VERSION,
-    "law_artifact": LAW_ARTIFACT_SCHEMA_VERSION,
     "intermediate_artifact": INTERMEDIATE_ARTIFACT_SCHEMA_VERSION,
     "region_definition": REGION_DEFINITION_VERSION,
     "nuisance_group_definition": NUISANCE_GROUP_DEFINITION_VERSION,
@@ -178,21 +170,6 @@ PROVENANCE_OPTIONAL_KEYS: List[str] = [
     "dataset_manifest.resolved_entries",
 ]
 
-# ---------------------------------------------------------------------------
-# Known LAW artifact types
-# ---------------------------------------------------------------------------
-
-#: Recognised values for :attr:`LawArtifactSchema.artifact_type`.
-LAW_ARTIFACT_TYPES: List[str] = [
-    "prepare_sample",
-    "build_submission",
-    "submit_jobs",
-    "monitor_jobs",
-    "run_job",
-    "monitor_state",
-]
-
-#: Recognised values for :attr:`IntermediateArtifactSchema.artifact_kind`.
 INTERMEDIATE_ARTIFACT_KINDS: List[str] = [
     "preselection",
     "reduced_skim",
@@ -863,80 +840,6 @@ class CutflowSchema:
         return errors
 
 
-# ---------------------------------------------------------------------------
-# LawArtifactSchema
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class LawArtifactSchema:
-    """Schema definition for a single LAW task artifact.
-
-    Law workflow tasks (``PrepareSkimJobs``, ``BuildSkimSubmission``,
-    ``SubmitSkimJobs``, ``MonitorSkimJobs``, ``RunSkimAnalysisJob``, …)
-    each produce one or more output files.  This schema records the expected
-    artifact type, path pattern, and serialisation format.
-
-    Attributes
-    ----------
-    schema_version : int
-        Schema format version.  Must equal :attr:`CURRENT_VERSION`.
-    artifact_type : str
-        Logical type of the artifact.  Must be one of
-        :data:`LAW_ARTIFACT_TYPES`.
-    path_pattern : str
-        Glob-compatible path pattern for the expected output file(s),
-        e.g. ``"branch_outputs/sample_*.json"``.
-    format : str
-        Serialisation format of the artifact file.  One of
-        ``"json"``, ``"text"``, ``"shell"``, or ``"root"``.
-    """
-
-    CURRENT_VERSION: ClassVar[int] = LAW_ARTIFACT_SCHEMA_VERSION
-
-    schema_version: int = LAW_ARTIFACT_SCHEMA_VERSION
-    artifact_type: str = ""
-    path_pattern: str = ""
-    format: str = "text"  # noqa: A003 (shadows built-in 'format')
-
-    # ------------------------------------------------------------------ I/O
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "LawArtifactSchema":
-        known = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in data.items() if k in known})
-
-    # ------------------------------------------------------------------ validation
-
-    def validate(self) -> List[str]:
-        errors: List[str] = []
-        if self.schema_version != self.CURRENT_VERSION:
-            errors.append(
-                f"LawArtifactSchema version mismatch: file has {self.schema_version}, "
-                f"code expects {self.CURRENT_VERSION}."
-            )
-        if not self.artifact_type:
-            errors.append("LawArtifactSchema.artifact_type must not be empty.")
-        elif self.artifact_type not in LAW_ARTIFACT_TYPES:
-            errors.append(
-                f"LawArtifactSchema.artifact_type '{self.artifact_type}' is not "
-                f"a recognised type.  Known types: {LAW_ARTIFACT_TYPES}."
-            )
-        if not self.path_pattern:
-            errors.append("LawArtifactSchema.path_pattern must not be empty.")
-        valid_formats = {"json", "text", "shell", "root"}
-        if self.format not in valid_formats:
-            errors.append(
-                f"LawArtifactSchema.format '{self.format}' is not recognised.  "
-                f"Valid formats: {sorted(valid_formats)}."
-            )
-        return errors
-
-
-# ---------------------------------------------------------------------------
 # IntermediateArtifactSchema
 # ---------------------------------------------------------------------------
 
@@ -1469,8 +1372,6 @@ class OutputManifest:
         Schema for the provenance metadata, if applicable.
     cutflow : CutflowSchema or None
         Schema for the cutflow output, if applicable.
-    law_artifacts : list[LawArtifactSchema]
-        Schemas for any LAW task artifacts produced by this job.
     intermediate_artifacts : list[IntermediateArtifactSchema]
         Schemas for any intermediate cached artifacts produced by this job
         (preselection outputs, reduced skims, column snapshots, enriched
@@ -1517,7 +1418,6 @@ class OutputManifest:
         histograms: Optional[HistogramSchema] = None,
         metadata: Optional[MetadataSchema] = None,
         cutflow: Optional[CutflowSchema] = None,
-        law_artifacts: Optional[List[LawArtifactSchema]] = None,
         intermediate_artifacts: Optional[List["IntermediateArtifactSchema"]] = None,
         regions: Optional[List["RegionDefinition"]] = None,
         nuisance_groups: Optional[List["NuisanceGroupDefinition"]] = None,
@@ -1534,7 +1434,6 @@ class OutputManifest:
         self.histograms: Optional[HistogramSchema] = histograms
         self.metadata: Optional[MetadataSchema] = metadata
         self.cutflow: Optional[CutflowSchema] = cutflow
-        self.law_artifacts: List[LawArtifactSchema] = law_artifacts or []
         self.intermediate_artifacts: List[IntermediateArtifactSchema] = intermediate_artifacts or []
         self.regions: List[RegionDefinition] = regions or []
         self.nuisance_groups: List[NuisanceGroupDefinition] = nuisance_groups or []
@@ -1564,7 +1463,6 @@ class OutputManifest:
             "cutflow": (
                 self.cutflow.to_dict() if self.cutflow is not None else None
             ),
-            "law_artifacts": [a.to_dict() for a in self.law_artifacts],
             "intermediate_artifacts": [
                 a.to_dict() for a in self.intermediate_artifacts
             ],
@@ -1590,6 +1488,8 @@ class OutputManifest:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "OutputManifest":
         """Construct an :class:`OutputManifest` from a plain dict."""
+        if data.get("law_artifacts"):
+            raise SchemaVersionError("Retired scheduler artifacts cannot be included in an output manifest")
         skim = (
             SkimSchema.from_dict(data["skim"])
             if data.get("skim") is not None
@@ -1610,10 +1510,6 @@ class OutputManifest:
             if data.get("cutflow") is not None
             else None
         )
-        law_artifacts = [
-            LawArtifactSchema.from_dict(a)
-            for a in data.get("law_artifacts", [])
-        ]
         intermediate_artifacts = [
             IntermediateArtifactSchema.from_dict(a)
             for a in data.get("intermediate_artifacts", [])
@@ -1644,7 +1540,6 @@ class OutputManifest:
             histograms=histograms,
             metadata=metadata,
             cutflow=cutflow,
-            law_artifacts=law_artifacts,
             intermediate_artifacts=intermediate_artifacts,
             regions=regions,
             nuisance_groups=nuisance_groups,
@@ -1719,10 +1614,10 @@ class OutputManifest:
         if all(
             x is None
             for x in (self.skim, self.histograms, self.metadata, self.cutflow)
-        ) and not self.law_artifacts and not self.intermediate_artifacts:
+        ) and not self.intermediate_artifacts:
             errors.append(
                 "OutputManifest must define at least one output schema "
-                "(skim, histograms, metadata, cutflow, law_artifacts, or "
+                "(skim, histograms, metadata, cutflow, or "
                 "intermediate_artifacts)."
             )
 
@@ -1730,9 +1625,6 @@ class OutputManifest:
             if schema is not None:
                 errors.extend(schema.validate())
 
-        for i, artifact in enumerate(self.law_artifacts):
-            for e in artifact.validate():
-                errors.append(f"law_artifacts[{i}]: {e}")
 
         for i, artifact in enumerate(self.intermediate_artifacts):
             for e in artifact.validate():
@@ -1801,13 +1693,6 @@ class OutputManifest:
                 mismatches.append(
                     f"{name}: stored={schema.schema_version}, current={current}"
                 )
-        for i, artifact in enumerate(manifest.law_artifacts):
-            if artifact.schema_version != LAW_ARTIFACT_SCHEMA_VERSION:
-                mismatches.append(
-                    f"law_artifacts[{i}]: stored={artifact.schema_version}, "
-                    f"current={LAW_ARTIFACT_SCHEMA_VERSION}"
-                )
-
         for i, artifact in enumerate(manifest.intermediate_artifacts):
             if artifact.schema_version != INTERMEDIATE_ARTIFACT_SCHEMA_VERSION:
                 mismatches.append(
@@ -1853,7 +1738,6 @@ class OutputManifest:
             f"histograms={'set' if self.histograms else 'None'}",
             f"metadata={'set' if self.metadata else 'None'}",
             f"cutflow={'set' if self.cutflow else 'None'}",
-            f"law_artifacts={len(self.law_artifacts)}",
             f"regions={len(self.regions)}",
         ]
         return f"OutputManifest({', '.join(parts)})"
@@ -1939,7 +1823,7 @@ def resolve_artifact(
     """Determine whether a single schema artifact is compatible, stale, or must be regenerated.
 
     This is the **canonical API** for artifact version resolution.  It is
-    designed to be called by LAW tasks, caching layers, validation tools, and
+    designed to be called by workflow stages, caching layers, validation tools, and
     any downstream consumer that needs to decide whether to reuse or
     regenerate an artifact.
 
@@ -1960,7 +1844,7 @@ def resolve_artifact(
     artifact:
         A schema object with ``schema_version`` and ``CURRENT_VERSION``
         attributes (e.g. :class:`SkimSchema`, :class:`HistogramSchema`,
-        :class:`LawArtifactSchema`).
+        :class:`IntermediateArtifactSchema`).
     recorded_provenance:
         The :class:`ProvenanceRecord` that was captured when the artifact was
         produced (e.g. extracted from :meth:`OutputManifest.provenance`).
@@ -2015,7 +1899,7 @@ def resolve_manifest(
     dict[str, ArtifactResolutionStatus]
         Mapping of schema role to its :class:`ArtifactResolutionStatus`.
         The roles used are ``"skim"``, ``"histograms"``, ``"metadata"``,
-        ``"cutflow"``, and ``"law_artifacts[N]"`` for the Nth LAW artifact.
+        ``"cutflow"``, and ``"intermediate_artifacts[N]"`` for intermediate products.
     """
     recorded = manifest.provenance()
     statuses: Dict[str, ArtifactResolutionStatus] = {}
@@ -2028,11 +1912,6 @@ def resolve_manifest(
     ):
         if schema is not None:
             statuses[role] = resolve_artifact(schema, recorded, current_provenance)
-
-    for i, artifact in enumerate(manifest.law_artifacts):
-        statuses[f"law_artifacts[{i}]"] = resolve_artifact(
-            artifact, recorded, current_provenance
-        )
 
     for i, artifact in enumerate(manifest.intermediate_artifacts):
         statuses[f"intermediate_artifacts[{i}]"] = resolve_artifact(
@@ -2083,10 +1962,7 @@ def validate_merge_inputs(
        present in one manifest must be present in all of them.
     5. For each shared scalar role, all manifests carry the **same**
        ``schema_version`` value.
-    6. All manifests contain the **same number** of ``law_artifacts``.
-    7. Corresponding ``law_artifacts`` entries share the same
-       ``schema_version``.
-    8. If *required_roles* is supplied, every listed role must be present in
+    6. If *required_roles* is supplied, every listed role must be present in
        every manifest.
 
     Parameters
@@ -2097,8 +1973,8 @@ def validate_merge_inputs(
     required_roles:
         Optional list of role names that must be present in every manifest.
         Valid scalar role names are ``"skim"``, ``"histograms"``,
-        ``"metadata"``, ``"cutflow"``.  Use ``"law_artifacts"`` to require
-        at least one LAW artifact in every manifest.
+        ``"metadata"``, ``"cutflow"``.  Use ``"intermediate_artifacts"`` to require
+        at least one intermediate artifact in every manifest.
 
     Returns
     -------
@@ -2171,27 +2047,6 @@ def validate_merge_inputs(
                     )
 
     # ------------------------------------------------------------------
-    # Rules 6–7: law_artifacts count and version consistency
-    # ------------------------------------------------------------------
-    ref_count = len(ref.law_artifacts)
-    for i, m in enumerate(manifests[1:], start=1):
-        if len(m.law_artifacts) != ref_count:
-            errors.append(
-                f"Inconsistent law_artifacts count: "
-                f"manifest[0]={ref_count}, manifest[{i}]={len(m.law_artifacts)}."
-            )
-        else:
-            for j, (ref_a, m_a) in enumerate(
-                zip(ref.law_artifacts, m.law_artifacts)
-            ):
-                if ref_a.schema_version != m_a.schema_version:
-                    errors.append(
-                        f"Inconsistent schema_version for law_artifacts[{j}]: "
-                        f"manifest[0]={ref_a.schema_version}, "
-                        f"manifest[{i}]={m_a.schema_version}."
-                    )
-
-    # ------------------------------------------------------------------
     # Rules 6b–7b: intermediate_artifacts count and version consistency
     # ------------------------------------------------------------------
     ref_ia_count = len(ref.intermediate_artifacts)
@@ -2254,7 +2109,7 @@ def validate_merge_inputs(
                 )
 
     # ------------------------------------------------------------------
-    # Rule 8: required roles
+    # Required roles: required roles
     # ------------------------------------------------------------------
     if required_roles:
         _valid_scalar = set(_scalar_roles)
@@ -2265,11 +2120,6 @@ def validate_merge_inputs(
                         errors.append(
                             f"manifest[{i}]: required role '{role}' is not present."
                         )
-                elif role == "law_artifacts":
-                    if not m.law_artifacts:
-                        errors.append(
-                            f"manifest[{i}]: required role 'law_artifacts' is empty."
-                        )
                 elif role == "intermediate_artifacts":
                     if not m.intermediate_artifacts:
                         errors.append(
@@ -2278,7 +2128,7 @@ def validate_merge_inputs(
                 else:
                     errors.append(
                         f"Unknown required role '{role}'. "
-                        f"Valid roles: {sorted(_valid_scalar | {'law_artifacts', 'intermediate_artifacts'})}."
+                        f"Valid roles: {sorted(_valid_scalar | {'intermediate_artifacts'})}."
                     )
 
     return errors
@@ -2441,7 +2291,6 @@ def merge_manifests(
         histograms=_clone(source.histograms),
         metadata=_clone(source.metadata),
         cutflow=_clone(source.cutflow),
-        law_artifacts=[_clone(item) for item in source.law_artifacts],
         intermediate_artifacts=[_clone(item) for item in source.intermediate_artifacts],
         regions=[_clone(item) for item in source.regions],
         nuisance_groups=[_clone(item) for item in source.nuisance_groups],

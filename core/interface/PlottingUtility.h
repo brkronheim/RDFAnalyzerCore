@@ -183,7 +183,7 @@ public:
   makeStackPlots(const std::vector<PlotRequest> &requests,
                  bool parallel = false) const;
 
-  // Shared YAML/JSON parser used by the compiled CLI and Python/LAW callers.
+  // Shared YAML/JSON parser used by the compiled CLI and Python callers.
   // Accepts a sequence, or {schema_version: 1, plots: [...]}.
   static std::vector<PlotRequest> readRequests(const std::string &configFile);
   static std::vector<PlotRequest> parseRequests(const std::string &yamlOrJson);

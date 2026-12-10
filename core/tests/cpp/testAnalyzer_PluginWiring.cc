@@ -194,7 +194,7 @@ TEST(AnalyzerPluginWiring, ConfigCanDisableSystematicPropagation) {
     ASSERT_NO_THROW(analyzer.Filter("nominal_filter", []() { return true; }));
 }
 
-TEST(AnalyzerPluginWiring, DependencyInjectedConstructorsRejectNullCoreDependencies) {
+TEST(AnalyzerPluginWiring, DependencyInjectedConstructorRejectsNullCoreDependencies) {
     auto data = [] { return std::make_unique<DataManager>(1); };
     auto systematics = [] { return std::make_unique<SystematicManager>(); };
     auto logger = [] { return std::make_unique<DefaultLogger>(); };
@@ -204,13 +204,6 @@ TEST(AnalyzerPluginWiring, DependencyInjectedConstructorsRejectNullCoreDependenc
         (Analyzer(std::unique_ptr<IConfigurationProvider>{}, data(),
                   std::unordered_map<std::string,
                                      std::shared_ptr<IPluggableManager>>{},
-                  systematics(), logger(), sink(), sink())),
-        std::invalid_argument);
-
-    EXPECT_THROW(
-        (Analyzer(std::unique_ptr<IConfigurationProvider>{}, data(),
-                  std::unordered_map<std::string,
-                                     std::unique_ptr<IPluggableManager>>{},
                   systematics(), logger(), sink(), sink())),
         std::invalid_argument);
 }
@@ -272,7 +265,7 @@ TEST(AnalyzerPluginWiring, FailedBatchDoesNotLeaveEarlierBatchRolesRegistered) {
     auto analyzer = makeProbeAnalyzer(
         std::make_unique<ProbeDataFrameProvider>(1));
 
-    std::unordered_map<std::string, std::unique_ptr<IPluggableManager>> batch;
+    std::unordered_map<std::string, std::shared_ptr<IPluggableManager>> batch;
     batch.emplace("first", std::make_unique<NoOpPlugin>());
     batch.emplace("second", std::make_unique<ThrowingSetupPlugin>());
     EXPECT_THROW(analyzer->addPlugins(std::move(batch)), std::runtime_error);

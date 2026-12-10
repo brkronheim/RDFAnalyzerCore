@@ -138,6 +138,157 @@ void logLine(const std::string &line, LogLevel level = LogLevel::Info) {
   if (level != LogLevel::Info) std::cout.flush();
 }
 
+// Separate from the verbose xrdReadDiagnostics trace. Keep the optional audit
+// bounded even when a ROOT scan submits millions of small windows.
+class ReadAudit {
+public:
+  static ReadAudit *enabled() {
+    static auto *audit = []() -> ReadAudit * {
+      const char *value = std::getenv("RDF_XRD_READ_AUDIT");
+      return value && std::string(value) == "1" ? new ReadAudit : nullptr;
+    }();
+    return audit;
+  }
+
+  void located(std::uint64_t handle, const std::string &fileKey, const std::vector<std::string> &candidates) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto *file = fileLocked(handle)) file->locatedMultiple |= candidates.size() > 1;
+    if (catalogueSamples_++ >= 16) return;
+    std::ostringstream line;
+    line << "[XrdAdaptor] read-audit-catalogue handle=" << handle << " file=" << fileKey
+         << " endpoints=" << candidates.size() << " sample=";
+    for (std::size_t i = 0; i < std::min<std::size_t>(16, candidates.size()); ++i) {
+      if (i) line << ',';
+      line << detail::OpenTrace::endpoint(XrdCl::URL(candidates[i]));
+    }
+    logLine(line.str(), LogLevel::Always);
+  }
+
+  void opened(std::uint64_t handle, const std::string &site, bool primary) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto *file = fileLocked(handle)) {
+      if (primary) file->primarySite = site;
+      else {
+        file->attemptedStandby = true;
+        file->openedDistinctSite |= !file->primarySite.empty() && file->primarySite != site;
+      }
+    }
+  }
+
+  void probe(std::uint64_t handle, bool failed) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (auto *file = fileLocked(handle)) file->attemptedStandby = true;
+    if (failed) ++probeFailures_;
+  }
+
+  void window(bool stalled, bool withoutStandby, bool budgetDeferred, bool siteDeferred,
+              bool hedgeDeferred, bool background) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    ++windows_;
+    if (background) ++backgroundWindows_;
+    if (stalled) ++stalledWindows_;
+    if (withoutStandby) ++stallsWithoutStandby_;
+    if (budgetDeferred) ++budgetDeferredWindows_;
+    if (siteDeferred) ++siteDeferredWindows_;
+    if (hedgeDeferred) ++hedgeDeferredWindows_;
+  }
+
+  void completed(const std::string &fileKey, std::uint64_t handle, std::uint64_t window,
+                 const std::string &site, const std::string &server, std::uint64_t requested,
+                 std::uint64_t bytes, double seconds, std::chrono::steady_clock::time_point started,
+                 bool success, bool won, bool hedge, bool alternate, unsigned deadlineMs,
+                 bool background, const char *fault) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto found = sites_.find(site);
+    if (found == sites_.end())
+      found = sites_.emplace(sites_.size() < 128 ? site : "other", Site{}).first;
+    auto &row = found->second;
+    ++row.requests;
+    if (background) ++row.background;
+    if (seconds * 1000 >= deadlineMs) ++row.overDeadline;
+    if (success) {
+      row.successBytes += bytes;
+      row.successSeconds += seconds;
+      if (won) row.winningBytes += bytes;
+      if (won && hedge) ++row.rescuesWon;
+      if (won && alternate) {
+        if (auto *file = fileLocked(handle)) file->alternateWon = true;
+      }
+    } else {
+      ++row.failures;
+    }
+    if (samples_ >= 128 || (success && !hedge && seconds * 1000 < deadlineMs)) return;
+    ++samples_;
+    std::ostringstream line;
+    const auto startUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        started.time_since_epoch()).count();
+    line << "[XrdAdaptor] read-audit-attempt handle=" << handle << " window=" << window
+         << " file=" << fileKey << " site=" << site << " server="
+         << detail::OpenTrace::endpoint(XrdCl::URL("root://" + server + "//"))
+         << " requested_bytes=" << requested << " response_bytes=" << bytes
+         << " start_monotonic_us=" << startUs << " elapsed_s=" << seconds
+         << " deadline_ms=" << deadlineMs << " hedge=" << hedge << " alternate=" << alternate
+         << " background=" << background << " winner=" << won << " status=" << fault;
+    logLine(line.str(), LogLevel::Always);
+  }
+
+  void print() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::size_t locatedMultiple = 0, standby = 0, distinct = 0, won = 0, primary = 0;
+    for (const auto &entry : files_) {
+      const auto &file = entry.second;
+      locatedMultiple += file.locatedMultiple;
+      standby += file.attemptedStandby;
+      distinct += file.openedDistinctSite;
+      won += file.alternateWon;
+      primary += !file.primarySite.empty();
+    }
+    std::ostringstream line;
+    line << "[XrdAdaptor] read-audit-summary transports_tracked=" << files_.size()
+         << " primary_transports=" << primary << " locate_multiple=" << locatedMultiple
+         << " standby_attempted=" << standby << " distinct_standby_opened=" << distinct
+         << " transports_alternate_won=" << won << " standby_open_failures=" << probeFailures_
+         << " windows=" << windows_ << " background_windows=" << backgroundWindows_
+         << " stalled_windows=" << stalledWindows_ << " stalls_without_eligible_standby=" << stallsWithoutStandby_
+         << " payload_deferred_windows=" << budgetDeferredWindows_ << " site_slot_deferred_windows=" << siteDeferredWindows_
+         << " rescue_cap_deferred_windows=" << hedgeDeferredWindows_ << " attempt_samples=" << samples_;
+    logLine(line.str(), LogLevel::Always);
+    for (const auto &entry : sites_) {
+      const auto &row = entry.second;
+      std::ostringstream site;
+      site << "[XrdAdaptor] read-audit-site site=" << entry.first << " requests=" << row.requests
+           << " background=" << row.background << " response_bytes=" << row.successBytes
+           << " winning_bytes=" << row.winningBytes << " response_seconds=" << row.successSeconds
+           << " response_mb_s=" << (row.successSeconds > 0 ? row.successBytes / row.successSeconds / 1e6 : 0.)
+           << " over_deadline=" << row.overDeadline << " rescues_won=" << row.rescuesWon
+           << " failures=" << row.failures;
+      logLine(site.str(), LogLevel::Always);
+    }
+  }
+
+private:
+  struct File {
+    std::string primarySite;
+    bool locatedMultiple = false, attemptedStandby = false, openedDistinctSite = false, alternateWon = false;
+  };
+  struct Site {
+    std::uint64_t requests = 0, background = 0, successBytes = 0, winningBytes = 0;
+    std::uint64_t overDeadline = 0, rescuesWon = 0, failures = 0;
+    double successSeconds = 0.;
+  };
+  File *fileLocked(std::uint64_t handle) {
+    const auto found = files_.find(handle);
+    if (found != files_.end()) return &found->second;
+    return files_.size() < 8192 ? &files_[handle] : nullptr;
+  }
+  std::mutex mutex_;
+  std::unordered_map<std::uint64_t, File> files_;
+  std::unordered_map<std::string, Site> sites_;
+  std::size_t samples_ = 0, catalogueSamples_ = 0, windows_ = 0, backgroundWindows_ = 0, probeFailures_ = 0;
+  std::size_t stalledWindows_ = 0, stallsWithoutStandby_ = 0;
+  std::size_t budgetDeferredWindows_ = 0, siteDeferredWindows_ = 0, hedgeDeferredWindows_ = 0;
+};
+
 struct GlobalSettings {
   std::mutex mutex;
   unsigned probeIntervalSeconds = 5;
@@ -145,7 +296,6 @@ struct GlobalSettings {
   unsigned openTimeoutSeconds = 30;
   std::uint64_t generation = 0;
   std::size_t prefetchCacheBytes = 32ULL * 1024 * 1024;
-  unsigned preferredSiteBandPercent = 20;
   unsigned explorationSharePercent = 10;
   unsigned maxReadSources = 2;
 };
@@ -165,12 +315,6 @@ unsigned maxReadSources() {
   auto &global = settings();
   std::lock_guard<std::mutex> lock(global.mutex);
   return global.maxReadSources;
-}
-
-unsigned preferredSiteBandPercent() {
-  auto &global = settings();
-  std::lock_guard<std::mutex> lock(global.mutex);
-  return global.preferredSiteBandPercent;
 }
 
 std::mutex &registryMutex() {
@@ -357,7 +501,6 @@ public:
     double qualityMs = 260;
     unsigned poorFileCount = 0;
     bool newlyPoorFile = false;
-    bool blacklisted = false;
     bool newlyBlacklisted = false;
     std::string reason;
   };
@@ -516,12 +659,6 @@ public:
       --found->second;
   }
 
-  bool isPreferred(const std::string &site) const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    const auto found = sites_.find(site);
-    return found != sites_.end() && found->second.preferred;
-  }
-
   QualitySnapshot snapshot(const std::string &site) const {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto found = sites_.find(site);
@@ -562,7 +699,6 @@ public:
     }
     recomputePreferredLocked();
     decision.poorFileCount = state.poorFiles.size();
-    decision.blacklisted = state.blacklisted;
     return decision;
   }
 
@@ -579,7 +715,6 @@ public:
     markPoorLocked(state, file, reason.str(), decision);
     recomputePreferredLocked();
     decision.poorFileCount = state.poorFiles.size();
-    decision.blacklisted = state.blacklisted;
     return decision;
   }
 
@@ -612,6 +747,7 @@ public:
             << " foreground_read_us=" << traffic.foregroundMicroseconds
             << " exploration_bytes=" << traffic.sampleBytes << " handoff_hit_bytes=" << traffic.handoffBytes;
     logLine(metrics.str(), LogLevel::Always);
+    if (auto *audit = ReadAudit::enabled()) audit->print();
     std::vector<Row> rows;
     {
       std::lock_guard<std::mutex> lock(mutex_);
@@ -969,7 +1105,7 @@ private:
 namespace {
 class VectorReadCallback final : public XrdCl::ResponseHandler {
 public:
-  using Completion = std::function<void(bool, std::uint64_t)>;
+  using Completion = std::function<void(bool, std::uint64_t, const char *)>;
 
   VectorReadCallback(std::uint64_t expected, Completion completion)
       : expected_(expected), completion_(std::move(completion)) {}
@@ -990,7 +1126,10 @@ public:
     }
     const bool success = ownedStatus && ownedStatus->IsOK() &&
                          bytes == expected_;
-    completion_(success, bytes);
+    const char *fault = success ? "ok" : ownedStatus && ownedStatus->IsOK() ? "short"
+                                  : ownedStatus && ownedStatus->code == XrdCl::errOperationExpired ? "timeout"
+                                  : "read-error";
+    completion_(success, bytes, fault);
     delete this;
   }
 
@@ -1011,7 +1150,6 @@ struct XrdSourceManager::Source {
   bool cooling() const {
     return detail::endpointCooldown().active(server) || detail::endpointCooldown().active(requestedUrl);
   }
-  std::deque<std::string> locatedReplicas;
   std::atomic<bool> failed{false};
 };
 
@@ -1039,17 +1177,19 @@ struct XrdSourceManager::PendingRead {
   std::shared_ptr<detail::ReadRaceState> race;
   std::chrono::steady_clock::time_point started;
   std::size_t sourceIndex = 0;
-  bool hedgeAttempt = false;
+  bool hedgeAttempt = false, background = false;
+  unsigned deadlineMs = 0;
   bool allQueued = true;
   std::optional<FullReadSlot> slot;
   std::uint64_t expectedBytes = 0;
   std::size_t remainingBatches = 0;
   bool batchSuccess = true;
+  const char *failure = "short";
   std::uint64_t batchBytes = 0;
   bool completed = false;
   std::mutex completionMutex;
 
-  void completeBatch(bool success, std::uint64_t completedBytes) {
+  void completeBatch(bool success, std::uint64_t completedBytes, const char *fault) {
     bool finishNow = false;
     bool finalSuccess = false;
     std::uint64_t totalBytes = 0;
@@ -1057,6 +1197,7 @@ struct XrdSourceManager::PendingRead {
     {
       std::lock_guard<std::mutex> lock(completionMutex);
       if (completed || remainingBatches == 0) return;
+      if (batchSuccess && !success) failure = fault;
       batchSuccess = batchSuccess && success;
       batchBytes += completedBytes;
       --remainingBatches;
@@ -1084,6 +1225,10 @@ struct XrdSourceManager::PendingRead {
     if (won && hedgeAttempt) ++traffic.hedgeWins;
     else if (won && sourceIndex > 0) ++traffic.replacementWins;
     traffic.finishFull(finalSuccess, won, totalBytes);
+    if (auto *audit = ReadAudit::enabled())
+      audit->completed(fileKey, managerId, windowId, source->site, source->server, expectedBytes,
+                       totalBytes, elapsedSeconds, started, finalSuccess, won, hedgeAttempt,
+                       sourceIndex > 0, deadlineMs, background, finalSuccess ? "ok" : failure);
     if (!won) {
       // Every batch has completed, so XrdCl no longer writes these buffers.
       // Keep the small timing/result record, not a full failed/losing copy.
@@ -1355,8 +1500,7 @@ XrdSourceManager::XrdSourceManager(std::string url,
       openTimeoutSeconds_(std::clamp(openTimeoutSeconds, 1U, 300U)),
       nextProbeAt_(std::chrono::steady_clock::now()),
       cache_(acquireCache(url_, prefetchCacheBytes)) {
-  SiteQualityMonitor::instance().configurePreferredBand(
-      preferredSiteBandPercent());
+  auto &monitor = SiteQualityMonitor::instance();
   instanceId_ = nextManagerId.fetch_add(1);
   auto primary = std::make_shared<Source>();
   const auto timeout = static_cast<std::uint16_t>(openTimeoutSeconds_);
@@ -1374,7 +1518,6 @@ XrdSourceManager::XrdSourceManager(std::string url,
       envSeconds("RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS", 8, 30)));
   const XrdCl::URL initialUrl(url_);
   if (locateSeconds && (initialUrl.GetProtocol() == "root" || initialUrl.GetProtocol() == "roots")) {
-    auto &monitor = SiteQualityMonitor::instance();
     const auto started = std::chrono::steady_clock::now();
     logLine("[XrdAdaptor] locate-start origin=" + monitor.origin() + " handle=" +
         std::to_string(instanceId_) + " file=" + fileKey_ + " deadline_s=" +
@@ -1395,14 +1538,15 @@ XrdSourceManager::XrdSourceManager(std::string url,
               " failed_queries=" + std::to_string(failures) + " partial=" + (partial ? "yes" : "no") +
               " elapsed_s=" + std::to_string(std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count()), LogLevel::Always);
         }, [](const std::string &line) { logLine(line, LogLevel::Always); });
+    if (auto *audit = ReadAudit::enabled()) audit->located(instanceId_, fileKey_, endpoints);
     std::vector<detail::InitialCandidate> candidates;
     for (const auto &candidate : endpoints) {
       const auto site = monitor.endpointSite(XrdCl::URL(candidate).GetHostName());
       if (!monitor.isBlacklisted(site) && !monitor.isPoorForFile(site, fileKey_))
         candidates.push_back({candidate, site, monitor.snapshot(site)});
     }
-    candidates = detail::rankInitial(std::move(candidates));
-    auto result = detail::openInitialCandidates(candidates, candidateSeconds,
+    const auto initialRace = detail::rankInitial(candidates);
+    auto result = detail::openInitialCandidates(initialRace, candidateSeconds,
         [&](const std::string &candidate, unsigned attempt) {
           return openTrace(candidate, instanceId_, attempt, "ranked-primary");
         });
@@ -1411,13 +1555,14 @@ XrdSourceManager::XrdSourceManager(std::string url,
       primary->requestedUrl = result.candidate;
       fileSize_ = result.size;
     }
-    // Keep the catalogue on the private transport, preserving the public ABI.
-    // Subsequent replica discovery tries these ranked sites before global routing.
+    // The race cap bounds initial opens, not how many locations recovery knows.
+    detail::rankLocated(candidates);
     for (const auto &candidate : candidates)
-      if (candidate.url != result.candidate) primary->locatedReplicas.push_back(candidate.url);
+      if (candidate.url != result.candidate) locatedReplicas_.push_back(candidate.url);
     logLine("[XrdAdaptor] initial-selection handle=" + std::to_string(instanceId_) +
         " file=" + fileKey_ + " mode=" + (primary->file ? "ranked" : "global-fallback") +
-        " candidates=" + std::to_string(candidates.size()), LogLevel::Always);
+        " candidates=" + std::to_string(initialRace.size()) +
+        " standby_catalogue=" + std::to_string(locatedReplicas_.size()), LogLevel::Always);
   }
   const bool opened = primary->file || detail::openWithRetry(
       url_,
@@ -1464,9 +1609,8 @@ XrdSourceManager::XrdSourceManager(std::string url,
   }
   primary->exclude = hostnameOnly(primary->server);
   if (!primary->exclude.empty()) triedHosts_.push_back(primary->exclude);
-  primary->site = SiteQualityMonitor::instance().identify(*primary->file,
-                                                          primary->server);
-  if (SiteQualityMonitor::instance().isBlacklisted(primary->site)) {
+  primary->site = monitor.identify(*primary->file, primary->server);
+  if (monitor.isBlacklisted(primary->site)) {
     logLine("[XrdAdaptor] quarantining primary source on blacklisted site handle=" +
             std::to_string(instanceId_) + " site=" + primary->site +
             " server=" +
@@ -1475,6 +1619,7 @@ XrdSourceManager::XrdSourceManager(std::string url,
   ++readTraffic().primaryOpens;
   sources_.push_back(std::move(primary));
   const auto &openedPrimary = sources_.front();
+  if (auto *audit = ReadAudit::enabled()) audit->opened(instanceId_, openedPrimary->site, true);
   logLine("[XrdAdaptor] source handle=" + std::to_string(instanceId_) +
           " role=primary file=" + fileKey_ + " site=" + openedPrimary->site +
           " server=" +
@@ -1521,22 +1666,22 @@ void XrdSourceManager::startDiscovery() {
     probeInFlight_ = true;
     tried = triedHosts_;
     bool healthyAvailable = !healthySites.empty();
-    for (const auto &source : sources_) {
-      auto &catalogue = source->locatedReplicas;
-      for (auto i=catalogue.begin(); i!=catalogue.end();) {
-        const auto host = hostnameOnly(XrdCl::URL(*i).GetHostId());
-        if (std::find(tried.begin(), tried.end(), host) != tried.end()) { i=catalogue.erase(i); continue; }
-        if (!detail::endpointCooldown().active(*i)) {
-          locatedCandidate = *i; catalogue.erase(i); break;
-        }
-        ++i;
+    for (auto i = locatedReplicas_.begin(); i != locatedReplicas_.end();) {
+      const auto host = hostnameOnly(XrdCl::URL(*i).GetHostId());
+      if (std::find(tried.begin(), tried.end(), host) != tried.end()) {
+        i = locatedReplicas_.erase(i);
+        continue;
       }
-      if (!locatedCandidate.empty()) break;
+      if (!detail::endpointCooldown().active(*i)) {
+        locatedCandidate = *i;
+        locatedReplicas_.erase(i);
+        break;
+      }
+      ++i;
     }
-    if (locatedCandidate.empty() && !healthyAvailable) {
-      for (const auto &source : sources_) if (!source->locatedReplicas.empty()) {
-        locatedCandidate = source->locatedReplicas.front(); source->locatedReplicas.pop_front(); break;
-      }
+    if (locatedCandidate.empty() && !healthyAvailable && !locatedReplicas_.empty()) {
+      locatedCandidate = locatedReplicas_.front();
+      locatedReplicas_.pop_front();
     }
     // Suppress repeated global redirects to cooled hosts only while a usable
     // source exists. With no usable alternative retain ordinary recovery.
@@ -1565,12 +1710,14 @@ void XrdSourceManager::startDiscovery() {
   const auto candidateUrl = locatedCandidate.empty() ? appendOpaque(url_, opaque) : locatedCandidate;
   auto trace = openTrace(candidateUrl, instanceId_, ++probeSequence_, "replica");
   trace.begin();
+  if (auto *audit = ReadAudit::enabled()) audit->probe(instanceId_, false);
   auto *handler = new ProbeHandler(weak_from_this(), file, trace, std::move(*operation));
   const auto status = file->Open(candidateUrl, XrdCl::OpenFlags::Read,
                                  XrdCl::Access::None, handler,
                                  static_cast<std::uint16_t>(openTimeoutSeconds_));
   if (!status.IsOK()) {
     trace.result(*file, status, nullptr);
+    if (auto *audit = ReadAudit::enabled()) audit->probe(instanceId_, true);
     logLine("[XrdAdaptor] replica probe request failed handle=" +
             std::to_string(instanceId_) + " file=" + url_ +
             " status=" + status.ToStr(),
@@ -1793,6 +1940,10 @@ bool XrdSourceManager::completeProbe(
         if (healthySites.size() < desiredSites) nextProbeAt_ = probedAt;
       }
     }
+  }
+  if (auto *audit = ReadAudit::enabled()) {
+    if (!status || !status->IsOK()) audit->probe(instanceId_, true);
+    if (added) audit->opened(instanceId_, site, false);
   }
   std::ostringstream resultLog;
   resultLog << "[XrdAdaptor] replica probe result handle=" << instanceId_
@@ -2152,6 +2303,8 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
   bool explorationScheduled = false;
 
   std::uint64_t slotDeferrals = 0, budgetDeferrals = 0, hedgeDeferrals = 0;
+  auto *audit = ReadAudit::enabled();
+  bool stalled = false, withoutStandby = false;
   auto nextBackupAt = std::chrono::steady_clock::time_point::max();
   const auto launchFullRead = [&](const std::shared_ptr<Source> &source, bool hedge) {
     if (race->winner() != detail::ReadRaceState::kNoWinner) return false;
@@ -2230,6 +2383,8 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     const auto delay = backupDelay(policy, hedgeDelayMs.load(),
         policy == XrdReadPolicy::Legacy ? detail::SiteRank{} : siteMonitor.snapshot(source->site),
         networkBytes, readTimeoutSeconds_);
+    attempt->deadlineMs = delay.count();
+    attempt->background = background;
     nextBackupAt = attempt->started + delay;
     fullAttempts.push_back(attempt);
 
@@ -2254,15 +2409,15 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
         batchBytes += pieces[i].range.length;
       }
       auto *handler = new VectorReadCallback(
-          batchBytes, [attempt](bool success, std::uint64_t bytes) {
-            attempt->completeBatch(success, bytes);
+          batchBytes, [attempt](bool success, std::uint64_t bytes, const char *fault) {
+            attempt->completeBatch(success, bytes, fault);
           });
       const auto status = source->file->VectorRead(
           chunks, nullptr, handler,
           static_cast<std::uint16_t>(readTimeoutSeconds_));
       if (!status.IsOK()) {
         delete handler;
-        attempt->completeBatch(false, 0);
+        attempt->completeBatch(false, 0, "submission-error");
       }
     }
     return true;
@@ -2341,6 +2496,14 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     if (active.empty() && std::chrono::steady_clock::now() >= discoveryDeadline)
       active = sources(true);
 
+    if (audit && policy == XrdReadPolicy::Adaptive && !stalled && fullAttempts.size() == 1
+        && fullReadCount() && std::chrono::steady_clock::now() >= nextBackupAt) {
+      stalled = true;
+      withoutStandby = fullReadSiteLimit < 2 || std::none_of(active.begin(), active.end(), [&](const auto &source) {
+        return !source->failed.load() && !attemptedSites.count(sourceKey(source));
+      });
+    }
+
     // Keep at most the configured number of site-level full requests in flight. A failed attempt
     // frees a slot for the next quality-ranked replica; a slow losing request
     // keeps its slot until its timing callback completes.
@@ -2379,6 +2542,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     scheduleExploration(active);
   }
 
+  if (audit) audit->window(stalled, withoutStandby, budgetDeferrals, slotDeferrals, hedgeDeferrals, background);
   auto winningAttempt = race->winner();
   if (winningAttempt == detail::ReadRaceState::kNoWinner) {
     std::vector<std::shared_ptr<Source>> fallbacks = sources();
@@ -2533,12 +2697,10 @@ void configureXrdAdaptor(unsigned probeIntervalSeconds,
     global.openTimeoutSeconds = std::clamp(openTimeoutSeconds, 1U, 300U);
     ++global.generation;
     global.prefetchCacheBytes = prefetchCacheBytes;
-    global.preferredSiteBandPercent = std::min(preferredBandPercent, 100U);
     global.explorationSharePercent = std::min(explorationShare, 50U);
     global.maxReadSources = std::clamp(maxReadSourceCount, 1U, 2U);
   }
-  SiteQualityMonitor::instance().configurePreferredBand(
-      std::min(preferredBandPercent, 100U));
+  SiteQualityMonitor::instance().configurePreferredBand(preferredBandPercent);
 }
 
 std::shared_ptr<XrdSourceManager> makeXrdSourceManager(const std::string &url) {

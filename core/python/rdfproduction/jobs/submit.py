@@ -10,6 +10,7 @@ import shutil
 
 from ..performance import PerformanceRecorder
 from ..performance import perf_path_for
+from run_bundle import file_digest
 from submission_backend import read_config
 from submission_backend import write_submit_files
 from .paths import SkimPaths
@@ -29,7 +30,7 @@ class SubmissionOperations(SkimPaths):
         return Path(self._run_dir) / "submitted.json"
 
     def build_submission(self):
-        with PerformanceRecorder("BuildSkimSubmission") as rec:
+        with PerformanceRecorder("prepare") as rec:
             self._build_submission_impl()
         rec.save(os.path.join(self._run_dir, "build_submission.perf.json"))
 
@@ -38,7 +39,7 @@ class SubmissionOperations(SkimPaths):
         if not os.path.isfile(prep_manifest):
             raise RuntimeError(
                 f"Prepared skim manifest not found: {prep_manifest!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
 
         with open(prep_manifest) as fh:
@@ -62,7 +63,7 @@ class SubmissionOperations(SkimPaths):
         if not os.path.isdir(shared_dir):
             raise RuntimeError(
                 f"Shared inputs directory not found: {shared_dir!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
 
         _job_staging._validate_staged_skim_executable(shared_dir, self.exe)
@@ -73,7 +74,7 @@ class SubmissionOperations(SkimPaths):
             if not _job_staging._staged_copy_is_current(python_env_src, python_env_staged):
                 raise RuntimeError(
                     f"Staged Python environment is missing or out of date: {python_env_staged!r}. "
-                    "Run PrepareSkimJobs first."
+                    "Run prepare first."
                 )
 
         stitch_weights_path = str(getattr(self, "stitch_weights", "") or "").strip()
@@ -99,8 +100,13 @@ class SubmissionOperations(SkimPaths):
                 and os.path.basename(python_env_staged) not in shared_archive_file_names):
             raise RuntimeError(
                 f"Shared inputs archive is missing the Python environment: {python_env_staged!r}. "
-                "Run PrepareSkimJobs first."
+                "Run prepare first."
             )
+
+        archive_digest = (file_digest(self._shared_archive_path)
+                          if os.path.isfile(self._shared_archive_path) else "")
+        runtime_receipt = Path(shared_dir) / "rdf_worker_runtime.json"
+        native_loader = json.loads(runtime_receipt.read_text())["loader"] if runtime_receipt.is_file() else ""
 
         submission_records: list[dict[str, object]] = []
         for dataset_name, dataset_jobs in grouped_jobs.items():
@@ -155,17 +161,18 @@ class SubmissionOperations(SkimPaths):
                 x509loc=None,
                 max_runtime=str(self.max_runtime),
                 request_memory=self.request_memory,
-                request_cpus=1,
+                request_cpus=self.request_cpus,
                 request_disk=20000,
                 extra_transfer_files=submission_transfer_files,
                 include_aux=False,
                 shared_dir_name=None,
-                eos_sched=False,
                 config_file=config_name,
                 container_setup=self.container_setup,
                 want_os=self.want_os,
                 python_env_tarball=python_env_staged,
                 shared_archive_name=os.path.basename(self._shared_archive_path),
+                shared_archive_sha256=archive_digest,
+                native_loader=native_loader,
                 runtime_config_relpath=os.path.join("cfg", config_name),
                 sample_name=dataset_name,
                 run_name=self.name,
@@ -187,7 +194,10 @@ class SubmissionOperations(SkimPaths):
             })
 
         with self.submission_manifest_path.open("w") as fh:
-            json.dump({"datasets": submission_records}, fh, indent=2)
+            json.dump({
+                "datasets": submission_records, "shared_archive_sha256": archive_digest,
+                "output_directory": final_output_base,
+            }, fh, indent=2)
 
         self.publish_message(
             f"Skim condor submission ready.\n"
@@ -196,8 +206,13 @@ class SubmissionOperations(SkimPaths):
         )
 
     def submit(self, manifest_path=None):
-        with PerformanceRecorder("SubmitSkimJobs") as rec:
+        with PerformanceRecorder("submit") as rec:
+            selected_manifest = manifest_path or self.submission_manifest_path
+
             def validate_worker():
+                expected = json.loads(Path(selected_manifest).read_text()).get("shared_archive_sha256")
+                if expected and file_digest(self._shared_archive_path) != expected:
+                    raise RuntimeError("Authenticated worker archive changed after submission preparation")
                 _job_staging._validate_staged_skim_proxy(self._shared_dir, required=bool(self.x509))
                 _job_staging._validate_staged_skim_executable(self._shared_dir, self.exe)
 
@@ -206,6 +221,7 @@ class SubmissionOperations(SkimPaths):
                 self.submitted_path,
                 validate=validate_worker,
                 publish=self.publish_message,
+                mode=self.submission_backend,
             )
 
         rec.save(perf_path_for(str(self.submitted_path)))

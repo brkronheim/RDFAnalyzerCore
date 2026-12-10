@@ -1,3 +1,4 @@
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 add_library(BDTManager OBJECT BDTManager.cc)
 target_include_directories(BDTManager PUBLIC 
                         ${PLUGIN_SOURCE_DIRECTORIES} 
@@ -8,5 +9,7 @@ target_include_directories(BDTManager PUBLIC
 target_link_libraries(BDTManager PUBLIC
     ROOT::ROOTDataFrame
     ROOT::ROOTVecOps
+    Boost::headers
+    OpenSSL::Crypto
     ROOT::Core
 ) 

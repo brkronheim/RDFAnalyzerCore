@@ -1,4 +1,5 @@
 #include <detail/CorrectionEvaluation.h>
+#include <detail/BookColumns.h>
 #include <set>
 #include <CorrectionManager.h>
 #include <ArrayValidation.h>
@@ -37,9 +38,10 @@ void defineSlotCorrection(IDataFrameProvider &provider, ISystematicManager &syst
                         const std::vector<std::string> &inputs) {
     return node.DefineSlot(output, evaluate, inputs);
   };
-  provider.setDataFrame(propagate
-      ? rdf::detail::defineWithVariations(df, name, columns, systematics, book)
-      : book(df, name, columns));
+  if (propagate)
+    provider.DefineWithVariationsFromInputs(name, columns, systematics, book);
+  else
+    provider.DefineFromInputs(name, columns, book);
 }
 
 bool scalarDoubleOutput(const IConfigurationProvider &config) {
@@ -51,17 +53,18 @@ bool scalarDoubleOutput(const IConfigurationProvider &config) {
   return type == "double";
 }
 
-ROOT::RDF::RNode defineCorrectionInputPacks(
-    ROOT::RDF::RNode df, const std::string &name,
+void defineCorrectionInputPacks(
+    IDataFrameProvider &provider, const std::string &name,
     const std::vector<std::string> &inputs, ISystematicManager &systematics,
     bool propagate) {
-  const auto pack = [&](ROOT::RDF::RNode node, const std::string &output,
-                        const std::vector<std::string> &columns) {
-    if (node.HasColumn(output)) return node;
-    return rdfcolumnpacker::defineFlattenedNumericInputs(node, output, columns, "CorrectionManager");
+  const auto pack = [&](const std::string &output, const std::vector<std::string> &columns) {
+    if (provider.getDataFrame().HasColumn(output)) return;
+    provider.DefineFromInputs(output, columns, [](ROOT::RDF::RNode node, const auto &out, const auto &args) {
+      return rdfcolumnpacker::defineFlattenedNumericInputs(node, out, args, "CorrectionManager");
+    });
   };
-  df = pack(df, name, inputs);
-  if (!propagate) return df;
+  pack(name, inputs);
+  if (!propagate) return;
   const auto sources = systematics.getSystematics();
   for (const auto &source : sources) {
     std::vector<std::string> up, down;
@@ -72,8 +75,8 @@ ROOT::RDF::RNode defineCorrectionInputPacks(
     if (up == inputs && down == inputs) continue;
     const auto upName = up == inputs ? name : name + "_" + source + "Up";
     const auto downName = down == inputs ? name : name + "_" + source + "Down";
-    if (up != inputs) df = pack(df, upName, up);
-    if (down != inputs) df = pack(df, downName, down);
+    if (up != inputs) pack(upName, up);
+    if (down != inputs) pack(downName, down);
     systematics.registerVariationColumns(name, source, upName, downName);
   }
   for (const auto &label : systematics.getExplicitVariationLabels()) {
@@ -83,10 +86,9 @@ ROOT::RDF::RNode defineCorrectionInputPacks(
     if (columns == inputs) continue;
     const auto mapped = systematics.getVariationColumnName(name, label);
     const auto output = mapped == name ? name + "_" + label : mapped;
-    df = pack(df, output, columns);
+    pack(output, columns);
     systematics.registerVariationColumn(name, label, output);
   }
-  return df;
 }
 
 enum class CorrectionInputKind {
@@ -390,21 +392,22 @@ bool CorrectionManager::tryApplyBinnedGroup(const std::vector<std::string>& name
     table = "__rdf_binned_corrections_" + std::to_string(batchInputIndex_m++);
   } while (df.HasColumn(table));
   const std::string pack = "input_vec_" + names.front();
-  df = defineCorrectionInputPacks(df, pack, inputs, *systematicManager_m, false);
-  for (size_t k = 1; k < names.size(); ++k)
-    df = df.Alias("input_vec_" + names[k], pack);
-  df = df.Define(table, [group](const ROOT::VecOps::RVec<double>& flat) {
-    const size_t count = flat.size() / 2;
-    ROOT::VecOps::RVec<double> results(count * group->size());
-    for (size_t jet = 0; jet < count; ++jet) {
-      const double x = flat[2 * jet], y = flat[2 * jet + 1];
-      if (!std::isfinite(x) || !std::isfinite(y))
-        throw std::runtime_error("CorrectionManager: non-finite numeric correction input");
-      group->evaluate(x, y, results.data() + jet * group->size(), group->size());
-    }
-    return results;
-  }, {pack});
-  dataManager_m->setDataFrame(df);
+  rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+    defineCorrectionInputPacks(*dataManager_m, pack, inputs, *systematicManager_m, false);
+    for (size_t k = 1; k < names.size(); ++k)
+      dataManager_m->DefineAlias("input_vec_" + names[k], pack);
+    dataManager_m->DefineColumn(table, [group](const ROOT::VecOps::RVec<double>& flat) {
+      const size_t count = flat.size() / 2;
+      ROOT::VecOps::RVec<double> results(count * group->size());
+      for (size_t jet = 0; jet < count; ++jet) {
+        const double x = flat[2 * jet], y = flat[2 * jet + 1];
+        if (!std::isfinite(x) || !std::isfinite(y))
+          throw std::runtime_error("CorrectionManager: non-finite numeric correction input");
+        group->evaluate(x, y, results.data() + jet * group->size(), group->size());
+      }
+      return results;
+    }, {pack});
+  });
   for (size_t k = 0; k < names.size(); ++k) {
     const auto extract = [k, stride = names.size(), name = sources[k]->name()](
         const ROOT::VecOps::RVec<double>& rows) {
@@ -486,8 +489,9 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
     packed = "__rdf_selected_correction_input_" + std::to_string(batchInputIndex_m++);
   } while (df.HasColumn(packed));
   const bool expandInputs = propagate.empty() || std::any_of(propagate.begin(), propagate.end(), [](bool value) { return value; });
-  df = defineCorrectionInputPacks(df, packed, inputColumns, *systematicManager_m, expandInputs);
-  dataManager_m->setDataFrame(df);
+  rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+    defineCorrectionInputPacks(*dataManager_m, packed, inputColumns, *systematicManager_m, expandInputs);
+  });
   for (std::size_t output = 0; output < outputs.size(); ++output) {
     const auto outputBranch = outputs[output];
     auto slots = std::make_shared<CorrectionSlots>(df.GetNSlots());
@@ -630,9 +634,10 @@ void CorrectionManager::applyConditionalCorrections(
               }, columns, {&typeid(bool), &typeid(ROOT::RVecD)});
         };
         const std::vector<std::string> columns{condition, packed};
-        dataManager_m->setDataFrame(propagateOutput
-            ? rdf::detail::defineWithVariations(node, outputs[i], columns, *systematicManager_m, bookDeferred)
-            : bookDeferred(node, outputs[i], columns));
+        if (propagateOutput)
+          dataManager_m->DefineWithVariationsFromInputs(outputs[i], columns, *systematicManager_m, bookDeferred);
+        else
+          dataManager_m->DefineFromInputs(outputs[i], columns, bookDeferred);
       };
       if (scalarDoubleOutput(*configManager_m)) bookOutput(double{});
       else bookOutput(Float_t{});
@@ -914,10 +919,10 @@ void CorrectionManager::applyCorrectionVecImpl(
     // resolved inputs are booked before their future variation columns exist.
     // Explicit batch calls own expansion; a later output can be the first to
     // request it after an earlier nominal-only output reused this same pack.
-    dfNode = defineCorrectionInputPacks(dfNode, inputVecName, resolvedInputs,
-                                       *systematicManager_m,
-                                       !packedInput.empty() && propagateSystematics);
-    dataManager_m->setDataFrame(dfNode);
+    rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+      defineCorrectionInputPacks(*dataManager_m, inputVecName, resolvedInputs, *systematicManager_m,
+                                 !packedInput.empty() && propagateSystematics);
+    });
   }
 
   const auto book = [&](const auto &correction) {
