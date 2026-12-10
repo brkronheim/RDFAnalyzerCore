@@ -1,5 +1,17 @@
 # NanoAOD to a fitted signal strength
 
+Start with [installation](../GETTING_STARTED.md), then choose an
+[authoring route](AUTHORING.md). Both routes can reach the same downstream
+plotting and statistical tools.
+
+- [Native C++](NATIVE_CPP.md) builds an independent project with typed
+  object selection, candidate ranking and weights. Continue with
+  [native CMS recipes](CMS_NATIVE_RECIPES.md) and the [joint corrected fit](CORRECTED_FIT.md).
+- [Python](SIGNAL_PLOTS.md) starts with a native histogram from one branch.
+  Continue with [compiled expressions and Numba](AUTHORING.md#write-a-python-analysis)
+  and the [typed CMS recipe](CMS_OBJECTS.md).
+- Look up [objects and matching](../OBJECT_CATALOG.md) or [correction availability](../CORRECTION_CATALOG.md).
+
 Use the same two-jet example from input to fit. Each checkpoint can be rerun
 from the files in `examples/signal-analysis`. The default inputs are generated
 locally and represent a teaching model.

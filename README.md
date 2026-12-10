@@ -18,9 +18,12 @@ have CERN GitLab access.
 | What you want to do | Start here |
 | --- | --- |
 | Install RDFAnalyzerCore and verify it | [Getting started](docs/GETTING_STARTED.md) |
+| Build a native C++ analysis | [Native C++ tutorial](docs/tutorials/NATIVE_CPP.md) |
+| Write an analysis in Python | [Python authoring](docs/tutorials/AUTHORING.md#write-a-python-analysis) |
 | Plot your signal sample | [Make your first signal plot](docs/tutorials/SIGNAL_PLOTS.md) |
 | Create your own repository | [Create an analysis](docs/tutorials/SIGNAL_PLOTS.md#create-your-own-analysis) |
-| Apply JEC, JER and Type-1 MET | [CMS object corrections](docs/tutorials/CMS_OBJECTS.md) |
+| Find a physics object or correction | [Object catalog](docs/OBJECT_CATALOG.md) and [correction matrix](docs/CORRECTION_CATALOG.md) |
+| Apply CMS calibrations and event weights | [Native C++ recipes](docs/tutorials/CMS_NATIVE_RECIPES.md) and [Python recipes](docs/tutorials/CMS_OBJECTS.md) |
 | Add weights, systematics and regions | [From one plot to an analysis](docs/tutorials/WEIGHTS_AND_REGIONS.md) |
 | Scale to many files and samples | [Production](docs/tutorials/PRODUCTION.md) |
 | Fit a signal strength | [Prepare templates and fit with Combine or Rabbit](docs/tutorials/FIRST_FIT.md) |
@@ -28,10 +31,19 @@ have CERN GitLab access.
 
 ## Choose Python or C++
 
-Use Python to configure an analysis and write short C++ expressions for
-RDataFrame, with no rebuild when you edit your analysis. The
-[signal tutorial](docs/tutorials/SIGNAL_PLOTS.md) starts with three calls after
-installation. Here is its smallest histogram:
+**Choose native compiled C++** for complex production analyses with custom
+reconstruction, numerous systematic variations, or tight CPU and memory
+budgets. The [native tutorial](docs/tutorials/NATIVE_CPP.md) covers an
+independent CMake project, typed object and candidate calculations, CMS
+corrections and the shared path to a fit.
+
+**Choose Python** for interactive development, orchestration and analyses
+that mainly compose existing native operations. ROOT executes the graph
+natively, including C++ expressions compiled by Cling. Add Numba for
+suitable numerical kernels or steer a compiled executable from Python.
+The [authoring comparison](docs/tutorials/AUTHORING.md) explains the choices.
+
+A first histogram in Python needs three calls after installation.
 
 ```python
 from rdfanalysis import Analysis, AnalysisConfig
@@ -47,10 +59,10 @@ analysis.run()
 The histogram is in `events.metadata.root`. The tutorial writes a plotting
 request for `rdf-plot`, which reads the histogram and writes PNG and PDF files.
 
-Use [compiled C++](docs/tutorials/SIGNAL_PLOTS.md#compiled-c) if you prefer
-typed C++ functions, already have C++ analysis code, or want a standalone
-analysis executable. You can also [steer a compiled executable from Python](docs/COMPILED_CPP_WORKFLOWS.md).
-Both routes use ROOT and the same framework plotting and statistical tools.
+The native starter builds the same first plot from `Events/nJet` and also
+contains a typed dijet-ranking example. Both routes share the plotter and
+statistical tools. The [joint corrected fit](docs/tutorials/CORRECTED_FIT.md)
+follows actual JES and pileup variations into a two-channel likelihood.
 
 ## Documentation
 

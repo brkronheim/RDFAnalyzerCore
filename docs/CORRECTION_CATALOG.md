@@ -51,7 +51,7 @@ onboarding work. [Native recipes](tutorials/CMS_NATIVE_RECIPES.md) ·
 | MET XY | **Native workflow** `defineCmsMetXY` / `applyCmsMetXYShift` with explicit payload and epoch. Read its required variables and choose the PF or PUPPI prescription that matches your inputs. The legacy entry point gives no implicit Run 2/Run 3 default. | Native MET tests. No tutorial replay with an official XY payload. |
 | Photon and tau propagation | **Absent** as automatic CMS recipe. A user can define an explicit transverse recoil shift with correct selected inputs and propagate it as a varied column. Treat overlap with existing Type-1 terms as part of the physics prescription. | Scope verified in source. |
 
-## Event weights and tagging
+## Event weights, b-tagging and c-tagging
 
 | Weight | Available interfaces and input contract | Onboarding evidence |
 | --- | --- | --- |
@@ -59,10 +59,11 @@ onboarding work. [Native recipes](tutorials/CMS_NATIVE_RECIPES.md) ·
 | Pileup | **Workflow** C++ helper, **generic** Python correctionlib and weight product. Select era/luminosity period and `Pileup_nTrueInt`. Nominal, up and down. | Summer22 nominal and shifted event weights propagated into SR/CR fits. |
 | Muon ID and isolation | **Workflow** native CMS selected-muon helpers. Use selected pT and eta, applicable ID and isolation WPs. No general reconstruction SF exposed by that stack. **Generic** Python evaluation supports a selected payload. | Summer22 selected-lepton fixture against direct correctionlib. |
 | Electron reco and ID | **Workflow** native CMS selected-electron helpers. Provide `SelectedElectron_scEta`, `SelectedElectron_pt` and phi when required (including 2023). Uses era tokens and era-specific reco pT ranges. **Generic** Python for explicit payloads. | Summer22 selected-lepton fixture against direct correctionlib. |
-| Trigger SFs | **Workflow** native configured path-specific or dimuon leg recipes where provided. Missing path configuration can yield unity. No trigger menu or photon/tau leg efficiency is inferred. **Generic** explicit payloads in both languages. | Helper tests and source inspection. |
+| Trigger SFs | **Workflow** native configured path-specific or dimuon leg recipes where provided. The path-specific native helper multiplies selected muon factors from pT and absolute eta. Choose a compatible payload and selection. Missing path configuration can yield unity. No trigger menu or electron/photon/tau leg efficiency is inferred. **Generic** explicit payloads in both languages. | Helper tests and source inspection. |
 | L1 prefiring | **Workflow** native multiplicative weights from applicable NanoAOD `L1PreFiringWeight` branches, nominal/up/down. Relevant Run 2 eras and available branches. | Source inspection. |
 | B- and c-tag working points, efficiencies and fixed-WP SFs | **Workflow** native tagger and CMS weight helpers. Match discriminator, era, working point, corrected and selected jet kinematics, flavor and a reviewed MC efficiency map. Core exposes generic WP and efficiency measurement tools. Python can evaluate explicit factors and compose products. | Native helper tests. No new physics closure. |
-| B- and c-tag shape weights | **Workflow** native for payloads/taggers with a continuous prescription. Supply actual scores, kinematics, flavor and source list. Availability differs by era. Some newer payloads require an explicit compatible shape file. No implied large-R tagging recipe. | Source inspection and existing tests. |
+| B-tag shape weights | **Workflow** native for payloads/taggers with a continuous prescription. Supply actual scores, kinematics, flavor and source list. Availability differs by era. Some newer payloads require an explicit compatible shape file. | Source inspection and existing tests. |
+| C-tag shape weights | **Generic** explicit continuous correctionlib evaluation. The pinned standard c-tag path implements fixed WPs. A shape enum or payload field in configuration does not select a continuous c-tag evaluator. | Capability inspection. |
 | Theory and custom reweighting | **Workflow** in `GenWeightManager` for configured LHE scale, PDF and parton-shower branches. Check replica layout and normalization. **Generic** scalar/vector evaluation and explicit weight replacement for generator-level reweighting, STXS factors or user-defined observables. | Core weight tests and source inspection. |
 
 Use [native C++ recipes](tutorials/CMS_NATIVE_RECIPES.md) for the executable

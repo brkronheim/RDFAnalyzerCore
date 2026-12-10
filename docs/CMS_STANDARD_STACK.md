@@ -121,7 +121,7 @@ for version-dependent type differences.
 | `applyJetCorrections` | false | JEC/JER for AK4 jets |
 | `applyFatJetCorrections` | false | JEC/JER for AK8 fat-jets |
 | `applyElectronCorrections` | false | Electron energy scale + smearing |
-| `applyMuonCorrections` | false | Muon scale/resolution (Run 3 correctionlib or Run 2 RoccoR) |
+| `applyMuonCorrections` | false | Run 3 muon scale/resolution from correctionlib |
 | `applyBtagCorrections` | false | Create b-tag TaggerWorkingPointManager (required for b-tag SFs) |
 | `applyCtagCorrections` | false | Create c-tag TaggerWorkingPointManager (required for c-tag SFs) |
 | `applyHemIssueFilter` | false | 2018 HEM issue jet veto |

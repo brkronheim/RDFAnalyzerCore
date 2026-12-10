@@ -161,7 +161,10 @@ Rebuild when C++ changes. For Python steering, use
 [`CppAnalysisSpec`](../COMPILED_CPP_WORKFLOWS.md) with the executable,
 YAML and working directory. For production, set `exe` in the
 [production spec](../BATCH_SUBMISSION.md) and preserve the staged
-config's input, sample identifiers and output paths.
+config's input, sample identifiers and output paths. The native signal
+tutorial was run in two local partitions. The merged bin contents and
+sumw2 matched the direct run, and each leaf's CMS revision and payload
+SHA-256 values were retained in the merge sidecar.
 
 Continue with [native CMS recipes](CMS_NATIVE_RECIPES.md) and a
 [two-channel fit using actual JES and pileup variations](CORRECTED_FIT.md).

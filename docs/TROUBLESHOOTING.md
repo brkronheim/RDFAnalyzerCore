@@ -31,6 +31,23 @@ or supply the matching extracted package. [Installation](GETTING_STARTED.md).
   for variations. An event selection that removes nominal failures too early
   can hide migrations. [Systematic authoring](SYSTEMATIC_AUTHORING.md).
 
+## Object alignment and payload errors
+
+- For a missing branch or mismatched type, use the input schema check
+  before wiring the graph. Inspect reader types rather than assuming that
+  two NanoAOD versions use the same scalar or array type. CMS compatibility
+  helpers address selected type changes and do not convert every field.
+- Empty collections are normal. Check the object count or an explicit
+  candidate status before indexing. If a collection constructor reports
+  an input size mismatch, trace the common mask and index order back to
+  the original event and compare all field lengths.
+- If the payload opens but a correction key or argument fails, inspect
+  the key, input order and category names in that file. Validate a
+  known nonzero shift as well as the nominal. Correctionlib defaults can
+  return the central value for an unrecognized category.
+- Look up [available recipes and exact scope](CORRECTION_CATALOG.md).
+  CMS setup that fails halfway through needs a fresh Analyzer.
+
 ## Corrections, histograms and normalization
 
 - Check the campaign and data/MC mode against the input NanoAOD. A failing
@@ -55,6 +72,12 @@ or supply the matching extracted package. [Installation](GETTING_STARTED.md).
   summarizes the local records. [Production observability](PRODUCTION_OBSERVABILITY.md).
 
 ## Fit failures
+
+For a non-nominal synthetic injection, write a single `data_obs` key.
+ROOT and uproot can select different cycles when a shape file is updated
+in place. Check the workspace's actual observation and compare the saved
+prefit and postfit predictions. [Two-channel check](tutorials/CORRECTED_FIT.md).
+
 
 | Failure | What to inspect |
 | --- | --- |

@@ -27,6 +27,14 @@ nav_links:
     url: /
   - title: Install
     url: /GETTING_STARTED.html
+  - title: Native C++
+    url: /tutorials/NATIVE_CPP.html
+  - title: Python authoring
+    url: /tutorials/AUTHORING.html
+  - title: Objects
+    url: /OBJECT_CATALOG.html
+  - title: Corrections
+    url: /CORRECTION_CATALOG.html
   - title: Signal plots
     url: /tutorials/SIGNAL_PLOTS.html
   - title: CMS corrections

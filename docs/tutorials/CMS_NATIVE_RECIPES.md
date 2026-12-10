@@ -181,6 +181,45 @@ trigger payload/key or leg recipe explicitly. Trigger selection and
 trigger SF application are separate actions.
 [Tagger working points and efficiency inputs](../TAGGER_WORKING_POINTS.md).
 
+For fixed-WP tagging, create the specific manager role and configure the
+matching threshold and efficiency. This example assumes an existing
+`CorrectionManager`, the reviewed `yearSettings`, and a `TaggerJets`
+collection built from selected calibrated jets with original NanoAOD
+indices. The threshold, efficiency path and key are analysis inputs.
+
+```cpp
+#include <TaggerWorkingPointManager.h>
+#include <CmsCorrections.h>
+#include <CmsWeights.h>
+
+auto tagger = TaggerWorkingPointManager::create(analysis, "btagManager");
+cms::BTagWorkingPoints workingPoints;
+workingPoints.medium = mediumThreshold;
+cms::setupBtagTaggerManager(analysis, yearSettings, workingPoints);
+
+cms::CmsWeightConfig weights;
+weights.yearSettings = &yearSettings;
+weights.isMC = true;
+weights.jetTagger = selectedTagger;
+weights.applyBTagWeights = true;
+weights.applyBTagScaleFactors = true;
+weights.btagWorkingPointNames = {"M"};
+weights.btagEfficiencyFile = efficiencyFile;
+weights.btagEfficiencyCorrection = efficiencyKey;
+cms::defineCmsBTagScaleFactors(analysis, weights);
+tagger->execute();
+// Include btag_weight_nominal and its selected sources in the weight product.
+```
+
+For c-tagging use role `ctagManager`, the two CvL/CvB thresholds for
+each selected WP, and `setupCtagTaggerManager`. Its helper expects
+`TaggerJets` and `Jet_pt_corr_nominal_ctag`. Set the selected c-tag
+kinematic input explicitly and use `applyCTagWeights`,
+`ctagEfficiencyFile` and `ctagEfficiencyCorrection` with
+`defineCmsCTagScaleFactors`. Check your efficiency and SF files at
+setup and audit the output weights. Missing inputs can yield unity
+in some optional recipes. [Tagger configuration and calibration details](../TAGGER_WORKING_POINTS.md).
+
 Apply each multiplicative component once. Per-object factors can be
 reduced by `cms::productOrOneRVec` in a typed event definition when
 that product matches the recipe. For a factor that depends on shifted

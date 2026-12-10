@@ -179,3 +179,23 @@ from native Rabbit's log-normal shape and gamma MC treatment. FitDiagnostics
 also reports asymmetric intervals. The defaults need not yield identical
 profiles or uncertainties. Use the [backend reference](../RABBIT_INTEGRATION.md)
 for compatibility options and further diagnostics.
+
+For a profile with all nuisances, use the Combine grid command in
+`joint-full`, and run Rabbit with `--scan r`:
+
+```bash
+python "$RDF_CORE/core/python/run_fit.py" \
+  --datacard joint-full/datacard_sr.txt joint-full/datacard_cr.txt \
+  --backend rabbit --rabbit-device cpu --dataset observed --scan r \
+  --output-dir joint-full/rabbit-scan
+```
+
+Rabbit stores the scan in `rabbit/observed/fitresults.hdf5` under the
+output directory. The native histogram for this fit is
+`nll_scan_rdf_internal_0`. Convert the internal coordinate to physical r
+using the saved `model.json` and
+`statistical_inference.parameters.restore_parameters` before aligning the
+grids. The verified profiles share a minimum at 1.6. At r=2.4 the
+Combine ΔNLL is about 0.81 and the interpolated Rabbit ΔNLL is about 0.91.
+Differences away from the minimum include the effects of interpolation
+between grid points and the backend likelihood conventions described above.

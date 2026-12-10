@@ -8,7 +8,8 @@ for plots, production and statistical fits.
 
 - [Install and verify RDFAnalyzerCore](GETTING_STARTED.md)
 - [Make your first signal plot and create a project](tutorials/SIGNAL_PLOTS.md)
-- [Apply CMS object corrections](tutorials/CMS_OBJECTS.md)
+- [Create a native C++ project](tutorials/NATIVE_CPP.md) or [author in Python](tutorials/AUTHORING.md)
+- [Find physics objects and operations](OBJECT_CATALOG.md) and [choose a correction](CORRECTION_CATALOG.md)
 
 ## Beginner tutorials
 
@@ -33,6 +34,7 @@ analysis. Start with a branch, build a jet selection, add CMS corrections, and
 ## Statistical inference
 
 - [Prepare templates and fit with Combine or Rabbit](tutorials/FIRST_FIT.md)
+- [Fit joint SR/CR with native CMS shapes and render prefit/postfit plots](tutorials/CORRECTED_FIT.md)
 - [Datacard generator](DATACARD_GENERATOR.md) and [nuisance groups](NUISANCE_GROUPS.md)
 - [Combine integration](COMBINE_INTEGRATION.md) and [Rabbit integration](RABBIT_INTEGRATION.md)
 
