@@ -27,6 +27,7 @@ def write_sample(path, leading_pts, repetitions):
         .Define("Rho_fixedGridRhoFastjetAll", "20.f")
         .Define("PuppiMET_pt", "90.f")
         .Define("PuppiMET_phi", "1.f")
+        .Define("Pileup_nTrueInt", "20.f + float(rdfentry_ % 10)")
         .Define("genWeight", "rdfentry_ % 7 == 0 ? -1.f : 1.f"))
     columns = [str(name) for name in frame.GetColumnNames() if name != "leading_pt"]
     frame.Snapshot("Events", str(path), columns)

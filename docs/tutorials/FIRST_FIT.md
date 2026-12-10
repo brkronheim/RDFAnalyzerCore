@@ -204,3 +204,8 @@ and its MC-statistical treatment. Compare input arrays and constrained
 coordinates before attributing a discrepancy to the optimizers. The sample
 agreement here is specific to this model.
 [Fit troubleshooting](../TROUBLESHOOTING.md#fit-failures).
+
+
+Continue with the [joint corrected fit](CORRECTED_FIT.md) to inject a
+non-nominal signal strength, compare correlated SR and CR fits, and
+render prefit and postfit figures.
