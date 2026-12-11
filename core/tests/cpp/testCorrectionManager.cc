@@ -1665,11 +1665,14 @@ TEST_F(CorrectionManagerTest, ExplicitCategoriesRejectDefaultsAndRespectSelected
   {
     std::ofstream file(path);
     file << R"({"schema_version":2,"corrections":[{"name":"test","version":1,
-      "inputs":[{"name":"mode","type":"string"},{"name":"syst","type":"string"}],
+      "inputs":[{"name":"mode","type":"string"},{"name":"syst","type":"string"},
+                {"name":"pt","type":"real"}],
       "output":{"name":"sf","type":"real"},
       "data":{"nodetype":"category","input":"mode","content":[
         {"key":"dm","value":{"nodetype":"category","input":"syst","content":[
-          {"key":"nom","value":0.9},{"key":"dm_up","value":1.1}],"default":0.9}},
+          {"key":"nom","value":{"nodetype":"binning","input":"pt",
+            "edges":[0.0,Infinity],"content":[0.9],"flow":"error"}},
+          {"key":"dm_up","value":1.1}],"default":0.9}},
         {"key":"pt","value":{"nodetype":"category","input":"syst","content":[
           {"key":"nom","value":0.91},{"key":"up","value":1.1}],"default":0.91}}]}}]})";
   }

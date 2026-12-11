@@ -354,7 +354,9 @@ void CorrectionManager::requireCategoryKeys(
   const auto &asset = calibrationAssets_m.at(name);
   auto json = readPayloadJson(asset.path);
   rapidjson::Document document;
-  document.ParseInsitu(json.data());
+  // Older CAT files use numeric Infinity for open-ended bins. Match
+  // correctionlib's parser so those files can also be checked for category keys.
+  document.ParseInsitu<rapidjson::kParseNanAndInfFlag>(json.data());
   if (document.HasParseError() || !document.IsObject() || !document.HasMember("corrections"))
     throw std::runtime_error("Cannot inspect correctionlib schema " + asset.path);
 
