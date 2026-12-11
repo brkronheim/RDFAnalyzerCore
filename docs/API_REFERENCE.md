@@ -740,6 +740,9 @@ Both application APIs validate the numeric-column and string-argument counts
 against the payload schema before defining the graph. Numeric columns follow
 the order of numeric inputs in the schema; compound integer inputs retain
 their declared type. A mismatch raises a descriptive error during setup.
+Covered lookup failures stop the event loop by default. See the
+[calibration failure policy](CONFIG_REFERENCE.md#calibration-runtime-failure-policy)
+for the diagnostic, explicit legacy behavior and specialized CMS scope.
 
 #### `applyCorrection`
 
