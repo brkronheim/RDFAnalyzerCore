@@ -56,8 +56,14 @@ ctest --test-dir build --output-on-failure
 python -m pytest -q -rs --basetemp "$TMPDIR/pytest" core/tests/python
 ```
 
-The prepared-input test checks its local filesystem custody contract.
-Optional-feature tests report skips with `-rs`.
+The prepared-input test checks its local filesystem custody contract. The
+optional private-mount test additionally needs an ext4 or XFS fixture path
+outside `/tmp` and a usable `bwrap`. For example, use `--basetemp` with a
+fresh directory under `/var/tmp` if that directory is on local XFS. For
+relocated Snakemake plot and native analysis tests, install the controller
+and matching Python components into the test prefix. Rabbit and Combine
+tests use their respective runtime environments. Pytest reports paths and
+opt-in settings with `-rs`.
 
 ## Verify installation products
 

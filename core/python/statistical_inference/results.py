@@ -19,8 +19,14 @@ def read_fit_histograms(result, *, require_uncertainties=True):
     payload = json.loads(path.read_text())
     if payload["model_identity"] != fit["model_identity"]:
         raise FitError("fit histograms belong to a different prepared model")
-    return path, {ch: {k: np.asarray(v, dtype=float) for k, v in entries.items()}
-                  for ch, entries in payload["channels"].items()}
+    channels = {}
+    for channel, entries in payload["channels"].items():
+        channels[channel] = {
+            key: ({process: np.asarray(bins, dtype=float) for process, bins in value.items()}
+                  if isinstance(value, dict) else np.asarray(value, dtype=float))
+            for key, value in entries.items()
+        }
+    return path, channels
 
 
 def fit_section(result, default=None):

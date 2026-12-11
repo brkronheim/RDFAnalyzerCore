@@ -56,6 +56,9 @@ JIT expressions, Numba kernels, and steering compiled analyses.
   multiple metadata counters through one file open, and supports explicitly
   reviewed whole-input exclusions with `rdfproduction prune-inputs`.
   Campaigns should retain the original manifest and verified output index.
+- Rabbit's fit-summary reader handles saved per-process shape predictions
+  as well as inclusive yields and uncertainties. Existing compatible
+  summaries can be read without refitting.
 - Both Combine and Rabbit tutorials progress from sample histograms to
   joint SR/CR models with signed event weights, nominal/varied templates
   and expected-data checks. Native CMS exercise includes actual JES and
