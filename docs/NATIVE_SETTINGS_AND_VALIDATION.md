@@ -188,7 +188,7 @@ Add the installation prefix to `CMAKE_PREFIX_PATH`. The target supplies include
 paths and the C++17 requirement; it links no library or event runtime. Its four
 headers are the optional helpers, not the complete Analyzer/plugin SDK. Headers
 remain usable directly from the checkout. A standalone
-[compiled ROOT example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/native-preflight/README.md) demonstrates
+[compiled ROOT example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/native-preflight/README.md) demonstrates
 explicit input metadata checks and Python steering of a linked native library.
 
 ## Acceptance and performance boundary

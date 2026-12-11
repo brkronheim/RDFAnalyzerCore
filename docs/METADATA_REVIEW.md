@@ -38,21 +38,21 @@ normalization and derivation inputs. These objects need distinct policies:
 | `ProvenanceService::finalize` | One `TNamed` for each `provenance/*` entry | Deduplicate shared values and preserve job-specific values with explicit job/source identity. |
 
 Source locations:
-[`analyzer.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/src/analyzer.cc),
-[`ProvenanceService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/src/ProvenanceService.cc),
-[`CounterService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/src/CounterService.cc),
-[`NDHistogramManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/NDHistogramManager/NDHistogramManager.cc),
-[`WeightManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/WeightManager/WeightManager.cc),
-[`CutflowManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/CutflowManager/CutflowManager.cc),
-[`RegionManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/RegionManager/RegionManager.cc),
-[`TaggerEfficiencyService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/src/TaggerEfficiencyService.cc),
-[`TaggerWorkingPointManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/TaggerWorkingPointManager/TaggerWorkingPointManager.cc),
-[`StxsManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/StxsManager/StxsManager.cc).
+[`analyzer.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/src/analyzer.cc),
+[`ProvenanceService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/src/ProvenanceService.cc),
+[`CounterService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/src/CounterService.cc),
+[`NDHistogramManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/NDHistogramManager/NDHistogramManager.cc),
+[`WeightManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/WeightManager/WeightManager.cc),
+[`CutflowManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/CutflowManager/CutflowManager.cc),
+[`RegionManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/RegionManager/RegionManager.cc),
+[`TaggerEfficiencyService.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/src/TaggerEfficiencyService.cc),
+[`TaggerWorkingPointManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/TaggerWorkingPointManager/TaggerWorkingPointManager.cc),
+[`StxsManager.cc`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/StxsManager/StxsManager.cc).
 
 `reportMetadata()` mostly reports to the logger. It should not be confused with
 `finalize()` methods that actually open and update the ROOT file. Most of these
 writers independently open the same file in `UPDATE`; the current
-[`IOutputSink`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/api/IOutputSink.h) supplies file resolution and
+[`IOutputSink`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/interface/api/IOutputSink.h) supplies file resolution and
 dataframe output, not a common object-writing or metadata-reduction contract.
 
 ## Observed duplication
@@ -164,13 +164,13 @@ aggregate mean, rather than silently returning the sum of means.
 
 ### A pile of key cycles is not a provenance table
 
-The current [`load_provenance_from_root`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/reproducibility_report.py)
+The current [`load_provenance_from_root`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/reproducibility_report.py)
 iterates keys, removes cycle suffixes and assigns values into one flat map.
 It cannot express multiple jobs' differing values. A merged file therefore
 needs a separate aggregate-report interface; returning one arbitrary job's
 configuration/build value as the merged identity is misleading.
 
-The [metadata merge](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/rdfproduction/manifest_merge.py) has a separate output, but its summary records only manifest path, framework hash, user-repository
+The [metadata merge](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/rdfproduction/manifest_merge.py) has a separate output, but its summary records only manifest path, framework hash, user-repository
 hash and config mtime. It does not read the complete C++ provenance or reduce
 the numerical ROOT diagnostics. It cannot currently replace those records.
 `MergeHistograms` and `MergeCutflows` also each invoke unrestricted `hadd` on
@@ -249,7 +249,7 @@ sidecar as well as ROOT to keep its evidence self-contained.
 
 ## Provenance identity needs clearer semantics
 
-[`ProvenanceService::hashFile`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/src/ProvenanceService.cc) hashes a local
+[`ProvenanceService::hashFile`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/src/ProvenanceService.cc) hashes a local
 path/size/mtime fingerprint, or a remote URI string. It does not hash the input
 file contents. Use an explicitly named reference fingerprint for that evidence;
 hash small configs/models/payload manifests by content once during staging,

@@ -28,6 +28,7 @@ def prepare(native_exe):
         runtime = {"exe": str(native_exe)}
         settings = {"era": "22pre", "enableSystematics": True, "enableCounters": True,
                     "counterWeightBranch": "genWeight", "treeList": "Events",
+                    "calibrationFailurePolicy": "error",
                     "tutorialPileup": True, "tutorialLuminosityPb": 1000.}
     else:
         runtime = {"python": {"entrypoint": "production.py", "modules": {"analysis.py": "analysis.py"}}}

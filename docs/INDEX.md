@@ -13,7 +13,7 @@ Use these links once you have a runnable project.
 | Classify Higgs events into STXS bins and build acceptance/migration templates | [STXS classification and weights](API_REFERENCE.md#stxsmanager), [theory weights](THEORY_WEIGHTS.md) |
 | Apply good-luminosity masks, event cleaning, or a trigger menu | [CMS event cleaning](CMS_EVENT_CLEANING.md), [golden JSON](API_REFERENCE.md#goldenjsonmanager), [trigger selection](API_REFERENCE.md#triggermanager) |
 | Constrain a candidate with a kinematic fit | [Kinematic fit contract and example](API_REFERENCE.md#kinematicfitmanager) |
-| Find JEC, JER, JES, JMS/JMR, Rochester, MET recoil, photon or tau corrections | [Correction catalog by object and revision](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
+| Find JEC, JER, JES, JMS/JMR, Rochester, MET recoil, photon or tau corrections | [Correction catalog by object](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
 | Apply correctionlib factors, trigger SFs or pileup reweighting | [Native recipes](tutorials/CMS_NATIVE_RECIPES.md), [CMS stack reference](CMS_STANDARD_STACK.md), [generic correction API](API_REFERENCE.md#correctionmanager) |
 | Measure efficiencies or apply b-tagging/c-tagging weights | [Tagging and efficiency maps](TAGGER_WORKING_POINTS.md), [tag and probe](TAG_AND_PROBE.md) |
 | Apply signed weights, LHE scales, PDF weights, ISR or FSR | [Generator and theory weights](THEORY_WEIGHTS.md), [stitch overlapping samples](STITCHING.md) |
@@ -42,18 +42,11 @@ compiled model sessions, the native route has the broadest coverage.
 [Extension availability](CMS_EXTENSION.md) and the local extension revision
 determine which CMS recipes a checkout can use.
 
-## Implementation and validation audit
+## Release and migration
 
-| Area | Finding | User-facing disposition |
-| --- | --- | --- |
-| Input and output configuration | The listed source-tree default and skim-tree default disagreed with the native implementation. | Corrected the defaults and linked the input/skim validation steps. |
-| Corrections | Published-pin entries obscured reviewed native photon and tau workflows available in the qualified local CMS revision. | Added revision-specific entries and runtime-policy coverage with executable recipe links. |
-| Event weights | Generator member ordering, missing weights and normalization were spread across separate references. | Consolidated the reader's contract and separated member production from analysis-selected nuisance construction. |
-| Model inference and ND histograms | Public interfaces were documented mostly in implementation guides or as partial snippets. | Added a compiled reproducible example with region and systematic axes, plotting and numerical checks. |
-| Varied regions and inference | The ordinary ONNX path packed nominal features. Region-bound ND histograms could omit varied slots or use nominal region membership. | Fixed the three affected booking steps and checked per-bin yields and sumw2 independently. |
-| Efficiency and tagging | Efficiency bookkeeping, map production and SF consumption were easy to conflate. | Documented the native pass/fail helper, existing correctionlib exporter and the analysis-owned coverage checks. |
-| Remaining implementation gaps | Reviewed photon MC smearing and recoil prescriptions, continuous c-tagging and groomed JMS/JMR need further work or qualification. | Listed boundaries and existing extension points in the correction and tagging references. |
-| Remaining validation gaps | Payload approval, training-domain checks and production/fit closure depend on the user's model, sample and campaign. | Linked the available deterministic and real-input checks and identified the claims each supports. |
+Read the [v1.0.1 release notes](releases/v1.0.1/RELEASE_NOTES.md) for changes
+that may affect earlier templates, calibration choices and native binaries.
+The [installation guide](GETTING_STARTED.md) uses the coordinated Core/CMS pair.
 
 ## Framework development
 

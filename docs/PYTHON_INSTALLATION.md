@@ -2,7 +2,7 @@
 
 For the tested starting commands and a local signal plot, use [Getting started](GETTING_STARTED.md). This page describes additional Python installation and diagnostic options.
 
-For production stages, install the language-free [SnakemakeController component](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#install-a-relocatable-workflow-controller).
+For production stages, install the language-free [SnakemakeController component](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md#install-a-relocatable-workflow-controller).
 
 For Python orchestration of prebuilt C++ executables, the separate
 [`PythonController` installation](COMPILED_CPP_WORKFLOWS.md#build-and-install-the-controller)

@@ -71,6 +71,6 @@ follows actual JES and pileup variations into a two-channel likelihood.
 - [Tutorials in order](docs/tutorials/HOME.md) and [troubleshooting](docs/TROUBLESHOOTING.md)
 - [Analysis guide](docs/ANALYSIS_GUIDE.md), [configuration reference](docs/CONFIG_REFERENCE.md) and [API reference](docs/API_REFERENCE.md)
 - [Advanced workflows and framework development](docs/index.md)
-- [Release notes and migration](docs/RELEASE_NOTES.md)
+- [v1.0.1 release notes and migration](docs/releases/v1.0.1/RELEASE_NOTES.md)
 
 RDFAnalyzerCore is distributed under the [MIT License](LICENSE).

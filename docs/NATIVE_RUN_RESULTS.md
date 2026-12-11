@@ -57,7 +57,7 @@ C++17 and the installed include directory; it adds no runtime library. An
 existing Analyzer-based executable retains its existing core/plugin link targets
 and may additionally use this header for its evaluated summaries.
 
-The [linked example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/native-results/README.md) separates its compiled
+The [linked example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/native-results/README.md) separates its compiled
 analysis library from its CLI and Python steering. Its ROOT-generated fixture
 is a result-helper demonstration, not an Analyzer or throughput benchmark.
 

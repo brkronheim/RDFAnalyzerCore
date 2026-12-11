@@ -48,5 +48,5 @@ native TTree types and row counts for the shards intersecting the window, and
 validates each inspected shard against its product and payload hashes. Integrity
 verification reads the full touched payload files even for narrow windows.
 The archived accepted index and all files of the touched products are sufficient.
-Use the existing [Boundary D replay](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/persisted-boundaries/README.md)
+Use the existing [Boundary D replay](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/persisted-boundaries/README.md)
 for terminal physics projections.

@@ -1,0 +1,49 @@
+# Migrate an analysis to v1.0.1
+
+## Decide whether to regenerate output
+
+Check how each old variation was produced. Regenerate the event outputs,
+templates and fits that depended on any of these paths:
+
+| v1.0.0 path | Condition to check |
+| --- | --- |
+| Ordinary ONNX inference feeding a systematic histogram, selection, weight or skim | Any configured feature was shifted. A varied gate alone could make varied score columns appear even while the feature pack stayed nominal. Check ordinary-path input binding before trusting the shapes. |
+| Region-bound ND histograms | A predicate or its ancestor depended on a shifted column. Old membership can reflect the nominal selection. |
+| Core ND histograms with an observable-only variation | The observable depended on a variation, but no varied weight, category or selection requested systematic fills. A label in the schema alone does not prove nonempty varied fills. |
+| CMS tagging or selected-muon trigger weights | Corrected jet kinematics or the payload's signed-eta convention changed the evaluated factors. Compare bindings and expected yields before fitting or combining versions. |
+
+A nominal-only run, an independent raw ROOT action, and a supported bundled
+inference path do not automatically share these failure modes. Check the
+actual dependency path. Save a small comparison with bin contents, flows,
+sumw2 and selected variation labels. Refit whenever the expected templates
+or observations change.
+
+## Rebuild and review configurations
+
+Recompile any native analysis or extension against the matched Core/CMS
+pair. The public CMS configuration aggregates have changed layout. Use
+named field assignments to make changes in semantics visible. The unchanged
+extension API level is a configuration compatibility check and does not
+certify ABI compatibility with existing C++ objects.
+
+Keep legacy Core lookup behavior only where needed. Set
+`calibrationFailurePolicy: error` for new calibrated jobs and check payload
+categories explicitly at setup. Distinguish empty object collections,
+payload-defined clamping or defaults, and failed lookups. Specialized CMS
+native paths still have independent policies. Counters for fallback events
+are not automatically summarized. Inspect worker diagnostics.
+
+Set `genWeightFailurePolicy: error` once the required generator families and
+array conventions have been reviewed for each sample. Use full or sign-only
+generator weights consistently with the inclusive normalization denominator.
+Use a clean campaign for updated payload identities or artifact schemas.
+
+## Diagnose input and production changes
+
+To reproduce the legacy input-cache choice when investigating a regression,
+set `treeCacheEnabled: false`. To isolate the new XRootD lookahead,
+set `treeCachePrefetchNextFile: false`. Both settings are described in the
+[input cache guide](../../INPUT_CACHE.md). Inspect remote file accessibility
+and output coverage when the worker rejects an incomplete read. A verified
+partial campaign requires a documented input selection and normalization
+review before use in an analysis.

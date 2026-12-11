@@ -28,9 +28,9 @@ Replay validates the pinned index and products before consuming rows.
 Reduction follows the scientific shard and entry order on both direct and
 batched paths.
 
-See [prepared input services](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/rdfproduction/prepared_input.py),
-[partition coverage](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/rdfproduction/interval_plan.py), and
-[atomic artifact publication](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/run_bundle.py).
+See [prepared input services](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/rdfproduction/prepared_input.py),
+[partition coverage](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/rdfproduction/interval_plan.py), and
+[atomic artifact publication](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/run_bundle.py).
 
 ## Install or run the Boundary D stages
 
@@ -44,11 +44,11 @@ cmake --install controller-build --component SnakemakeController --prefix "$RDF_
 ~~~
 
 Provide the Python dependencies from
-[requirements-snakemake.txt](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/requirements-snakemake.txt) and the native
+[requirements-snakemake.txt](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/requirements-snakemake.txt) and the native
 analysis worker, ROOT runtime, resources and replay executable separately.
 Set the V+jets workflow's Core location to the install prefix. A source
 checkout is also supported. Python callers can find the stages with
-[boundary_d_workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/python/rdfproduction/__init__.py).
+[boundary_d_workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/python/rdfproduction/__init__.py).
 For direct module commands, add the install's *python/* directory to the
 selected runtime's Python path.
 
@@ -58,7 +58,7 @@ dataset can be reused when it matches those schemas and its independent
 pins verify. The original copy-per-range v1 and shared-graph v3 products
 require recapture for this release. Their sealed archives can be restored
 with their own runtime. The installed stages are WholeSources and
-ReplayBatches. The [historical studies](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/persisted-boundaries/README.md#historical-studies)
+ReplayBatches. The [historical studies](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/persisted-boundaries/README.md#historical-studies)
 record the code pin used to reproduce the removed experimental tools.
 
 ## Preflight an execute environment

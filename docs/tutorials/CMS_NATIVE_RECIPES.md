@@ -15,6 +15,7 @@ From the tutorial run directory, start with `config.yaml` and the synthetic
 era: 22pre
 dtype: mc
 tutorialPileup: true
+calibrationFailurePolicy: error
 metaFile: cms-signal.root
 ```
 
@@ -64,6 +65,7 @@ treeList: Events
 dtype: mc
 era: 22pre
 recipe: electron
+calibrationFailurePolicy: error
 enableSkim: false
 enableSystematics: true
 threads: 1
@@ -256,11 +258,9 @@ Continue with the [joint corrected fit](CORRECTED_FIT.md) or use the
 
 ## Reviewed photon and tau workflows
 
-The following additions require the local CMS `cms-correction-safety` branch
-based on the lock revision. The lock remains usable for existing published
-recipes. Point the CMS-enabled Core build at the reviewed local CMS worktree.
-These C++ helpers use the Summer22 preEE NanoAODv12 payload schema. They do not
-infer the NanoAOD version from the branch types.
+Use the CMS revision selected by the Core v1.0.1 lock. These C++ helpers use
+the Summer22 preEE NanoAODv12 schema. Supply the actual NanoAOD version and
+campaign before choosing a payload.
 
 Include `<CmsCorrections.h>`, `<CmsYearConfig.h>` and
 `<CorrectionManager.h>`. Create the analyzer and the correction manager first.
@@ -327,8 +327,7 @@ assets before defining the graph. Setup then checks registered correction
 keys and the declared category labels for the strict recipes. Product
 observations distinguish intentional disabled or data identity outputs
 from opt-in compatibility fallbacks. An enabled fixed-WP c-tag or single-path
-trigger with missing assets now fails setup by default. See the local
-CMS header for the explicit legacy fallback switch.
+trigger with missing assets now fails setup by default. See the CMS header for the explicit legacy fallback switch.
 
 A standard output's `plugin.correctionManager.calibration.*` entries record
 resolved paths, payload SHA-256, correction keys, argument bindings and

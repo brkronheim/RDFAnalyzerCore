@@ -3,21 +3,18 @@
 Use a fresh Bash shell on x86-64 EL9 with `/cvmfs/sft.cern.ch`, Git, CMake
 (3.19 or later) and outbound access for the initial dependency downloads.
 This covers CERN lxplus and matching CVMFS-backed sites or containers. The
-qualified v1.0.0 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
+v1.0.1 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
 XrdCl 5.7.2 and ONNX Runtime 1.24.1.
-[Release installation and exact pins](releases/v1.0.0/INSTALLATION.md).
+[Release installation and exact pins](releases/v1.0.1/INSTALLATION.md).
 
 ## Quick start
 
-Use the checkout that contains this tutorial series. For a stable production
-installation, follow the versioned release guide above. The tutorial files and
-commands are versioned with the checkout that provides them.
-
-From anywhere, clone the repository if you haven't already. If you received a
-specific checkout or revision, start in that checkout.
+Use the published v1.0.1 tag after the coordinated release is available.
+If you received a local candidate checkout, start there and follow the same
+build commands against its matching CMS checkout when needed.
 
 ```bash
-git clone https://github.com/brkronheim/RDFAnalyzerCore.git
+git clone --branch v1.0.1 https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 ```
 

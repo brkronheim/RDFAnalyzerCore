@@ -255,7 +255,7 @@ postfit covariance calculations can retain `minimized_point.json` for
 diagnosis without publishing completion or uncertainty results. A minimized
 point alone is not an accepted fit.
 
-The Snakemake downstream fit stage accepts `fitting_backend: rabbit`. See the [campaign fit options](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md).
+The Snakemake downstream fit stage accepts `fitting_backend: rabbit`. See the [campaign fit options](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md).
 
 ## Validation
 

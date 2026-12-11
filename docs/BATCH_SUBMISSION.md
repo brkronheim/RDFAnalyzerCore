@@ -1,7 +1,7 @@
 # HTCondor Batch Submission Guide
 
 RDFAnalyzerCore stages, submits, monitors, and validates HTCondor production.
-Use the [Snakemake workflows](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md) to start campaigns or consume completed products.
+Use the [Snakemake workflows](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md) to start campaigns or consume completed products.
 
 Generated workers also carry an immutable, origin-scoped XRootD ranking
 snapshot, preferring the learned user cache over the experiment provider seed.
@@ -16,7 +16,7 @@ regenerate scripts to deploy these changes; existing production is untouched.
 
 ## Standalone production stages
 
-Use a [Snakemake campaign](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#configure-a-campaign)
+Use a [Snakemake campaign](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md#configure-a-campaign)
 to select eras from a sealed collection and share their runtime and submission
 settings. It generates one spec per era and assigns each a distinct run name
 and remote output directory. For a standalone run, write the YAML spec
@@ -26,10 +26,10 @@ shared batch services and Snakemake. The `rdfproduction` CLI also runs directly.
 Set `backend: local` to run every prepared partition on the current host
 with the same verified output index. Local runs write under
 `skimRun_<name>/outputs/` and do not take a Condor output destination or
-Condor sizing pilots. See the [Snakemake local-production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#local-production).
+Condor sizing pilots. See the [Snakemake local-production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md#local-production).
 Set `backend: dask` to use the Dask executor on a local cluster or an
 existing scheduler with a shared filesystem. See the
-[Dask production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#dask-production).
+[Dask production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md#dask-production).
 
 ```yaml
 version: 1

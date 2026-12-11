@@ -52,7 +52,7 @@ the native module to be built. The existing `Python` component retains the same
 controller files alongside native authoring. These install paths do not ship
 ROOT or the analysis executable; the child retains its native runtime needs.
 
-The [installed steering example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/compiled-controller/README.md)
+The [installed steering example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/compiled-controller/README.md)
 demonstrates explicit inspect/validate/run/build modes without source-path
 manipulation. To enable IDE completion, include the prefix's `python` directory
 in its interpreter/search-path configuration. Stubs cover controller and result
@@ -332,7 +332,7 @@ measurement helper to include parent and child costs.
 
 ## Runnable steering example
 
-Use the [compiled controller example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/compiled-controller/README.md) with your executable and its analysis-owned configuration.
+Use the [compiled controller example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/compiled-controller/README.md) with your executable and its analysis-owned configuration.
 
 ### Choose the CLI result envelope explicitly
 

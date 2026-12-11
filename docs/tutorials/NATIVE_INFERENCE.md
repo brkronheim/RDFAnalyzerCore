@@ -59,7 +59,7 @@ and compares the weighted bin contents and sumw2. Expected signed yields:
 
 ## Follow the data through the graph
 
-Read [inference.cc](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/native-signal/inference.cc)
+Read [inference.cc](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/native-signal/inference.cc)
 in your checkout. `Analyzer::Define` takes a typed callable and the actual
 column dependencies. `selectJets` selects and sorts the assigned kinematics.
 `bestDijet` returns one structured result so the selected pair and observables

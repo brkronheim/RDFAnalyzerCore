@@ -130,7 +130,7 @@ adapters and a common cross-backend result envelope remain separate work.
 
 ## External provider and explicit discovery
 
-The [external authoring example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/authoring-extension/README.md)
+The [external authoring example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/authoring-extension/README.md)
 supplies a Numba HT module and its settings/schema. It owns its policy, package,
 manifest and optional CMake INTERFACE target. No core plugin-dispatch edits are
 required. The function sums array elements above a supplied threshold column;

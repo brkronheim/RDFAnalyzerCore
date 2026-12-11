@@ -86,7 +86,7 @@ number of partitions. Choose the batch profile for your site.
 The bundled tutorial uses the local backend. The production guide's
 separate Python worker archive and Condor sections cover shipping the runtime
 and site authentication.
-[Snakemake workflow configuration](https://github.com/brkronheim/RDFAnalyzerCore/tree/main/examples/snakemake#configure-a-campaign).
+[Snakemake workflow configuration](https://github.com/brkronheim/RDFAnalyzerCore/tree/v1.0.1/examples/snakemake#configure-a-campaign).
 
 ## Move from a smoke job to a multi-era campaign
 

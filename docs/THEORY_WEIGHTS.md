@@ -36,6 +36,7 @@ generator metadata.
 ```yaml
 dtype: mc
 genWeightMode: full
+genWeightFailurePolicy: error
 genWeightEnableLheScale: true
 genWeightEnablePs: true
 genWeightEnableIsr: true
@@ -72,15 +73,23 @@ including the other nominal factors.
 | `PSWeight` | Indices 0, 1, 2, 3 map to ISR up, FSR up, ISR down, FSR down in the implemented convention. For example ISR uses `ps_isr2_fsr1` and `ps_isr0p5_fsr1`. Verify this ordering against the sample metadata. |
 | `LHEPdfWeight` | `genWeightPdfFirstLhaId` and `genWeightPdfCount` default to 325300 and 103. `pdf_<id>` identifies each member. Match these settings to the actual set. `genWeightPdfAsUpOffset` and `genWeightPdfAsDownOffset` default to -1 to derive positions from the configured count. Set them explicitly when the actual αs ordering differs. |
 
-All family switches default to true. Canonical branch names can be overridden
-with `genWeightLheScaleBranch`, `genWeightPsBranch` and `genWeightPdfBranch`.
-Use `genWeightBaseWeightColumn` and `genWeightNominalColumn` to rename the input
-and output. Missing enabled arrays generate warnings and skip the family.
-Out-of-range indices or nonfinite variation ratios yield unity in the current
-reader. Validate branch availability, vector lengths and finite values on each
-dataset before relying on produced templates. The calibration runtime policy
-covers correctionlib and fixed-WP evaluation and leaves theory reader behavior
-unchanged.
+The default `genWeightFailurePolicy: legacy` retains availability-based
+discovery. The family switches default to true. A missing branch causes the
+family to be skipped. Missing or nonfinite members may yield unity in legacy
+mode. With `genWeightFailurePolicy: error`, enabled families are requirements:
+missing branches fail setup, and evaluated malformed lengths, missing members
+or nonfinite ratios fail the worker. The strict reader expects the documented
+eight- or nine-entry LHE layout and four-entry PS layout. Check actual sample
+metadata before enabling each family. For PDF members, set the set/count and
+offsets for your file. The reader validates the requested indices. It cannot
+infer the physical member identities from array values.
+
+Canonical branch names can be overridden with `genWeightLheScaleBranch`,
+`genWeightPsBranch` and `genWeightPdfBranch`. Use
+`genWeightBaseWeightColumn` and `genWeightNominalColumn` to rename the
+input and output. For a sample with only the nominal generator weight,
+disable the absent theory families explicitly under strict mode. The
+calibration runtime policy is separate.
 
 ## From members to likelihood nuisances
 
