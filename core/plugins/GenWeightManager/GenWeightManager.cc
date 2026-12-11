@@ -30,26 +30,33 @@ bool parseBool(const std::string &value, bool fallback) {
          normalized == "on";
 }
 
-float finiteOrOne(float value) {
-  return std::isfinite(value) ? value : 1.0f;
+float vectorValueOrOne(const FloatVec &weights, std::size_t index,
+                       bool strict, const std::string &branch) {
+  if (index < weights.size() && std::isfinite(weights[index]))
+    return weights[index];
+  if (strict)
+    throw std::runtime_error("GenWeightManager: '" + branch + "' member " +
+        std::to_string(index) + (index >= weights.size()
+            ? " is missing (length " + std::to_string(weights.size()) + ")" : " is nonfinite"));
+  return 1.0f;
 }
 
-float vectorValueOrOne(const FloatVec &weights, std::size_t index) {
-  if (index >= weights.size()) {
-    return 1.0f;
-  }
-  return finiteOrOne(weights[index]);
-}
-
-float lheScaleValue(const FloatVec &weights, int eightEntryIndex) {
-  if (eightEntryIndex < 0) {
-    return 1.0f;
-  }
+float lheScaleValue(const FloatVec &weights, int eightEntryIndex, bool strict,
+                    const std::string &branch) {
+  if (strict && weights.size() != 8 && weights.size() != 9)
+    throw std::runtime_error("GenWeightManager: '" + branch +
+        "' requires an 8- or 9-entry LHE scale layout, got " + std::to_string(weights.size()));
   std::size_t index = static_cast<std::size_t>(eightEntryIndex);
-  if (weights.size() >= 9 && eightEntryIndex >= 4) {
-    index = static_cast<std::size_t>(eightEntryIndex + 1);
-  }
-  return vectorValueOrOne(weights, index);
+  if (weights.size() >= 9 && eightEntryIndex >= 4)
+    ++index;
+  return vectorValueOrOne(weights, index, strict, branch);
+}
+
+float psValue(const FloatVec &weights, int index, bool strict, const std::string &branch) {
+  if (strict && weights.size() != 4)
+    throw std::runtime_error("GenWeightManager: '" + branch +
+        "' requires the four-entry PS layout, got " + std::to_string(weights.size()));
+  return vectorValueOrOne(weights, static_cast<std::size_t>(index), strict, branch);
 }
 
 std::string joinVariationLabels(const std::vector<GenWeightVariationSpec> &specs) {
@@ -80,6 +87,10 @@ void GenWeightManager::setContext(ManagerContext &ctx) {
 }
 
 void GenWeightManager::setupFromConfigFile() {
+  const auto policy = configString("genWeightFailurePolicy", "legacy");
+  if (policy != "legacy" && policy != "error")
+    throw std::invalid_argument("genWeightFailurePolicy must be legacy or error");
+  strict_m = policy == "error";
   enableLheScale_m = configBool("genWeightEnableLheScale", true);
   enablePs_m = configBool("genWeightEnablePs", true);
   enableIsr_m = configBool("genWeightEnableIsr", true);
@@ -123,6 +134,25 @@ void GenWeightManager::defineVariationWeights() {
   if (!hasColumn(baseWeightCol)) {
     throw std::runtime_error("GenWeightManager: base weight column '" +
                              baseWeightCol + "' is not available");
+  }
+
+  if (strict_m) {
+    const auto require = [&](bool enabled, const std::string &branch) {
+      if (enabled && !hasColumn(branch))
+        throw std::runtime_error("GenWeightManager: requested theory branch '" + branch +
+                                 "' is not available in genWeightFailurePolicy=error");
+    };
+    require(enableLheScale_m, lheScaleBranch_m);
+    require(enablePs_m && (enableIsr_m || enableFsr_m), psBranch_m);
+    require(enablePdf_m || enablePdfAs_m, pdfBranch_m);
+    if ((enablePdf_m || enablePdfAs_m) && pdfCount_m <= 0)
+      throw std::invalid_argument("GenWeightManager: a requested PDF family needs a positive genWeightPdfCount");
+    if (enablePdfAs_m) {
+      const int up = pdfAsUpOffset_m >= 0 ? pdfAsUpOffset_m : pdfCount_m - 2;
+      const int down = pdfAsDownOffset_m >= 0 ? pdfAsDownOffset_m : pdfCount_m - 1;
+      if (up < 0 || down < 0 || up >= pdfCount_m || down >= pdfCount_m || up == down)
+        throw std::invalid_argument("GenWeightManager: alpha-s offsets must be distinct and inside genWeightPdfCount");
+    }
   }
 
   const std::string baseWeightType =
@@ -178,7 +208,7 @@ void GenWeightManager::defineVariationWeights() {
 
   if (enableLheScale_m)
     defineLheScaleWeights(baseWeightCol, useDoubleEventWeight);
-  if (enablePs_m) definePsWeights(baseWeightCol, useDoubleEventWeight);
+  if (enablePs_m && (enableIsr_m || enableFsr_m)) definePsWeights(baseWeightCol, useDoubleEventWeight);
   if (enablePdf_m) definePdfWeights(baseWeightCol, useDoubleEventWeight);
   if (enablePdfAs_m)
     definePdfAsWeights(baseWeightCol, useDoubleEventWeight);
@@ -191,6 +221,7 @@ GenWeightManager::collectProvenanceEntries() const {
   return {{"nominal_column", nominalColumn_m},
       {"base_weight_column", baseWeightColumn_m},
           {"weight_mode", weightMode_m},
+          {"failure_policy", strict_m ? "error" : "legacy"},
           {"lhe_scale_branch", lheScaleBranch_m},
           {"ps_branch", psBranch_m},
           {"pdf_branch", pdfBranch_m},
@@ -265,16 +296,16 @@ void GenWeightManager::defineLheScaleWeights(const std::string &baseWeightCol,
     if (useDoubleBase) {
       dataManager_m->Define(
           column,
-          [index](double base, const FloatVec &weights) {
-            const Float_t weight = lheScaleValue(weights, index);
+          [index, strict = strict_m, branch = lheScaleBranch_m](double base, const FloatVec &weights) {
+            const Float_t weight = lheScaleValue(weights, index, strict, branch);
             return static_cast<float>(base * weight);
           },
           {baseWeightCol, lheScaleBranch_m}, *systematicManager_m);
     } else {
       dataManager_m->Define(
           column,
-          [index](float base, const FloatVec &weights) {
-            const Float_t weight = lheScaleValue(weights, index);
+          [index, strict = strict_m, branch = lheScaleBranch_m](float base, const FloatVec &weights) {
+            const Float_t weight = lheScaleValue(weights, index, strict, branch);
             return static_cast<float>(base * weight);
           },
           {baseWeightCol, lheScaleBranch_m}, *systematicManager_m);
@@ -314,17 +345,17 @@ void GenWeightManager::definePsWeights(const std::string &baseWeightCol,
     if (useDoubleBase) {
       dataManager_m->Define(
           column,
-          [index](double base, const FloatVec &weights) {
+          [index, strict = strict_m, branch = psBranch_m](double base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(index)));
+                base * psValue(weights, index, strict, branch));
           },
           {baseWeightCol, psBranch_m}, *systematicManager_m);
     } else {
       dataManager_m->Define(
           column,
-          [index](float base, const FloatVec &weights) {
+          [index, strict = strict_m, branch = psBranch_m](float base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(index)));
+                base * psValue(weights, index, strict, branch));
           },
           {baseWeightCol, psBranch_m}, *systematicManager_m);
     }
@@ -354,17 +385,17 @@ void GenWeightManager::definePdfWeights(const std::string &baseWeightCol,
     if (useDoubleBase) {
       dataManager_m->Define(
           column,
-          [offset](double base, const FloatVec &weights) {
+          [offset, strict = strict_m, branch = pdfBranch_m](double base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset)));
+                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset), strict, branch));
           },
           {baseWeightCol, pdfBranch_m}, *systematicManager_m);
     } else {
       dataManager_m->Define(
           column,
-          [offset](float base, const FloatVec &weights) {
+          [offset, strict = strict_m, branch = pdfBranch_m](float base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset)));
+                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset), strict, branch));
           },
           {baseWeightCol, pdfBranch_m}, *systematicManager_m);
     }
@@ -409,17 +440,17 @@ void GenWeightManager::definePdfAsWeights(const std::string &baseWeightCol,
     if (useDoubleBase) {
       dataManager_m->Define(
           column,
-          [offset](double base, const FloatVec &weights) {
+          [offset, strict = strict_m, branch = pdfBranch_m](double base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset)));
+                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset), strict, branch));
           },
           {baseWeightCol, pdfBranch_m}, *systematicManager_m);
     } else {
       dataManager_m->Define(
           column,
-          [offset](float base, const FloatVec &weights) {
+          [offset, strict = strict_m, branch = pdfBranch_m](float base, const FloatVec &weights) {
             return static_cast<float>(
-                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset)));
+                base * vectorValueOrOne(weights, static_cast<std::size_t>(offset), strict, branch));
           },
           {baseWeightCol, pdfBranch_m}, *systematicManager_m);
     }

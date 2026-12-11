@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -299,4 +300,31 @@ TEST_F(GenWeightManagerTest, ExplicitLabelsAppearInSystematicList) {
   EXPECT_EQ(systematicManager->getVariationColumnName(
                 "genWeight_nominal", "pdf_325300"),
             "genWeight_nominal_pdf_325300");
+}
+
+TEST_F(GenWeightManagerTest, ErrorPolicyRejectsMissingRequestedTheoryBranch) {
+  config->set("genWeightFailurePolicy", "error");
+  DataManager dm(1);
+  defineBaseGenWeight(dm, *systematicManager);
+  auto mgr = makeMgr(dm);
+  EXPECT_THROW(mgr->defineVariationWeights(), std::runtime_error);
+  EXPECT_TRUE(mgr->variations().empty());
+}
+
+TEST_F(GenWeightManagerTest, ErrorPolicyRejectsMalformedLheWeights) {
+  config->set("genWeightFailurePolicy", "error");
+  config->set("genWeightEnablePs", "false");
+  config->set("genWeightEnablePdf", "false");
+  config->set("genWeightEnablePdfAs", "false");
+  for (const auto &members : {FloatVec{1.f}, FloatVec{
+      std::numeric_limits<float>::quiet_NaN(), 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f}}) {
+    DataManager dm(1);
+    systematicManager = std::make_unique<SystematicManager>();
+    defineBaseGenWeight(dm, *systematicManager);
+    dm.DefineNominal("LHEScaleWeight", [members] { return members; });
+    auto mgr = makeMgr(dm);
+    mgr->defineVariationWeights();
+    auto output = dm.getDataFrame().Take<float>("genWeight_nominal_lhe_scale_muf0p5_mur0p5");
+    EXPECT_THROW(output.GetValue(), std::runtime_error);
+  }
 }
