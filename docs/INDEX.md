@@ -10,6 +10,8 @@ Use these links once you have a runnable project.
 | Mix Python, ROOT JIT, Numba and compiled C++ | [Python authoring](PYTHON_AUTHORING.md), [Numba bridge](NUMBA_BRIDGES.md), [steer a C++ executable](COMPILED_CPP_WORKFLOWS.md) |
 | Select AK4/AK8 jets, subjets, muons, electrons, photons, taus, or PF/PUPPI MET | [Object and operation catalog](OBJECT_CATALOG.md) |
 | Follow generator ancestry, match reco to gen, or build composite four-vectors | [Generator objects and matching](OBJECT_CATALOG.md#generator-level-objects), [particles and four-vectors](PHYSICS_OBJECTS.md), [CMS compatibility](CMS_EXTENSION.md) |
+| Classify Higgs events into STXS bins and build acceptance/migration templates | [STXS classification and weights](API_REFERENCE.md#stxsmanager), [theory weights](THEORY_WEIGHTS.md) |
+| Apply good-luminosity masks, event cleaning, or a trigger menu | [CMS event cleaning](CMS_EVENT_CLEANING.md), [golden JSON](API_REFERENCE.md#goldenjsonmanager), [trigger selection](API_REFERENCE.md#triggermanager) |
 | Constrain a candidate with a kinematic fit | [Kinematic fit contract and example](API_REFERENCE.md#kinematicfitmanager) |
 | Find JEC, JER, JES, JMS/JMR, Rochester, MET recoil, photon or tau corrections | [Correction catalog by object and revision](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
 | Apply correctionlib factors, trigger SFs or pileup reweighting | [Native recipes](tutorials/CMS_NATIVE_RECIPES.md), [CMS stack reference](CMS_STANDARD_STACK.md), [generic correction API](API_REFERENCE.md#correctionmanager) |
@@ -49,8 +51,8 @@ determine which CMS recipes a checkout can use.
 | Event weights | Generator member ordering, missing weights and normalization were spread across separate references. | Consolidated the reader's contract and separated member production from analysis-selected nuisance construction. |
 | Model inference and ND histograms | Public interfaces were documented mostly in implementation guides or as partial snippets. | Added a compiled reproducible example with region and systematic axes, plotting and numerical checks. |
 | Varied regions and inference | The ordinary ONNX path packed nominal features. Region-bound ND histograms could omit varied slots or use nominal region membership. | Fixed the three affected booking steps and checked per-bin yields and sumw2 independently. |
-| Efficiency and tagging | Efficiency bookkeeping, map production and SF consumption were easy to conflate. | Documented selected-denominator requirements and the analysis-owned map conversion step. |
-| Remaining implementation gaps | An official efficiency-map exporter, reviewed photon MC smearing and recoil prescriptions, continuous c-tagging and groomed JMS/JMR need further work or qualification. | Listed boundaries and existing extension points in the correction and tagging references. |
+| Efficiency and tagging | Efficiency bookkeeping, map production and SF consumption were easy to conflate. | Documented the native pass/fail helper, existing correctionlib exporter and the analysis-owned coverage checks. |
+| Remaining implementation gaps | Reviewed photon MC smearing and recoil prescriptions, continuous c-tagging and groomed JMS/JMR need further work or qualification. | Listed boundaries and existing extension points in the correction and tagging references. |
 | Remaining validation gaps | Payload approval, training-domain checks and production/fit closure depend on the user's model, sample and campaign. | Linked the available deterministic and real-input checks and identified the claims each supports. |
 
 ## Framework development

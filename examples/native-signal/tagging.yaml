@@ -1,0 +1,9 @@
+fileList: tagging-events.root
+treeList: Events
+dtype: mc
+name: toy-tagging
+enableSkim: false
+threads: 1
+batch: true
+metaFile: tagging-weights.root
+calibrationFailurePolicy: error

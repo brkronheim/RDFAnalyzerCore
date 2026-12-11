@@ -54,6 +54,8 @@ def read_pass_fail(inputs, names, *, directory="taggerEfficiencies"):
                     raise ValueError(f"efficiency input has no sumw2: {name}")
                 variance = variance * scale**2
                 edges = tuple(axis.edges() for axis in hist.axes)
+                if len(edges) != 2:
+                    raise ValueError(f"efficiency input must have pt and |eta| axes: {name}")
                 if name in result:
                     previous = result[name]
                     if any(not np.array_equal(a,b) for a,b in zip(previous[2:],edges)):
@@ -84,7 +86,9 @@ def export_pass_fail(inputs, output, *, groups, flavors, working_points,
             for wp in working_points:
                 base = f"{group}_{flavor}_{wp}"
                 passed, vp, ptedges, etaedges = counts[base+"_pass"]
-                failed, vf, _, _ = counts[base+"_fail"]
+                failed, vf, fail_pt, fail_eta = counts[base+"_fail"]
+                if not (np.array_equal(ptedges, fail_pt) and np.array_equal(etaedges, fail_eta)):
+                    raise ValueError(f"incompatible pass/fail efficiency axes for {base}")
                 values, errors = efficiency(passed, failed, vp, vf)
                 node = dict(nodetype="multibinning", inputs=["abseta", "pt"],
                     edges=[etaedges.tolist(), ptedges.tolist()], content=values.T.ravel().tolist(), flow="clamp")

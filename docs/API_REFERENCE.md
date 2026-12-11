@@ -702,6 +702,30 @@ result, and publishes `-1.0f` when the gate is false.
 
 See the [generated-session example](SOFIE_IMPLEMENTATION.md#register-and-apply-the-compiled-model).
 
+### StxsManager
+
+Use this manager for Simplified Template Cross Section (STXS) classification
+and acceptance/migration histogram inputs in applicable Higgs simulation.
+Create it with `StxsManager::create(analyzer)` before consumers and set
+`stxsEnabled: true` in the job. The default is disabled. Supply the analysis's
+reviewed `stxsBinConfig` and auxiliary assets with `stxsAuxDirectory`. You can
+configure distinct migration bin tables and acceptance/migration specs using
+`stxsMigrationBinConfig`, `stxsAcceptanceSpecs` and `stxsMigrationSpecs`.
+Supply process classification through explicit positive `stxsSignalProcessId`
+and optional `stxsProductionModeId`, or configure the sample, group and
+process mapping.
+
+The default coarse and fine inputs are `HTXS_stage1_1_cat_pTjet30GeV` and
+`HTXS_stage1_1_fine_cat_pTjet30GeV`. Set the analysis and decay-channel
+columns to match your tables. Use the native `stxs_analysis_bin`,
+`stxs_template_bin` and documented acceptance/migration weight columns.
+Standard output histograms use a nominal `weight_nominal`. Check original
+and mapped categories and weight normalization before mapping templates
+to a likelihood. This workflow uses the configured classification and
+uncertainty tables. It does not derive a physics prescription from the
+samples' names alone. The [API header](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/plugins/StxsManager/StxsManager.h)
+lists configuration and accessors.
+
 ### CorrectionManager
 
 **Header**: `core/plugins/CorrectionManager/CorrectionManager.h`

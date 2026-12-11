@@ -7,6 +7,12 @@ executable can add its own keys, defined by that analysis. Runtime settings
 take effect at setup or booking. Changing a YAML file after booking cannot
 change the existing event graph.
 
+For the common typed input and skim settings,
+[generate help and a JSON schema description](NATIVE_SETTINGS_AND_VALIDATION.md#generate-help-from-the-native-settings-definitions)
+from the same definitions used by native validation. That schema covers the
+common settings subset. Model, correction and analysis-specific settings
+have separate parsers and contracts.
+
 ## Table of Contents
 
 - [Main Configuration File](#main-configuration-file)
