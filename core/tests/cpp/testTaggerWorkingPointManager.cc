@@ -639,7 +639,7 @@ TEST_F(TaggerWorkingPointManagerTest, FixedWPWeightsKeepObjectAndWorkingPointOrd
   df = df.Define("score2", [] { return ROOT::VecOps::RVec<float>{0.9, 0.9, 0.5, 0.9}; });
   df = df.Define("sfL", [] { return ROOT::VecOps::RVec<float>{1.1, 1, 1.05, 1.2}; });
   df = df.Define("sfM", [] { return ROOT::VecOps::RVec<float>{0.9, 1, 0.95, 0.8}; });
-  df = df.Define("sfLUp", [] { return ROOT::VecOps::RVec<float>{1.2, 1, 1.1, 1.3}; });
+  df = df.Define("sfLUp", [] { return ROOT::VecOps::RVec<float>{1.2, 1, 1.1, 1.23}; });
   df = df.Define("sfMUp", [] { return ROOT::VecOps::RVec<float>{1, 1, 1, 0.9}; });
   df = df.Define("effL", [] { return ROOT::VecOps::RVec<float>{0.6, 0.5, 0.7, 0.8}; });
   df = df.Define("effM", [] { return ROOT::VecOps::RVec<float>{0.2, 0.1, 0.4, 0.5}; });
@@ -682,6 +682,7 @@ TEST_F(TaggerWorkingPointManagerTest, MultiScoreAndFixedWPRejectMisalignedEmptyA
 
 TEST_F(TaggerWorkingPointManagerTest,
        FixedWPWeightNegativeIntermediateNumeratorFallsBackToUnity) {
+  config->set("calibrationFailurePolicy", "warn-unity");
   auto dm = std::make_unique<DataManager>(1);
   auto mgr = makeMgr(*dm);
 
@@ -1228,8 +1229,7 @@ TEST_F(TaggerWorkingPointManagerTest, SelectedJetWithoutScaleFactorThrows) {
   }
 }
 
-TEST_F(TaggerWorkingPointManagerTest, StrictFixedWPReportsInvalidEfficiency) {
-  config->set("calibrationFailurePolicy", "error");
+TEST_F(TaggerWorkingPointManagerTest, DefaultFixedWPReportsInvalidEfficiency) {
   DataManager dm(1);
   auto mgr = makeMgr(dm);
   mgr->setObjectColumns("pt", "eta", "phi", "mass");

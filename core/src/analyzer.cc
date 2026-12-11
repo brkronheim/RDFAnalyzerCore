@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include "ConfigBoolean.h"
 #include "InputReadGuard.h"
 #include "PreFilterRegistration.h"
@@ -166,6 +167,7 @@ Analyzer::Analyzer(std::string configFile,
 }
 
 void Analyzer::initialize() {
+    rdf::detail::calibrationFailurePolicy(*configProvider_m);
     auto observation = rdf::detail::createObservationPlan(managerContext_m);
     rdf::detail::observeInputSchema(*dataFrameProvider_m);
     configureSystematics(*configProvider_m, *systematicManager_m);

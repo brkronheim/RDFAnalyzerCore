@@ -175,6 +175,7 @@ TEST_F(ProvenanceServiceTest, RequiredKeysWrittenToMetaFile) {
     EXPECT_EQ(document["schema_version"].as<int>(), 1);
     EXPECT_EQ(f.Get("provenance"), nullptr);
     const auto provenance = document["provenance"];
+    EXPECT_EQ(provenance["framework.calibration_failure_policy"].as<std::string>(), "error");
     // Check mandatory keys are present and non-empty
     const std::vector<std::string> requiredKeys = {
         "framework.git_hash",

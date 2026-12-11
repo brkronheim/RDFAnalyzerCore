@@ -382,8 +382,8 @@ void CorrectionManager::rejectMissingCategories(const std::string &name) {
 std::unordered_map<std::string, std::string>
 CorrectionManager::collectProvenanceEntries() const {
   auto entries = calibrationBindings_m;
-  if (configManager_m && configManager_m->getConfigMap().count("calibrationFailurePolicy"))
-    entries["calibration_failure_policy"] = configManager_m->get("calibrationFailurePolicy");
+  if (configManager_m)
+    entries["calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(*configManager_m);
   for (const auto &[name, asset] : calibrationAssets_m) {
     const auto prefix = "calibration." + name + ".";
     entries.emplace(prefix + "path", asset.path);

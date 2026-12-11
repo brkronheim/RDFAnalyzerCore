@@ -32,8 +32,8 @@ inline double evaluateWithScratch(const correction::CompoundCorrection::Ref &cor
 template <typename Output = float, typename CorrectionRef>
 Output safeEvaluate(const CorrectionRef &correction,
                      CorrectionScratch &scratch,
-                     Output fallback = Output(1), bool strictCategories = false,
-                     bool strictFailures = false) {
+                     Output fallback, bool strictCategories,
+                     bool strictFailures) {
   const auto &values = scratch.values;
   const auto report = [&](const char *reason, const std::exception &error, bool fatal) {
     std::ostringstream warning;

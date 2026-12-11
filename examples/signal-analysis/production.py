@@ -28,7 +28,6 @@ def prepare(native_exe):
         runtime = {"exe": str(native_exe)}
         settings = {"era": "22pre", "enableSystematics": True, "enableCounters": True,
                     "counterWeightBranch": "genWeight", "treeList": "Events",
-                    "calibrationFailurePolicy": "error",
                     "tutorialPileup": True, "tutorialLuminosityPb": 1000.}
     else:
         runtime = {"python": {"entrypoint": "production.py", "modules": {"analysis.py": "analysis.py"}}}
@@ -59,11 +58,14 @@ def run_job(path):
     if isinstance(sources, str):
         sources = sources.split(",")
     weight = float(config["tutorial_luminosity_pb"]) * float(config["xsec"]) / float(config["sum_weights"])
+    calibration_options = {}
+    if "calibrationFailurePolicy" in config:
+        calibration_options["calibrationFailurePolicy"] = config["calibrationFailurePolicy"]
     analysis = Analysis(AnalysisConfig(
         files=sources, tree="Events", output=config["saveFile"], skim=False,
         persist_histograms=True, systematics=True,
         options={"metaFile": config["metaFile"], "name": config["name"],
-                 "enableCounters": "true", "counterWeightBranch": "genWeight"},
+                 "enableCounters": "true", "counterWeightBranch": "genWeight", **calibration_options},
     ))
     book_histograms(analysis, "fit", "gen", weight, {"jet_pt": "Jet_pt", "jet_mass": "Jet_mass"})
     analysis.run()

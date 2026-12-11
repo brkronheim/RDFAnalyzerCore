@@ -28,17 +28,40 @@ def payload(path):
         'output':{'name':'weight','type':'real'},'data':{'nodetype':'category','input':'variation','content':content}}]}))
 
 
-def configured(root,source,name,features,*,systematics=True):
+def configured(root,source,name,features,*,systematics=True,options=None):
     correction=root/'corrections.json'
     if not correction.exists():payload(correction)
     analysis=Analysis(AnalysisConfig(files=[str(source)],output=str(root/(name+'.root')),skim=False,systematics=systematics,
-        options={'correctionScalarOutputType':'double'}))
+        options={'correctionScalarOutputType':'double', **(options or {})}))
     analysis.native.AddPlugin('corr','CorrectionManager')
     analysis.native.registerCorrection('corr','sf',str(correction),'sf',features)
     return analysis
 
 
 class CorrectionBatchTests(unittest.TestCase):
+    def test_calibration_failure_policy(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "input.root"
+            with uproot.recreate(source) as output:
+                output.mktree("Events", {"pt": np.array([25.])})
+            for mode in (None, "error", "warn-unity"):
+                with self.subTest(mode=mode):
+                    options = {} if mode is None else {"calibrationFailurePolicy": mode}
+                    analysis = configured(root, source, str(mode), ["pt", "offset"], options=options)
+                    analysis.define_nominal("offset", "0.")
+                    analysis.correction_batch("corr", "sf", [["missing"]], outputs=["sf"])
+                    analysis.histogram("corrected", "sf", 4, 0, 2)
+                    if mode == "warn-unity":
+                        analysis.run()
+                        self.assertEqual(analysis.histograms["corrected"]["sumw"], [0., 0., 0., 1., 0., 0.])
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "correction 'sf'"):
+                            analysis.run()
+            with self.assertRaisesRegex(ValueError, "calibrationFailurePolicy"):
+                AnalysisConfig(files=[str(source)], output=str(root / "invalid.root"),
+                               options={"calibrationFailurePolicy": "strict"})
+
     def test_scalar_batch_matches_independent_calls_with_signed_shape_migrations(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);source=root/'input.root'

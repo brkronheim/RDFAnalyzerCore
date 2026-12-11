@@ -227,6 +227,7 @@ TEST_F(CorrectionManagerTest, ApplyCorrectionWithBoundaryValues) {
 }
 
 TEST_F(CorrectionManagerTest, ApplyCorrectionRangeErrorsUseNeutralFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(3);
   setContextFor(*testDataManager);
 
@@ -256,8 +257,7 @@ TEST_F(CorrectionManagerTest, ApplyCorrectionRangeErrorsUseNeutralFallback) {
   setContextFor(*dataManager);
 }
 
-TEST_F(CorrectionManagerTest, StrictCalibrationFailureReportsInputAndCorrection) {
-  configManager->set("calibrationFailurePolicy", "error");
+TEST_F(CorrectionManagerTest, DefaultCalibrationFailureReportsInputAndCorrection) {
   dataManager->Define("float_arg", [] { return -0.5; }, {}, *systematicManager);
   dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
   correctionManager->applyCorrection("test_correction_range_error", {"A"});
@@ -275,6 +275,15 @@ TEST_F(CorrectionManagerTest, StrictCalibrationFailureReportsInputAndCorrection)
             "error");
 }
 
+TEST_F(CorrectionManagerTest, ExplicitStrictCalibrationRejectsMissingCategory) {
+  configManager->set("calibrationFailurePolicy", "error");
+  dataManager->Define("float_arg", [] { return 0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  correctionManager->applyCorrection("test_correction", {"missing_year"});
+  EXPECT_THROW(dataManager->getDataFrame().Take<float>("test_correction_missing_year").GetValue(),
+               std::runtime_error);
+}
+
 TEST_F(CorrectionManagerTest, RejectsUnknownCalibrationFailurePolicyAtBooking) {
   configManager->set("calibrationFailurePolicy", "strict");
   dataManager->Define("float_arg", [] { return 0.5; }, {}, *systematicManager);
@@ -284,6 +293,7 @@ TEST_F(CorrectionManagerTest, RejectsUnknownCalibrationFailurePolicyAtBooking) {
 }
 
 TEST_F(CorrectionManagerTest, MissingCategoryWarnsForEveryScalarFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   dataManager->Define("float_arg", []() { return 0.5; }, {}, *systematicManager);
   dataManager->Define("int_arg", []() { return 1; }, {}, *systematicManager);
   correctionManager->applyCorrection("test_correction", {"missing_year"});
@@ -652,6 +662,7 @@ TEST_F(CorrectionManagerTest, ApplyVectorCorrectionEmptyVector) {
 }
 
 TEST_F(CorrectionManagerTest, ApplyVectorCorrectionRangeErrorsUseNeutralFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(1);
   setContextFor(*testDataManager);
 
@@ -685,6 +696,7 @@ TEST_F(CorrectionManagerTest, ApplyVectorCorrectionRangeErrorsUseNeutralFallback
 }
 
 TEST_F(CorrectionManagerTest, MissingCategoryWarnsForEveryVectorFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(1);
   setContextFor(*testDataManager);
   testDataManager->Define(

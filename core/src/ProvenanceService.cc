@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include "ObservationPlanService.h"
 #include <ProvenanceService.h>
 #include <api/IConfigurationProvider.h>
@@ -265,6 +266,7 @@ void ProvenanceService::collectBuildInfo() {
 }
 
 void ProvenanceService::collectRuntimeInfo(const IConfigurationProvider& config) {
+    provenance_m["framework.calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(config);
     // -----------------------------------------------------------------------
     // Analysis repository git info (current working directory)
     // -----------------------------------------------------------------------

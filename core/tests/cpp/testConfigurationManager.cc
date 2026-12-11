@@ -723,6 +723,13 @@ TEST_F(BaseConfigSetup, SetAndGetWithWhitespace) {
  * Verifies that the ConfigurationManager constructor throws an exception
  * when the specified configuration file does not exist.
  */
+TEST(ConfigurationManagerConstructor, RejectsInvalidCalibrationFailurePolicy) {
+  const auto path = testWorkspacePath() / "invalid-calibration-policy.yaml";
+  std::ofstream(path) << "calibrationFailurePolicy: strict\n";
+  EXPECT_THROW(ConfigurationManager{path.string()}, std::invalid_argument);
+  std::filesystem::remove(path);
+}
+
 TEST(ConfigurationManagerConstructor, NonExistentFile) {
   // This should throw an exception when the file cannot be opened
   EXPECT_THROW(

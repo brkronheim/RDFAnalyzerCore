@@ -6,4 +6,3 @@ enableSkim: false
 threads: 1
 batch: true
 metaFile: tagging-weights.root
-calibrationFailurePolicy: error

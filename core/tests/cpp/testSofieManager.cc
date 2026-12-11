@@ -200,6 +200,27 @@ TEST_F(SofieManagerTest, ApplyModel_Valid) {
 /**
  * @brief Test that model returns -1 when runVar is false
  */
+TEST_F(SofieManagerTest, ScalarFeaturesAndEligibilityFollowTheSameVariation) {
+  dataManager->Define("feature1", [] { return 1.f; }, {}, *systematicManager);
+  dataManager->Define("shiftedFeature1", [] { return 11.f; }, {}, *systematicManager);
+  dataManager->Define("feature2", [] { return 2.f; }, {}, *systematicManager);
+  dataManager->Define("feature3", [] { return 3.f; }, {}, *systematicManager);
+  dataManager->Define("run_number", [](ULong64_t i) { return i == 0; },
+                      {"rdfentry_"}, *systematicManager);
+  dataManager->Define("shiftedGate", [](ULong64_t i) { return i == 1; },
+                      {"rdfentry_"}, *systematicManager);
+  systematicManager->registerVariationColumn("feature1", "ShapeUp", "shiftedFeature1");
+  systematicManager->registerVariationColumn("run_number", "ShapeUp", "shiftedGate");
+
+  sofieManager->applyModel("test_sofie");
+  auto node = dataManager->getDataFrame();
+  auto nominal = node.Take<float>("test_sofie");
+  auto shifted = node.Take<float>(
+      systematicManager->getVariationColumnName("test_sofie", "ShapeUp"));
+  EXPECT_EQ(*nominal, (std::vector<float>{6.f, -1.f}));
+  EXPECT_EQ(*shifted, (std::vector<float>{-1.f, 16.f}));
+}
+
 TEST_F(SofieManagerTest, ApplyModel_RunVarFalse) {
   dataManager->Define("feature1", [](ULong64_t) -> float { return 1.0f; }, {"rdfentry_"}, *systematicManager);
   dataManager->Define("feature2", [](ULong64_t) -> float { return 2.0f; }, {"rdfentry_"}, *systematicManager);

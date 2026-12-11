@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include <ConfigurationManager.h>
 #include "ConfigDocument.h"
 #include <TextConfigAdapter.h>
@@ -34,6 +35,7 @@ ConfigurationManager::ConfigurationManager(const std::string &configFile,
     else adapter_m = std::make_shared<TextConfigAdapter>();
   }
   processTopLevelConfig(configFile);
+  rdf::detail::calibrationFailurePolicy(*this);
 }
 
 /**

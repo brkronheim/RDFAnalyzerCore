@@ -1458,8 +1458,8 @@ void TaggerWorkingPointManager::reportMetadata() {
 std::unordered_map<std::string, std::string>
 TaggerWorkingPointManager::collectProvenanceEntries() const {
   std::unordered_map<std::string, std::string> entries;
-  if (configManager_m && configManager_m->getConfigMap().count("calibrationFailurePolicy"))
-    entries["calibration_failure_policy"] = configManager_m->get("calibrationFailurePolicy");
+  if (configManager_m)
+    entries["calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(*configManager_m);
 
   if (!ptColumn_m.empty()) {
     entries["pt_column"]   = ptColumn_m;
