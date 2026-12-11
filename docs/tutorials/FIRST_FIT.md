@@ -209,3 +209,25 @@ agreement here is specific to this model.
 Continue with the [joint corrected fit](CORRECTED_FIT.md) to inject a
 non-nominal signal strength, compare correlated SR and CR fits, and
 render prefit and postfit figures.
+
+## Use your own processes and choose a backend operation
+
+For your own templates, group datasets into processes with a consistent
+normalization per sample. Rebin inputs to common edges within each channel
+before mapping variations and preserving sumw2. Use distinct channels when
+observations represent distinct event populations. Review overlap if two
+regions enter the same likelihood. More than one signal process may share
+`r` under the default signal strength model. If you need distinct
+parameters, use a backend model that explicitly declares them and verify its
+parameter mapping. Keep `data_obs` creation and the `--dataset` choice explicit.
+A real observed fit needs a reviewed data selection and blinding policy.
+
+Use the [Combine guide](../COMBINE_INTEGRATION.md) for workspace diagnostics,
+impacts, limits and other Combine-specific operations. The
+[Rabbit guide](../RABBIT_INTEGRATION.md) describes the native fit, scans,
+covariance and supported impacts modes. For a likelihood comparison across
+backends, start with the [matched joint-fit settings](CORRECTED_FIT.md#compare-nested-models-and-a-likelihood-scan).
+Check common physical parameter coordinates, template bins, nuisance
+interpolation and MC-statistics convention. Native backend defaults may
+define different likelihoods. Use covariance-aware total prediction bands.
+A fit supplies correlated parameter changes across bins and processes.

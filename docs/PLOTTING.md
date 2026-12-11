@@ -170,6 +170,16 @@ bare sequence of requests also works for compatibility with existing JSON files.
   after physical scaling and before density conversion. Display multipliers
   never enter the ratios. A covariance must be compatible with the variances.
 
+## Choose the plot and check what it represents
+
+| Goal | What to configure |
+| --- | --- |
+| Signal shape or process comparison | Use one process per input, with `legendLabel` and `overlay: true` for independent curves. For unit-area shapes, calculate each normalization from its selected in-range integral, or use the signal tutorial's `--shape`. Check that each integral is nonzero and that a normalized signed shape is meaningful. |
+| Expected stack | Keep the physical contributions in the stack. Read one output per sample, apply any missing luminosity normalization once, then use equal `group` names for contributions to one process. |
+| Data versus simulation | Add a process with `isData: true` and request a ratio panel. Check flow, blinding, grouping and units before interpreting a residual. |
+| Scale and resolution variations | Use `readSystematics: true` to form the combined band using matching nuisance names. To inspect individual directions from a 1D input, give their exact histogram names as separate overlay processes. The tutorial's [native sparse plot](tutorials/NATIVE_INFERENCE.md) shows the band on a selected region. |
+| Prefit or postfit | Export per-process predictions from a fit and use the [corrected fit plot commands](tutorials/CORRECTED_FIT.md#plot-the-fitted-distributions). Use the covariance information exported by the backend when constructing bands. |
+
 ## Input and physics policies
 
 For file inputs, each process has `histogramName`, an optional legacy `directory`,

@@ -33,6 +33,26 @@ rm->declareRegion("control", "pass_control", "presel");   // presel AND pass_con
 
 ---
 
+### Choose parent and sibling semantics
+
+Declare predicate columns first, then parents, then children. Bind the
+manager and book histograms after defining weights, required observables and
+all relevant systematic families. Separate siblings can overlap. For
+exclusive bins, put the exclusivity in the predicates, for example two
+selected jets with leading pT below 100 GeV in CR and at least 100 GeV in
+SR. An inclusive parent can still contain both. When projecting, select the
+child labels explicitly to keep an inclusive parent from being counted again.
+The [native example](tutorials/NATIVE_INFERENCE.md) verifies this behavior
+with upward and downward threshold migration.
+
+`getRegionDataFrame` is convenient for nominal actions. For separate raw
+ROOT actions resolve a region predicate, any ancestors and weight dependency
+for the desired variation on the inclusive node. The supported bound ND
+histogram path resolves varied memberships for you. To apply a region-specific
+weight, use a region-specific action or declare a weight whose predicate
+dependencies express the intended rule. If regions overlap and need different
+weights for the same event, book their weights/actions separately.
+
 ## 2 — Region-Scoped Cutflows
 
 ```cpp

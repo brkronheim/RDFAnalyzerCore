@@ -16,6 +16,10 @@ Python examples use the existing `analysis` object.
 | Define a region | Define a bool column and call `analysis.region("sr", "pass_signal")`. Book with `region="sr"`. Define all predicates before the first region. |
 | Add an uncertainty | Use `register_variation_pair` for an input column, or `weights(…, variations=…)` for a weight component. Book for each wanted label. [Working example](tutorials/WEIGHTS_AND_REGIONS.md#apply-weight-and-object-variations). |
 | Render histograms | Run `rdf-plot --config signal/plots.yaml`. [Change labels, ranges and presentation](PLOTTING.md). |
+| Project a varied region | Bind the histogram manager to the regions, then book. In `rdf-plot`, select the channel and set `readSystematics: true`. [Native example](tutorials/NATIVE_INFERENCE.md). |
+| Add an ONNX score | Define the features, set `onnxConfig` and call `applyModel()` in C++ or `applyOnnxModel()` in Python. [Inference tutorial](tutorials/NATIVE_INFERENCE.md). |
+| Measure or apply tagging efficiencies | Keep denominator and passing yields by flavor and corrected object coordinates. [Tagging workflow](TAGGER_WORKING_POINTS.md#measure-and-review-an-efficiency-map). |
+| Fill theory members | Call `GenWeightManager::defineVariationWeights()` before defining the composite weight. [LHE, PDF, ISR and FSR](THEORY_WEIGHTS.md). |
 | Run multiple files | Pass all paths to `python analysis.py one.root two.root` or set `AnalysisConfig(files=[...])`. Use sample-level normalization across the selected coverage. |
 | Inspect a cutflow | Book `analysis.count("input")` before selections and `analysis.count("selected")` after the filter you want to count. Inspect `analysis.counts` after `run()`. For varied regions inspect their individual histogram entries. |
 | Debug a missing column | Use `--inspect`, `describe(include_types=True)` and the [schema check](INPUT_SCHEMA_PREFLIGHT.md). |

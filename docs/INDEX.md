@@ -1,141 +1,61 @@
-# Documentation Index
+# Find a physics operation
 
-## Quick Links
+Start with [installation](GETTING_STARTED.md) and choose a
+[native C++ project](tutorials/NATIVE_CPP.md) or [Python analysis](tutorials/AUTHORING.md).
+Use these links once you have a runnable project.
 
-- [Snakemake production and completed products](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md) - Campaign, skim, merge, plot, fit and restart targets
-- **[Architecture](./ARCHITECTURE.md)** - Core C++ architecture and manager lifecycle
-- **[API Reference](./API_REFERENCE.md)** - Canonical C++ API surface
-- **[Getting Started](./GETTING_STARTED.md)** - Installation and first steps
-- **[Python Bindings](./PYTHON_BINDINGS_QUICKSTART.md)** - Using RDFAnalyzerCore from Python
-- **[Configuration Reference](./CONFIG_REFERENCE.md)** - All config options
-- **[Generic Stitching](./STITCHING.md)** - Reusable counters, binning, and validation
-- **[Agent analysis walkthrough](./ANALYSIS_WALKTHROUGH.md)** - Trace framework execution through a compact ExampleAnalysis
-- **[Error Handling](./ERRORS_AND_TRACING.md)** - Common errors and solutions
+| I want to… | Start here |
+| --- | --- |
+| Add a typed custom function, rank candidates or return a structured result | [Compiled C++ authoring](tutorials/NATIVE_CPP.md), [function catalog](FUNCTION_CATALOG.md), [C++ project layout](COMPILED_CPP_WORKFLOWS.md) |
+| Mix Python, ROOT JIT, Numba and compiled C++ | [Python authoring](PYTHON_AUTHORING.md), [Numba bridge](NUMBA_BRIDGES.md), [steer a C++ executable](COMPILED_CPP_WORKFLOWS.md) |
+| Select AK4/AK8 jets, subjets, muons, electrons, photons, taus, or PF/PUPPI MET | [Object and operation catalog](OBJECT_CATALOG.md) |
+| Follow generator ancestry, match reco to gen, or build composite four-vectors | [Generator objects and matching](OBJECT_CATALOG.md#generator-level-objects), [particles and four-vectors](PHYSICS_OBJECTS.md), [CMS compatibility](CMS_EXTENSION.md) |
+| Constrain a candidate with a kinematic fit | [Kinematic fit contract and example](API_REFERENCE.md#kinematicfitmanager) |
+| Find JEC, JER, JES, JMS/JMR, Rochester, MET recoil, photon or tau corrections | [Correction catalog by object and revision](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
+| Apply correctionlib factors, trigger SFs or pileup reweighting | [Native recipes](tutorials/CMS_NATIVE_RECIPES.md), [CMS stack reference](CMS_STANDARD_STACK.md), [generic correction API](API_REFERENCE.md#correctionmanager) |
+| Measure efficiencies or apply b-tagging/c-tagging weights | [Tagging and efficiency maps](TAGGER_WORKING_POINTS.md), [tag and probe](TAG_AND_PROBE.md) |
+| Apply signed weights, LHE scales, PDF weights, ISR or FSR | [Generator and theory weights](THEORY_WEIGHTS.md), [stitch overlapping samples](STITCHING.md) |
+| Declare a new uncertainty and debug event migration | [Systematic authoring](SYSTEMATIC_AUTHORING.md), [regions and categories](REGION_BINDING.md) |
+| Book weighted multidimensional histograms and retain sumw2 | [Histogram recipes](CONFIG_HISTOGRAMS.md), [schema and merging](OUTPUT_SCHEMA.md) |
+| Project one region, overlay variations, stack samples or draw ratios | [Plotting configuration](PLOTTING.md), [cookbook](COOKBOOK.md) |
+| Apply ONNX, compiled SOFIE or TMVA BDT inference | [Native ONNX and histogram tutorial](tutorials/NATIVE_INFERENCE.md), [SOFIE](SOFIE_IMPLEMENTATION.md), [BDT](API_REFERENCE.md#bdtmanager) |
+| Run many files and eras, retry jobs and merge HTCondor output | [Production tutorial](tutorials/PRODUCTION.md), [dataset manifest](DATASET_MANIFEST.md), [batch submission](BATCH_SUBMISSION.md), [production status](PRODUCTION_OBSERVABILITY.md) |
+| Check input branches, configuration or output provenance | [Input preflight](INPUT_SCHEMA_PREFLIGHT.md), [configuration validation](CONFIGURATION_VALIDATION.md), [metadata](METADATA.md), [troubleshooting](TROUBLESHOOTING.md) |
+| Make templates and a Combine/Rabbit workspace, run an expected fit or plot prefit/postfit | [First fit](tutorials/FIRST_FIT.md), [corrected joint fit](tutorials/CORRECTED_FIT.md), [backend operations](tutorials/FIRST_FIT.md#interpret-and-compare) |
 
-## Documentation Structure
+## Public workflow boundaries
 
-### User Guides
+The [configuration reference](CONFIG_REFERENCE.md) covers built-in settings.
+Individual guides describe structured inputs such as model records, histogram
+records, dataset manifests, plot requests and statistical model packages.
+An executable can add its own analysis settings. Look for these in that
+analysis project alongside its input schemas and examples.
 
-**Getting Started**
-- [Installation](./GETTING_STARTED.md) - Build requirements
-- [Quick Start](./GETTING_STARTED.md) - Minimal example
-- [Examples](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/README.md) - Runnable examples and scripts
+The [API reference](API_REFERENCE.md) describes Core managers and interfaces.
+Native factories generally attach and configure a manager on the given
+`Analyzer`. The [Python authoring interface](PYTHON_AUTHORING.md) exposes its
+own set of supported operations. Use the [bindings reference](PYTHON_BINDINGS.md)
+for role-based model and correction helpers. For custom typed objects and
+compiled model sessions, the native route has the broadest coverage.
+[Extension availability](CMS_EXTENSION.md) and the local extension revision
+determine which CMS recipes a checkout can use.
 
-**Analysis Guide**
-- [Building Analyses](./ANALYSIS_GUIDE.md) - Step-by-step tutorials
-- [Configuration](./CONFIG_REFERENCE.md) - All options explained
-- [Histograms](./CONFIG_HISTOGRAMS.md) - ND Histogram Manager
+## Implementation and validation audit
 
-**Python**
-- [Quick Start](./PYTHON_BINDINGS_QUICKSTART.md) - Minimal Python usage
-- [Deep Dive](./PYTHON_BINDINGS_DEEP.md) - Advanced patterns
-- [Testing](./PYTHON_BINDINGS_TESTING_DETAILED.md) - Comprehensive tests
+| Area | Finding | User-facing disposition |
+| --- | --- | --- |
+| Input and output configuration | The listed source-tree default and skim-tree default disagreed with the native implementation. | Corrected the defaults and linked the input/skim validation steps. |
+| Corrections | Published-pin entries obscured reviewed native photon and tau workflows available in the qualified local CMS revision. | Added revision-specific entries and runtime-policy coverage with executable recipe links. |
+| Event weights | Generator member ordering, missing weights and normalization were spread across separate references. | Consolidated the reader's contract and separated member production from analysis-selected nuisance construction. |
+| Model inference and ND histograms | Public interfaces were documented mostly in implementation guides or as partial snippets. | Added a compiled reproducible example with region and systematic axes, plotting and numerical checks. |
+| Varied regions and inference | The ordinary ONNX path packed nominal features. Region-bound ND histograms could omit varied slots or use nominal region membership. | Fixed the three affected booking steps and checked per-bin yields and sumw2 independently. |
+| Efficiency and tagging | Efficiency bookkeeping, map production and SF consumption were easy to conflate. | Documented selected-denominator requirements and the analysis-owned map conversion step. |
+| Remaining implementation gaps | An official efficiency-map exporter, reviewed photon MC smearing and recoil prescriptions, continuous c-tagging and groomed JMS/JMR need further work or qualification. | Listed boundaries and existing extension points in the correction and tagging references. |
+| Remaining validation gaps | Payload approval, training-domain checks and production/fit closure depend on the user's model, sample and campaign. | Linked the available deterministic and real-input checks and identified the claims each supports. |
 
-### Developer Guides
+## Framework development
 
-**Architecture**
-- [Overview](./ARCHITECTURE.md) - C++ core design, plugin wiring, lifecycle hooks
-- [Plugins](./PLUGIN_DEVELOPMENT.md) - Extensibility and plugin lifecycle
-
-**C++ Development**
-- [API Reference](./API_REFERENCE.md) - Class documentation
-- [Plugin Development](./PLUGIN_DEVELOPMENT.md) - Creating plugins
-- [Doxygen Guide](./DOXYGEN_GUIDE.md) - Header documentation
-
-### Statistical Analysis
-
-**CMS Combine**
-- [Integration](./COMBINE_INTEGRATION.md) - Complete workflow
-- [Datacards](./DATACARD_GENERATOR.md) - Generating datacards
-- [Systematics](./DATACARD_SYSTEMATICS_EXAMPLE.md) - Handling variations
-
-**Validation**
-- [Validation](./CONFIGURATION_VALIDATION.md) - Config checking
-- [Reports](./VALIDATION_REPORTS.md) - Analysis reports
-
-### Advanced Features
-
-**Plugins**
-- [ONNX](./ONNX_IMPLEMENTATION.md) - ML models
-- [Correction](./CMS_CORRECTIONS.md) - Scale factors
-- [Jet Energy Scale](./JET_ENERGY_CORRECTIONS.md) - JES corrections
-- [SOFIE](./SOFIE_IMPLEMENTATION.md) - Standalone PyPI generation and C++ registration
-
-**Systematics**
-- [Nuisance Groups](./NUISANCE_GROUPS.md) - Grouping variations
-- [Region Binding](./REGION_BINDING.md) - Systematic regions
-
-**Production**
-- [Snakemake campaigns](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md) - Production and downstream workflows
-- [Batch Submission](./BATCH_SUBMISSION.md) - HTCondor scripts
-- [Data Manifest](./DATASET_MANIFEST.md) - Dataset metadata
-
-### Technical Details
-
-**Configuration**
-- [YAML Support](./YAML_CONFIG_SUPPORT.md) - YAML configs
-- [Config Histograms](./CONFIG_HISTOGRAMS.md) - Config-driven histograms
-
-**Output**
-- [Schema](./OUTPUT_SCHEMA.md) - Output format
-- [Validation](./VALIDATION_REPORTS.md) - Validation
-
-## Role-Based Navigation
-
-- **Developers (framework maintainers)**
-  - Start: [Architecture](./ARCHITECTURE.md)
-  - Then: [API Reference](./API_REFERENCE.md), [Plugin Development](./PLUGIN_DEVELOPMENT.md), [Doxygen Guide](./DOXYGEN_GUIDE.md)
-
-- **Analyzers (analysis builders)**
-  - Start: [Getting Started](./GETTING_STARTED.md)
-  - Then: [Analysis Guide](./ANALYSIS_GUIDE.md), [Configuration Reference](./CONFIG_REFERENCE.md), [Config Histograms](./CONFIG_HISTOGRAMS.md), [Nuisance Groups](./NUISANCE_GROUPS.md)
-
-- **Agents (automation + validation)**
-  - Start: [Documentation Index](./INDEX.md)
-  - Analysis workflow: [analysis skill](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/.agents/skills/rdfanalyzer-analysis/SKILL.md), [framework development skill](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/.agents/skills/rdfanalyzer-development/SKILL.md), and [the analysis walkthrough](./ANALYSIS_WALKTHROUGH.md)
-  - Then: [Errors and Tracing](./ERRORS_AND_TRACING.md), [Configuration Validation](./CONFIGURATION_VALIDATION.md), [Output Schema](./OUTPUT_SCHEMA.md), [Validation Reports](./VALIDATION_REPORTS.md)
-
-## Documentation Quality
-
-Documentation is maintained as code-adjacent guidance. For API truth, treat C++ headers in `core/interface/` as canonical and use these docs as usage-oriented references.
-
-Current high-priority core areas:
-- Analyzer/plugin lifecycle details in `ARCHITECTURE.md`
-- Public C++ API signatures in `API_REFERENCE.md`
-- Plugin extension patterns in `PLUGIN_DEVELOPMENT.md`
-
-## Contributing
-
-**Writing New Docs**
-1. Follow existing style (headers, code blocks, cross-references)
-2. Verify with actual code
-3. Update index
-4. Run validation
-
-**Reporting Issues**
-- Broken links: File in documentation issues
-- Outdated content: Update or request review
-- Missing features: Request documentation
-
-## Search Tips
-
-**Find by Topic:**
-- "Python": [PYTHON_BINDINGS_QUICKSTART](./PYTHON_BINDINGS_QUICKSTART.md), [PYTHON_BINDINGS_DEEP](./PYTHON_BINDINGS_DEEP.md)
-- "Error": [ERRORS_AND_TRACING](./ERRORS_AND_TRACING.md)
-- "Performance": [PERFORMANCE_TUNING](./PERFORMANCE_TUNING.md)
-- "Combine": [COMBINE_INTEGRATION](./COMBINE_INTEGRATION.md), [DATACARD_GENERATOR](./DATACARD_GENERATOR.md)
-
-**Find by API:**
-- `Analyzer`: [API_REFERENCE](./API_REFERENCE.md)
-- `HistogramManager`: [CONFIG_HISTOGRAMS](./CONFIG_HISTOGRAMS.md)
-- `Plugin`: [PLUGIN_DEVELOPMENT](./PLUGIN_DEVELOPMENT.md)
-
-**Find by Config:**
-- `threads`: [CONFIG_REFERENCE](./CONFIG_REFERENCE.md)
-- `histogram`: [CONFIG_HISTOGRAMS](./CONFIG_HISTOGRAMS.md)
-- `systematic`: [NUISANCE_GROUPS](./NUISANCE_GROUPS.md)
-
----
-
-**Last Updated:** 2026-05-01
-**Compatibility:** ROOT 6.30+, C++17, optional Python 3.8+
+Use [Architecture](ARCHITECTURE.md), [Plugin Development](PLUGIN_DEVELOPMENT.md),
+[Doxygen](DOXYGEN_GUIDE.md) and [Performance Tuning](PERFORMANCE_TUNING.md)
+for implementation work. [Search the documentation](SEARCH.md) by operation
+or by public class name.

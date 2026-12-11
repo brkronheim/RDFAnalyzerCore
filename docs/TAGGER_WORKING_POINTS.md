@@ -938,6 +938,59 @@ available per-object for downstream use.
 
 ---
 
+## Measure and review an efficiency map
+
+Derive a per-WP efficiency using **all selected taggable MC objects** in
+each denominator bin. Choose the jet algorithm, calibration, flavor and
+discriminator conventions, pT/eta boundaries, event selection and weighting
+before counting. For multiple WPs, use a common denominator and nested
+pass definitions. The working-point thresholds and applicability of
+uncertainty sources depend on the tagger and campaign. Use the exact payload
+flavor coordinates and category names.
+
+1. Build the selected corrected collection, preserving its original indices.
+   Book pass and denominator yields in the same pT, |eta| and flavor bins.
+   The [fraction histogram method](#pre-processing-computing-fraction-histograms)
+   supplies unweighted single-discriminator distributions by pT, |eta| and
+   flavor. Inspect the actual threshold relative to score edges if deriving a
+   count from this distribution. For signed/weighted inputs or two-score
+   charm WPs, book weighted numerator and denominator actions using the
+   complete pass predicate. The built-in efficiency service provides
+   inclusive score or WP-category monitoring, optionally by channel.
+2. Keep count, sumw and sumw2 for numerator and denominator. Pass is a subset
+   of total and the two are statistically dependent. For unit weights a
+   binomial treatment may apply. For signed weights, near-zero denominator
+   and out-of-range ratios are possible. A plain binomial error is
+   inappropriate. Validate effective statistics and the uncertainty method
+   with the chosen sample. Merge sparse bins with a documented policy or
+   stop and derive a better-populated map. Do not clip an unphysical ratio
+   into [0, 1].
+3. Export reviewed bin values as a correctionlib correction, with
+   `working_point` (string), `flavor` (int), `abseta` and `pt` (real)
+   in that order for the standard CMS efficiency binding. The named
+   correction returns a cumulative passing efficiency. Choose explicit
+   flow handling. Test boundary bin, flavor and WP evaluations directly.
+   The framework supplies the booked inputs and consumes the JSON.
+   Export and coverage choices belong to the analysis.
+4. Set the corresponding `btagEfficiencyFile` / `btagEfficiencyCorrection`
+   or `ctagEfficiencyFile` / `ctagEfficiencyCorrection` on `CmsWeightConfig`
+   as in the [native recipes](tutorials/CMS_NATIVE_RECIPES.md). In a
+   custom Core chain, pass one aligned efficiency and SF vector per WP to
+   `defineFixedWorkingPointWeight`. Use the same definitions for efficiency
+   measurement and application. Recompute selection membership and input
+   kinematics under jet variations. Inspect selected-jet factors and the
+   event product with one, several and zero selected jets.
+
+For a one-WP example, if 60 of 100 unit-weight denominator jets pass, the
+passing fraction is 0.6. With SF 1.1 a passing jet gets 1.1 and a failing
+jet gets `(1 - 0.6 × 1.1) / (1 - 0.6) = 0.85`. A selected one-pass and
+one-fail pair gets 0.935 before other weights. This illustrates the event
+prescription. Validate closure using statistically independent or appropriate
+held-out inputs. Shape weights use discriminator-dependent SFs directly.
+Applying both a shape and a fixed-WP factor on the same jets needs an explicit
+prescription. See the [correction matrix](CORRECTION_CATALOG.md) for native
+b-tag shape support and standard continuous c-tagging limitations.
+
 ## Further reading
 
 - **Jet energy corrections**: [JET_ENERGY_CORRECTIONS.md](JET_ENERGY_CORRECTIONS.md)

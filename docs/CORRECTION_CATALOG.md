@@ -17,12 +17,28 @@ at the pinned revision. The validation column describes execution in the
 onboarding work. [Native recipes](tutorials/CMS_NATIVE_RECIPES.md) ·
 [Python recipes](tutorials/CMS_OBJECTS.md).
 
-The local CMS correction-safety companion adds reviewed native Summer22 preEE
-photon data scale and tau MC energy-stack settings, stricter trigger and tagging
-preflight, and explicit category checks. See the
-[native recipes](tutorials/CMS_NATIVE_RECIPES.md#reviewed-photon-and-tau-workflows)
-for the local checkout instructions. The published CMS pin continues to use the
-capabilities in this inventory.
+## Capabilities in the qualified local CMS revision
+
+The baseline matrix below applies to the published extension lock. With the
+qualified local CMS revision `b14579947454b8db7162621a4073b7e326ce3d87`,
+the following rows supersede the corresponding published-lock entries.
+Compare `git -C extensions/cms rev-parse HEAD` with the revision you built.
+
+| Operation | Native interface and inputs | Variations, Python and evidence |
+| --- | --- | --- |
+| Photon energy scale on Summer22 preEE v12 data | Enable `applyPhotonCorrections` with the explicit EGM scale payload and supercluster eta. The native recipe uses `EGMScale_PhoPTsplit_2022preEE` with `syst, pt, r9, ScEta` and exposes `Photon_pt_corr_nominal` and `CorrectedPhotons`. | `PhotonScale` uses `scale_up/down` around `scale`. Validated against direct payload evaluation on a controlled fixture. Python can use generic evaluation. The typed CMS facade has no equivalent workflow. |
+| Tau energy scale on Summer22 preEE v12 simulation | Enable `applyTauCorrections` and set the DeepTau VSjet and VSe working points. `tau_energy_scale` uses pT, eta, decay mode, gen match, ID, both WPs and the systematic label. Outputs include `Tau_pt_corr_nominal`, `Tau_mass_corr_nominal` and `CorrectedTaus`. | `TauES` varies pT and mass together. The qualified fixture includes genuine taus and empty collections. Other generator-match categories need validation against the selected payload. Python uses generic evaluation. |
+| Photon ID, CSEV and pixel veto | Use an explicit correctionlib binding in C++ or Python with the applicable selected-photon inputs. | The fixture uses `wp80` for ID and `MVA80` for veto factors. See the recipe for the distinct inputs. An ID/veto weight belongs on simulation. |
+| Muon trigger SF | `CmsWeightConfig` configures the reviewed selected-muon single-path recipe. The Summer22 `IsoMu24` fixture uses signed eta from the payload contract. | The default setup checks a requested payload and key and the single selected muon contract. Compatibility multiplication over selected muons represents a product of factors. OR efficiencies need a separate prescription. |
+| Tagging | Fixed-WP b/c workflows require analysis-supplied efficiencies. B-tag shape needs a compatible discriminator and source payload. Continuous c-tagging in the standard stack fails setup. | Fixed-WP b/c and b-shape were checked with real keys and controlled efficiencies. Analysis-region efficiency closure remains sample-dependent. |
+
+See [exact native recipes and payload setup](tutorials/CMS_NATIVE_RECIPES.md#reviewed-photon-and-tau-workflows).
+The native photon and tau workflow leaves MET as supplied by its independent
+configured prescription. A standard photon MC smearing recipe remains
+unqualified. A generic deterministic smearing primitive exists for analyses
+with a reviewed resolution and random-number prescription. Groomed JMS/JMR,
+subjet calibrations and large-radius SFs need explicit analysis wiring and
+compatible payloads. Avoid extrapolating between algorithms or campaigns.
 
 ## Jet energy, identification and cleaning
 
@@ -79,3 +95,20 @@ the Python interface and exact numeric/string input ordering. A payload
 available on CVMFS establishes access to calibration data. The analysis
 still needs a reviewed selection, working point, variation and correlation
 policy for each measurement.
+
+### Runtime correction safety
+
+Set [`calibrationFailurePolicy: error`](CONFIG_REFERENCE.md#calibration-runtime-failure-policy)
+to stop on unexpected lookup failures in Core's correction evaluator or on
+invalid Core fixed-WP efficiency/SF ratios. The default `warn-unity` preserves
+legacy outputs and emits reason-labelled messages. Payload-defined clamping and
+defaults are respected. In particular, use `requireCategoryKeys` for categories
+that should be explicit even when a JSON node provides a default. An empty
+selected object collection has a product of one by construction.
+
+An opted-in worker failure identifies inputs or the event-weight column and
+jet index in the diagnostic. Check the affected job's stderr or scheduler log.
+The policy is recorded in provenance. Runtime failure counts are currently
+available only from logs. Direct native algorithms and specialized extension
+paths that bypass these Core managers retain their own behavior. Normalization,
+LHE/PDF array fallback and analysis-defined factor checks remain separate.

@@ -65,6 +65,38 @@ is a natural route when the algorithm needs that richer native data model.
 [Python authoring reference](../PYTHON_AUTHORING.md) ·
 [Python steering of C++ executables](../COMPILED_CPP_WORKFLOWS.md).
 
+## Combine Python configuration with compiled C++
+
+For an independently built analysis, use
+[Python steering](../COMPILED_CPP_WORKFLOWS.md) with a versioned executable and
+a YAML job config. The Python controller can validate, launch and inspect a
+worker without running per-event Python. Rebuild the executable when its
+physics changes. For scalar and vector column definitions inside a Python
+graph, use a C++ declaration and a typed callable visible to Cling. For
+example, with an activated environment and a Python `Analysis` instance:
+
+```python
+import ROOT
+
+ROOT.gInterpreter.Declare("""
+namespace my_analysis {
+float transverse_mass(float pt, float met, float dphi) {
+    return std::sqrt(2.f * pt * met * (1.f - std::cos(dphi)));
+}
+}
+""")
+analysis.define("mt", "my_analysis::transverse_mass(lep_pt, met_pt, lep_met_dphi)",
+                ["lep_pt", "met_pt", "lep_met_dphi"])
+```
+
+For code already compiled into a shared library, load the library and make
+its declarations visible before booking calls. Keep the library loaded until
+the event loop completes. Use types that match ROOT's column types and
+declare all dependencies. For low-level native function registration and
+ownership rules use the [native bindings](../PYTHON_BINDINGS.md).
+Compiled C++ is a natural choice for algorithms returning custom types or
+requiring precise control of allocation and threading.
+
 ## Keep production performance predictable
 
 - Pass large input vectors or collections by const reference. Return owned

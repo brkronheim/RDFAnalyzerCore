@@ -24,6 +24,8 @@ have CERN GitLab access.
 | Create your own repository | [Create an analysis](docs/tutorials/SIGNAL_PLOTS.md#create-your-own-analysis) |
 | Find a physics object or correction | [Object catalog](docs/OBJECT_CATALOG.md) and [correction matrix](docs/CORRECTION_CATALOG.md) |
 | Apply CMS calibrations and event weights | [Native C++ recipes](docs/tutorials/CMS_NATIVE_RECIPES.md) and [Python recipes](docs/tutorials/CMS_OBJECTS.md) |
+| Apply a model and plot its varied predictions | [Native ONNX and multidimensional histograms](docs/tutorials/NATIVE_INFERENCE.md) |
+| Find an analysis operation | [Physics task index](docs/INDEX.md) |
 | Add weights, systematics and regions | [From one plot to an analysis](docs/tutorials/WEIGHTS_AND_REGIONS.md) |
 | Scale to many files and samples | [Production](docs/tutorials/PRODUCTION.md) |
 | Fit a signal strength | [Prepare templates and fit with Combine or Rabbit](docs/tutorials/FIRST_FIT.md) |

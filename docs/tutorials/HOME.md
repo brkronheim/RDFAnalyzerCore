@@ -1,5 +1,10 @@
 # NanoAOD to a fitted signal strength
 
+For an independent compiled project, see [native C++](NATIVE_CPP.md) and
+[ONNX inference with regions and systematics](NATIVE_INFERENCE.md). Python users
+can start with [authoring](AUTHORING.md). Find additional operations in the
+[task index](../INDEX.md).
+
 Start with [installation](../GETTING_STARTED.md), then choose an
 [authoring route](AUTHORING.md). Both routes can reach the same downstream
 plotting and statistical tools.

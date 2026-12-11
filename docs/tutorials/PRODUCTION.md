@@ -87,3 +87,29 @@ The bundled tutorial uses the local backend. The production guide's
 separate Python worker archive and Condor sections cover shipping the runtime
 and site authentication.
 [Snakemake workflow configuration](https://github.com/brkronheim/RDFAnalyzerCore/tree/main/examples/snakemake#configure-a-campaign).
+
+## Move from a smoke job to a multi-era campaign
+
+Use unique dataset names for each era and process. Store `year`, era or
+campaign and `dtype` alongside explicit files or a DAS discovery key in the
+[manifest](../DATASET_MANIFEST.md). Supply per-era luminosities, cross sections
+and inclusive generated totals for MC. Verify the worker config uses the
+correct per-era calibration settings. Run one local partition for each distinct
+input schema and campaign before requesting a distributed cohort.
+
+Keep the manifest and resolved file lists, generated campaign settings,
+sealed bundle and asset digests, controller logs, verified output index and
+merge receipt. The [batch guide](../BATCH_SUBMISSION.md) covers resource
+requests, runtime staging and site settings. Pin the worker executable and
+runtime together. A correction payload must be staged in the bundle or
+resolvable on all workers. A matching filename alone does not establish
+identity.
+
+Read the failing job's input range, staged environment, stderr and exit code
+before rerunning. A successfully verified partition can be reused with the
+same inputs and bundle. For a changed calibration, build or schema, prepare a
+new campaign. Keep an incomplete merge identified as such and verify
+coverage before a physics comparison or fit. Compare sample identities,
+calibration hashes, axis schemas, yields and sumw2 against a direct local
+run on the same inputs. Use [production observability](../PRODUCTION_OBSERVABILITY.md)
+to connect a failed partition with its worker or retry history.

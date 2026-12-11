@@ -71,6 +71,41 @@ or supply the matching extracted package. [Installation](GETTING_STARTED.md).
   the verified index. `python -m rdfproduction production-status campaign.yaml`
   summarizes the local records. [Production observability](PRODUCTION_OBSERVABILITY.md).
 
+## Corrections and event weights
+
+Use `calibrationFailurePolicy: error` while qualifying a new correction or
+efficiency map. A `CorrectionManager` range error names the correction,
+actual argument values and payload input names. Check units, signed versus
+absolute eta, expected correction domain and the resolved payload revision.
+Use an explicitly reviewed extrapolation or restrict the object selection if
+the payload does not cover the requested inputs. For a category error check
+case, direction and working point. Validate explicit keys during setup with
+`requireCategoryKeys` when the payload defines a category default.
+
+For a fixed-WP failure, check the output weight's jet index, discriminator
+working points, efficiency denominators, flavor and kinematics. Inspect
+unweighted counts and signed numerator/denominator sums in each bin before
+exporting an efficiency map. An efficiency outside [0, 1] or inverted WP
+ordering should be resolved before processing. Do not use analysis output
+from failed workers as calibrated input. See the [tagging workflow](TAGGER_WORKING_POINTS.md).
+
+## Inference, merges and statistical inputs
+
+For a missing model, test the path as seen by the worker from its working
+directory. Confirm every file the model requires was staged, including
+external data. For a shape error inspect the model signature, then print
+the configured feature names and RVec lengths in a tiny job. For scores
+equal to the gate sentinel inspect selection and ordering before changing the
+model. See [ONNX contracts](ONNX_IMPLEMENTATION.md).
+
+For incompatible merges, compare sample identity, axis labels and edges, Core
+and CMS revisions and resolved calibration asset hashes in the job metadata
+and merge receipts. Retry a failed partition with the same sealed inputs.
+If configuration or a calibration must change, prepare a new compatible set
+of outputs. For a missing variation at fit preparation, inspect the explicit
+nominal/varied labels and process selector. An existing slice that migrated
+entirely out of a region is different from an absent systematic label.
+
 ## Fit failures
 
 For a non-nominal synthetic injection, write a single `data_obs` key.

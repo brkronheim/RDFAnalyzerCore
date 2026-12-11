@@ -19,6 +19,9 @@ analysis. Start with a branch, build a jet selection, add CMS corrections, and
 
 ## Common analysis tasks
 
+- [Find a physics operation](INDEX.md)
+- [Compile and run a model with systematic histogram output](tutorials/NATIVE_INFERENCE.md)
+- [Generator and theory weights](THEORY_WEIGHTS.md)
 - [Cookbook](COOKBOOK.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [Python authoring](PYTHON_AUTHORING.md)

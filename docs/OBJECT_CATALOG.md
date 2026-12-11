@@ -82,5 +82,66 @@ validate per-event array lengths. For complex overlap, matching or
 candidate logic, call a compiled routine or use an explicit JIT/Numba
 kernel. [Python authoring patterns](tutorials/AUTHORING.md#write-a-python-analysis).
 
+## Build and clean photon and tau collections
+
+With `<PhysicsObjectCollection.h>` and ROOT's `RVec.hxx` included, define
+`photon_id` and `tau_id` first. They are per-object masks in the original
+table order with type `ROOT::RVecI`. Choose the actual NanoAOD branch
+types and ID requirements for your campaign. Use the following inside the
+analysis after registering any kinematic shifts:
+
+```cpp
+analysis.Define("photons", [](const ROOT::RVecF &pt, const ROOT::RVecF &eta,
+                              const ROOT::RVecF &phi, const ROOT::RVecI &id) {
+  const auto pass = (pt > 25.f) && (abs(eta) < 2.5f) && (id != 0);
+  const ROOT::RVec<bool> selected(pass.begin(), pass.end());
+  return PhysicsObjectCollection(pt, eta, phi, ROOT::RVecF(pt.size(), 0.f), selected);
+}, {"Photon_pt", "Photon_eta", "Photon_phi", "photon_id"});
+
+analysis.Define("taus", [](const ROOT::RVecF &pt, const ROOT::RVecF &eta,
+                           const ROOT::RVecF &phi, const ROOT::RVecF &mass,
+                           const ROOT::RVecI &id) {
+  const auto pass = (pt > 20.f) && (abs(eta) < 2.3f) && (id != 0);
+  const ROOT::RVec<bool> selected(pass.begin(), pass.end());
+  return PhysicsObjectCollection(pt, eta, phi, mass, selected);
+}, {"Tau_pt", "Tau_eta", "Tau_phi", "Tau_mass", "tau_id"});
+
+analysis.Define("clean_jets", [](const PhysicsObjectCollection &jets,
+                                const PhysicsObjectCollection &photons,
+                                const PhysicsObjectCollection &taus) {
+  return jets.removeOverlap(photons, .4f).removeOverlap(taus, .4f);
+}, {"jets", "photons", "taus"});
+```
+
+The thresholds and cleaning order illustrate an analysis decision. Select
+using corrected input columns if the selected campaign defines them. An
+empty photon or tau collection removes no jets. A cleaned jet's original
+index can still address `Jet_hadronFlavour` or a discriminator array. The constructor's integer-vector overload is an index list. Convert a
+comparison-derived mask to `RVec<bool>` before passing it to the mask
+constructor.
+For a matched reco/gen object, skip a negative link and check it against
+the size of the referenced gen table. When the observable needs one object
+or a candidate, handle an empty result through the corresponding region
+or eligibility mask.
+
+In Python, apply a shared mask before using pT, eta or another associated
+property. For example:
+
+```python
+analysis.define("good_photon", "(Photon_pt > 25.f) && (abs(Photon_eta) < 2.5f) && (photon_id != 0)",
+                ["Photon_pt", "Photon_eta", "photon_id"])
+analysis.define("selected_photon_pt", "Photon_pt[good_photon]",
+                ["Photon_pt", "good_photon"])
+analysis.define("selected_photon_r9", "Photon_r9[good_photon]",
+                ["Photon_r9", "good_photon"])
+```
+
+Add the mass and payload inputs from the same selection. For complex ancestry,
+object manipulation, or pair and triplet combinations, reuse the native
+[function catalog](FUNCTION_CATALOG.md) from a compiled callable.
+The [kinematic-fitter example](API_REFERENCE.md#kinematicfitmanager)
+takes typed kinematic inputs and configured constraints. An analysis still
+chooses the resolution model and how to handle failed fits.
+
 [Collection API](PHYSICS_OBJECTS.md) · [Function catalog](FUNCTION_CATALOG.md) ·
 [Tagger working points](TAGGER_WORKING_POINTS.md) · [Correction matrix](CORRECTION_CATALOG.md).

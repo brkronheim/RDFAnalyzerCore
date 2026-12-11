@@ -47,9 +47,9 @@ propagation see the [MET contract](../CORRECTION_CATALOG.md#missing-transverse-m
 
 ## Run other native correction recipes
 
-The common driver accepts a YAML file and saves selected output vectors in
-`saveFile: Events`, plus histograms and provenance in `metaFile`. It
-writes all events, including empty object collections. Its examples are
+The common driver accepts a YAML file and writes the configured output vectors to the `Events` tree in
+`saveFile`, plus histograms and provenance in `metaFile`. The vector
+checkpoints include events with empty object collections. Its examples are
 payload-evaluation probes. For a physics analysis, apply the appropriate
 ID, cleaning, acceptance and efficiency requirements at the stages where
 each enters the selected event definition.

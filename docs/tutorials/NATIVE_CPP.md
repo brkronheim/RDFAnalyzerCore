@@ -14,6 +14,24 @@ build files in a run or build directory. Add headers for reusable
 calculations, and move out-of-line implementations into ordinary CMake
 target sources as the project grows.
 
+For a larger project, keep `src/` and `include/` for analysis algorithms and
+typed reusable results. Put job defaults, histogram axes and per-era correction
+choices in `config/`. Version dataset manifests and statistical model configs
+separately from generated run configurations. Keep model artifacts and calibration
+asset identities in a versioned manifest, with checksums or a sealed run bundle.
+Add small deterministic fixtures and expected counts or shapes under `tests/`.
+Store outputs in per-campaign directories outside version control.
+
+Use ordinary CMake sources, for example
+`target_sources(native_signal PRIVATE src/Candidates.cc src/Selections.cc)`,
+and `target_include_directories(native_signal PRIVATE include)`. Rebuild after
+changing a callable, source or header. You can change files, sample normalizations,
+configured histograms and plot style through their YAML or manifests. A new
+object definition or change to a compiled threshold requires a rebuild unless
+the executable already reads that setting. Pin Core and CMS revisions alongside
+the compiler/ROOT release. Test a fresh build and a representative worker
+before changing a production pin.
+
 ### Checkout-linked build with CMS support
 
 From the Core checkout, with the pinned CMS extension available:
