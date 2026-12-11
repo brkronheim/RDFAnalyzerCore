@@ -1227,3 +1227,27 @@ TEST_F(TaggerWorkingPointManagerTest, SelectedJetWithoutScaleFactorThrows) {
     EXPECT_THROW(dm.getDataFrame().Take<float>("weight").GetValue(), std::runtime_error);
   }
 }
+
+TEST_F(TaggerWorkingPointManagerTest, StrictFixedWPReportsInvalidEfficiency) {
+  config->set("calibrationFailurePolicy", "error");
+  DataManager dm(1);
+  auto mgr = makeMgr(dm);
+  mgr->setObjectColumns("pt", "eta", "phi", "mass");
+  mgr->setTaggerColumn("score");
+  mgr->addWorkingPoint("T", .5f);
+  mgr->setInputObjectCollection("jets");
+  defineCollectionColumn(dm, "jets", 50.f);
+  defineRVecColumn(dm, "score", .3f);
+  defineRVecColumn(dm, "eff", -.2f);
+  defineRVecColumn(dm, "sf", 1.1f);
+  mgr->defineFixedWorkingPointWeight({"sf"}, {"eff"}, "weight");
+  mgr->execute();
+  try {
+    dm.getDataFrame().Take<float>("weight").GetValue();
+    FAIL() << "Expected a negative efficiency to fail";
+  } catch (const std::runtime_error &error) {
+    const std::string message = error.what();
+    EXPECT_NE(message.find("weight"), std::string::npos);
+    EXPECT_NE(message.find("object index 0"), std::string::npos);
+  }
+}

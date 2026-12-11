@@ -256,6 +256,33 @@ TEST_F(CorrectionManagerTest, ApplyCorrectionRangeErrorsUseNeutralFallback) {
   setContextFor(*dataManager);
 }
 
+TEST_F(CorrectionManagerTest, StrictCalibrationFailureReportsInputAndCorrection) {
+  configManager->set("calibrationFailurePolicy", "error");
+  dataManager->Define("float_arg", [] { return -0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  correctionManager->applyCorrection("test_correction_range_error", {"A"});
+  auto result = dataManager->getDataFrame().Take<float>("test_correction_range_error_A");
+  try {
+    result.GetValue();
+    FAIL() << "Expected an out-of-domain input to fail";
+  } catch (const std::runtime_error &error) {
+    const std::string message = error.what();
+    EXPECT_NE(message.find("test_correction_range_error"), std::string::npos);
+    EXPECT_NE(message.find("Index below bounds"), std::string::npos);
+    EXPECT_NE(message.find("-0.5"), std::string::npos);
+  }
+  EXPECT_EQ(correctionManager->collectProvenanceEntries().at("calibration_failure_policy"),
+            "error");
+}
+
+TEST_F(CorrectionManagerTest, RejectsUnknownCalibrationFailurePolicyAtBooking) {
+  configManager->set("calibrationFailurePolicy", "strict");
+  dataManager->Define("float_arg", [] { return 0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  EXPECT_THROW(correctionManager->applyCorrection("test_correction_range_error", {"A"}),
+               std::invalid_argument);
+}
+
 TEST_F(CorrectionManagerTest, MissingCategoryWarnsForEveryScalarFallback) {
   dataManager->Define("float_arg", []() { return 0.5; }, {}, *systematicManager);
   dataManager->Define("int_arg", []() { return 1; }, {}, *systematicManager);

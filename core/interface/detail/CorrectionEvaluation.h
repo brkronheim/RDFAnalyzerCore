@@ -26,29 +26,21 @@ inline double evaluateWithScratch(const correction::CompoundCorrection::Ref &cor
   return correction->evaluate_with_workspace(scratch.values, scratch.compound);
 }
 
-/// Evaluate a correction with safe fallback for out-of-range inputs.
-///
-/// Attempts `correction->evaluate(values)` and returns the result. Out-of-range
-/// bin lookups return the fallback value. Depending on the Correctionlib
-/// version, these are reported as either std::out_of_range or a runtime_error
-/// whose message begins with "Index below/above bounds in". No range exception
-/// propagates to the caller. Every std::out_of_range fallback is reported to
-/// stderr, including runtime_error range failures and missing category keys.
-///
-/// For any other exception type the evaluation is still re-thrown as a
-/// `std::runtime_error` with a descriptive message, since those indicate
-/// genuine problems (corrupt files, schema mismatches, etc.).
+/// Evaluate using the payload's own flow and category defaults. In compatibility
+/// mode recognized lookup failures are logged and use the supplied fallback.
+/// Strict failures and other evaluation errors include the input values.
 template <typename Output = float, typename CorrectionRef>
 Output safeEvaluate(const CorrectionRef &correction,
                      CorrectionScratch &scratch,
-                     Output fallback = Output(1), bool strictCategories = false) {
+                     Output fallback = Output(1), bool strictCategories = false,
+                     bool strictFailures = false) {
   const auto &values = scratch.values;
-  const auto reportFallback = [&](const char *type, const std::exception &error) {
+  const auto report = [&](const char *reason, const std::exception &error, bool fatal) {
     std::ostringstream warning;
     warning << std::setprecision(17)
-            << "Warning: CorrectionManager: " << type << " evaluating correction '"
+            << "CorrectionManager: " << reason << " evaluating correction '"
             << correction->name() << "': " << error.what()
-            << "; using fallback " << fallback << " for inputs [";
+            << " for inputs [";
     for (std::size_t i = 0; i < values.size(); ++i) {
       if (i) warning << ", ";
       std::visit([&warning](const auto &value) { warning << value; }, values[i]);
@@ -58,11 +50,14 @@ Output safeEvaluate(const CorrectionRef &correction,
       if (i) warning << ", ";
       warning << correction->inputs()[i].name();
     }
-    warning << ")\n";
+    warning << ")";
+    if (fatal)
+      throw std::runtime_error(warning.str());
+    warning << "; using fallback " << fallback << '\n';
     // Emit complete records even when RDF evaluates corrections on many slots.
     static std::mutex warningMutex;
     const std::lock_guard<std::mutex> lock(warningMutex);
-    std::cerr << warning.str();
+    std::cerr << "Warning: " << warning.str();
   };
   try {
     const auto result = evaluateWithScratch(correction, scratch);
@@ -70,37 +65,21 @@ Output safeEvaluate(const CorrectionRef &correction,
       throw std::runtime_error("non-finite or unrepresentable correction result");
     return result;
   } catch (const std::out_of_range &e) {
-    // Preserve the neutral fallback, but report every failure: correctionlib
-    // also uses this exception for missing string/category keys, which can
-    // indicate a configuration error rather than an expected numeric range.
-    if (strictCategories &&
-        std::string_view(e.what()).rfind("Index not available in Category", 0) == 0)
-      throw std::runtime_error("CorrectionManager: missing category in '" +
-                               correction->name() + "': " + e.what());
-    reportFallback("std::out_of_range", e);
+    const bool missingCategory =
+        std::string_view(e.what()).rfind("Index not available in Category", 0) == 0;
+    if (strictCategories && missingCategory)
+      report("missing category", e, true);
+    report("std::out_of_range", e, strictFailures);
     return fallback;
   } catch (const std::runtime_error &e) {
-    // The bundled Correctionlib throws runtime_error (rather than
-    // out_of_range) for Binning/MultiBinning nodes configured with
-    // flow: "error". Keep only those known range failures neutral; other
-    // runtime errors still indicate a broken payload or schema mismatch.
     const std::string_view message(e.what());
-    if (message.rfind("Index below bounds in ", 0) == 0 ||
-        message.rfind("Index above bounds in ", 0) == 0) {
-      reportFallback("range error", e);
-      return fallback;
-    }
-    throw std::runtime_error(
-        std::string("Error evaluating correction '") + correction->name() +
-        "': " + e.what() +
-        ". This indicates a genuine problem (corrupt file, schema "
-        "mismatch, or missing correction) and should be investigated.");
+    const bool rangeFailure = message.rfind("Index below bounds in ", 0) == 0 ||
+                              message.rfind("Index above bounds in ", 0) == 0;
+    report(rangeFailure ? "range error" : "error", e, strictFailures || !rangeFailure);
+    return fallback;
   } catch (const std::exception &e) {
-    throw std::runtime_error(
-        std::string("Error evaluating correction '") + correction->name() +
-        "': " + e.what() +
-        ". This indicates a genuine problem (corrupt file, schema "
-        "mismatch, or missing correction) and should be investigated.");
+    report("error", e, true);
+    throw;
   }
 }
 

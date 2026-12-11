@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include <detail/CorrectionEvaluation.h>
 #include <detail/BookColumns.h>
 #include <set>
@@ -187,9 +188,10 @@ Output evaluateScalarCorrection(const CorrectionRef &correction,
                                 const std::vector<std::string> &stringArgs,
                                 const std::vector<CorrectionInputKind> &inputKinds,
                                 const ROOT::VecOps::RVec<double> &inputs,
-                                CorrectionScratch &scratch, bool strictCategories) {
+                                CorrectionScratch &scratch, bool strictCategories,
+                                bool strictFailures) {
   populateCorrectionValues(scratch.values, inputKinds, stringArgs, inputs.begin());
-  return safeEvaluate<Output>(correction, scratch, Output(1), strictCategories);
+  return safeEvaluate<Output>(correction, scratch, Output(1), strictCategories, strictFailures);
 }
 
 template <typename CorrectionRef>
@@ -198,7 +200,8 @@ ROOT::VecOps::RVec<Float_t> evaluateVectorCorrection(
     const std::vector<std::string> &stringArgs,
     const std::vector<CorrectionInputKind> &inputKinds,
     const ROOT::VecOps::RVec<double> &flatInputVector,
-    size_t featureCount, CorrectionScratch &scratch, bool strictCategories) {
+    size_t featureCount, CorrectionScratch &scratch, bool strictCategories,
+                                bool strictFailures) {
   if (featureCount == 0) {
     throw std::runtime_error("evaluateVectorCorrection: featureCount must be positive");
   }
@@ -214,7 +217,7 @@ ROOT::VecOps::RVec<Float_t> evaluateVectorCorrection(
   for (size_t i = 0; i < objectCount; ++i) {
     auto doubleArgIt = flatInputVector.begin() + static_cast<std::ptrdiff_t>(i * featureCount);
     populateCorrectionValues(values, inputKinds, stringArgs, doubleArgIt);
-    result[i] = safeEvaluate(correction, scratch, 1.0f, strictCategories);
+    result[i] = safeEvaluate(correction, scratch, 1.0f, strictCategories, strictFailures);
   }
   return result;
 }
@@ -379,6 +382,8 @@ void CorrectionManager::rejectMissingCategories(const std::string &name) {
 std::unordered_map<std::string, std::string>
 CorrectionManager::collectProvenanceEntries() const {
   auto entries = calibrationBindings_m;
+  if (configManager_m && configManager_m->getConfigMap().count("calibrationFailurePolicy"))
+    entries["calibration_failure_policy"] = configManager_m->get("calibrationFailurePolicy");
   for (const auto &[name, asset] : calibrationAssets_m) {
     const auto prefix = "calibration." + name + ".";
     entries.emplace(prefix + "path", asset.path);
@@ -603,8 +608,10 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
     std::vector<CorrectionInputKind> kinds;
     std::vector<std::string> strings;
     bool strictCategories = false;
+    bool strictFailures = false;
   };
   std::vector<std::vector<PreparedCase>> preparedBatch;
+  const bool strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m);
   for (std::size_t i = 0; i < caseSets.size(); ++i) {
     if (caseSets[i].empty() || outputs[i].empty())
       throw std::invalid_argument("CorrectionManager: selected correction needs cases and an output");
@@ -614,6 +621,7 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
         recordBinding(item.correctionName, outputs[i] + ".case" + std::to_string(prepared.size()),
                       item.stringArguments, inputColumns, propagate.empty() || propagate[i]);
       PreparedCase entry;
+      entry.strictFailures = strictFailures;
       entry.strictCategories = strictCategories_m.count(item.correctionName) != 0;
       if (objects_m.count(item.correctionName)) {
         entry.correction = objects_m.at(item.correctionName);
@@ -669,8 +677,8 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
             const auto &entry = prepared[selected];
             populateCorrectionValues(values, entry.kinds, entry.strings,
                                      flat.begin() + (perObjectInputs ? i * stride : 0));
-            result[i] = entry.correction ? safeEvaluate(entry.correction, scratch, 1.0f, entry.strictCategories)
-                                         : safeEvaluate(entry.compound, scratch, 1.0f, entry.strictCategories);
+            result[i] = entry.correction ? safeEvaluate(entry.correction, scratch, 1.0f, entry.strictCategories, entry.strictFailures)
+                                         : safeEvaluate(entry.compound, scratch, 1.0f, entry.strictCategories, entry.strictFailures);
           }
           return result;
         };
@@ -751,7 +759,8 @@ void CorrectionManager::applyConditionalCorrections(
         const auto slots = std::make_shared<CorrectionSlots>(df.GetNSlots());
         const auto evaluateActive = [correction, kinds, strings = arguments[i], prepareInputs, slots,
                                      binGroup, binSlots, i,
-                                     strict = strictCategories_m.count(name) != 0](unsigned slot, const ROOT::RVecD &values) -> Output {
+                                     strict = strictCategories_m.count(name) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](unsigned slot, const ROOT::RVecD &values) -> Output {
           const auto evaluate = [&](const ROOT::RVecD &coordinates) -> Output {
             if (binGroup) {
               // Keep the original fallback, warning, and output-range semantics.
@@ -763,7 +772,7 @@ void CorrectionManager::applyConditionalCorrections(
               } catch (const std::runtime_error &) {
               }
             }
-            return evaluateScalarCorrection<Output>(correction, strings, kinds, coordinates, (*slots)[slot], strict);
+            return evaluateScalarCorrection<Output>(correction, strings, kinds, coordinates, (*slots)[slot], strict, strictFailures);
           };
           if (!prepareInputs)
             return evaluate(values);
@@ -933,9 +942,10 @@ void CorrectionManager::applyCorrectionImpl(
     const auto inputKinds = buildCorrectionInputKinds(correction);
     const auto slots = std::make_shared<CorrectionSlots>(dataManager_m->getDataFrame().GetNSlots());
     const auto evaluate = [correction, stringArgs, inputKinds, slots,
-                           strict = strictCategories_m.count(correctionName) != 0](
+                           strict = strictCategories_m.count(correctionName) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](
         unsigned slot, const ROOT::VecOps::RVec<double> &inputs) -> Output {
-      return evaluateScalarCorrection<Output>(correction, stringArgs, inputKinds, inputs, (*slots)[slot], strict);
+      return evaluateScalarCorrection<Output>(correction, stringArgs, inputKinds, inputs, (*slots)[slot], strict, strictFailures);
     };
     defineSlotCorrection(*dataManager_m, *systematicManager_m, branchName, evaluate,
                          {inputColName}, propagateSystematics);
@@ -1095,8 +1105,9 @@ void CorrectionManager::applyCorrectionVecImpl(
     auto slots = std::make_shared<CorrectionSlots>(dataManager_m->getDataFrame().GetNSlots());
     auto evaluate = [correction, strings = stringArguments, kinds = buildCorrectionInputKinds(correction),
                      count = resolvedInputs.size(), slots,
-                     strict = strictCategories_m.count(correctionName) != 0](unsigned slot, const ROOT::VecOps::RVec<double> &inputs) {
-      return evaluateVectorCorrection(correction, strings, kinds, inputs, count, (*slots)[slot], strict);
+                     strict = strictCategories_m.count(correctionName) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](unsigned slot, const ROOT::VecOps::RVec<double> &inputs) {
+      return evaluateVectorCorrection(correction, strings, kinds, inputs, count, (*slots)[slot], strict, strictFailures);
     };
     defineSlotCorrection(*dataManager_m, *systematicManager_m, branchName, evaluate,
                          {inputVecName}, propagateSystematics);
