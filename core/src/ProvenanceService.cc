@@ -242,6 +242,7 @@ ProvenanceService::getProvenance() const {
 
 void ProvenanceService::collectBuildInfo() {
     // Values injected by CMake via GitVersion.h
+    provenance_m["framework.version"]         = RDFANALYZER_VERSION;
     provenance_m["framework.git_hash"]        = RDFANALYZER_GIT_HASH;
     provenance_m["framework.git_dirty"]       = RDFANALYZER_GIT_DIRTY ? "true" : "false";
     provenance_m["framework.build_timestamp"] = RDFANALYZER_BUILD_TIMESTAMP;

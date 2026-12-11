@@ -99,7 +99,11 @@ function(rdf_install_analyzer_sdk)
     configure_package_config_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/RDFAnalyzerCoreConfig.cmake.in"
         "${CMAKE_CURRENT_BINARY_DIR}/RDFAnalyzerCoreConfig.cmake"
         INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/RDFAnalyzerCore")
+    write_basic_package_version_file(
+        "${CMAKE_CURRENT_BINARY_DIR}/RDFAnalyzerCoreConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}" COMPATIBILITY SameMinorVersion)
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/RDFAnalyzerCoreConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/RDFAnalyzerCoreConfigVersion.cmake"
         "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/SetupSofieBLAS.cmake"
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/RDFAnalyzerCore" COMPONENT AnalyzerSDK)
 endfunction()
