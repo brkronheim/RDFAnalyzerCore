@@ -70,6 +70,9 @@ The worker uses 1000 pb⁻¹ and the manifest's per-sample cross section and
 full generated sum of weights. Use the merged sample files as `path`
 inputs in the [corrected fit model](CORRECTED_FIT.md).
 The merge sidecar preserves each partition's payload SHA-256 and keys.
+Use `framework.calibration_failure_policy` in worker metadata to check
+the effective mode. Workers default to `error`. Investigate any range or
+efficiency errors in the failed job log before merging.
 
 ## Move to HTCondor
 

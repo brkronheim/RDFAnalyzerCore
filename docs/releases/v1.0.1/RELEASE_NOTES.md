@@ -18,9 +18,10 @@ JIT expressions, Numba kernels, and steering compiled analyses.
 - Correctionlib bindings can require explicit systematic categories despite
   payload defaults. Calibrations register resolved paths, SHA-256 identities,
   correction keys and inputs. Merges check identity compatibility.
-- `calibrationFailurePolicy: error` rejects invalid Core correction lookups
-  and fixed-WP tagging efficiency ratios. The legacy global behavior is
-  `warn-unity`. New native CMS tutorial configs select `error`.
+- `calibrationFailurePolicy` defaults to `error`. Covered Core correction
+  lookup failures and invalid fixed-WP efficiency ratios stop the worker.
+  Explicit `warn-unity` restores the historical warning and fallback for
+  covered failures. The effective policy is in job provenance.
 - `genWeightFailurePolicy: error` makes enabled theory families required.
   It rejects missing branches and invalid evaluated members for the
   documented LHE and PS layouts and selected PDF indices. The legacy reader
@@ -70,6 +71,10 @@ unavailable CMS tagging or trigger corrections may now fail during setup.
 Inspect the migration guidance before combining new and old results.
 
 The standard paired workflow has no qualified photon MC scale/smear
-sequence, photon/tau recoil prescription, continuous c-tagging, groomed AK8
+sequence, photon/tau recoil prescription, dedicated Run 2 continuous c-tagging, groomed AK8
 JMS/JMR, large-radius tagging SFs, or general trigger-leg OR calculator.
 The generic interfaces remain available for analysis-owned prescriptions.
+
+Run 3 continuous c-tagging scale factors are unavailable. Approved fixed-WP
+calibrations remain supported. The Run 2 text-factor Rochester helper uses
+matched MC spreading when enabled and scale-only unmatched MC.

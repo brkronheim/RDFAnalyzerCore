@@ -3,8 +3,8 @@
 Start with the [correction capability matrix](CORRECTION_CATALOG.md)
 and [executable native recipes](tutorials/CMS_NATIVE_RECIPES.md). They
 distinguish the pinned implementation from the older stack diagrams below.
-The native stack does not automatically configure Run 2 Rochester or a
-tau-energy recipe.
+Configure the Summer22 preEE tau energy recipe explicitly. Run 2 Rochester
+text factors use the separate native manager with scale-only unmatched MC.
 
 This document is a quick-start recipe for applying the standard set of CMS
 corrections and weights in an RDFAnalyzerCore analysis.  It describes the
@@ -12,7 +12,7 @@ exact call order, flags to enable, output columns produced, and extension
 patterns for analysis-specific corrections.
 
 For the full implementation status matrix, see
-[`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/plugins/cms/README.md).
+[`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.0.1/plugins/cms/README.md).
 
 ---
 
@@ -324,7 +324,7 @@ cm->applyCorrectionVec("my_corr", {"nominal"}, {}, "my_corr_nominal_vec");
 
 ## See Also
 
-- [`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/plugins/cms/README.md) — implementation status matrix
+- [`extensions/cms/plugins/cms/README.md`](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.0.1/plugins/cms/README.md) — implementation status matrix
 - [`docs/CMS_CORRECTIONS.md`](CMS_CORRECTIONS.md) — correction manager patterns
 - [`docs/JET_ENERGY_CORRECTIONS.md`](JET_ENERGY_CORRECTIONS.md) — JEC/JER reference
 - [`docs/API_REFERENCE.md`](API_REFERENCE.md) — API reference

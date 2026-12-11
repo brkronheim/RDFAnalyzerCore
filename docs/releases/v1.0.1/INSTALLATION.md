@@ -38,6 +38,27 @@ changing ROOT, the compiler or the extension pairing. The optional Python
 authoring package exposes `rdfanalyzer.__version__`; the renderer provides
 `rdf-plot --version`. Both should identify 1.0.1.
 
+## Run the release tests
+
+Activate ROOT first, then create or activate a virtual environment using
+that Python. Before configuring CMake for the test build, install
+`python -m pip install -r requirements-ci.txt` in the environment used
+by CMake and CTest. That dependency set includes requests and matplotlib.
+When running checkout tests against local bindings, make both the built
+extension directory and `core/python` available on `PYTHONPATH`.
+
+Use trusted machine-local scratch for transient test files on systems
+with NFS home directories. For example, run:
+
+```bash
+export TMPDIR="$(mktemp -d /tmp/rdf-v101-tests.XXXXXXXX)"
+ctest --test-dir build --output-on-failure
+python -m pytest -q -rs --basetemp "$TMPDIR/pytest" core/tests/python
+```
+
+The prepared-input test checks its local filesystem custody contract.
+Optional-feature tests report skips with `-rs`.
+
 ## Verify installation products
 
 Run the [local first-plot checkpoint](../../GETTING_STARTED.md#verify-the-installation-and-run-a-local-example)
@@ -45,6 +66,6 @@ from outside the framework tree. It uses a deterministic input and saves a
 PNG and PDF with no correction asset or statistical backend. Continue with
 [the native CMS recipes](../../tutorials/CMS_NATIVE_RECIPES.md) after choosing
 the actual dataset campaign and NanoAOD version. Enable the appropriate
-calibrations in the analysis and use `calibrationFailurePolicy: error`
-during a production validation run. Install Combine or Rabbit when you
+calibrations in the analysis and keep the default strict calibration
+policy during production validation. Install Combine or Rabbit when you
 reach the [fit tutorial](../../tutorials/FIRST_FIT.md).

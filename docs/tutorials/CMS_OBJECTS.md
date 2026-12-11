@@ -56,6 +56,8 @@ the registry. For example:
 Use a matching local payload with the same campaign and input schema. See the
 [CMS extension registry and correction reference](../CMS_EXTENSION.md) and
 [jet calibrations](../JET_ENERGY_CORRECTIONS.md) for each era and algorithm.
+The native Core evaluation policy also applies to Python. See
+[what the strict default covers](../CORRECTION_CATALOG.md#runtime-correction-safety).
 
 ### Correct the public signal file
 

@@ -213,7 +213,11 @@ longer silently skip existing columns. `Define`, `DefineJIT`, `Filter`,
 unknown YAML keys and attempts to override typed fields through `options`.
 `options` is an explicit escape hatch for existing native string configuration;
 it does not yet give every plugin a typed schema. A generated private config is
-retained until execution completes. Explicit calibration dependencies should
+retained until execution completes. Core correction lookups and fixed-WP
+weights use the native strict default. To reproduce covered legacy
+fallbacks explicitly, pass
+`AnalysisConfig(..., options={"calibrationFailurePolicy": "warn-unity"})`.
+Explicit calibration dependencies should
 still be frozen using [run bundles](RUN_BUNDLES.md) for production.
 
 ```yaml
@@ -243,7 +247,7 @@ PYTHONPATH=core/python .venv/bin/python -m rdfanalysis validate analysis.yaml
 The [Python installation guide](PYTHON_INSTALLATION.md) covers a local installed
 prefix and the real ROOT/Numba execution probe. Native authoring API versions
 are checked before opening inputs, catching a newer frontend paired with an old
-native module. [CMS authoring](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/docs/PYTHON_AUTHORING.md) wraps
+native module. [CMS authoring](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.0.1/docs/PYTHON_AUTHORING.md) wraps
 the existing CMS correction recipes with typed settings.
 Low-level pointer APIs retain their lifetime/type requirements in
 [Python bindings](PYTHON_BINDINGS.md). NumPy pointer-vector definitions describe

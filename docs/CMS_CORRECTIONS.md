@@ -438,6 +438,14 @@ channel selection and source-list policy belong to the analysis.
 
 `MuonRochesterManager` supports two workflows.
 
+### Run 2 Rochester text factors
+
+`applyRoccoRCorrection` takes an explicit kFactor file. Data uses
+`kScaleDT`. Simulation uses `kSpreadMC` when the caller enables matched
+spreading and provides positive matched generator pT. Other MC uses
+`kScaleMC`. Tracker layers are checked for alignment. The text helper
+does not call the library's stochastic `kSmearMC` for unmatched muons.
+
 ### Traditional Rochester correctionlib workflow
 
 Use:

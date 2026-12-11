@@ -74,8 +74,14 @@ repeat `execute` from the same submit environment to resume.
 The pilot uses the default local Condor scheduler, a fresh controller-owned
 run directory, and the integrity policy with file signatures available at the
 stage-out endpoint. The `x509` setting is a path to the credential. Current
-preflight and staging policy still applies. Set `root_setup` to the worker
-setup script for the executable's ROOT release. For an executable built with
+preflight and staging policy still applies. Set `options.root_setup` to the
+worker setup script for the executable's ROOT release. For the v1.0.1
+qualified environment, copy the checkout's `env.sh` and add
+`export RDF_CVMFS_ROOT_RELEASE=6.40.04` before its runtime setup. Give the
+controller a copy of the script itself, with the extension hook markers
+intact. The controller snapshots the discovered extension hooks on the
+submit host. A hand-written Condor wrapper that sources an unrendered copy
+of `env.sh` will also need its repository discovery helper and Python module. For an executable built with
 ROOT 6.42.00-rc1, set `RDF_CVMFS_ROOT_RELEASE=6.42.00-rc1` inside that script
 so the setting also reaches workers. This release reports `6.41.99` through
 `root-config --version`.

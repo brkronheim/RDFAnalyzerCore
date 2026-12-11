@@ -73,14 +73,18 @@ or supply the matching extracted package. [Installation](GETTING_STARTED.md).
 
 ## Corrections and event weights
 
-Use `calibrationFailurePolicy: error` while qualifying a new correction or
-efficiency map. A `CorrectionManager` range error names the correction,
+Covered calibration failures stop the worker by default in v1.0.1.
+A `CorrectionManager` range error names the correction,
 actual argument values and payload input names. Check units, signed versus
 absolute eta, expected correction domain and the resolved payload revision.
 Use an explicitly reviewed extrapolation or restrict the object selection if
 the payload does not cover the requested inputs. For a category error check
 case, direction and working point. Validate explicit keys during setup with
 `requireCategoryKeys` when the payload defines a category default.
+
+If you must reproduce historical behavior, see the
+[explicit compatibility setting](releases/v1.0.1/MIGRATION.md#rebuild-and-review-configurations).
+Fix the payload, domain or selection before using the results for physics.
 
 For a fixed-WP failure, check the output weight's jet index, discriminator
 working points, efficiency denominators, flavor and kinematics. Inspect

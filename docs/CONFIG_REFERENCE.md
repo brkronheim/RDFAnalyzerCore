@@ -950,7 +950,7 @@ ls -l cfg/*.yaml
 
 | Key | Type | Default | Scope and accepted values |
 | --- | --- | --- | --- |
-| `calibrationFailurePolicy` | String | `warn-unity` | Core correctionlib lookup failures and fixed-WP tagger weights. `error` stops the worker with the correction/input or weight/object context. `warn-unity` preserves the legacy reporting and unity fallback. Other values fail during calibration booking. |
+| `calibrationFailurePolicy` | String | `error` | Covers unexpected Core correctionlib lookup failures and invalid Core fixed-WP tagging ratios. Stops the worker with the correction/input or weight/object context. Explicit `warn-unity` restores the historical warning and fallback for covered failures. Other values fail during setup. The resolved value is recorded as `framework.calibration_failure_policy` in job provenance. |
 
 Both modes honor successful payload-defined flow, clamping and category
 defaults. For categorical labels that must be explicitly present use

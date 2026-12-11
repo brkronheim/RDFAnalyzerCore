@@ -990,8 +990,11 @@ one-fail pair gets 0.935 before other weights. This illustrates the event
 prescription. Validate closure using statistically independent or appropriate
 held-out inputs. Shape weights use discriminator-dependent SFs directly.
 Applying both a shape and a fixed-WP factor on the same jets needs an explicit
-prescription. See the [correction matrix](CORRECTION_CATALOG.md) for native
-b-tag shape support and standard continuous c-tagging limitations.
+prescription. Run 3 has fixed-WP c-tagging calibrations. Continuous
+Run 3 c-tagging SFs are unavailable. The standard workflow rejects a
+continuous c-tagging request. For inspected UL18 Run 2 CvL/CvB shape payloads,
+use generic correctionlib with a reviewed selection, flavor and systematic
+prescription. See the [correction matrix](CORRECTION_CATALOG.md).
 
 ### Measure and export a controlled map
 

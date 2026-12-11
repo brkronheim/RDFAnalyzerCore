@@ -15,7 +15,6 @@ From the tutorial run directory, start with `config.yaml` and the synthetic
 era: 22pre
 dtype: mc
 tutorialPileup: true
-calibrationFailurePolicy: error
 metaFile: cms-signal.root
 ```
 
@@ -231,6 +230,10 @@ before defining the weight. Keep the weight-only replacement a
 separate family from the object shift.
 
 ## Record and diagnose the calibration
+
+The Core worker defaults to `calibrationFailurePolicy: error` for covered
+lookup and fixed-WP ratio failures. For migration and specialized path
+coverage, see the [runtime policy](../CORRECTION_CATALOG.md#runtime-correction-safety).
 
 Record era, NanoAOD version, data/MC, resolved JSON and keys,
 systematic names and MET prescription. The analyzer writes its Core and enabled CMS revisions in

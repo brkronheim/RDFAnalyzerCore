@@ -31,7 +31,7 @@ in the paired release. The evidence column identifies the scope of the correspon
 | Correction | Interface and scope | Inputs, variations and MET | Onboarding evidence |
 | --- | --- | --- | --- |
 | Muon Run 3 scale and smearing | **Workflow** in C++ and typed Python when the registry has the scale/resolution JSON. Scale for data and MC, additional resolution for MC. | pT, eta, phi, charge, configured tracker-layer inputs, lumi and event. Registered `MuonScale` and `MuonSmear` where supplied. Opt-in lepton shifts in native raw Type-1 PUPPI. | Summer22 MC fixture, shifted output and deterministic replay. |
-| Muon Run 2 Rochester | **Native primitive** `MuonRochesterManager::applyRoccoRCorrection` with an explicit UL kFactor text file. The pinned standard stack and typed facade do not configure it automatically. | Charge, pt/eta/phi, tracker layers, optional matched gen pT and event identity. Configure correlation/directions explicitly from the analysis prescription. | Native manager tests. No Run 2 muon replay in this tutorial. |
+| Muon Run 2 Rochester | **Native primitive** `MuonRochesterManager::applyRoccoRCorrection` with an explicit UL kFactor text file. The pinned standard stack and typed facade do not configure it automatically. | Charge, pT/eta/phi, aligned tracker layers and gen pT. Data uses `kScaleDT`. Matched MC can use `kSpreadMC`. Unmatched MC uses `kScaleMC` with no stochastic smearing. The text path uses no event RNG. | Native manager tests. No Run 2 muon replay in this tutorial. |
 | Electron energy scale and resolution | **Workflow** in C++ and typed Python. Run 2 NanoAOD uses input kinematics. Run 3 uses scale on data and smearing on MC, according to era/schema. | Supercluster eta from eta + deltaEtaSC, r9, pT, data run/seedGain where requested, and MC event identity. `ElectronScale` and `ElectronSmear`. Native rebuild can propagate with a fixed mask. | Summer22 MC fixture, shifted output and deterministic replay. |
 | Photon energy | **Native workflow** for Summer22 preEE NanoAODv12 data with `applyPhotonCorrections` and `EGMScale_PhoPTsplit_2022preEE`. Python can evaluate explicit factors. A generic deterministic MC smearing primitive exists. | `syst, pt, r9, ScEta` with `scale, scale_up, scale_down`. Use `Photon_pt_corr_nominal` or `CorrectedPhotons`; `PhotonScale` varies pT. No photon MET propagation. | Controlled data fixture compared with correctionlib. No qualified standard MC photon smearing recipe. |
 | Photon ID, conversion-safe electron veto and pixel veto SF | **Generic** C++ or Python with explicit JSON keys and categories. No high-level photon weight recipe. Photon trigger or separate reco SF needs a reviewed payload and explicit configuration. | Selected pT/eta for ID, supercluster eta/r9 and working point for the inspected veto payloads. Multiply selected per-object SFs to form an MC event factor. Veto, ID and trigger have different semantics. | Run 3 ID against correctionlib. Veto keys inspected. |
@@ -62,7 +62,7 @@ in the paired release. The evidence column identifies the scope of the correspon
 | L1 prefiring | **Workflow** native multiplicative weights from applicable NanoAOD `L1PreFiringWeight` branches, nominal/up/down. Relevant Run 2 eras and available branches. | Source inspection. |
 | B- and c-tag working points, efficiencies and fixed-WP SFs | **Workflow** native tagger and CMS weight helpers. Match discriminator, era, working point, corrected and selected jet kinematics, flavor and a reviewed MC efficiency map. Core exposes generic WP and efficiency measurement tools. Python can evaluate explicit factors and compose products. | Native helper tests. No new physics closure. |
 | B-tag shape weights | **Workflow** native for payloads/taggers with a continuous prescription. Supply actual scores, kinematics, flavor and source list. Availability differs by era. Some newer payloads require an explicit compatible shape file. | Source inspection and existing tests. |
-| C-tag shape weights | **Generic** custom evaluation where an appropriate payload exists (for example the UL18 `deepJet_shape`). A request for continuous c-tagging in the standard CMS stack fails setup. Summer22 v12's inspected payload uses fixed WPs. | Schema and native dispatch checked. No standard continuous event-weight prescription. |
+| C-tag shape weights | **Generic** for suitable Run 2 calibrations, such as the inspected UL18 `deepJet_shape` and `deepCSV_shape` CvL/CvB keys. Run 3 continuous c-tagging SFs are unavailable. Use approved Run 3 fixed-WP calibrations. The standard stack rejects continuous requests at setup. | Schema and native dispatch checked. No standard continuous event-weight prescription. |
 | Theory and custom reweighting | **Workflow** in `GenWeightManager` for configured LHE scale, PDF and parton-shower branches. Check replica layout and normalization. **Generic** scalar/vector evaluation and explicit weight replacement for generator-level reweighting, STXS factors or user-defined observables. | Core weight tests and source inspection. |
 
 Use [native C++ recipes](tutorials/CMS_NATIVE_RECIPES.md) for the executable
@@ -74,15 +74,16 @@ policy for each measurement.
 
 ### Runtime correction safety
 
-Set [`calibrationFailurePolicy: error`](CONFIG_REFERENCE.md#calibration-runtime-failure-policy)
-to stop on unexpected lookup failures in Core's correction evaluator or on
-invalid Core fixed-WP efficiency/SF ratios. The default `warn-unity` preserves
-legacy outputs and emits reason-labelled messages. Payload-defined clamping and
+The [`calibrationFailurePolicy`](CONFIG_REFERENCE.md#calibration-runtime-failure-policy)
+defaults to `error` in v1.0.1. It stops the worker on unexpected Core
+correction lookup failures or invalid Core fixed-WP efficiency/SF ratios.
+Explicit `warn-unity` retains the historical warning and unity fallback for
+covered failures. Payload-defined clamping and
 defaults are respected. In particular, use `requireCategoryKeys` for categories
 that should be explicit even when a JSON node provides a default. An empty
 selected object collection has a product of one by construction.
 
-An opted-in worker failure identifies inputs or the event-weight column and
+A worker failure identifies inputs or the event-weight column and
 jet index in the diagnostic. Check the affected job's stderr or scheduler log.
 The policy is recorded in provenance. Runtime failure counts are currently
 available only from logs. Direct native algorithms and specialized extension

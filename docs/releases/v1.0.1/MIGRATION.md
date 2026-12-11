@@ -21,17 +21,45 @@ or observations change.
 ## Rebuild and review configurations
 
 Recompile any native analysis or extension against the matched Core/CMS
-pair. The public CMS configuration aggregates have changed layout. Use
-named field assignments to make changes in semantics visible. The unchanged
-extension API level is a configuration compatibility check and does not
-certify ABI compatibility with existing C++ objects.
+pair. The v1.0.0 positional member order of `CmsCorrectionConfig` and
+`CmsWeightConfig` is preserved, with new fields appended. Earlier local
+candidates inserted photon and tau fields before the JES controls and a
+trigger eta field before the trigger payload path. In those candidates a
+trailing JES Boolean or trigger path could bind to a different field.
+Recheck positional initializers written against those candidates.
 
-Keep legacy Core lookup behavior only where needed. Set
-`calibrationFailurePolicy: error` for new calibrated jobs and check payload
-categories explicitly at setup. Distinguish empty object collections,
-payload-defined clamping or defaults, and failed lookups. Specialized CMS
-native paths still have independent policies. Counters for fallback events
-are not automatically summarized. Inspect worker diagnostics.
+Prefer named field assignments, for example:
+
+```cpp
+CmsCorrectionConfig corrections{};
+corrections.yearSettings = &year;
+corrections.applyJetCorrections = true;
+corrections.applyJesSystematics = false;
+
+CmsWeightConfig weights{};
+weights.yearSettings = &year;
+weights.triggerSfFile = payload;
+weights.triggerSfCorrection = key;
+```
+
+Review the trigger selection and required payloads even when the fields
+bind as before. Extension API level 1 checks the extension integration
+contract. Rebuild for the changed C++ layout.
+
+The global default changes to `calibrationFailurePolicy: error`. Jobs
+that previously completed despite invalid lookups or fixed-WP ratios may
+now stop. Check the worker diagnostic and fix the correction, efficiency
+map or selection before using the result. An explicit compatibility run
+can reproduce the historical behavior for covered failures:
+
+```yaml
+calibrationFailurePolicy: warn-unity
+```
+
+Empty selected collections and valid payload clamping or defaults retain
+their semantics. Specialized CMS native paths have independent policies.
+The job records the effective policy. Inspect worker logs for failures
+and fallbacks.
 
 Set `genWeightFailurePolicy: error` once the required generator families and
 array conventions have been reviewed for each sample. Use full or sign-only
