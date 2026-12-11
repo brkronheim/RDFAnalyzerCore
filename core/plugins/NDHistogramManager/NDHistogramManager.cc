@@ -639,7 +639,8 @@ static void HandleAxisVarVector(
     std::vector<std::string> baseVariables={},
     const std::string& uniqueTag=std::string(),
     bool shareCollectionTransport=false,
-    std::vector<std::string> *observed=nullptr) {
+    std::vector<std::string> *observed=nullptr,
+    bool referenceAlreadyPacked=true) {
 
     const std::string refVector = baseVariables.empty() ? std::string() : baseVariables.front();
     const std::string tagSuffix = uniqueTag.empty() ? std::string() : "_" + uniqueTag;
@@ -685,6 +686,9 @@ static void HandleAxisVarVector(
     };
 
     if (hasSystematic) {
+        // The bound region vector has one element per region; packed
+        // observable references already have one such block per variation.
+        const auto referenceSlots = referenceAlreadyPacked ? allSystematics.size() : 1;
         std::vector<std::string> systematicVariations;
         for (const auto& syst : allSystematics) {
         std::string columnName = systematicManager_m->getVariationColumnName(variable, syst);
@@ -701,7 +705,7 @@ static void HandleAxisVarVector(
             const auto signature = shareCollectionTransport
                 ? "systematic-broadcast:" + std::to_string(columnName.size()) + ":" + columnName +
                       std::to_string(refVector.size()) + ":" + refVector + ":" +
-                      std::to_string(allSystematics.size())
+                      std::to_string(referenceSlots)
                 : std::string();
             if (shareCollectionTransport) {
               const auto existing = packedColumns.find(signature);
@@ -712,19 +716,19 @@ static void HandleAxisVarVector(
             }
             const std::string expandedName =
                 columnName + "_FillRVecPerSyst_" + refVector + "_" +
-                std::to_string(allSystematics.size()) + tagSuffix;
+                std::to_string(referenceSlots) + tagSuffix;
             if (!cache.Has(expandedName)) {
               const auto scalarToken = tokenizeNDHistogramType(columnType);
               if (scalarToken == NDHistogramTypeToken::Unsupported) {
                 df = df.Define(
                     expandedName,
                     "ROOT::VecOps::RVec<Float_t>(" + refVector + ".size() / " +
-                        std::to_string(allSystematics.size()) +
+                        std::to_string(referenceSlots) +
                         ", static_cast<Float_t>(" + columnName + "))");
               } else {
                 df = dispatchSystematicBroadcastFloatVector(
                     df, expandedName, refVector, columnName, scalarToken,
-                    allSystematics.size());
+                    referenceSlots);
               }
               rdf::detail::commitObservedFrame(*dataManager_m, df);
               rdf::detail::observeBooking(*dataManager_m, "define", expandedName, {refVector,columnName}, expandedName, {}, {}, "ND broadcast");
@@ -1083,6 +1087,8 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
   // the action selects a multi-fill path when another axis introduces
   // systematics (or when this is a nominal-only multi-fill histogram).
   const std::string histogramVariableType = cache.GetType(info.variable());
+  fillInfo.hasSystematic =
+      HasSystematicColumns(cache, systematicManager_m, info.variable(), systList);
   bool baseAxisHasMultiFill =
       histogramVariableType.find("RVec") != std::string::npos;
   if (fillInfo.hasSystematic) {
@@ -1143,7 +1149,7 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
   // When the observable has multiple fills, the systematic packing above
   // expands each category axis to one value per fill in each systematic slot.
   // Advance those axis vectors with the base value vector inside a slot.
-  if (fillInfo.hasSystematic && baseAxisHasMultiFill) {
+  if (fillInfo.hasSystematic && (baseAxisHasMultiFill || !baseRefVector.empty())) {
     fillInfo.channel_hasMultiFill = true;
     fillInfo.controlRegion_hasMultiFill = true;
     fillInfo.sampleCategory_hasMultiFill = true;
@@ -1261,7 +1267,8 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
                       baseValsVec, false,
                       baseRefVector.empty() ? std::vector<std::string>{}
                                             : std::vector<std::string>{baseRefVector},
-                      uniqueTag, shareCollectionTransport, axisTrace(0));
+                      uniqueTag, shareCollectionTransport, axisTrace(0),
+                      /*referenceAlreadyPacked=*/false);
   const std::vector<std::string> fillReference =
       baseAxisHasMultiFill || !baseRefVector.empty()
           ? std::vector<std::string>{baseValsVec.front()}
@@ -1980,13 +1987,15 @@ std::string NDHistogramManager::ensureRegionMembershipColumn() {
       }
     }
 
-    if (useFallback) {
-      df = df.Define(boolCol, buildRegionMembershipBoolExpression(chain));
-    } else {
-      df = rdfcolumnpacker::defineScalarAll(df, boolCol, chain);
-    }
-    rdf::detail::commitObservedFrame(*dataManager_m, df);
-    rdf::detail::observeBooking(*dataManager_m, "define", boolCol, chain, boolCol);
+    dataManager_m->DefineWithVariationsFromInputs(
+        boolCol, chain, *systematicManager_m,
+        [useFallback](ROOT::RDF::RNode node, const std::string &output,
+                      const std::vector<std::string> &inputs) {
+          if (useFallback)
+            return ROOT::RDF::RNode(node.Define(output, buildRegionMembershipBoolExpression(inputs)));
+          return rdfcolumnpacker::defineScalarAll(node, output, inputs);
+        });
+    df = dataManager_m->getDataFrame();
   }
 
   // Step 2: For each region, define a float-index column:
@@ -2004,21 +2013,15 @@ std::string NDHistogramManager::ensureRegionMembershipColumn() {
     }
 
     const float regionIndex = static_cast<float>(i + 1);
-    df = df.Define(
-        idxCol,
-        [regionIndex](bool inRegion) {
-          return inRegion ? regionIndex : 0.0f;
-        },
-        {boolColNames[i]});
-    rdf::detail::commitObservedFrame(*dataManager_m, df);
-    rdf::detail::observeBooking(*dataManager_m, "define", idxCol, {boolColNames[i]}, idxCol);
+    dataManager_m->Define(
+        idxCol, [regionIndex](bool inRegion) { return inRegion ? regionIndex : 0.0f; },
+        {boolColNames[i]}, *systematicManager_m);
+    df = dataManager_m->getDataFrame();
   }
 
-  // Step 3: Use DefineVector to pack the per-region float indices into a
-  //         single RVec<Float_t>.  DataManager::DefineVector builds a compact
-  //         brace-initializer expression for scalar inputs – no JIT overhead.
-  dataManager_m->DefineVectorNominal(kMembershipCol, idxColNames, "Float_t",
-                                     *systematicManager_m);
+  // Keep one element per declared region in each varied membership vector.
+  dataManager_m->DefineVector(kMembershipCol, idxColNames, "Float_t",
+                              *systematicManager_m);
   return kMembershipCol;
 }
 

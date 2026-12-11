@@ -167,6 +167,24 @@ TEST_F(OnnxManagerTest, ApplyModel_Valid) {
   EXPECT_NE(result->at(1), -1.0f);
 }
 
+TEST_F(OnnxManagerTest, ShiftedFeaturesReachOrdinaryInferenceWithFixedGate) {
+  dataManager->DefineNominal("feature1", [] { return 1.f; });
+  dataManager->DefineNominal("feature1_shift", [] { return 4.f; });
+  dataManager->DefineNominal("feature2", [] { return 2.f; });
+  dataManager->DefineNominal("feature3", [] { return 3.f; });
+  dataManager->DefineNominal("run_number", [] { return true; });
+  systematicManager->registerVariationColumn("feature1", "feature_shift", "feature1_shift");
+
+  onnxManager->applyModel("test_model");
+  auto node = dataManager->getDataFrame();
+  const auto shiftedColumn =
+      systematicManager->getVariationColumnName("test_model", "feature_shift");
+  ASSERT_NE(shiftedColumn, "test_model");
+  auto nominal = node.Take<float>("test_model");
+  auto shifted = node.Take<float>(shiftedColumn);
+  EXPECT_NEAR(shifted->at(0) - nominal->at(0), .7f, 1.e-6f);
+}
+
 /**
  * @brief Test that model returns -1 when runVar is false
  */

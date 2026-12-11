@@ -702,40 +702,35 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
     }
   }
 
-  // Build a single-pass packed input column using a JIT expression,
-  // avoiding the O(N×total) sequential-append chain in DefineVector’s
-  // compiled RVec path (each intermediate Define copies all prior data).
-  {
-    auto df = dataManager_m->getDataFrame();
-    const auto existingColumns = df.GetColumnNames();
-    const std::string packedColName = "input_" + modelName;
-    if (std::find(existingColumns.begin(), existingColumns.end(),
-                  packedColName) == existingColumns.end()) {
-      const auto isVectorColumn = [&df](const std::string &column) {
-        const auto type = df.GetColumnType(column);
-        return type.find("RVec") != std::string::npos ||
-               type.find("vector<") != std::string::npos ||
-               type.find("std::vector") != std::string::npos;
-      };
-      std::string expr = "ROOT::VecOps::RVec<Float_t> __v; __v.reserve(";
-      for (size_t j = 0; j < inputFeatures.size(); ++j) {
-        if (j > 0) expr += " + ";
-        expr += isVectorColumn(inputFeatures[j]) ? inputFeatures[j] + ".size()"
-                                                 : "1";
-      }
-      expr += ");\n";
-      for (const auto &f : inputFeatures) {
-        if (isVectorColumn(f)) {
-          expr += "for (auto &__x : " + f +
-                  ") __v.push_back(static_cast<Float_t>(__x));\n";
-        } else {
-          expr += "__v.push_back(static_cast<Float_t>(" + f + "));\n";
-        }
-      }
-      expr += "return __v;";
-      df = df.Define(packedColName, expr);
-      dataManager_m->setDataFrame(df);
-    }
+  // Pack actual feature bindings for each variation in one pass. The
+  // inference column can then consume the shifted pack and gate together.
+  const std::string packedColName = "input_" + modelName;
+  if (!dataManager_m->getDataFrame().HasColumn(packedColName)) {
+    dataManager_m->DefineWithVariationsFromInputs(
+        packedColName, inputFeatures, *systematicManager_m,
+        [](ROOT::RDF::RNode df, const std::string &output,
+           const std::vector<std::string> &features) {
+          const auto isVectorColumn = [&df](const std::string &column) {
+            const auto type = df.GetColumnType(column);
+            return type.find("RVec") != std::string::npos ||
+                   type.find("vector<") != std::string::npos;
+          };
+          std::string expr = "ROOT::VecOps::RVec<Float_t> __v; __v.reserve(";
+          for (std::size_t j = 0; j < features.size(); ++j) {
+            if (j > 0) expr += " + ";
+            expr += isVectorColumn(features[j]) ? features[j] + ".size()" : "1";
+          }
+          expr += ");\n";
+          for (const auto &feature : features) {
+            if (isVectorColumn(feature))
+              expr += "for (auto &__x : " + feature +
+                      ") __v.push_back(static_cast<Float_t>(__x));\n";
+            else
+              expr += "__v.push_back(static_cast<Float_t>(" + feature + "));\n";
+          }
+          expr += "return __v;";
+          return ROOT::RDF::RNode(df.Define(output, expr));
+        });
   }
 
   const int64_t totalExpectedElements = std::accumulate(
@@ -762,7 +757,7 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
     };
 
     std::string outputColName = modelName + outputSuffix;
-    dataManager_m->Define(outputColName, onnxLambda, {"input_" + modelName, runVar}, *systematicManager_m);
+    dataManager_m->Define(outputColName, onnxLambda, {packedColName, runVar}, *systematicManager_m);
 
   } else {
     auto onnxLambdaMulti = [session, inputShapes, inputElementCounts,
@@ -798,7 +793,7 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
     };
 
     std::string multiOutputColName = modelName + "_outputs" + outputSuffix;
-    dataManager_m->Define(multiOutputColName, onnxLambdaMulti, {"input_" + modelName, runVar}, *systematicManager_m);
+    dataManager_m->Define(multiOutputColName, onnxLambdaMulti, {packedColName, runVar}, *systematicManager_m);
 
     for (size_t i = 0; i < numOutputs; i++) {
       const bool scalarOutput = outputElementCounts[i] == 1;

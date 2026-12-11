@@ -875,6 +875,24 @@ TEST_F(NDHistogramManagerTest, CollectionTransportReusePreservesIndependentRootO
   }
 }
 
+TEST_F(NDHistogramManagerTest, ObservableOnlyVariationFillsItsSystematicBin) {
+  dataManager->DefineNominal("observable", [] { return .25f; });
+  dataManager->DefineNominal("shifted_observable", [] { return 1.25f; });
+  dataManager->DefineNominal("weight", [] { return -2.f; });
+  systematicManager->registerVariationColumn("observable", "shift", "shifted_observable");
+  histInfo info("observable_only", "observable", "", "weight", 2, 0, 2);
+  histogramManager->BookSingleHistogram(info);
+  const auto histogram = histogramManager->GetHistos().front().GetPtr();
+  const Double_t nominal[] = {.5, .5, .5, .5, .25};
+  const Double_t shifted[] = {.5, .5, .5, 1.5, 1.25};
+  for (const auto *point : {nominal, shifted}) {
+    const auto bin = histogram->GetBin(point, false);
+    ASSERT_GE(bin, 0);
+    EXPECT_DOUBLE_EQ(histogram->GetBinContent(bin), -2);
+    EXPECT_DOUBLE_EQ(histogram->GetBinError2(bin), 4);
+  }
+}
+
 TEST_F(NDHistogramManagerTest, InvalidCollectionTransportPolicyRejectsBeforeBooking) {
   configManager->set("histogramSystematics", "false");
   configManager->set("histogramShareCollectionTransport", "yes");
