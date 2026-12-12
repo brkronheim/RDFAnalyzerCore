@@ -20,7 +20,7 @@ _INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_
 _BOOL_OPTIONS = {"make_test_job", "stage_in", "sizing_pilots", "xrdfs_recursive"}
 _CHOICES = {
     "submission_backend": {"auto", "standard", "eossubmit"},
-    "file_source": {"", "rucio", "xrdfs", "opendata", "manifest"},
+    "file_source": {"", "rucio", "xrdfs", "opendata", "manifest", "mixed"},
     "partition": {"auto", "file_group", "file", "entry_range", "events"},
     "entry_range_mode": {"filter", "source"},
     "stitch_mode": {"none", "correctionlib"},
@@ -147,10 +147,10 @@ def _options(raw, base):
         not options.get("file_source") or options.get("partition", "auto") not in {"auto", "events", "entry_range"}
     ):
         raise ValueError("sizing_pilots requires a file_source and partition auto, events, or entry_range")
-    if "file_source_name" in options and options.get("file_source") not in {"rucio", "xrdfs", "opendata"}:
-        raise ValueError("file_source_name requires a Rucio, XRootD, or Open Data source")
-    if options.get("file_source") != "xrdfs" and options.keys() & {"xrdfs_server", "xrdfs_pattern", "xrdfs_recursive"}:
-        raise ValueError("xrdfs options require file_source: xrdfs")
+    if "file_source_name" in options and options.get("file_source") not in {"rucio", "xrdfs", "opendata", "mixed"}:
+        raise ValueError("file_source_name requires a Rucio, XRootD, Open Data, or mixed source")
+    if options.get("file_source") not in {"xrdfs", "mixed"} and options.keys() & {"xrdfs_server", "xrdfs_pattern", "xrdfs_recursive"}:
+        raise ValueError("xrdfs options require file_source: xrdfs or mixed")
     return options
 
 

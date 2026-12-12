@@ -141,6 +141,8 @@ A `DatasetEntry` is a Python dataclass (`@dataclass`) that models a single HEP d
 |---|---|---|---|
 | `das` | `str \| None` | `None` | Comma-separated DAS path(s) for CMS NanoAOD Rucio discovery (e.g. `/TTto2L2Nu.../NANOAODSIM`). |
 | `files` | `list[str]` | `[]` | Explicit list of ROOT file paths or XRootD URLs. Used instead of `das` for open-data or local file inputs. |
+| `xrdfs_path` | `str` | Omitted | Directory to list for an XRootD sample. |
+| `xrdfs_server` | `str` | Production default | XRootD endpoint for this dataset's directory. |
 
 ### Provenance Field
 
@@ -527,6 +529,50 @@ Set `dataset_manifest` in the production spec to the sealed bundle's dataset
 entrypoint. The discovery stage reads the declared datasets and groups the
 resolved file inventory before partitioning. Configure the source in
 `options.file_source`. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
+
+### Mix discovery sources in one production
+
+Set `options.file_source: mixed` in the production spec. In a Snakemake
+campaign, put this setting under the production options that are passed to
+each era spec. The sample manifest still needs just one `datasets` list.
+
+```yaml
+options:
+  file_source: mixed
+  xrdfs_server: root://private.example.org
+```
+
+```yaml
+datasets:
+  - name: central_dy
+    dtype: mc
+    das: /DYto2L-2Jets_MLL-50/ExampleNanoAOD/NANOAODSIM
+
+  - name: private_directory
+    dtype: mc
+    xrdfs_path: /store/user/alice/private_sample
+
+  - name: private_known_files
+    dtype: mc
+    files:
+      - root://another.example.org//private/sample_01.root
+```
+
+A nonempty `files` list is used directly, even if the entry also records
+its parent DAS path. Otherwise, an `xrdfs_path` selects XRootD directory
+listing. Set `xrdfs_server` on the dataset to override the production
+default. The campaign's `xrdfs_pattern` and `xrdfs_recursive` options
+apply to directory samples. Remaining entries resolve their `das`
+paths through the enabled Rucio provider. Entries with no usable input
+source fail preparation.
+
+If a private store allows file reads but disallows directory listing,
+use full file URLs in `files`. Explicit paths must be readable by the
+workers or available to their configured stage-in. Rucio credentials
+and the CMS extension are needed for CMS catalogue lookups. The mixed
+inventory preserves Rucio replica information and file groups alongside
+the other datasets' file lists. Reusing a named mixed inventory requires
+matching discovery inputs for each requested dataset.
 
 ## Legacy Format Compatibility
 

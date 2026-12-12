@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -337,6 +337,58 @@ controller.run_stage(Path(sys.argv[1]))
         dataset, = json.loads(manifest.read_text())["datasets"]
         self.assertEqual(dataset["job_count"], 2)
         self.assertFalse((manifest.parent / "submitted.json").exists())
+
+    def test_prepare_mixed_catalogue_directory_and_explicit_files(self):
+        bundle = self.root / "mixed-bundle"
+        bundle.mkdir()
+        (bundle / "submit.yaml").write_text("enableSkim: false\n")
+        (bundle / "datasets.yaml").write_text(
+            "datasets:\n"
+            "- name: central\n  dtype: data\n  das: /Muon/Run2024/NANOAOD\n"
+            "- name: private_dir\n  dtype: data\n  xrdfs_path: /private/sample\n"
+            "- name: private_explicit\n  dtype: data\n  das: /Parent/Provenance/NANOAOD\n"
+            "  files: [root://direct.example//private/known.root]\n"
+        )
+        seal_bundle(bundle)
+        self.data.update(submit_config="mixed-bundle/submit.yaml",
+                         dataset_manifest="mixed-bundle/datasets.yaml")
+        self.data["options"].update(file_source="mixed", xrdfs_server="root://private.example",
+                                    xrdfs_pattern="*.root", xrdfs_recursive=False)
+        self.write_spec()
+        central = "root://central.example//store/"
+        client = object()
+        query = MagicMock(return_value={
+            "groups": {0: central + "a.root," + central + "b.root", 1: central + "c.root"},
+            "site_redirectors": {"/store/a.root": ["root://alternate.example"]},
+        })
+        provider = SimpleNamespace(get_rucio_client=lambda: client, query_rucio=query)
+        with patch.object(controller, "_WORKSPACE", self.root), \
+             patch("rdfproduction.discovery.load_extension_service", return_value=provider), \
+             patch("rdfproduction.discovery.xrdfs_list_files",
+                   return_value=["root://private.example//private/sample/p.root"]) as xrdfs, \
+             patch("rdfproduction.condor_submission.submit_skim_batches", side_effect=AssertionError):
+            result = controller.run_stage(self.spec)
+        query.assert_called_once()
+        self.assertEqual(query.call_args.args[0], "/Muon/Run2024/NANOAOD")
+        xrdfs.assert_called_once_with("root://private.example", "/private/sample",
+                                      pattern="*.root", recursive=False, strict=True)
+
+        inventory_dir = self.root / "mixedFileList_fixture"
+        inventories = {path.stem: json.loads(path.read_text()) for path in inventory_dir.glob("*.json")}
+        self.assertEqual(inventories["central"]["site_redirectors"],
+                         {"/store/a.root": ["root://alternate.example"]})
+        self.assertEqual({sample: payload["discovery"]["source"] for sample, payload in inventories.items()},
+                         {"central": "rucio", "private_dir": "xrdfs", "private_explicit": "manifest"})
+        files = {
+            dataset["dataset_name"]: [read_config(str(Path(job["job_dir"]) / "submit_config.yaml"))["fileList"]
+                              for job in dataset["jobs"]]
+            for dataset in json.loads(result.read_text())["datasets"]
+        }
+        self.assertEqual(files, {
+            "central": [central + "a.root," + central + "b.root", central + "c.root"],
+            "private_dir": ["root://private.example//private/sample/p.root"],
+            "private_explicit": ["root://direct.example//private/known.root"],
+        })
 
     def test_sizing_pilot_spec_checks_mode_and_controls(self):
         options = self.data["options"]

@@ -141,6 +141,11 @@ a file source, `threads=1`, and partition mode `auto`, `events`, or
 that request Condor sizing pilots. See [job sizing](JOB_SIZING.md) for the
 planning and calibration policies.
 
+Use `file_source: mixed` to put Rucio, XRootD directory discovery and
+explicit files in one production spec. Each dataset chooses its source
+through the fields in its manifest entry. See the
+[mixed manifest example](DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+
 With the XRootD adaptor enabled, workers check read quality and report site
 measurements. After verified completion, look for
 `xrd_site_rankings_update.json` and `job_sizing_update.json` in the run

@@ -222,9 +222,12 @@ Condor jobs before production, set `options.sizing_pilots: true` and choose
 submission-free, so they reject calibration-enabled specs.
 
 Set `options.file_source: manifest` to partition a manifest's explicit file
-lists without querying a catalogue. Rucio, XRootD, and Open Data can reuse an
-existing complete inventory via `options.file_source_name`. XRootD discovery
-also accepts `xrdfs_server`, `xrdfs_pattern`, and `xrdfs_recursive`.
+lists without querying a catalogue. Set `options.file_source: mixed` for one
+manifest containing Rucio DAS paths, XRootD directories, or explicit files.
+See the [mixed manifest example](../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+Rucio, XRootD, Open Data and mixed mode can reuse an existing complete
+inventory via `options.file_source_name`. XRootD listings accept
+`xrdfs_server`, `xrdfs_pattern`, and `xrdfs_recursive` in mixed mode as well.
 
 Choose an intermediate output index or final merge receipt as the Snakemake
 target to run only the requested era and its dependencies. After a local

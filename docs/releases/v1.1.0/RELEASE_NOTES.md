@@ -71,6 +71,11 @@ RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
   file open. `rdfproduction prune-inputs` can produce a new manifest
   from reviewed whole-input exclusions and a verified output index.
   Keep the original manifest and coverage evidence with the campaign.
+- `options.file_source: mixed` supports Rucio DAS entries, XRootD
+  directories and explicit file lists in one manifest and production.
+  Rucio file groups and replica hints remain available to partition
+  planning. A private sample with known file URLs can skip directory
+  listing. See [mixed discovery](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
 - These changes extend the existing Snakemake production workflow.
   See [production configuration and operation](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md)
   and [input caching](../../INPUT_CACHE.md).
