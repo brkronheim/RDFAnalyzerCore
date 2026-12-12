@@ -75,6 +75,15 @@ array conventions have been reviewed for each sample. Use full or sign-only
 generator weights consistently with the inclusive normalization denominator.
 Use a clean campaign for updated payload identities or artifact schemas.
 
+## Discovery defaults
+
+Production specs with a DAS dataset path or XRootD directory can omit
+`options.file_source`. The controller selects mixed discovery when a
+lookup is needed. Explicit modes still take precedence. Keep the
+original explicit mode when resuming a run or reusing a named inventory.
+File-only specs retain direct preparation by default. See the
+[mixed manifest example](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+
 ## Diagnose input and production changes
 
 To reproduce the legacy input-cache choice when investigating a regression,

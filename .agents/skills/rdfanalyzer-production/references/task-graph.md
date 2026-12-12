@@ -23,9 +23,10 @@ with `submit` or `execute`. Use `verify` to check existing output and merge
 receipts. See the [batch-stage contract](../../../../docs/BATCH_SUBMISSION.md#standalone-production-stages)
 for initial submission recovery and the supported resume scope.
 
-For one production using multiple input sources, set
-`options.file_source: mixed`. Each manifest entry selects explicit files,
-an XRootD directory, or a Rucio DAS path. See the
+With `options.file_source` omitted, the production controller selects
+mixed discovery when a dataset needs a Rucio DAS lookup or XRootD listing.
+Each entry can also provide explicit files. A manifest containing only
+explicit files retains direct preparation by default. See the
 [mixed manifest example](../../../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
 
 Use `backend: local` to run every prepared partition through the local skim

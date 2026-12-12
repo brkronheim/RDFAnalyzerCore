@@ -71,8 +71,10 @@ RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
   file open. `rdfproduction prune-inputs` can produce a new manifest
   from reviewed whole-input exclusions and a verified output index.
   Keep the original manifest and coverage evidence with the campaign.
-- `options.file_source: mixed` supports Rucio DAS entries, XRootD
-  directories and explicit file lists in one manifest and production.
+- Discover Rucio DAS entries, XRootD directories and explicit file lists
+  in one production. When `options.file_source` is omitted and a dataset
+  needs a DAS lookup or directory listing, the controller selects mixed
+  discovery. File-only specs keep direct preparation by default.
   Rucio file groups and replica hints remain available to partition
   planning. A private sample with known file URLs can skip directory
   listing. See [mixed discovery](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).

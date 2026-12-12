@@ -60,7 +60,6 @@ production:
       - -DRDF_ANALYSES=vjet-njetpt
       - -DRDF_REQUIRED_EXTENSIONS=cms
   options:
-    file_source: rucio
     output_directory: root://eos.example.org//path/to/vjets/campaign
     x509: /path/to/proxy
     root_setup: env.sh
@@ -120,7 +119,6 @@ exe: /path/to/vjet_njetpt
 submit_config: bundles/2022_preEE/submit_config.yaml
 dataset_manifest: bundles/2022_preEE/datasets.yaml
 options:
-  file_source: rucio
   output_directory: root://eos.example.org//path/to/vjets/pilot/2022_preEE
   x509: /path/to/proxy
 ```
@@ -214,7 +212,8 @@ The command uses local records and works before submission. Pass `--workdir`
 to `status` or `inspect` when using Snakemake's `--directory` option. The same
 `status` command accepts a standalone downstream configuration.
 
-For CMS NanoAOD, set `options.file_source` to `rucio` to load the CMS discovery
+By default, the production controller discovers inputs from DAS paths and
+XRootD directories in the same manifest. CMS DAS lookups use the CMS extension
 provider. The framework applies its automatic Condor partition sizing, adaptive
 retry, and XRootD read-quality policies. To calibrate the job size with real
 Condor jobs before production, set `options.sizing_pilots: true` and choose
@@ -222,9 +221,9 @@ Condor jobs before production, set `options.sizing_pilots: true` and choose
 submission-free, so they reject calibration-enabled specs.
 
 Set `options.file_source: manifest` to partition a manifest's explicit file
-lists without querying a catalogue. Set `options.file_source: mixed` for one
-manifest containing Rucio DAS paths, XRootD directories, or explicit files.
-See the [mixed manifest example](../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+lists without querying a catalogue. A manifest with only explicit files uses
+direct preparation when `options.file_source` is omitted. See the
+[mixed manifest example](../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
 Rucio, XRootD, Open Data and mixed mode can reuse an existing complete
 inventory via `options.file_source_name`. XRootD listings accept
 `xrdfs_server`, `xrdfs_pattern`, and `xrdfs_recursive` in mixed mode as well.

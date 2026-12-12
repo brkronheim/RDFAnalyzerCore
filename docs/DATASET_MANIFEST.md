@@ -527,20 +527,14 @@ assert reloaded.friend_trees[0].alias == "calib"
 
 Set `dataset_manifest` in the production spec to the sealed bundle's dataset
 entrypoint. The discovery stage reads the declared datasets and groups the
-resolved file inventory before partitioning. Configure the source in
-`options.file_source`. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
+resolved file inventory before partitioning. An omitted `options.file_source`
+lets the production spec infer discovery from its inputs. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
 
 ### Mix discovery sources in one production
 
-Set `options.file_source: mixed` in the production spec. In a Snakemake
-campaign, put this setting under the production options that are passed to
-each era spec. The sample manifest still needs just one `datasets` list.
-
-```yaml
-options:
-  file_source: mixed
-  xrdfs_server: root://private.example.org
-```
+Leave `options.file_source` unset to use mixed discovery automatically
+when a dataset needs a DAS lookup or an `xrdfs` listing. Use one
+`datasets` list for both sources and any known file URLs.
 
 ```yaml
 datasets:
@@ -551,6 +545,7 @@ datasets:
   - name: private_directory
     dtype: mc
     xrdfs_path: /store/user/alice/private_sample
+    xrdfs_server: root://private.example.org
 
   - name: private_known_files
     dtype: mc
@@ -561,7 +556,8 @@ datasets:
 A nonempty `files` list is used directly, even if the entry also records
 its parent DAS path. Otherwise, an `xrdfs_path` selects XRootD directory
 listing. Set `xrdfs_server` on the dataset to override the production
-default. The campaign's `xrdfs_pattern` and `xrdfs_recursive` options
+default, or set `options.xrdfs_server` once for multiple directories.
+The campaign's `xrdfs_pattern` and `xrdfs_recursive` options
 apply to directory samples. Remaining entries resolve their `das`
 paths through the enabled Rucio provider. Entries with no usable input
 source fail preparation.
@@ -573,6 +569,12 @@ and the CMS extension are needed for CMS catalogue lookups. The mixed
 inventory preserves Rucio replica information and file groups alongside
 the other datasets' file lists. Reusing a named mixed inventory requires
 matching discovery inputs for each requested dataset.
+
+A manifest with only explicit files keeps direct preparation by default.
+Set `options.file_source: manifest` if you want to partition those files.
+Explicit `file_source` settings take precedence over inference. Use
+`opendata` for Open Data record lookup, and keep the explicit source
+when reusing a named single-source inventory.
 
 ## Legacy Format Compatibility
 

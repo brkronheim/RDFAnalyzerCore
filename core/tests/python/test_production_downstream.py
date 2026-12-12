@@ -22,7 +22,7 @@ class TestRefill(unittest.TestCase):
             source.mkdir()
             (source / "submit.yaml").write_text("enableSkim: false\ntreeList: Events\n")
             (source / "datasets.yaml").write_text(
-                "lumi: 2\ndatasets:\n- name: A\n  dtype: data\n  files: [raw.root]\n")
+                "lumi: 2\ndatasets:\n- name: A\n  dtype: data\n  das: /A/B/NANOAOD\n")
             original = seal_bundle(source)
             spec = root / "refill.json"
             spec.write_text(json.dumps({"version": 1, "name": "refill", "backend": "local",

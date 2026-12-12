@@ -338,7 +338,7 @@ controller.run_stage(Path(sys.argv[1]))
         self.assertEqual(dataset["job_count"], 2)
         self.assertFalse((manifest.parent / "submitted.json").exists())
 
-    def test_prepare_mixed_catalogue_directory_and_explicit_files(self):
+    def test_prepare_defaults_to_mixed_discovery_for_catalogue_and_directory(self):
         bundle = self.root / "mixed-bundle"
         bundle.mkdir()
         (bundle / "submit.yaml").write_text("enableSkim: false\n")
@@ -346,15 +346,15 @@ controller.run_stage(Path(sys.argv[1]))
             "datasets:\n"
             "- name: central\n  dtype: data\n  das: /Muon/Run2024/NANOAOD\n"
             "- name: private_dir\n  dtype: data\n  xrdfs_path: /private/sample\n"
+            "  xrdfs_server: root://private.example\n"
             "- name: private_explicit\n  dtype: data\n  das: /Parent/Provenance/NANOAOD\n"
             "  files: [root://direct.example//private/known.root]\n"
         )
         seal_bundle(bundle)
         self.data.update(submit_config="mixed-bundle/submit.yaml",
                          dataset_manifest="mixed-bundle/datasets.yaml")
-        self.data["options"].update(file_source="mixed", xrdfs_server="root://private.example",
-                                    xrdfs_pattern="*.root", xrdfs_recursive=False)
         self.write_spec()
+        self.assertEqual(controller.inspect_spec(self.spec)["task_parameters"]["file_source"], "mixed")
         central = "root://central.example//store/"
         client = object()
         query = MagicMock(return_value={
@@ -371,7 +371,7 @@ controller.run_stage(Path(sys.argv[1]))
         query.assert_called_once()
         self.assertEqual(query.call_args.args[0], "/Muon/Run2024/NANOAOD")
         xrdfs.assert_called_once_with("root://private.example", "/private/sample",
-                                      pattern="*.root", recursive=False, strict=True)
+                                      pattern="*.root", recursive=True, strict=True)
 
         inventory_dir = self.root / "mixedFileList_fixture"
         inventories = {path.stem: json.loads(path.read_text()) for path in inventory_dir.glob("*.json")}
@@ -389,6 +389,23 @@ controller.run_stage(Path(sys.argv[1]))
             "private_dir": ["root://private.example//private/sample/p.root"],
             "private_explicit": ["root://direct.example//private/known.root"],
         })
+
+    def test_explicit_files_keep_direct_preparation_without_a_discovery_override(self):
+        self.assertNotIn("file_source", controller.inspect_spec(self.spec)["task_parameters"])
+
+    def test_discovery_mode_overrides_inference(self):
+        bundle = self.root / "source-bundle"
+        bundle.mkdir()
+        (bundle / "submit.yaml").write_text("enableSkim: false\n")
+        (bundle / "datasets.yaml").write_text("datasets:\n- name: central\n  das: /A/B/NANOAOD\n")
+        seal_bundle(bundle)
+        self.data.update(submit_config="source-bundle/submit.yaml",
+                         dataset_manifest="source-bundle/datasets.yaml")
+        for mode in ("", "opendata", "rucio"):
+            with self.subTest(mode=mode):
+                self.data["options"]["file_source"] = mode
+                self.write_spec()
+                self.assertEqual(controller.inspect_spec(self.spec)["task_parameters"]["file_source"], mode)
 
     def test_sizing_pilot_spec_checks_mode_and_controls(self):
         options = self.data["options"]

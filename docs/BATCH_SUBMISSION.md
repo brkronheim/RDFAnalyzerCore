@@ -38,7 +38,6 @@ exe: runtime/vjet_njetpt
 submit_config: 2022_preEE/bundle/analysis.yaml
 dataset_manifest: 2022_preEE/bundle/datasets.yaml
 options:
-  file_source: rucio
   files_per_job: 4
   x509: credentials/x509
   output_directory: root://eosuser.cern.ch//eos/user/u/user/vjets_pilot_2022_preEE
@@ -141,9 +140,10 @@ a file source, `threads=1`, and partition mode `auto`, `events`, or
 that request Condor sizing pilots. See [job sizing](JOB_SIZING.md) for the
 planning and calibration policies.
 
-Use `file_source: mixed` to put Rucio, XRootD directory discovery and
-explicit files in one production spec. Each dataset chooses its source
-through the fields in its manifest entry. See the
+Omit `file_source` to discover DAS paths and XRootD directories from a
+single manifest. Each dataset chooses its source through the fields in
+its entry, and can supply explicit files. A manifest with only explicit
+files uses direct preparation. See the
 [mixed manifest example](DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
 
 With the XRootD adaptor enabled, workers check read quality and report site
