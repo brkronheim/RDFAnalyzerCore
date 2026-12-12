@@ -1,5 +1,6 @@
 #include <OnnxManager.h>
 #include <SystematicBundle.h>
+#include <detail/InferenceBatch.h>
 #include <analyzer.h>
 #include <api/IConfigurationProvider.h>
 #include <api/IDataFrameProvider.h>
@@ -46,7 +47,7 @@ std::string toLowerCopy(std::string value) {
 SystematicBundleMode parseBundleMode(const std::string &rawValue,
                                      const std::string &modelName) {
   if (rawValue.empty()) {
-    return SystematicBundleMode::Off;
+    return SystematicBundleMode::Inherit;
   }
 
   const auto normalized = toLowerCopy(trim(rawValue));
@@ -275,28 +276,19 @@ bool supportsScalarPerVariationOutputs(
   return true;
 }
 
-bool supportsBundledInputLayout(IDataFrameProvider &dataManager,
-                                const std::vector<std::string> &columns) {
-  if (columns.empty()) {
-    return true;
+bool hasDynamicBatchAxis(Ort::Session &session,
+                         const std::vector<std::vector<int64_t>> &inputShapes) {
+  for (size_t i = 0; i < inputShapes.size(); ++i) {
+    const auto declared = session.GetInputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape();
+    if (declared.empty() || declared[0] > 0 || inputShapes[i][0] > 0) return false;
   }
-
-  auto df = dataManager.getDataFrame();
-  size_t vectorColumns = 0;
-  for (const auto &column : columns) {
-    if (df.GetColumnType(column).find("RVec") != std::string::npos) {
-      ++vectorColumns;
-    }
+  for (size_t i = 0; i < session.GetOutputCount(); ++i) {
+    const auto shape = session.GetOutputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape();
+    if (shape.empty() || shape[0] >= 0 ||
+        !std::all_of(shape.begin() + 1, shape.end(), [](int64_t dim) { return dim == 1; }))
+      return false;
   }
-
-  if (vectorColumns == 0) {
-    return true;
-  }
-
-  // The bundled path supports exactly one vector-valued ONNX input. Multiple
-  // vector-valued inputs still need a dedicated packer because the current
-  // SystematicBundle helper rejects mixed vector/scalar multi-input layouts.
-  return columns.size() == 1 && vectorColumns == 1;
+  return true;
 }
 
 const Ort::MemoryInfo &cpuMemoryInfo() {
@@ -321,7 +313,7 @@ const std::vector<float> &runBundledModelOutputs(
     const std::vector<const char *> &outputNamePtrs,
     const ROOT::VecOps::RVec<Float_t> &inputVector,
     const ROOT::VecOps::RVec<bool> &activeMask,
-    float disabledValue,
+    bool reuseRows,
     const std::string &modelName) {
   const size_t nVariations = activeMask.size();
   const size_t nOutputs = outputNamePtrs.size();
@@ -329,7 +321,7 @@ const std::vector<float> &runBundledModelOutputs(
       inputRowElementCounts.begin(), inputRowElementCounts.end(), int64_t{0});
 
   thread_local OnnxScratchBuffers scratch;
-  scratch.outputs.assign(nOutputs * nVariations, disabledValue);
+  scratch.outputs.assign(nOutputs * nVariations, -1.0f);
 
   if (nVariations == 0) {
     return scratch.outputs;
@@ -344,17 +336,10 @@ const std::vector<float> &runBundledModelOutputs(
         " elements, expected " + std::to_string(expectedInputSize) + ".");
   }
 
-  std::vector<size_t> activeIndices;
-  activeIndices.reserve(nVariations);
-  for (size_t i = 0; i < nVariations; ++i) {
-    if (activeMask[i]) {
-      activeIndices.push_back(i);
-    }
-  }
-
-  if (activeIndices.empty()) {
-    return scratch.outputs;
-  }
+  const auto rows = rdf::detail::inferenceBatchRows(
+      inputVector, perVariationInputElements, activeMask, reuseRows);
+  const auto &activeIndices = rows.representatives;
+  if (activeIndices.empty()) return scratch.outputs;
 
   const auto &memoryInfo = cpuMemoryInfo();
   if (scratch.ownedInputs.size() < inputShapes.size()) {
@@ -376,6 +361,15 @@ const std::vector<float> &runBundledModelOutputs(
         inputShapes[i], activeBatchSize, paddingSize, modelName, i);
     const int64_t expectedElements = elementCount(runtimeShape, modelName, i);
     const int64_t rowElements = inputRowElementCounts[i];
+
+    if (inputShapes.size() == 1 && activeIndices.size() == nVariations &&
+        runtimeShape[0] == activeBatchSize) {
+      // ORT reads this input in place when its rows already match the tensor.
+      scratch.inputTensors.emplace_back(Ort::Value::CreateTensor<float>(
+          memoryInfo, const_cast<float *>(inputVector.data()), inputVector.size(),
+          runtimeShape.data(), runtimeShape.size()));
+      continue;
+    }
 
     auto &buffer = scratch.ownedInputs[i];
     buffer.assign(static_cast<size_t>(expectedElements), 0.0f);
@@ -432,17 +426,17 @@ const std::vector<float> &runBundledModelOutputs(
       rowElements = totalElements / runtimeBatchSize;
     }
 
-    if (rowElements != 1) {
+    if (rowElements != 1 || runtimeBatchSize < activeBatchSize) {
       throw std::runtime_error("OnnxManager: Bundled inference currently supports only scalar-per-variation outputs; model '" +
                                modelName + "' output index " +
                                std::to_string(outputIndex) + " has row width " +
                                std::to_string(rowElements) + ".");
     }
 
-    for (size_t row = 0; row < activeIndices.size(); ++row) {
-      const size_t variationIndex = activeIndices[row];
-      scratch.outputs[outputIndex * nVariations + variationIndex] =
-          outputData[row * rowElements];
+    for (size_t variation = 0; variation < nVariations; ++variation) {
+      const auto row = rows.rowForVariation[variation];
+      if (row != rdf::detail::InferenceBatchRows::disabled)
+        scratch.outputs[outputIndex * nVariations + variation] = outputData[row];
     }
   }
 
@@ -569,138 +563,11 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
   const auto &inputShapes = model_inputShapes_m.at(modelName);
   const auto &inputElementCounts = model_inputElementCounts_m.at(modelName);
   const auto &outputElementCounts = model_outputElementCounts_m.at(modelName);
-  const auto &inputNames = model_inputNames_m.at(modelName);
   const auto &outputNames = model_outputNames_m.at(modelName);
   const auto &outputShapes = model_outputShapes_m.at(modelName);
   const auto &inputNamePtrs = model_inputNamePtrs_m.at(modelName);
   const auto &outputNamePtrs = model_outputNamePtrs_m.at(modelName);
   const int64_t paddingSize = model_paddingSize_m.at(modelName);
-
-  const auto bundleModeIt = model_bundleModes_m.find(modelName);
-  const SystematicBundleMode bundleMode =
-      (bundleModeIt != model_bundleModes_m.end())
-          ? bundleModeIt->second
-          : SystematicBundleMode::Off;
-  const bool bundleRequested = bundleMode != SystematicBundleMode::Off;
-
-  if (bundleRequested) {
-    const bool scalarInputs = supportsBundledInputLayout(*dataManager_m, inputFeatures);
-    const bool scalarOutputs = supportsScalarPerVariationOutputs(outputShapes, modelName);
-    const bool bundleSupported = scalarInputs && scalarOutputs;
-
-    if (!bundleSupported) {
-      if (bundleMode == SystematicBundleMode::Required) {
-        throw std::runtime_error(
-            "OnnxManager: systematicBundle is required for model '" + modelName +
-            "' but the model uses unsupported input/output shapes for the bundled path.");
-      }
-    } else {
-      const auto variationLabels = resolveVariationLabels(
-          *systematicManager_m, *dataManager_m,
-          ISystematicManager::CANONICAL_SYST_BRANCH_NAME);
-      const size_t nVariations = variationLabels.size();
-      const auto &selectionMaskColumn = model_selectionMaskColumns_m.at(modelName);
-      const bool hasInputSystematics = std::any_of(
-          inputFeatures.begin(), inputFeatures.end(),
-          [&](const std::string &feature) {
-            return hasUsableSystematicColumns(*dataManager_m, *systematicManager_m,
-                                              feature, variationLabels);
-          });
-      const bool hasRunVarSystematics = hasUsableSystematicColumns(
-          *dataManager_m, *systematicManager_m, runVar, variationLabels);
-      const bool hasSelectionMaskSystematics =
-          !selectionMaskColumn.empty() &&
-          hasUsableSystematicColumns(*dataManager_m, *systematicManager_m,
-                                     selectionMaskColumn, variationLabels);
-
-      const std::string bundleTag = modelName + outputSuffix;
-      const std::string inputBundleName =
-          makeBundleColumnName(bundleTag, "input");
-      const std::string runMaskBundleName =
-          makeBundleColumnName(bundleTag, "run_mask");
-      const std::string selectionMaskBundleName =
-          makeBundleColumnName(bundleTag, "selection_mask");
-      const std::string resultBundleName =
-          makeBundleColumnName(bundleTag, "result");
-
-      definePackedInputBundle(*dataManager_m, *systematicManager_m, inputFeatures,
-                              variationLabels, inputBundleName,
-                              hasInputSystematics);
-      defineSelectionMaskBundle(*dataManager_m, *systematicManager_m, runVar,
-                                variationLabels, runMaskBundleName,
-                                hasRunVarSystematics);
-      if (!selectionMaskColumn.empty()) {
-        defineSelectionMaskBundle(*dataManager_m, *systematicManager_m,
-                                  selectionMaskColumn, variationLabels,
-                                  selectionMaskBundleName,
-                                  hasSelectionMaskSystematics);
-      }
-
-      auto df = dataManager_m->getDataFrame();
-      if (!selectionMaskColumn.empty()) {
-        auto bundledLambda = [session, inputShapes, inputRowElementCounts = model_inputRowElementCounts_m.at(modelName),
-                              paddingSize, inputNamePtrs, outputNamePtrs,
-                              modelName, numOutputs = outputNames.size(),
-                              nVariations](const ROOT::VecOps::RVec<Float_t> &inputVector,
-                                           const ROOT::VecOps::RVec<bool> &runMask,
-                                           const ROOT::VecOps::RVec<bool> &selectionMask)
-            -> ROOT::VecOps::RVec<Float_t> {
-          ROOT::VecOps::RVec<bool> activeMask(nVariations, false);
-          for (size_t i = 0; i < nVariations; ++i) {
-            const bool runEnabled = (i < runMask.size()) ? runMask[i] : false;
-            const bool selectionEnabled =
-                (i < selectionMask.size()) ? selectionMask[i] : false;
-            activeMask[i] = runEnabled && selectionEnabled;
-          }
-          const auto &outputs = runBundledModelOutputs(
-              *session, inputShapes, inputRowElementCounts, paddingSize,
-              inputNamePtrs, outputNamePtrs, inputVector, activeMask, -1.0f,
-              modelName);
-          return ROOT::VecOps::RVec<Float_t>(outputs.begin(), outputs.end());
-        };
-        df = df.Define(resultBundleName, bundledLambda,
-                       {inputBundleName, runMaskBundleName,
-                        selectionMaskBundleName});
-      } else {
-        auto bundledLambda = [session, inputShapes, inputRowElementCounts = model_inputRowElementCounts_m.at(modelName),
-                              paddingSize, inputNamePtrs, outputNamePtrs,
-                              modelName, numOutputs = outputNames.size(),
-                              nVariations](const ROOT::VecOps::RVec<Float_t> &inputVector,
-                                           const ROOT::VecOps::RVec<bool> &runMask)
-            -> ROOT::VecOps::RVec<Float_t> {
-          ROOT::VecOps::RVec<bool> activeMask(nVariations, false);
-          for (size_t i = 0; i < nVariations; ++i) {
-            activeMask[i] = (i < runMask.size()) ? runMask[i] : false;
-          }
-          const auto &outputs = runBundledModelOutputs(
-              *session, inputShapes, inputRowElementCounts, paddingSize,
-              inputNamePtrs, outputNamePtrs, inputVector, activeMask, -1.0f,
-              modelName);
-          return ROOT::VecOps::RVec<Float_t>(outputs.begin(), outputs.end());
-        };
-        df = df.Define(resultBundleName, bundledLambda,
-                       {inputBundleName, runMaskBundleName});
-      }
-      dataManager_m->setDataFrame(df);
-
-      if (outputNames.size() == 1) {
-        fanOutScalarResultBundle(*dataManager_m, *systematicManager_m,
-                                 modelName + outputSuffix, variationLabels,
-                                 resultBundleName, true);
-      } else {
-        std::vector<std::string> outputBaseNames;
-        outputBaseNames.reserve(outputNames.size());
-        for (size_t i = 0; i < outputNames.size(); ++i) {
-          outputBaseNames.push_back(modelName + "_output" +
-                                    std::to_string(i) + outputSuffix);
-        }
-        fanOutMultiOutputResultBundle(*dataManager_m, *systematicManager_m,
-                                      outputBaseNames, variationLabels,
-                                      resultBundleName, true);
-      }
-      return;
-    }
-  }
 
   // Pack actual feature bindings for each variation in one pass. The
   // inference column can then consume the shifted pack and gate together.
@@ -733,6 +600,83 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
         });
   }
 
+  const auto bundleMode = model_bundleModes_m.at(modelName);
+  const auto &selectionMaskColumn = model_selectionMaskColumns_m.at(modelName);
+  const std::string bundleTag = modelName + outputSuffix;
+  std::string gate = runVar;
+  if (!selectionMaskColumn.empty() && bundleMode != SystematicBundleMode::Off) {
+    gate = makeBundleColumnName(bundleTag, "gate");
+    dataManager_m->Define(gate, [](bool run, bool selected) { return run && selected; },
+                          {runVar, selectionMaskColumn}, *systematicManager_m);
+  }
+
+  if (bundleMode != SystematicBundleMode::Off) {
+    const auto variationLabels = resolveInputVariationLabels(
+        *systematicManager_m, {packedColName, gate});
+    const bool dynamicBatch = variationLabels.size() > 1 &&
+        hasDynamicBatchAxis(*session, inputShapes);
+    const auto hasRoomForBatch = [](const auto &shapes) {
+      return std::all_of(shapes.begin(), shapes.end(),
+                         [](const auto &shape) { return !shape.empty() && shape[0] != 1; });
+    };
+    const bool explicitBundle = bundleMode != SystematicBundleMode::Inherit &&
+        (variationLabels.size() == 1 ||
+         (hasRoomForBatch(inputShapes) && hasRoomForBatch(outputShapes)));
+    const bool scalarOutputs = supportsScalarPerVariationOutputs(outputShapes, modelName);
+    if (scalarOutputs && (dynamicBatch || explicitBundle)) {
+      const auto &rowWidths = model_inputRowElementCounts_m.at(modelName);
+      const auto rowWidth = std::accumulate(rowWidths.begin(), rowWidths.end(), int64_t{0});
+      const auto paddedRow = makeBundleColumnName(bundleTag, "row");
+      dataManager_m->Define(
+          paddedRow, [rowWidth, modelName](const ROOT::VecOps::RVec<float> &input, bool enabled) {
+            if (!enabled) return ROOT::VecOps::RVec<float>(static_cast<size_t>(rowWidth), 0.0f);
+            if (input.size() > static_cast<size_t>(rowWidth)) {
+              throw std::runtime_error("OnnxManager: Packed input exceeds one row for model '" +
+                                       modelName + "'.");
+            }
+            auto row = input;
+            row.resize(static_cast<size_t>(rowWidth), 0.0f);
+            return row;
+          }, {packedColName, gate}, *systematicManager_m);
+
+      const auto inputBundle = makeBundleColumnName(bundleTag, "input");
+      const auto gateBundle = makeBundleColumnName(bundleTag, "run_mask");
+      const auto resultBundle = makeBundleColumnName(bundleTag, "result");
+      definePackedInputBundle(*dataManager_m, *systematicManager_m, {paddedRow},
+                              variationLabels, inputBundle, true);
+      defineSelectionMaskBundle(*dataManager_m, *systematicManager_m, gate,
+                                variationLabels, gateBundle, true);
+      dataManager_m->DefineNominal(
+          resultBundle, [session, inputShapes, rowWidths, paddingSize, inputNamePtrs,
+                         outputNamePtrs, dynamicBatch, modelName](
+                            const ROOT::VecOps::RVec<float> &inputs,
+                            const ROOT::VecOps::RVec<bool> &active) {
+            const auto &outputs = runBundledModelOutputs(
+                *session, inputShapes, rowWidths, paddingSize, inputNamePtrs,
+                outputNamePtrs, inputs, active, dynamicBatch, modelName);
+            return ROOT::VecOps::RVec<float>(outputs.begin(), outputs.end());
+          }, {inputBundle, gateBundle});
+
+      if (outputNames.size() == 1) {
+        fanOutScalarResultBundle(*dataManager_m, *systematicManager_m,
+                                 bundleTag, variationLabels, resultBundle, true);
+      } else {
+        std::vector<std::string> outputBaseNames;
+        outputBaseNames.reserve(outputNames.size());
+        for (size_t i = 0; i < outputNames.size(); ++i)
+          outputBaseNames.push_back(modelName + "_output" + std::to_string(i) + outputSuffix);
+        fanOutMultiOutputResultBundle(*dataManager_m, *systematicManager_m,
+                                      outputBaseNames, variationLabels, resultBundle, true);
+      }
+      return;
+    }
+    if (bundleMode == SystematicBundleMode::Required) {
+      throw std::runtime_error(
+          "OnnxManager: systematicBundle is required for model '" + modelName +
+          "' but its tensor shapes cannot provide one score per requested variation row.");
+    }
+  }
+
   const int64_t totalExpectedElements = std::accumulate(
       inputElementCounts.begin(), inputElementCounts.end(), int64_t{0});
   const size_t numOutputs = outputNames.size();
@@ -757,7 +701,7 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
     };
 
     std::string outputColName = modelName + outputSuffix;
-    dataManager_m->Define(outputColName, onnxLambda, {packedColName, runVar}, *systematicManager_m);
+    dataManager_m->Define(outputColName, onnxLambda, {packedColName, gate}, *systematicManager_m);
 
   } else {
     auto onnxLambdaMulti = [session, inputShapes, inputElementCounts,
@@ -793,7 +737,7 @@ void OnnxManager::applyModel(const std::string &modelName, const std::string &ou
     };
 
     std::string multiOutputColName = modelName + "_outputs" + outputSuffix;
-    dataManager_m->Define(multiOutputColName, onnxLambdaMulti, {packedColName, runVar}, *systematicManager_m);
+    dataManager_m->Define(multiOutputColName, onnxLambdaMulti, {packedColName, gate}, *systematicManager_m);
 
     for (size_t i = 0; i < numOutputs; i++) {
       const bool scalarOutput = outputElementCounts[i] == 1;

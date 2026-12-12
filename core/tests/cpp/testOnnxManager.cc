@@ -1,4 +1,5 @@
 #include <OnnxManager.h>
+#include <SystematicBundle.h>
 #include <test_util.h>
 #include <ConfigurationManager.h>
 #include <DataManager.h>
@@ -167,7 +168,7 @@ TEST_F(OnnxManagerTest, ApplyModel_Valid) {
   EXPECT_NE(result->at(1), -1.0f);
 }
 
-TEST_F(OnnxManagerTest, ShiftedFeaturesReachOrdinaryInferenceWithFixedGate) {
+TEST_F(OnnxManagerTest, DefaultSystematicBatchPreservesExplicitVariation) {
   dataManager->DefineNominal("feature1", [] { return 1.f; });
   dataManager->DefineNominal("feature1_shift", [] { return 4.f; });
   dataManager->DefineNominal("feature2", [] { return 2.f; });
@@ -175,14 +176,71 @@ TEST_F(OnnxManagerTest, ShiftedFeaturesReachOrdinaryInferenceWithFixedGate) {
   dataManager->DefineNominal("run_number", [] { return true; });
   systematicManager->registerVariationColumn("feature1", "feature_shift", "feature1_shift");
 
+  systematicManager->registerSystematic("weight", {"eventWeight"});
   onnxManager->applyModel("test_model");
   auto node = dataManager->getDataFrame();
+  EXPECT_TRUE(node.HasColumn(makeBundleColumnName("test_model", "result")));
+  EXPECT_FALSE(node.HasColumn("SystematicCounter"));
+  EXPECT_FALSE(node.HasColumn("test_model_weightUp"));
+  EXPECT_EQ(systematicManager->getSystematics().count("feature_shift"), 0u);
   const auto shiftedColumn =
       systematicManager->getVariationColumnName("test_model", "feature_shift");
   ASSERT_NE(shiftedColumn, "test_model");
   auto nominal = node.Take<float>("test_model");
   auto shifted = node.Take<float>(shiftedColumn);
   EXPECT_NEAR(shifted->at(0) - nominal->at(0), .7f, 1.e-6f);
+}
+
+TEST_F(OnnxManagerTest, ExplicitOffKeepsIndependentInferenceForDynamicModel) {
+  dataManager->DefineNominal("feature4", [] { return 1.f; });
+  dataManager->DefineNominal("feature4_shift", [] { return 4.f; });
+  dataManager->DefineNominal("feature5", [] { return 2.f; });
+  dataManager->DefineNominal("feature6", [] { return 3.f; });
+  dataManager->DefineNominal("run_number2", [] { return true; });
+  systematicManager->registerVariationColumn("feature4", "feature_shift", "feature4_shift");
+
+  onnxManager->applyModel("test_model2");
+  auto node = dataManager->getDataFrame();
+  EXPECT_FALSE(node.HasColumn(makeBundleColumnName("test_model2", "result")));
+  auto nominal = node.Take<float>("test_model2");
+  auto shifted = node.Take<float>("test_model2_feature_shift");
+  EXPECT_NE(shifted->at(0), nominal->at(0));
+}
+
+TEST_F(OnnxManagerTest, FixedBatchOfOneKeepsShiftedOrdinaryInference) {
+  dataManager->DefineNominal("feature1", [] { return 1.f; });
+  dataManager->DefineNominal("feature1_shift", [] { return 4.f; });
+  dataManager->DefineNominal("feature2", [] { return 2.f; });
+  dataManager->DefineNominal("feature3", [] { return 3.f; });
+  dataManager->DefineNominal("run_number", [] { return true; });
+  systematicManager->registerVariationColumn("feature1", "feature_shift", "feature1_shift");
+
+  onnxManager->applyModel("test_model_padded");
+  auto node = dataManager->getDataFrame();
+  EXPECT_FALSE(node.HasColumn(makeBundleColumnName("test_model_padded", "result")));
+  auto nominal = node.Take<float>("test_model_padded");
+  auto shifted = node.Take<float>("test_model_padded_feature_shift");
+  EXPECT_FLOAT_EQ(nominal->at(0), 6.f);
+  EXPECT_FLOAT_EQ(shifted->at(0), 9.f);
+}
+
+TEST_F(OnnxManagerTest, DynamicBatchPadsEachVectorVariationIndependently) {
+  using ROOT::VecOps::RVec;
+  dataManager->DefineNominal("features", [] { return RVec<float>{1.f, 2.f}; });
+  dataManager->DefineNominal("features_up", [] { return RVec<float>{1.f, 2.f, 3.f}; });
+  dataManager->DefineNominal("features_down", [] { return RVec<float>{1.f, 2.f, 0.f}; });
+  dataManager->DefineNominal("run_number", [] { return true; });
+  systematicManager->registerVariationColumns("features", "JES", "features_up", "features_down");
+
+  onnxManager->setModelFeatures("test_model", {"features"});
+  onnxManager->applyModel("test_model");
+  auto node = dataManager->getDataFrame();
+  ASSERT_TRUE(node.HasColumn(makeBundleColumnName("test_model", "result")));
+  auto nominal = node.Take<float>("test_model");
+  auto up = node.Take<float>("test_model_JESUp");
+  auto down = node.Take<float>("test_model_JESDown");
+  EXPECT_NEAR(up->at(0) - nominal->at(0), .7f, 1.e-6f);
+  EXPECT_FLOAT_EQ(down->at(0), nominal->at(0));
 }
 
 /**

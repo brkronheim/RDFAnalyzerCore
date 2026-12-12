@@ -19,6 +19,12 @@ actual dependency path. Save a small comparison with bin contents, flows,
 sumw2 and selected variation labels. Refit whenever the expected templates
 or observations change.
 
+Eligible ONNX exports also begin grouping same-event variations and
+sharing scores for identical input rows. Compare existing scores and
+templates if the model is sensitive to batch composition. Set
+`systematicBundle: off` in its ONNX model entry to evaluate each variation
+independently. See [batch eligibility and configuration](../../ONNX_IMPLEMENTATION.md#same-event-systematic-inference).
+
 ## Rebuild and review configurations
 
 Recompile any native analysis or extension against the matched Core/CMS

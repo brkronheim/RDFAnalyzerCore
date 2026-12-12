@@ -112,13 +112,30 @@ RDataFrame loop. The nominal and up gates passed and returned scores of 2
 and 5. The down gate failed and returned -1. The wrapper ran exactly twice. Unaffected features
 retain their nominal values in the shifted input vectors.
 
-ONNX also has an optional `systematicBundle` execution path. For a supported
-model, it packs active variation rows from the same event into one inference
-call, then maps the results back to the corresponding variations. It can
-combine the run gate with a selection mask. SOFIE has no such configuration
-or batched callable contract. Its feature packing groups inputs **within**
-one variation. OpenBLAS accelerates the generated numerical kernels inside
-each enabled call.
+A generated SOFIE session that supports batched inference can use the
+five-argument registration overload. Pass the usual scalar callable and a
+`SofieBatchInferenceFunction`.
+
+```cpp
+manager.registerModel("classifier", inferOne, features, "has_jet", inferBatch);
+```
+
+`inferBatch` receives a flat `const std::vector<float>&` in row-major feature
+order and a `std::size_t` row count. Return one score per row matching the
+first output of `inferOne`. The adapter should use a batch-capable generated
+session and accept any requested positive row count. For a fixed-capacity
+session, the adapter can split work into supported sizes or pad a final
+batch and return only the requested scores. Keep the generated sessions
+thread-safe as for scalar inference.
+
+When a batch callable is registered and more than one input or gate
+variation is relevant, the framework groups enabled rows from the same
+event. Identical packed inputs share a score and false gates retain
+`-1.0f`. Batch registration expects scalar feature columns. The
+four-argument registration continues to run the scalar callable for each
+enabled variation. Use it if the generated session only evaluates one
+row or when comparing predictions with independent inference.
+
 
 The NLO ensemble's raw output shape `[1, 20, 18]` contains bootstrap replicas
 and model heads. Those 360 values belong to one evaluation. The ONNX bundle

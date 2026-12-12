@@ -686,6 +686,12 @@ public:
         std::shared_ptr<SofieInferenceFunction> inferenceFunc,
         const std::vector<std::string>& features,
         const std::string& runVar);
+    void registerModel(
+        const std::string& name,
+        std::shared_ptr<SofieInferenceFunction> inferenceFunc,
+        const std::vector<std::string>& features,
+        const std::string& runVar,
+        SofieBatchInferenceFunction batchInference);
     void applyModel(const std::string& modelName);
     void applyAllModels();
     std::shared_ptr<SofieInferenceFunction> getModel(const std::string& key) const;
@@ -699,6 +705,9 @@ Register each callable, then apply it after its feature and gate columns
 exist. The resulting column is a scalar `Float_t` named after the model.
 The manager publishes element zero for enabled events, throws on an empty
 result, and publishes `-1.0f` when the gate is false.
+
+The batch callable takes flat feature rows and their count and returns
+one score per row. See [same-event systematic inference for SOFIE](SOFIE_IMPLEMENTATION.md#systematic-variations).
 
 See the [generated-session example](SOFIE_IMPLEMENTATION.md#register-and-apply-the-compiled-model).
 

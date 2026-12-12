@@ -49,6 +49,10 @@ JIT expressions, Numba kernels, and steering compiled analyses.
 
 ## Production and inference
 
+- Compatible ONNX models batch enabled systematic variations of the same
+  event by default and reuse scores for identical inputs. Set
+  `systematicBundle: off` to use ordinary inference. SOFIE uses the same
+  grouping and reuse when registered with a batch-capable callable.
 - Optimized ROOT input caching defaults to enabled where supported. For
   sequential XRootD-adaptor input the compatible shared-transport lookahead
   can prefetch the next remote file. ROOT input-read integrity errors are

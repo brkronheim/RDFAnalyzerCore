@@ -1,4 +1,7 @@
 #include <SofieManager.h>
+#include <RDFColumnPacker.h>
+#include <SystematicBundle.h>
+#include <detail/InferenceBatch.h>
 #include <analyzer.h>
 #include <api/IConfigurationProvider.h>
 #include <api/IDataFrameProvider.h>
@@ -25,11 +28,66 @@ void SofieManager::applyModel(const std::string &modelName) {
   const auto &inputFeatures = getModelFeatures(modelName);
   const auto &runVar = getRunVar(modelName);
   
-  // Create input vector column from the features
-  dataManager_m->DefineVector("input_" + modelName, inputFeatures, "Float_t", *systematicManager_m);
-  
-  auto inferenceFunc = this->objects_m.at(modelName);
-  
+  const auto inputColumn = "input_" + modelName;
+  dataManager_m->DefineVector(inputColumn, inputFeatures, "Float_t", *systematicManager_m);
+  const auto inferenceFunc = objects_m.at(modelName);
+  const auto batch = batchInference_m.find(modelName);
+  if (batch != batchInference_m.end()) {
+    const auto variationLabels =
+        resolveInputVariationLabels(*systematicManager_m, {inputColumn, runVar});
+    auto df = dataManager_m->getDataFrame();
+    const bool scalarFeatures = !inputFeatures.empty() &&
+        std::all_of(inputFeatures.begin(), inputFeatures.end(), [&](const auto &feature) {
+          for (const auto &label : variationLabels) {
+            const auto type = df.GetColumnType(systematicManager_m->getVariationColumnName(feature, label));
+            if (rdfcolumnpacker::isRVecColumnType(type) || type.find("vector<") != std::string::npos)
+              return false;
+          }
+          return true;
+        });
+    if (variationLabels.size() > 1 && scalarFeatures) {
+      const auto inputBundle = makeBundleColumnName(modelName, "input");
+      const auto gateBundle = makeBundleColumnName(modelName, "run_mask");
+      const auto resultBundle = makeBundleColumnName(modelName, "result");
+      definePackedInputBundle(*dataManager_m, *systematicManager_m, {inputColumn},
+                              variationLabels, inputBundle, true);
+      defineSelectionMaskBundle(*dataManager_m, *systematicManager_m, runVar,
+                                variationLabels, gateBundle, true);
+      dataManager_m->DefineNominal(
+          resultBundle, [infer = batch->second, width = inputFeatures.size(), modelName](
+                            const ROOT::VecOps::RVec<float> &inputs,
+                            const ROOT::VecOps::RVec<bool> &active) {
+            if (inputs.size() != width * active.size()) {
+              throw std::runtime_error("SofieManager: Expected one scalar per feature per row for '" +
+                                       modelName + "'.");
+            }
+            const auto rows = rdf::detail::inferenceBatchRows(inputs, width, active);
+            ROOT::VecOps::RVec<float> result(active.size(), -1.0f);
+            if (rows.representatives.empty()) return result;
+
+            std::vector<float> uniqueInputs;
+            uniqueInputs.reserve(rows.representatives.size() * width);
+            for (const auto i : rows.representatives) {
+              const auto first = inputs.begin() + i * width;
+              uniqueInputs.insert(uniqueInputs.end(), first, first + width);
+            }
+            const auto scores = (*infer)(uniqueInputs, rows.representatives.size());
+            if (scores.size() != rows.representatives.size()) {
+              throw std::runtime_error("SofieManager: Expected one score per batch row for '" +
+                                       modelName + "'.");
+            }
+            for (std::size_t i = 0; i < result.size(); ++i) {
+              const auto row = rows.rowForVariation[i];
+              if (row != rdf::detail::InferenceBatchRows::disabled) result[i] = scores[row];
+            }
+            return result;
+          }, {inputBundle, gateBundle});
+      fanOutScalarResultBundle(*dataManager_m, *systematicManager_m, modelName,
+                               variationLabels, resultBundle, true);
+      return;
+    }
+  }
+
   // Create lambda that calls the SOFIE inference function
   auto sofieLambda = [inferenceFunc, modelName](ROOT::VecOps::RVec<Float_t> &inputVector,
                                       bool runFlag) -> Float_t {
@@ -50,7 +108,7 @@ void SofieManager::applyModel(const std::string &modelName) {
     return output[0];
   };
   
-  dataManager_m->Define(modelName, sofieLambda, {"input_" + modelName, runVar}, *systematicManager_m);
+  dataManager_m->Define(modelName, sofieLambda, {inputColumn, runVar}, *systematicManager_m);
 }
 
 /**
@@ -121,6 +179,19 @@ void SofieManager::registerModel(const std::string &name,
   objects_m.emplace(name, inferenceFunc);
   features_m.emplace(name, features);
   model_runVars_m.emplace(name, runVar);
+}
+
+void SofieManager::registerModel(const std::string &name,
+                                 std::shared_ptr<SofieInferenceFunction> inferenceFunc,
+                                 const std::vector<std::string> &features,
+                                 const std::string &runVar,
+                                 SofieBatchInferenceFunction batchInference) {
+  if (!batchInference)
+    throw std::invalid_argument("SofieManager: Empty batch callable for '" + name + "'.");
+  if (!objects_m.count(name))
+    batchInference_m.emplace(name, std::make_shared<SofieBatchInferenceFunction>(
+                                     std::move(batchInference)));
+  registerModel(name, std::move(inferenceFunc), features, runVar);
 }
 
 /**

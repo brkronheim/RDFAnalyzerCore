@@ -6,6 +6,7 @@
 #include <ROOT/RVec.hxx>
 #include <gtest/gtest.h>
 #include <memory>
+#include <atomic>
 #include <string>
 #include <vector>
 #include <ManagerFactory.h>
@@ -89,6 +90,40 @@ protected:
   std::unique_ptr<NullOutputSink> skimSink;
   std::unique_ptr<NullOutputSink> metaSink;
 };
+
+TEST_F(SofieManagerTest, BatchesUniqueEnabledRowsAndProjectsAllVariations) {
+  dataManager->DefineNominal("feature", [] { return 2.f; });
+  dataManager->DefineNominal("feature_up", [] { return 5.f; });
+  dataManager->DefineNominal("feature_down", [] { return 2.f; });
+  dataManager->DefineNominal("gate", [](ULong64_t i) { return i == 0; }, {"rdfentry_"});
+  dataManager->DefineNominal("gate_disabled", [] { return false; });
+  systematicManager->registerVariationColumns("feature", "JES", "feature_up", "feature_down");
+  systematicManager->registerVariationColumn("gate", "veto", "gate_disabled");
+
+  std::atomic<unsigned> calls{0};
+  auto single = std::make_shared<SofieInferenceFunction>(mockSofieInference);
+  sofieManager->registerModel("batched_sofie", single, {"feature"}, "gate",
+      [&](const std::vector<float> &inputs, std::size_t rows) {
+        ++calls;
+        EXPECT_EQ(rows, 2u);
+        EXPECT_EQ(inputs.size(), rows);
+        return inputs;
+      });
+  sofieManager->applyModel("batched_sofie");
+
+  auto node = dataManager->getDataFrame();
+  auto nominal = node.Take<float>("batched_sofie");
+  auto up = node.Take<float>("batched_sofie_JESUp");
+  auto down = node.Take<float>("batched_sofie_JESDown");
+  auto veto = node.Take<float>("batched_sofie_veto");
+  EXPECT_EQ(*nominal, (std::vector<float>{2.f, -1.f}));
+  EXPECT_EQ(*up, (std::vector<float>{5.f, -1.f}));
+  EXPECT_EQ(*down, *nominal);
+  EXPECT_EQ(*veto, (std::vector<float>{-1.f, -1.f}));
+  EXPECT_EQ(calls.load(), 1u);
+  EXPECT_EQ(systematicManager->getVariationColumnName("batched_sofie", "veto"),
+            "batched_sofie_veto");
+}
 
 // Construction
 TEST_F(SofieManagerTest, YamlConfigProvidesFeaturesAndGateBeforeFunctionRegistration) {

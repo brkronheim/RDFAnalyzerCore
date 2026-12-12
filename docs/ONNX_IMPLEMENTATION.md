@@ -47,6 +47,30 @@ useCuda: true
 cudaDeviceId: 0
 ```
 
+### Same-event systematic inference
+
+ONNX batches by default when registered variations affect the model's
+inputs or run gate, its input and output tensors have a dynamic leading
+batch axis, and each output tensor has one scalar per row. The framework
+zero-pads each input row as needed, batches enabled rows from one event,
+and projects the scores into the same nominal and varied columns. Rows
+with bitwise identical packed inputs share one score. Variations that
+affect only event weights do not add inference rows. A false gate yields
+`-1.0f` and a batch with no enabled rows skips the model call.
+
+Set `systematicBundle: off` for an export whose predictions depend on which
+other rows are in its batch, or to compare against ordinary inference.
+The default also uses ordinary inference for fixed batch sizes and for
+outputs with multiple values per row. Register shifted features and gates
+before applying the model on either path.
+
+Set `systematicBundle: auto` or `required` to request the fixed-batch bundle
+layout explicitly for a model that yields one scalar per row. The active
+rows must fit its fixed batch dimension. The manager zero-fills unused
+batch slots and projects one scalar per variation. `required` reports an
+error for unsupported output layouts. With bundling enabled, an optional
+`selectionMaskColumn` is combined with `runVar` for each variation.
+
 ### Input Padding for Fixed-Size Models
 
 ONNX models with fixed-size inputs (e.g., transformer attention mechanisms) now support automatic zero-padding. This is particularly useful for models that require a specific input size but process variable-length sequences.
@@ -67,10 +91,6 @@ Add `paddingSize` parameter to your model configuration:
 - Input vectors shorter than `paddingSize` are zero-padded to the specified size
 - Input vectors longer than the model's expected packed input size are rejected with a runtime error
 - Omitting `paddingSize` preserves existing behavior for fixed known shapes, but dynamic dimensions still require `paddingSize` or explicit `inputShapes`
-- `systematicBundle=auto` or `required` can batch active variations of one event in a single ONNX call. The bundle accepts scalar feature columns or one vector-valued feature column, and requires each output tensor to yield one scalar per variation row. For unsupported layouts, `auto` uses the ordinary path and `required` reports an error.
-- The active rows must fit the model's batch dimension. Remaining slots in a larger fixed batch are zero-padded. With no active rows, inference is skipped. [SOFIE systematic execution](SOFIE_IMPLEMENTATION.md#systematic-variations) describes how compiled callables consume variations.
-- `selectionMaskColumn=<column>` applies on the bundled path. Masked rows retain the disabled sentinel value.
-- In ordinary execution (`off` or an unsupported `auto` layout), the current ONNX input packer builds a nominal `input_<model>` column. If feature-only shifts must propagate in this path, define that packed column and its variation mappings before `applyModel`; the manager reuses it. Gate shifts propagate through the score definition. Include any required selection in the run gate on this path.
 
 **Example**:
 
@@ -80,7 +100,7 @@ Add `paddingSize` parameter to your model configuration:
 // After padding: RVec<float>{1.0, 2.0, 3.0, 0.0, 0.0, ..., 0.0}  (size 128)
 
 // Input: RVec<float>{...300 elements...}  (size 300)
-// After truncation: RVec<float>{...first 128 elements...}  (size 128)
+// Rejected because the input exceeds the configured tensor size.
 ```
 
 This feature enables the use of transformer-based models (ParticleNet, ParT, etc.) that require fixed-size attention masks and positional encodings.
@@ -91,7 +111,7 @@ For a single input tensor, pack the configured scalar and/or vector feature
 columns in the order expected by the exporter. For multiple input tensors,
 set one column per input, in model input order. Inputs are packed as floats.
 Inspect tensor ranks and shapes from the actual model. `inputShapes` provides
-one shape per input separated by semicolons, with comma-separated dimensions.
+one shape per input separated by semicolons, with dimensions joined by `x`.
 Leading batch dimensions can be resolved for the supported event and
 systematic bundle modes. Define non-batch dimensions explicitly if metadata
 cannot resolve them. Padding is trailing zero-fill. Check the required
