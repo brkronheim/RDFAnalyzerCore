@@ -58,6 +58,15 @@ with bitwise identical packed inputs share one score. Variations that
 affect only event weights do not add inference rows. A false gate yields
 `-1.0f` and a batch with no enabled rows skips the model call.
 
+Compatible dimensions describe which rows fit in a tensor. They cannot
+establish that inference is independent across rows. For example, a model
+that normalizes along the leading axis can give different scores when
+another variation enters the batch. Compare the same events and registered
+variations in both modes, including migration across the run gate. When
+using `selectionMaskColumn`, fold the equivalent selection into the run
+gate for the independent comparison. Include each model input, such as
+a float mask tensor, in the configured input order.
+
 Set `systematicBundle: off` for an export whose predictions depend on which
 other rows are in its batch, or to compare against ordinary inference.
 The default also uses ordinary inference for fixed batch sizes and for
@@ -109,7 +118,9 @@ This feature enables the use of transformer-based models (ParticleNet, ParT, etc
 
 For a single input tensor, pack the configured scalar and/or vector feature
 columns in the order expected by the exporter. For multiple input tensors,
-set one column per input, in model input order. Inputs are packed as floats.
+set one column per input, in model input order. The manager packs features
+as float32 and validates that the declared input and output tensors both
+use float32 at model load.
 Inspect tensor ranks and shapes from the actual model. `inputShapes` provides
 one shape per input separated by semicolons, with dimensions joined by `x`.
 Leading batch dimensions can be resolved for the supported event and

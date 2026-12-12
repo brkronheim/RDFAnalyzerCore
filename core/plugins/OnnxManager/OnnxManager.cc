@@ -1022,6 +1022,11 @@ void OnnxManager::loadModelsFromConfig(
 
       auto typeInfo = session->GetInputTypeInfo(i);
       auto tensorInfo = typeInfo.GetTensorTypeAndShapeInfo();
+      if (tensorInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+        throw std::runtime_error("OnnxManager: Model '" + modelName +
+                                 "' input tensor " + std::to_string(i) +
+                                 " must have float32 elements.");
+      }
       inferredInputShapes.push_back(tensorInfo.GetShape());
     }
 
@@ -1063,6 +1068,11 @@ void OnnxManager::loadModelsFromConfig(
 
       auto typeInfo = session->GetOutputTypeInfo(i);
       auto tensorInfo = typeInfo.GetTensorTypeAndShapeInfo();
+      if (tensorInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+        throw std::runtime_error("OnnxManager: Model '" + modelName +
+                                 "' output tensor " + std::to_string(i) +
+                                 " must have float32 elements.");
+      }
       auto resolvedShape = resolveOutputShape(tensorInfo.GetShape(), modelName, i);
       resolvedOutputShapes.push_back(resolvedShape);
       outputElementCounts.push_back(outputElementCount(resolvedShape, modelName, i));

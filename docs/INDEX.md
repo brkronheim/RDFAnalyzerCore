@@ -13,9 +13,9 @@ Use these links once you have a runnable project.
 | Classify Higgs events into STXS bins and build acceptance/migration templates | [STXS classification and weights](API_REFERENCE.md#stxsmanager), [theory weights](THEORY_WEIGHTS.md) |
 | Apply good-luminosity masks, event cleaning, or a trigger menu | [CMS event cleaning](CMS_EVENT_CLEANING.md), [golden JSON](API_REFERENCE.md#goldenjsonmanager), [trigger selection](API_REFERENCE.md#triggermanager) |
 | Constrain a candidate with a kinematic fit | [Kinematic fit contract and example](API_REFERENCE.md#kinematicfitmanager) |
-| Find JEC, JER, JES, JMS/JMR, Rochester, MET recoil, photon or tau corrections | [Correction catalog by object](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
+| Find jet, lepton, photon, tau, or MET corrections | [Correction catalog by object](CORRECTION_CATALOG.md), [native CMS recipes](tutorials/CMS_NATIVE_RECIPES.md) |
 | Apply correctionlib factors, trigger SFs or pileup reweighting | [Native recipes](tutorials/CMS_NATIVE_RECIPES.md), [CMS stack reference](CMS_STANDARD_STACK.md), [generic correction API](API_REFERENCE.md#correctionmanager) |
-| Measure efficiencies or apply b-tagging/c-tagging weights | [Tagging and efficiency maps](TAGGER_WORKING_POINTS.md), [tag and probe](TAG_AND_PROBE.md) |
+| Measure efficiencies or apply b-tagging/c-tagging weights | [Tagging and efficiency maps](TAGGER_WORKING_POINTS.md), [CMS calibration coverage](CORRECTION_CATALOG.md) |
 | Apply signed weights, LHE scales, PDF weights, ISR or FSR | [Generator and theory weights](THEORY_WEIGHTS.md), [stitch overlapping samples](STITCHING.md) |
 | Declare a new uncertainty and debug event migration | [Systematic authoring](SYSTEMATIC_AUTHORING.md), [regions and categories](REGION_BINDING.md) |
 | Book weighted multidimensional histograms and retain sumw2 | [Histogram recipes](CONFIG_HISTOGRAMS.md), [schema and merging](OUTPUT_SCHEMA.md) |

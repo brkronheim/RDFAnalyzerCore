@@ -1,5 +1,15 @@
 # Migrate an analysis to v1.1.0
 
+## Check defaults and compatibility switches
+
+| Behavior | v1.1.0 default | Compatibility control |
+| --- | --- | --- |
+| Covered calibration failures | Stop on correctionlib errors and invalid fixed-WP ratios | `calibrationFailurePolicy: warn-unity` |
+| Theory weight validation | Legacy behavior | Opt in with `genWeightFailurePolicy: error` |
+| ONNX inference | Same-event batching for eligible dynamic scalar-per-row models | `systematicBundle: off` in the model recipe |
+| Sample discovery | Infer mixed discovery when a DAS or XRootD lookup is needed | Keep an explicit source mode or use `file_source: ""` for direct preparation |
+| ROOT cache and next-file lookahead | Enabled on eligible inputs | `treeCacheEnabled: false` or `treeCachePrefetchNextFile: false` |
+
 ## Decide whether to regenerate output
 
 Check how each old variation was produced. Regenerate the event outputs,
@@ -29,11 +39,8 @@ independently. See [batch eligibility and configuration](../../ONNX_IMPLEMENTATI
 
 Recompile any native analysis or extension against the matched Core/CMS
 pair. The v1.0.0 positional member order of `CmsCorrectionConfig` and
-`CmsWeightConfig` is preserved, with new fields appended. Earlier local
-candidates inserted photon and tau fields before the JES controls and a
-trigger eta field before the trigger payload path. In those candidates a
-trailing JES Boolean or trigger path could bind to a different field.
-Recheck positional initializers written against those candidates.
+`CmsWeightConfig` is preserved, with new fields appended. Aggregate
+initializer source compatibility does not imply binary compatibility.
 Use named fields for `CmsYearSettings`, whose campaign correction fields
 were extended.
 
