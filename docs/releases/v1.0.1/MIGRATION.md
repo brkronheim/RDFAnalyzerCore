@@ -11,6 +11,7 @@ templates and fits that depended on any of these paths:
 | Region-bound ND histograms | A predicate or its ancestor depended on a shifted column. Old membership can reflect the nominal selection. |
 | Core ND histograms with an observable-only variation | The observable depended on a variation, but no varied weight, category or selection requested systematic fills. A label in the schema alone does not prove nonempty varied fills. |
 | CMS tagging or selected-muon trigger weights | Corrected jet kinematics or the payload's signed-eta convention changed the evaluated factors. Compare bindings and expected yields before fitting or combining versions. |
+| Photon or tau corrections and PUPPI MET | Selecting a new campaign recipe or enabling photon/tau MET masks changes the object or event kinematics. Compare nominal and shifted selections using the same masks and unclustered definition before reusing templates. |
 
 A nominal-only run, an independent raw ROOT action, and a supported bundled
 inference path do not automatically share these failure modes. Check the
@@ -27,6 +28,8 @@ candidates inserted photon and tau fields before the JES controls and a
 trigger eta field before the trigger payload path. In those candidates a
 trailing JES Boolean or trigger path could bind to a different field.
 Recheck positional initializers written against those candidates.
+Use named fields for `CmsYearSettings`, whose campaign correction fields
+were extended.
 
 Prefer named field assignments, for example:
 

@@ -1,6 +1,6 @@
 # Owner publication and branch integration
 
-Run this from the reviewed Core `prepare-v1.0.1` worktree, with the
+Run this from the approved Core release worktree, with the
 matched CMS worktree at `extensions/cms`. Set the two approved hashes from
 the final qualification receipt. The commands below are for the owner.
 
@@ -19,8 +19,8 @@ core_url=https://github.com/brkronheim/RDFAnalyzerCore.git
 cms_url=https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS.git
 test "$(git -C "$core" remote get-url --push origin)" = git@github.com:brkronheim/RDFAnalyzerCore.git
 test "$(git -C "$cms" remote get-url --push origin)" = ssh://git@gitlab.cern.ch:7999/bkronhei/RDFAnalyzerCMS.git
-test "$(git -C "$core" rev-parse refs/heads/prepare-v1.0.1)" = "$core_commit"
-test "$(git -C "$cms" rev-parse refs/heads/prepare-v1.0.1)" = "$cms_commit"
+test "$(git -C "$core" rev-parse HEAD)" = "$core_commit"
+test "$(git -C "$cms" rev-parse HEAD)" = "$cms_commit"
 test -z "$(git -C "$core" status --porcelain)"
 test -z "$(git -C "$cms" status --porcelain)"
 lock=$(git -C "$core" show "$core_commit:extensions/cms.lock.json")

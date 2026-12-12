@@ -35,8 +35,9 @@ JIT expressions, Numba kernels, and steering compiled analyses.
   checkout-linked CMS. Python and C++ share the plotting and fit tools.
 - The object and correction catalog covers NanoAOD jets, leptons, photons,
   taus, composites, and generator objects. Native CMS recipes cover the
-  qualified parts of the Summer22 photon data scale and tau MC TES, selected
-  efficiencies, tagging, and MET. Dependencies and exclusions are explicit.
+  the Summer22 photon data scale and tau MC TES, selected efficiencies,
+  tagging and MET. The companion also provides native photon and tau
+  recipes across Run 2 UL and Run 3 campaigns.
 - The tagging tutorial measures a controlled efficiency in native C++,
   exports a correctionlib map, and uses it to calculate tagged and untagged
   weights. Export rejects incompatible pass/fail axes.
@@ -73,10 +74,12 @@ using CMS config structs must be rebuilt. Configurations that request
 unavailable CMS tagging or trigger corrections may now fail during setup.
 Inspect the migration guidance before combining new and old results.
 
-The standard paired workflow has no qualified photon MC scale/smear
-sequence, photon/tau recoil prescription, dedicated Run 2 continuous c-tagging, groomed AK8
-JMS/JMR, large-radius tagging SFs, or general trigger-leg OR calculator.
-The generic interfaces remain available for analysis-owned prescriptions.
+Native photon data scale and MC smearing, photon ID and veto, and DeepTau
+energy and efficiency recipes are available for the supported campaigns.
+The raw Type-1 PUPPI MET rebuild can propagate photon and tau shifts using
+analysis-owned masks. Trigger category assignment, groomed AK8 calibration
+and tagging efficiency measurements are analysis decisions. See the
+[correction catalog](../../CORRECTION_CATALOG.md) and [physics scope](PHYSICS_REVIEW.md).
 
 Run 3 continuous c-tagging scale factors are unavailable. Approved fixed-WP
 calibrations remain supported. The Run 2 text-factor Rochester helper uses

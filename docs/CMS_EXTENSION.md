@@ -7,6 +7,13 @@ CMS support lives in the independently versioned `extensions/cms` checkout
 Combine, CombineHarvester, datacard generation, and generic statistical workflows
 remain in RDFAnalyzerCore and do not require the CMS extension.
 
+RDFAnalyzerCMS owns the CMS payload registry, the CMS correction and
+event-cleaning implementations, and their usage and physics documentation.
+Core owns the generic extension interface, correctionlib evaluator,
+systematic propagation, weight composition and tagging-efficiency tools.
+Use the [paired CMS documentation](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/tree/rdfanalyzer-v1.0.1/docs)
+for the experiment-specific recipes.
+
 ## Download and build
 
 The [CMS repository](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS) is private.
