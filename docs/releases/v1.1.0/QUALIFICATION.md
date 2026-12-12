@@ -1,10 +1,16 @@
 # v1.1.0 qualification receipt
 
 The checked Core and CMS release branches are `release/v1.1.0`. The
-release tags are Core `v1.1.0` and CMS `rdfanalyzer-v1.1.0`. Core locks
-CMS to `3f4712aea1bb43844d0c7131337a6eeae563594d` at integration API
+release tags are Core `v1.1.0` and CMS `rdfanalyzer-v1.1.0`. The qualification
+used CMS `3f4712aea1bb43844d0c7131337a6eeae563594d` at integration API
 level 1. The build used ROOT 6.40.04 and ONNX Runtime 1.24.1 on EL9.
 The [source pins](SOURCE-PINS.json) record the rest of the paired environment.
+
+The release lock now selects CMS `00409759f0f7f901f5a4dd18734c2ddcfdd80b69`.
+Its only change selects the paired Core release and ROOT 6.40.04 in CERN
+GitLab CI. Core also adds the CI requirements used by `CmsNativeAuthoringTest`
+and updates the GitHub runner environment. These CI changes follow the
+qualification runs described below.
 
 - Core `00f9c9b56cffbc58ce73da437abf59c534f5ed96` was the initial
   executable candidate. Its direct child

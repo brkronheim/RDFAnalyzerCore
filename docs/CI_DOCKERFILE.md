@@ -2,55 +2,54 @@ CI runner Dockerfile for self-hosted GitHub Actions runner
 
 This repository includes a Dockerfile for the self-hosted GitHub Actions runner used
 in CI/testing. The image purpose is to provide a reproducible environment with
-preinstalled dependencies (including Python, numpy and numba) required by the
-Python bindings and other tests.
+preinstalled native build dependencies. CI installs Python packages from
+`requirements-ci.txt` into a virtual environment for each job.
 
 File
 - `docker/gh-runner.Dockerfile` — base image used for the self-hosted runner.
 
 Key features
-- Ubuntu 22.04 base
+- Ubuntu 24.04 base
 - Preinstalled: ROOT (binary distribution), CMake, Boost, TBB, build-essential
-- Python 3.x + pip, with `numpy`, `numba`, and `pybind11` installed via pip
+- Python 3.12 with pip and venv support for Snakemake 9 and PyROOT
 - System libraries useful for building Python packages: OpenBLAS, LAPACK, gfortran
 - XRootD client headers and libraries for the default adaptor, plus GSL and xxHash for ROOT
 - GitHub Actions runner bundle included for convenience
 
-Why numpy/numba are included
-- The Python bindings tests import and use `numpy` and `numba` (numba for
-  DefineFromPointer integration). Installing them in the runner image avoids
-  test-time network installs and ensures consistent test behavior.
+The repository's **CI Build** workflow runs on pushes and pull requests
+targeting `main`, `dev`, and `release/v1.1.0`. The runner registration is shared
+by these branches.
 
 ## Build and start the runners
 
-Run these commands from the repository root on the Docker host. Enable the
-system Docker service so it starts at boot, then check for existing runners.
+Run these commands from the repository root on the Docker host. Enable Docker
+at boot and build and check the new image before stopping the old runners.
 
 {% raw %}
 ```bash
 sudo systemctl enable --now docker.service
 sudo docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
 sudo docker build --pull -t gh-runner -f docker/gh-runner.Dockerfile docker
+sudo docker run --rm --entrypoint python3 gh-runner -c \
+  'import sys, ROOT; assert sys.version_info[:2] == (3, 12); print(sys.version, ROOT.gROOT.GetVersion())'
 ```
 {% endraw %}
 
-Set `GITHUB_PAT` to a token with repository Administration write permission
-before creating containers. Enter the token locally using `read` to keep it
-out of shell history. The launcher defaults to four runners. Pass the previous
-runner count explicitly if it differs.
+The following example replaces `gh-runner-1` and `gh-runner-2`. Check that both
+runners are idle in GitHub before stopping them. Enter a GitHub token with
+repository Administration write permission. `read` keeps it out of shell history.
 
 ```bash
 read -rsp 'GitHub runner PAT: ' GITHUB_PAT
 printf '\n'
 export GITHUB_PAT
-sudo --preserve-env=GITHUB_PAT bash docker/startupContainer.sh 4
+sudo docker stop gh-runner-1 gh-runner-2 && \
+  sudo --preserve-env=GITHUB_PAT bash docker/startupContainer.sh --force 2
 unset GITHUB_PAT
 ```
 
-To deploy the rebuilt image over existing `gh-runner-N` containers, confirm the
-runners are idle and pass `--force` before the count in the launcher command.
-This removes and recreates the matching containers. A regular launch updates
-the restart policy and starts existing matching containers.
+The `--force` option removes and recreates the named containers from the new
+image. On a fresh host, omit `docker stop` and run the launcher without `--force`.
 
 Docker's `always` restart policy brings the containers back at boot and after
 an ephemeral runner finishes a job. Each container requests a new registration
@@ -61,18 +60,30 @@ logs and confirm the runners appear online in the repository's Actions settings.
 ```bash
 systemctl is-enabled docker.service
 sudo docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' gh-runner-1
-sudo docker logs --tail 30 gh-runner-1
+sudo docker inspect --format '{{.HostConfig.RestartPolicy.Name}}' gh-runner-2
+for runner in gh-runner-1 gh-runner-2; do
+  sudo docker logs --tail 30 "$runner"
+done
 ```
 {% endraw %}
 
 ## Image notes
 
-- The image installs `numpy` and `numba` via pip; using the Ubuntu-provided
-  Python ensures the rest of the CI toolchain behaves like the runner host.
 - The Dockerfile sets `PYTHONPATH=$ROOTSYS/lib` so the system `python3` can
   import PyROOT from the ROOT binary distribution. A build-time smoke test
   verifies `import ROOT` during image build.
-- If you need a different Python version or additional Python packages, update
-  the `RUN python3 -m pip install ...` line in the Dockerfile.
+- The Core CI workflow passes its virtual environment's interpreter to CMake
+  so the binding build, CTest, and the installed authoring check use the same Python.
+- The image also provides a writable default Python environment for older workflows
+  that call `pip` directly.
 - The top-level CMake now enables `POSITION_INDEPENDENT_CODE` so static libs
   can be safely linked into the Python extension module in CI.
+
+## CERN GitLab CMS tests
+
+The CMS `release/v1.1.0` branch and `rdfanalyzer-v1.1.0` tag select the paired
+Core `release/v1.1.0` branch and ROOT 6.40.04 in CERN GitLab. Other CMS refs
+default to Core `dev`. Set `RDF_CORE_REF` to test a different Core branch or tag.
+The job installs
+`requirements-ci.txt` from the selected Core checkout, including the Python
+authoring dependencies used by `CmsNativeAuthoringTest`.

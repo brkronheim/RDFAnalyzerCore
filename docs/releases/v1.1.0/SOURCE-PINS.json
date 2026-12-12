@@ -4,6 +4,9 @@
   "qualified_sources": {
     "cms": "3f4712aea1bb43844d0c7131337a6eeae563594d"
   },
+  "release_sources": {
+    "cms": "00409759f0f7f901f5a4dd18734c2ddcfdd80b69"
+  },
   "core_submodules": {
     "core/extern/XGBoost-FastForest": "557e523f71bc632599877af37bcaccc8f66cfb27",
     "core/extern/correctionlib": "456b487a1e157726d7a552fbb4911e5f1152bab2",
