@@ -6,6 +6,13 @@ RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
 [installation](INSTALLATION.md), [migration](MIGRATION.md) and the
 [CMS changes since its v1.0.0 tag](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/RELEASE_NOTES_v1.1.0.md).
 
+The v1.0.0 baseline already provided Snakemake, sealed run bundles, split
+and retry coverage checks, and optional CMS discovery. v1.1.0 adds
+per-dataset discovery, changes how eligible inference and input I/O run by
+default, and fixes systematic propagation that can change analysis outputs.
+See the [v1.0.0 notes](../v1.0.0/RELEASE_NOTES.md) for the earlier production
+qualification.
+
 ## Inference and systematic histograms
 
 - Ordinary ONNX evaluation now packs the actual feature columns for each
@@ -58,29 +65,43 @@ RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
   The worked native example verifies a controlled efficiency and its
   use in a weight. See [tagger working points and weights](../../TAGGER_WORKING_POINTS.md).
 
+## Sample discovery and partition planning
+
+In v1.0.0, the production spec selected one discovery backend for the run.
+In v1.1.0, leave `options.file_source` unset for a manifest that includes
+DAS datasets or XRootD directories. The controller selects mixed discovery
+when a lookup is needed. Each dataset supplies its own input.
+
+| Dataset entry | v1.1.0 discovery behavior |
+| --- | --- |
+| Nonempty `files` | Use the listed files directly, including private URLs for files whose directory cannot be listed. This takes precedence over discovery fields. |
+| `xrdfs_path` | List the remote directory. The dataset's `xrdfs_server` can override the production default. The spec controls the listing pattern and recursion. |
+| `das` dataset path | Query Rucio through the registered provider. Retain replica hints and file groups for partition planning. |
+
+With a file-only manifest, the default remains direct preparation.
+Use `file_source: manifest` for partitioning a prelisted inventory.
+Explicit `file_source` settings take precedence, including `opendata`
+for Open Data record lookup and single-source modes for existing named
+inventories. Mixed mode also supports named inventory reuse when each
+dataset's discovery inputs match. A failed source lookup stops
+preparation before the pending inventories are published. Histogram
+refills use the verified skim files as their input.
+See the [mixed-manifest example](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production)
+and [production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
+
 ## Input and production reliability
 
-- Optimized ROOT tree caching is enabled by default where supported.
-  Sequential XRootD-adaptor reads can use next-file lookahead on the
-  compatible shared transport. The input guard detects recognized
-  foreground basket and file-open failures before a job reports
-  successful completion. The migration guide lists the cache controls
-  for comparisons with v1.0.0.
+- Optimized ROOT tree caching defaults to enabled for eligible
+  single-threaded primary chains. Sequential reads through the XRootD
+  adaptor can warm up the next file on the compatible shared transport.
+  The input guard detects recognized foreground basket and file-open
+  failures before a job reports successful completion. See
+  [input caching](../../INPUT_CACHE.md).
 - Production handles recognized Condor holds before checking output
   integrity. Metadata validation reads multiple counters through one
-  file open. `rdfproduction prune-inputs` can produce a new manifest
-  from reviewed whole-input exclusions and a verified output index.
-  Keep the original manifest and coverage evidence with the campaign.
-- Discover Rucio DAS entries, XRootD directories and explicit file lists
-  in one production. When `options.file_source` is omitted and a dataset
-  needs a DAS lookup or directory listing, the controller selects mixed
-  discovery. File-only specs keep direct preparation by default.
-  Rucio file groups and replica hints remain available to partition
-  planning. A private sample with known file URLs can skip directory
-  listing. See [mixed discovery](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
-- These changes extend the existing Snakemake production workflow.
-  See [production configuration and operation](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md)
-  and [input caching](../../INPUT_CACHE.md).
+  file open. `rdfproduction prune-inputs` can write a new manifest for
+  reviewed whole-input exclusions using a verified output index. The
+  original manifest and coverage evidence identify the input change.
 
 ## Authoring, plotting and fits
 
@@ -93,9 +114,7 @@ RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
 - The native inference example produces systematic ND histograms and
   renders selected projections in PNG and PDF. The frontend benchmark
   compares matched ROOT workloads and separates startup, deferred
-  compilation, first execution and repeated loops. The same-event
-  inference changes were tested for correctness. Production throughput
-  was not remeasured for this release candidate.
+  compilation, first execution and repeated loops.
 - Combine and Rabbit tutorials cover a shared joint signal/control-region
   model with signed weights, varied templates and expected-data checks.
   Fit plots support per-process predictions and a correlated total
@@ -122,3 +141,21 @@ extensions against the matched pair. The expanded CMS configuration
 structs retain the v1.0.0 field order with new members appended. Recheck
 systematic histograms, calibration identities and fit inputs before
 mixing v1.0.0 and v1.1.0 results. See [migration](MIGRATION.md).
+
+## Local release verification
+
+- The combined Core/CMS build passed all 158 CTest entries at executable
+  candidate `00f9c9b56cff`, with CMS pinned to `3f4712aea1bb`.
+- The default-discovery regression prepared four job configs for one
+  manifest with a Rucio sample, an XRootD directory and an explicit file
+  URL. It checked the final file lists, Rucio grouping and replica hints.
+  Catalogue queries and remote listings were mocked. Tests also
+  exercised explicit mode selection, matching named inventories and
+  refill input binding.
+- The inference checks cover varied scores, the scalar fallback, and
+  SOFIE reuse of duplicate input rows. The native histogram tutorial
+  checked results at one and two threads. This qualification measured
+  correctness. Production throughput for the new inference path remains
+  unmeasured.
+- The Python module and the plotting CLI reported version 1.1.0. A fresh
+  local checkout materialized the exact CMS commit from the lock.

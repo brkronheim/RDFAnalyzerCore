@@ -77,12 +77,25 @@ Use a clean campaign for updated payload identities or artifact schemas.
 
 ## Discovery defaults
 
-Production specs with a DAS dataset path or XRootD directory can omit
-`options.file_source`. The controller selects mixed discovery when a
-lookup is needed. Explicit modes still take precedence. Keep the
-original explicit mode when resuming a run or reusing a named inventory.
-File-only specs retain direct preparation by default. See the
+For a new campaign using both catalogue and private samples, omit
+`options.file_source` or set it to `mixed` explicitly. Use `das`
+for Rucio datasets, `xrdfs_path` for listable directories, and `files`
+for known paths or URLs. Use `files` when the store permits file reads
+and restricts directory listing. A populated file list takes precedence
+over the lookup fields. See the
 [mixed manifest example](../../DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+
+| Existing workflow | Configuration when upgrading |
+| --- | --- |
+| Single-source run or a named Rucio, XRootD or Open Data inventory | Keep the original explicit `file_source` and inventory name. |
+| File-only manifest with one job per dataset | Keep `file_source` omitted. |
+| Explicit file list with partitioning | Keep `file_source: manifest`. |
+| Histogram refill | Use the verified skim inventory. Keep `file_source: manifest` if the refill partitions those files. |
+| New run using a named mixed inventory | Use `file_source_name` with matching per-dataset discovery inputs. |
+
+Use a new run name and spec when switching an existing production to
+mixed discovery. The source mode and manifest participate in the sealed
+run identity.
 
 ## Diagnose input and production changes
 
