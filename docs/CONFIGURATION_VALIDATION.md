@@ -11,7 +11,7 @@ The tool lives in `core/python/validate_config.py` and supports two independent 
 
 | Mode | Input | Use when |
 |------|-------|----------|
-| **Submit config** | `key=value` text file | validating a snapshot/analysis submission config before running |
+| **Submit config** | YAML mapping or legacy `key=value` text | validating a snapshot/analysis submission config before running |
 | **Analysis config** | YAML file | validating regions, nuisances, histograms, friend trees and plugins |
 
 ---
@@ -25,11 +25,17 @@ python core/python/validate_config.py --analysis-config path/to/analysis.yaml
 
 The two modes are mutually exclusive; exactly one of `--config` or `--analysis-config` must be supplied.
 
+The comprehensive analysis schema checks the structured sections listed
+below. Native worker YAML may have arbitrary analysis-owned keys, and some
+checks need the actual initialized graph. Use the worker's native setup,
+[input branch preflight](INPUT_SCHEMA_PREFLIGHT.md) and a small run to validate
+column types, calibrations and systematic dependencies.
+
 ### Options
 
 | Flag | Description |
 |------|-------------|
-| `--config PATH` | Validate a submit config text file (see [Submit Config Validation](#submit-config-validation)). |
+| `--config PATH` | Validate a submit config (see [Submit Config Validation](#submit-config-validation)). |
 | `--analysis-config PATH` | Validate a full YAML analysis config (see [Analysis Config Validation](#analysis-config-validation)). |
 | `--mode {auto,nano,opendata}` | Applies only to `--config`.  Controls how the embedded sample config is interpreted.  `auto` (default) detects the mode from the content of the sample config file. |
 

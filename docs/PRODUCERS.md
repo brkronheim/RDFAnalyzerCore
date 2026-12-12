@@ -42,7 +42,7 @@ For ordinary analysis histograms the existing NDHistogramManager remains the man
 
 ```cpp
 auto booked = rdf::BookAction<double>(selected, "mass_bank", std::move(helper),
-                                      {"mass2"}, {{"output.histogram", key}});
+                                      {"mass2"}, { {"output.histogram", key} });
 sink.attach(std::move(booked.result));          // sink-specific persistence
 // A packed sink can call booked.action.observeLane using its actual routing table.
 ```

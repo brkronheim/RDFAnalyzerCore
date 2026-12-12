@@ -4,6 +4,25 @@
 
 This feature allows histograms to be defined in a configuration file and automatically booked at runtime. Histograms respect filters and defines applied to the dataframe and work with systematic variations just like manually-defined histograms.
 
+## Choose the storage and axes
+
+Use ROOT `Histo1D` or `Histo2D` for a small named slice, quick diagnostic or
+a response with two independent physics coordinates. Use
+`NDHistogramManager` for a mergeable production bank with one observable
+axis and categorical axes for systematic, channel, control and sample
+category. A sample's ROOT file and the downstream sample-to-process mapping
+are separate from the sample-category axis. Use variable-width edges where
+physics resolution or bin populations require them.
+
+See the [complete C++ inference and histogram example](tutorials/NATIVE_INFERENCE.md)
+and the [Python packed declarations](PACKED_ND_HISTOGRAMS.md). The example
+stores and projects a signal/control selection with a varied score. Sparse
+and dense accumulation have different memory behavior. The persisted
+[histogram schema](OUTPUT_SCHEMA.md) and weighted `sumw2` are the contracts
+for merge and extraction. Keep flow bins when merging. Choose explicit
+inference or plot flow treatment where available. A zero bin content can
+have a positive variance for signed samples.
+
 ## Configuration File Format
 
 Use a YAML sequence of mappings, as in `analyses/ExampleAnalysis/histograms.yaml`. To convert an existing text recipe, use the [record-list converter](YAML_CONFIG_SUPPORT.md).
@@ -63,8 +82,7 @@ Use a sequence of histogram mappings in `histograms.yaml`.
 auto analyzer = Analyzer("config.yaml");
 
 // Add NDHistogramManager plugin
-auto histManager = std::make_unique<NDHistogramManager>(analyzer.getConfigurationProvider());
-analyzer.addPlugin("histogramManager", std::move(histManager));
+auto histManager = NDHistogramManager::create(analyzer);
 ```
 
 ### Configuration File Reference

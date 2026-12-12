@@ -1,3 +1,5 @@
+#include <analyzer.h>
+#include <api/ManagerContext.h>
 #include <ConfigurationManager.h>
 #include <DataManager.h>
 #include <InputCache.h>
@@ -65,12 +67,14 @@ protected:
     }
   }
   void TearDown() override { std::filesystem::remove_all(dir); }
-  ConfigurationManager config(const std::string &extra = "") {
+  ConfigurationManager config(const std::string &extra = "", int parts = 2) {
     const auto path = dir / "config.txt";
     std::ofstream out(path);
     out << "threads=1\nbatch=True\ntreeList=Events\nfileList="
-        << (dir / "0.root").string() << ',' << (dir / "1.root").string()
-        << "\n" << extra;
+        << (dir / "0.root").string();
+    for (int part = 1; part < parts; ++part)
+      out << ',' << (dir / (std::to_string(part) + ".root")).string();
+    out << "\n" << extra;
     out.close();
     return ConfigurationManager(path.string());
   }
@@ -86,6 +90,16 @@ protected:
     return names;
   }
 };
+
+TEST_F(InputCacheTest, OptimizedCacheDefaultsOnForSingleThreadedInput) {
+  auto cfg = config("treeCacheSizeMB=8\ntreeCacheAsyncPrefetch=0\n");
+  DataManager data(cfg);
+  data.getDataFrame().Foreach([&](float) {
+    ASSERT_NE(cache(data), nullptr);
+    EXPECT_FALSE(cache(data)->IsLearning());
+    EXPECT_EQ(branches(data), (std::set<std::string>{"Jet_pt"}));
+  }, {"Jet_pt"});
+}
 
 TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransitions) {
   for (bool async : {false, true}) {
@@ -116,6 +130,86 @@ TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransition
     EXPECT_EQ(hist->GetEntries(), 40);
   }
 }
+
+TEST_F(InputCacheTest, NextFileWarmupSkipsPlainRootFiles) {
+  for (const auto &lookahead : {"", "treeCachePrefetchNextFile=1\n"}) {
+    auto cfg = config(std::string("treeCacheAsyncPrefetch=0\n") + lookahead);
+    testing::internal::CaptureStdout();
+    {
+      DataManager data(cfg);
+      EXPECT_EQ(*data.getDataFrame().Sum<float>("Jet_pt"), 780);
+    }
+    const auto log = testing::internal::GetCapturedStdout();
+    EXPECT_EQ(log.find("warming next file"), std::string::npos);
+    EXPECT_EQ(log.find("queued transport open"), std::string::npos);
+  }
+}
+
+TEST_F(InputCacheTest, MissingFileAfterReadableInputCannotQualifyCoverage) {
+  std::filesystem::copy_file(dir / "0.root", dir / "2.root");
+  auto cfg = config("", 3);
+  DataManager data(cfg);
+  std::filesystem::remove(dir / "1.root");
+  EXPECT_EQ(*data.getDataFrame().Sum<float>("Jet_pt"), 380);
+  EXPECT_THROW(data.verifyInputCoverage(), std::runtime_error);
+}
+
+#ifdef HAS_DEFAULT_VALUE_FOR
+class DefaultableRead final : public IPluggableManager {
+public:
+  void setContext(ManagerContext &context) override { context_ = &context; }
+  std::string type() const override { return "DefaultableRead"; }
+  void setupFromConfigFile() override {}
+  void execute() override {
+    auto frame = context_->data.getDataFrame().DefaultValueFor("Jet_pt", -1.f);
+    total = *frame.Sum<float>("Jet_pt");
+  }
+
+  float total = 0.f;
+
+private:
+  ManagerContext *context_ = nullptr;
+};
+
+TEST_F(InputCacheTest, DefaultedCorruptBasketCannotQualifyCoverage) {
+  config("treeCacheEnabled=0\ntreeCacheSizeMB=0\n");
+  const auto path = dir / "1.root";
+  Long64_t offset = 0;
+  int bytes = 0;
+  {
+    TFile file(path.c_str(), "READ");
+    auto *tree = file.Get<TTree>("Events");
+    ASSERT_NE(tree, nullptr);
+    auto *branch = tree->GetBranch("Jet_pt");
+    ASSERT_NE(branch, nullptr);
+    offset = branch->GetBasketSeek(0);
+    bytes = branch->GetBasketBytes()[0];
+  }
+  ASSERT_GT(offset, 0);
+  ASSERT_GT(bytes, 0);
+  {
+    std::fstream file(path, std::ios::in | std::ios::out | std::ios::binary);
+    file.seekp(offset);
+    file.write(std::string(bytes, '\0').data(), bytes);
+    ASSERT_TRUE(file.good());
+  }
+
+  auto reader = std::make_shared<DefaultableRead>();
+  Analyzer analyzer((dir / "config.txt").string(), {{"defaultableRead", reader}});
+  try {
+    analyzer.run();
+    ADD_FAILURE() << "Expected Analyzer to reject the corrupt basket";
+  } catch (const std::runtime_error &error) {
+    EXPECT_NE(std::string(error.what()).find("Input coverage is incomplete: TBranch::GetBasket"),
+              std::string::npos);
+  }
+  // ROOT returned a sum with defaults even though its file-load status stayed
+  // healthy. Analyzer::run must still reject the incomplete attempt.
+  EXPECT_EQ(reader->total, 170);
+  const auto &data = dynamic_cast<const DataManager &>(analyzer.getDataFrameProvider());
+  EXPECT_NO_THROW(data.verifyInputCoverage());
+}
+#endif
 
 TEST_F(InputCacheTest, StartupKeepsLaterFileMetadataLazy) {
   auto cfg = config("treeCacheEnabled=1\ntreeCacheStats=0\n");
@@ -307,8 +401,8 @@ TEST_F(InputCacheTest, RegistrationFailureKeepsLearning) {
   }, {"Jet_pt"});
 }
 
-TEST_F(InputCacheTest, StatisticsDefaultOnWithoutOptimization) {
-  auto cfg = config("treeCacheSizeMB=8\ntreeCacheAsyncPrefetch=0\n");
+TEST_F(InputCacheTest, StatisticsDefaultOnWithExplicitOptimizationOptOut) {
+  auto cfg = config("treeCacheEnabled=0\ntreeCacheSizeMB=8\ntreeCacheAsyncPrefetch=0\n");
   testing::internal::CaptureStdout();
   {
     DataManager data(cfg);

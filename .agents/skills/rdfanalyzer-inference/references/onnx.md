@@ -8,4 +8,9 @@ Follow `applyModel`/`applyAllModels` after the analysis has defined all inputs. 
 
 CUDA inference support is controlled by the ONNX Runtime build/provider, including `ONNXRUNTIME_USE_CUDA`; it is separate from the kinematic fitter's `USE_CUDA`. The current manager throws when `useCuda=true` is requested without CUDA support. Verify the selected runtime/library and actual provider before reporting GPU execution. Inspect per-slot/session/thread ownership before increasing ROOT or intra-op concurrency.
 
+ONNX defaults to same-event batching for dynamic leading input and output
+axes with scalar scores per row. Enabled variations with identical packed
+inputs share a score. Use `systematicBundle: off` for batch-dependent
+exports and independent-run parity checks.
+
 Tests: [OnnxManager](../../../../core/tests/cpp/testOnnxManager.cc) and [GPU](../../../../core/tests/cpp/testOnnxManagerGpu.cc). For batching or padding changes compare full and partial batches, gates/sentinels, output shapes, and numerical predictions; use a representative model rather than only timing tensor allocation. Reweighting export/preprocessing is covered in the [project reference](../../rdfanalyzer-analysis-projects/references/reweighting.md).

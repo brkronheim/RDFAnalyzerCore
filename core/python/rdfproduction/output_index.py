@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import stat
+from tempfile import TemporaryDirectory
 
 from job_sizing import EntryCache, file_key
 from run_bundle import content_digest, record_execution
@@ -429,6 +430,42 @@ def input_coverage(index):
             "scope": "prepared partitions", "datasets": datasets}
 
 
+def prune_manifest_inputs(index_path, manifest_path, destination, dataset_name):
+    """Write a reviewed manifest with whole input omissions removed from one sample."""
+    from dataset_manifest import DatasetManifest
+
+    index = load_verified_output_index(index_path)
+    group = index["datasets"].get(dataset_name)
+    if group is None:
+        raise ValueError(f"Dataset {dataset_name!r} is absent from the verified index")
+    manifest = DatasetManifest.load(str(manifest_path))
+    dataset = manifest.by_name(dataset_name)
+    if dataset is None or not dataset.files or dataset.das:
+        raise ValueError(f"Pruning requires an explicit file-only dataset {dataset_name!r}")
+    if dataset.friend_trees or dataset.sum_weights is not None:
+        raise ValueError("Pruning requires manual review for friend trees or a pinned sum of weights")
+
+    prepared = {name for job in group["originals"].values() for name in job["partition"]["files"]}
+    if {file_key(name) for name in dataset.files} != prepared:
+        raise ValueError("Manifest file membership differs from the verified index")
+    successful = {name for job in group["jobs"].values() for name in job["partition"]["files"]}
+    omitted = {name for job in group.get("failures", {}).values()
+               if job["partition"]["range"] is None for name in job["partition"]["files"]}
+    omitted -= successful
+    if not omitted or omitted == prepared:
+        raise ValueError("Expected at least one omitted whole file and one retained file")
+    dataset.files = [name for name in dataset.files if file_key(name) not in omitted]
+    destination = Path(destination)
+    if destination.suffix not in (".yaml", ".yml"):
+        raise ValueError("Pruned manifest destination must be YAML")
+    with TemporaryDirectory(prefix=".prune-inputs-", dir=destination.parent) as staging:
+        staged = Path(staging) / destination.name
+        manifest.save_yaml(str(staged))
+        os.link(staged, destination)
+    return {"source_index_id": index["index_id"], "dataset": dataset_name,
+            "manifest": str(destination), "excluded_whole_inputs": sorted(omitted)}
+
+
 def local_output_signature(path):
     try:
         info = Path(path).stat()
@@ -450,6 +487,11 @@ def verify_output_signatures(record, check_signatures=None):
         actual = {path: local_output_signature(path) for path in expected}
     else:
         actual = check_signatures(list(expected))
+        inconclusive = [path for path in expected
+                        if path.startswith(REMOTE_PREFIXES) and not actual.get(path)]
+        if inconclusive:
+            refreshed = check_signatures(inconclusive)
+            actual = {**actual, **{path: refreshed.get(path) for path in inconclusive}}
     for path, fingerprint in expected.items():
         if actual.get(path) != fingerprint:
             raise ValueError(f"Verified output changed or is unavailable: {path}")

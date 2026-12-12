@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include "ObservationPlanService.h"
 #include <ProvenanceService.h>
 #include <api/IConfigurationProvider.h>
@@ -242,6 +243,7 @@ ProvenanceService::getProvenance() const {
 
 void ProvenanceService::collectBuildInfo() {
     // Values injected by CMake via GitVersion.h
+    provenance_m["framework.version"]         = RDFANALYZER_VERSION;
     provenance_m["framework.git_hash"]        = RDFANALYZER_GIT_HASH;
     provenance_m["framework.git_dirty"]       = RDFANALYZER_GIT_DIRTY ? "true" : "false";
     provenance_m["framework.build_timestamp"] = RDFANALYZER_BUILD_TIMESTAMP;
@@ -264,6 +266,7 @@ void ProvenanceService::collectBuildInfo() {
 }
 
 void ProvenanceService::collectRuntimeInfo(const IConfigurationProvider& config) {
+    provenance_m["framework.calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(config);
     // -----------------------------------------------------------------------
     // Analysis repository git info (current working directory)
     // -----------------------------------------------------------------------

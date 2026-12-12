@@ -60,7 +60,6 @@ production:
       - -DRDF_ANALYSES=vjet-njetpt
       - -DRDF_REQUIRED_EXTENSIONS=cms
   options:
-    file_source: rucio
     output_directory: root://eos.example.org//path/to/vjets/campaign
     x509: /path/to/proxy
     root_setup: env.sh
@@ -120,7 +119,6 @@ exe: /path/to/vjet_njetpt
 submit_config: bundles/2022_preEE/submit_config.yaml
 dataset_manifest: bundles/2022_preEE/datasets.yaml
 options:
-  file_source: rucio
   output_directory: root://eos.example.org//path/to/vjets/pilot/2022_preEE
   x509: /path/to/proxy
 ```
@@ -214,7 +212,8 @@ The command uses local records and works before submission. Pass `--workdir`
 to `status` or `inspect` when using Snakemake's `--directory` option. The same
 `status` command accepts a standalone downstream configuration.
 
-For CMS NanoAOD, set `options.file_source` to `rucio` to load the CMS discovery
+By default, the production controller discovers inputs from DAS paths and
+XRootD directories in the same manifest. CMS DAS lookups use the CMS extension
 provider. The framework applies its automatic Condor partition sizing, adaptive
 retry, and XRootD read-quality policies. To calibrate the job size with real
 Condor jobs before production, set `options.sizing_pilots: true` and choose
@@ -222,9 +221,12 @@ Condor jobs before production, set `options.sizing_pilots: true` and choose
 submission-free, so they reject calibration-enabled specs.
 
 Set `options.file_source: manifest` to partition a manifest's explicit file
-lists without querying a catalogue. Rucio, XRootD, and Open Data can reuse an
-existing complete inventory via `options.file_source_name`. XRootD discovery
-also accepts `xrdfs_server`, `xrdfs_pattern`, and `xrdfs_recursive`.
+lists without querying a catalogue. A manifest with only explicit files uses
+direct preparation when `options.file_source` is omitted. See the
+[mixed manifest example](../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+Rucio, XRootD, Open Data and mixed mode can reuse an existing complete
+inventory via `options.file_source_name`. XRootD listings accept
+`xrdfs_server`, `xrdfs_pattern`, and `xrdfs_recursive` in mixed mode as well.
 
 Choose an intermediate output index or final merge receipt as the Snakemake
 target to run only the requested era and its dependencies. After a local
@@ -323,6 +325,21 @@ requires explicit whole-file manifest partitioning. The application starts
 from the verified counter file lists. Any later application omissions are
 recorded in its output index, and the correction remains the one derived from
 the counter inputs.
+
+To prepare a new explicit file-list manifest after reviewing omissions in a
+verified output index, use the production CLI.
+
+```bash
+rdfproduction prune-inputs --output-index verified.json --manifest inputs.yaml \
+  --dataset SAMPLE --destination revised.yaml
+```
+
+This removes whole omitted inputs for the named sample from a copy of the
+manifest. The sample's file set must match the index's prepared inputs.
+Incomplete entry ranges are retained. A failed partition records an
+operational omission and can have causes other than file readability. Review
+scientific admission and normalization before using the new manifest. Use a
+manual revision for a sample with friend trees or a pinned sum of weights.
 
 In a stitching campaign, `plan` shows both pass definitions, and
 `preflight`, `prepare`, and `smoke` operate on the counter pass without

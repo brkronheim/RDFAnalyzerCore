@@ -64,7 +64,8 @@ void selfTest() {
 
   CommonSettings settings;
   settings.input.cacheSizeMB = 32;
-  require(!settings.validate().passed(), "Cache size without enabled policy accepted");
+  require(settings.nativeOptions() == NativeOptions{{"treeCacheSizeMB", "32"}},
+          "Cache size should keep the default cache policy");
   settings.input.cacheEnabled = false;
   require(!settings.validate().passed(), "Cache size with disabled policy accepted");
   settings.input.cacheEnabled = true;
@@ -127,7 +128,9 @@ int main(int argc, char **argv) {
     } else if (mode == "empty") {
       printOptions(CommonSettings{}.nativeOptions({{"treeCacheStats", "0"}, {"extension.custom", "keep"}}));
     } else if (mode == "invalid") {
-      CommonSettings settings; settings.input.cacheSizeMB = 513;
+      CommonSettings settings;
+      settings.input.cacheEnabled = false;
+      settings.input.cacheSizeMB = 513;
       std::cout << settings.validate().toJson() << '\n';
     } else if (mode == "report") {
       rdf::validation::Report report;

@@ -7,17 +7,18 @@ use Python from the same environment as ROOT. Combine 11.1.0 also imports
 pandas when converting a datacard.
 
 ```bash
+export RDF_CVMFS_ROOT_RELEASE=6.40.04
 source env.sh  # On a supported CVMFS host. Otherwise activate your ROOT environment.
 git submodule update --init --recursive -- core/extern
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-ci.txt pandas
+python -m pip install numpy PyYAML pandas
 
 # Configure one of these two variants.
-cmake -S . -B build -DBUILD_COMBINE=ON -DBUILD_COMBINE_HARVESTER=OFF
-# cmake -S . -B build -DBUILD_COMBINE=ON -DBUILD_COMBINE_HARVESTER=ON
+cmake -S . -B build -DBUILD_TESTS=OFF -DBUILD_COMBINE=ON -DBUILD_COMBINE_HARVESTER=OFF
+# cmake -S . -B build -DBUILD_TESTS=OFF -DBUILD_COMBINE=ON -DBUILD_COMBINE_HARVESTER=ON
 
-cmake --build build --parallel "$(nproc)"
+cmake --build build --target CombineTool --parallel 4  # For the Combine-only build.
 ```
 
 ## Requirements

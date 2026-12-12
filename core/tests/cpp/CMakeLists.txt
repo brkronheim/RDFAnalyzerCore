@@ -272,6 +272,12 @@ add_test(NAME OnnxManagerGpuIntegrationTest COMMAND testOnnxManagerGpu)
 endif()
 
 if(TARGET rdfanalyzer AND Python_EXECUTABLE)
+add_test(NAME SignalOnboardingTest
+         COMMAND ${Python_EXECUTABLE} ${CMAKE_SOURCE_DIR}/examples/signal-analysis/verify.py
+                 --renderer $<TARGET_FILE:rdf-plot> --templates)
+set_tests_properties(SignalOnboardingTest PROPERTIES
+    ENVIRONMENT "PYTHONPATH=${CMAKE_BINARY_DIR}/python:${CMAKE_SOURCE_DIR}/core/python:$ENV{PYTHONPATH}"
+    TIMEOUT 120)
 add_test(NAME ExtensionBuildIntegrationTest COMMAND ${Python_EXECUTABLE}
          ${CMAKE_CURRENT_SOURCE_DIR}/test_extension_build.py
          ${CMAKE_BINARY_DIR}/python "${RDF_ENABLED_EXTENSIONS}")
@@ -382,3 +388,24 @@ endif()
 add_executable(testStxsManager testStxsManager.cc)
 target_link_libraries(testStxsManager PRIVATE coreAll gtest gtest_main)
 add_test(NAME StxsManagerTest COMMAND testStxsManager)
+
+# Exercise the public header operations used by the compiled onboarding project.
+add_executable(testNativeSignalPhysics
+    "${CMAKE_SOURCE_DIR}/examples/native-signal/test_physics.cc")
+target_include_directories(testNativeSignalPhysics PRIVATE "${CMAKE_SOURCE_DIR}/core/interface")
+target_link_libraries(testNativeSignalPhysics PRIVATE ROOT::ROOTVecOps ROOT::MathCore GTest::gtest_main)
+add_test(NAME NativeSignalPhysicsTest COMMAND testNativeSignalPhysics)
+
+if(Python_EXECUTABLE)
+    add_executable(testNativeInference "${CMAKE_SOURCE_DIR}/examples/native-signal/inference.cc")
+    target_link_libraries(testNativeInference PRIVATE coreAll)
+    foreach(_threads IN ITEMS 1 2)
+        add_test(NAME NativeInferenceTutorial_${_threads}Thread
+            COMMAND "${Python_EXECUTABLE}"
+                "${CMAKE_SOURCE_DIR}/examples/native-signal/inference/check_workflow.py"
+                $<TARGET_FILE:testNativeInference> $<TARGET_FILE:rdf-plot>
+                --threads ${_threads})
+        set_tests_properties(NativeInferenceTutorial_${_threads}Thread
+            PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
+    endforeach()
+endif()

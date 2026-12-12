@@ -1,4 +1,4 @@
-# ONNX Manager Implementation Summary
+# ONNX model inference
 
 > **See Also**: 
 > - [Getting Started Guide](GETTING_STARTED.md)
@@ -7,86 +7,23 @@
 > - [ONNX API Reference](API_REFERENCE.md#onnxmanager)
 > - [Multi-Output Model Support](ONNX_MULTI_OUTPUT.md)
 
-## Overview
-This implementation adds support for ONNX (Open Neural Network Exchange) model evaluation to RDFAnalyzerCore, similar to the existing BDTManager functionality. ONNX is an open standard for machine learning models that enables interoperability between different ML frameworks.
+## Choose a model execution route
 
-## What Was Implemented
+Start with the [compiled ONNX tutorial](tutorials/NATIVE_INFERENCE.md). Use
+`OnnxManager` for ONNX Runtime loading, [SOFIE](SOFIE_IMPLEMENTATION.md) for
+compatible models compiled into a C++ session and
+[BDTManager](API_REFERENCE.md#bdtmanager) for supported TMVA XML forests.
+Choose the format before building your worker. CPU ONNX Runtime is included
+with the qualified Core SDK. GPU use needs a compatible runtime build,
+provider libraries and a requested device. Validate that the requested
+provider is available on the worker.
 
-### 1. ONNX Runtime Integration (CMake)
-- **File**: `cmake/SetupOnnxRuntime.cmake`
-- Downloads the official Microsoft release archive during CMake configuration.
-  Linux CPU and CUDA builds automatically fall back to Microsoft's
-  checksum-verified NuGet packages at the same version when GitHub is unavailable. Set
-  `-DONNXRUNTIME_ROOT_DIR=/path/to/onnxruntime` to use an extracted package.
-  For Linux CUDA inference with 1.24.1, use CUDA 12.8 or newer within the
-  12.x series and cuDNN 9.x. See the
-  [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html#requirements).
-- Supports Linux (x64, aarch64) and macOS (x64, arm64)
-- Version: 1.24.1
-- No manual installation or building required
-- Sets up proper RPATH for runtime library loading
-
-### 2. OnnxManager Plugin
-- **Files**: 
-  - `core/plugins/OnnxManager/OnnxManager.h`
-  - `core/plugins/OnnxManager/OnnxManager.cc`
-  - `core/plugins/OnnxManager/CMakeLists.txt`
-
-**Features**:
-- Inherits from `NamedObjectManager<std::shared_ptr<Ort::Session>>`
-- Loads ONNX models from configuration files
-- Applies models to ROOT RDataFrame with conditional execution
-- Returns -1.0 when runVar is false (to skip unnecessary computation)
-- Thread-safe for use with ROOT's ImplicitMT
-- Follows the same patterns as BDTManager for consistency
-- Packs scalar feature columns as one input element and appends vector-valued
-  feature columns in order
-- **Supports multiple outputs** (e.g., ParticleTransformer with bootstrapped models)
-- **Deferred execution**: Models loaded but NOT applied until explicitly invoked
-
-**Key Methods**:
-- `applyModel(modelName, outputSuffix="")`: Apply a specific model to the dataframe
-- `applyAllModels(outputSuffix="")`: Apply all configured models
-- `getModel(key)`: Retrieve ONNX session object
-- `getModelFeatures(key)`: Get input feature names
-- `getRunVar(modelName)`: Get conditional run variable name
-- `getAllModelNames()`: List all loaded models
-- `getModelInputNames(modelName)`: Get ONNX input tensor names
-- `getModelOutputNames(modelName)`: Get ONNX output tensor names
-
-### 3. Comprehensive Unit Tests
-- **File**: `core/tests/cpp/testOnnxManager.cc`
-- **Test Configuration**: `core/tests/cpp/cfg/onnx_models.yaml`
-- **Test Models**: 
-   - `core/tests/cpp/cfg/test_model.onnx` - Single output model
-   - `core/tests/cpp/cfg/test_model2.onnx` - Single output model
-   - `core/tests/cpp/cfg/test_model_multi_output.onnx` - Multi-output model
-
-**Test Coverage**:
-- Constructor and manager creation
-- Model retrieval (valid and invalid)
-- Feature retrieval (valid and invalid)
-- RunVar retrieval (valid and invalid)
-- Base class interface methods
-- Model application with valid inputs
-- Model application with runVar=false
-- Multiple model support
-- Multi-output model support
-- Thread safety with ROOT ImplicitMT
-- Const correctness
-- Input/output name retrieval
-
-### 4. Documentation
-- **File**: `README.md`
-
-**Additions**:
-- Overview of OnnxManager in the plugins section
-- Detailed usage guide with configuration file format
-- C++ API examples and code snippets
-- Instructions for creating ONNX models from:
-  - scikit-learn (using skl2onnx)
-  - PyTorch (using torch.onnx.export)
-  - TensorFlow/Keras (using tf2onnx)
+A native ONNX graph reuses each loaded session for its booked model. Keep
+feature definitions and any analysis-owned buffers valid for the duration
+of the event loop. Graph instances share the immutable model. Event/slot
+scratch storage belongs to the evaluator. Avoid a mutable global buffer in
+custom preprocessing. Confirm one-thread and multi-thread outputs agree
+before deploying a new model.
 
 ## Configuration Format
 
@@ -110,6 +47,39 @@ useCuda: true
 cudaDeviceId: 0
 ```
 
+### Same-event systematic inference
+
+ONNX batches by default when registered variations affect the model's
+inputs or run gate, its input and output tensors have a dynamic leading
+batch axis, and each output tensor has one scalar per row. The framework
+zero-pads each input row as needed, batches enabled rows from one event,
+and projects the scores into the same nominal and varied columns. Rows
+with bitwise identical packed inputs share one score. Variations that
+affect only event weights do not add inference rows. A false gate yields
+`-1.0f` and a batch with no enabled rows skips the model call.
+
+Compatible dimensions describe which rows fit in a tensor. They cannot
+establish that inference is independent across rows. For example, a model
+that normalizes along the leading axis can give different scores when
+another variation enters the batch. Compare the same events and registered
+variations in both modes, including migration across the run gate. When
+using `selectionMaskColumn`, fold the equivalent selection into the run
+gate for the independent comparison. Include each model input, such as
+a float mask tensor, in the configured input order.
+
+Set `systematicBundle: off` for an export whose predictions depend on which
+other rows are in its batch, or to compare against ordinary inference.
+The default also uses ordinary inference for fixed batch sizes and for
+outputs with multiple values per row. Register shifted features and gates
+before applying the model on either path.
+
+Set `systematicBundle: auto` or `required` to request the fixed-batch bundle
+layout explicitly for a model that yields one scalar per row. The active
+rows must fit its fixed batch dimension. The manager zero-fills unused
+batch slots and projects one scalar per variation. `required` reports an
+error for unsupported output layouts. With bundling enabled, an optional
+`selectionMaskColumn` is combined with `runVar` for each variation.
+
 ### Input Padding for Fixed-Size Models
 
 ONNX models with fixed-size inputs (e.g., transformer attention mechanisms) now support automatic zero-padding. This is particularly useful for models that require a specific input size but process variable-length sequences.
@@ -130,10 +100,6 @@ Add `paddingSize` parameter to your model configuration:
 - Input vectors shorter than `paddingSize` are zero-padded to the specified size
 - Input vectors longer than the model's expected packed input size are rejected with a runtime error
 - Omitting `paddingSize` preserves existing behavior for fixed known shapes, but dynamic dimensions still require `paddingSize` or explicit `inputShapes`
-- `systematicBundle=auto` or `required` can batch active variations of one event in a single ONNX call. The bundle accepts scalar feature columns or one vector-valued feature column, and requires each output tensor to yield one scalar per variation row. For unsupported layouts, `auto` uses the ordinary path and `required` reports an error.
-- The active rows must fit the model's batch dimension. Remaining slots in a larger fixed batch are zero-padded. With no active rows, inference is skipped. [SOFIE systematic execution](SOFIE_IMPLEMENTATION.md#systematic-variations) describes how compiled callables consume variations.
-- `selectionMaskColumn=<column>` applies on the bundled path. Masked rows retain the disabled sentinel value.
-- In ordinary execution (`off` or an unsupported `auto` layout), the current ONNX input packer builds a nominal `input_<model>` column. If feature-only shifts must propagate in this path, define that packed column and its variation mappings before `applyModel`; the manager reuses it. Gate shifts propagate through the score definition. Include any required selection in the run gate on this path.
 
 **Example**:
 
@@ -143,10 +109,40 @@ Add `paddingSize` parameter to your model configuration:
 // After padding: RVec<float>{1.0, 2.0, 3.0, 0.0, 0.0, ..., 0.0}  (size 128)
 
 // Input: RVec<float>{...300 elements...}  (size 300)
-// After truncation: RVec<float>{...first 128 elements...}  (size 128)
+// Rejected because the input exceeds the configured tensor size.
 ```
 
 This feature enables the use of transformer-based models (ParticleNet, ParT, etc.) that require fixed-size attention masks and positional encodings.
+
+## Input contracts and production assets
+
+For a single input tensor, pack the configured scalar and/or vector feature
+columns in the order expected by the exporter. For multiple input tensors,
+set one column per input, in model input order. The manager packs features
+as float32 and validates that the declared input and output tensors both
+use float32 at model load.
+Inspect tensor ranks and shapes from the actual model. `inputShapes` provides
+one shape per input separated by semicolons, with dimensions joined by `x`.
+Leading batch dimensions can be resolved for the supported event and
+systematic bundle modes. Define non-batch dimensions explicitly if metadata
+cannot resolve them. Padding is trailing zero-fill. Check the required
+feature preprocessing, normalization, masks, truncation and tensor ordering
+in the analysis. The manager does not infer them from feature names.
+
+Use the `runVar` boolean to skip inference using the native model sentinel.
+Apply the same eligibility predicate where you fill a score. The model and
+gate participate in the systematic graph. Register calibrated inputs before
+defining features and calling `applyModel`. Separate model outputs become
+separate columns. The ordinary path can expose a fixed-width output as an
+`RVec<float>`. The bundled systematic path requires scalar outputs per row.
+
+Version or checksum the model, any external data, and preprocessing
+parameters with the analysis. Stage the YAML and assets in the
+[run bundle](RUN_BUNDLES.md) using worker-relative paths. Record the model
+hash and feature version explicitly or include them in the sealed bundle.
+The calibration asset registry is for corrections. Validate inference on
+known rows with independently expected scores, including shifted features
+and rows that fail `runVar`.
 
 ## Usage Example
 
@@ -260,9 +256,9 @@ Potential improvements for future work:
 ## Compatibility
 
 - **Platform Support**: Linux (x64, aarch64), macOS (x64, arm64)
-- **ONNX Opset**: Compatible with ONNX opset 12+
+- **ONNX opsets**: Supported operators and opsets are determined by the linked ONNX Runtime and execution provider. Verify your actual model.
 - **Model Types**: Linear models, tree ensembles, neural networks, transformers, etc.
-- **ML Frameworks**: Any framework that can export to ONNX format
+- **Export sources**: Use a supported ONNX export with the required operators, tensor shapes and types.
 - **Multiple Outputs**: Fully supported (e.g., ParticleTransformer with bootstrapped models)
 
 ## Limitations
@@ -270,7 +266,7 @@ Potential improvements for future work:
 1. **Float Input**: Input features are converted to float32
 2. **Fixed Shape Input**: Dynamic or omitted ONNX input dimensions require either `paddingSize` or explicit `inputShapes` to resolve; otherwise model loading can fail
 3. **CPU by Default**: ONNX Runtime uses CPU inference unless built with `ONNXRUNTIME_USE_CUDA=ON` and the model is configured with `useCuda=true`
-4. **Single Scalar Output Per Tensor**: Each output tensor must produce a single scalar value; omitted output shape metadata is treated as `[batch, 1]` and validated by ONNX Runtime at execution
+4. **Output widths**: The ordinary path supports scalar or fixed-width vector outputs. The bundled path needs scalar outputs. Inspect the resolved dimensions and column types before defining consumers.
 
 ## References
 

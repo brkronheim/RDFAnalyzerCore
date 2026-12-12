@@ -1,6 +1,17 @@
 # Configuration Reference
 
-This document provides a complete reference for all configuration options in RDFAnalyzerCore.
+Use this reference for built-in worker settings. Follow the
+[task index](INDEX.md) to the structured inputs for models, histograms,
+plotting, datasets, production and statistical inference. A specific
+executable can add its own keys, defined by that analysis. Runtime settings
+take effect at setup or booking. Changing a YAML file after booking cannot
+change the existing event graph.
+
+For the common typed input and skim settings,
+[generate help and a JSON schema description](NATIVE_SETTINGS_AND_VALIDATION.md#generate-help-from-the-native-settings-definitions)
+from the same definitions used by native validation. That schema covers the
+common settings subset. Model, correction and analysis-specific settings
+have separate parsers and contracts.
 
 ## Table of Contents
 
@@ -68,8 +79,8 @@ C++ signatures or production defaults.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `saveDirectory` | Path | (empty) | Local directory where intermediate outputs are saved |
-| `saveTree` | String | `Events` | Name of the output tree |
-| `treeList` | Comma-separated | `CollectionTree,POOLCollectionTree` | Tree names to search for in input files (tried in order) |
+| `saveTree` | String | Unset | Output tree name, required when writing a ROOT skim |
+| `treeList` | YAML list or comma-separated names | `Events` | Candidate input tree names, tried in order |
 | `metaFile` | Path | Derived from `saveFile` as `<stem>_meta.root` | Separate file for histograms and metadata |
 | `antiglobs` | Comma-separated | (empty) | Reject input files containing these strings |
 | `globs` | Comma-separated | (empty) | Accept only input files containing these strings |
@@ -219,7 +230,10 @@ Plugins read settings from separate files referenced from the main config. Refer
   runVar: condition_column
 ```
 
-**Parameters**: Same as BDT Manager
+See [ONNX configuration and tensor contracts](ONNX_IMPLEMENTATION.md) for
+`inputVariables`, `inputShapes`, model gates, output naming and execution options.
+See the [native example](tutorials/NATIVE_INFERENCE.md) for feature, systematic
+and histogram configuration together.
 
 **Multi-Output Support**: Models with multiple outputs automatically create columns named `{name}_output0`, `{name}_output1`, etc.
 
@@ -500,61 +514,41 @@ The trigger logic: Event passes if ANY trigger fires AND NO veto trigger fires.
 
 ### WeightManager Configuration
 
-WeightManager is configured **programmatically** in your analysis C++ code. The plugin must be registered in the main config, but all weight components are declared at runtime via the API.
+Create `WeightManager` from the analyzer. Declare factors and their
+explicit replacements in C++ before booking any consumers. See the
+[theory guide](THEORY_WEIGHTS.md) for luminosity and generator conventions.
 
-**Main config entry**:
-```yaml
-# WeightManager
-# Note: WeightManager is configured programmatically in your analysis code,
-# not via the config file. However, it must be registered as a plugin.
-WeightManager: WeightManager
-```
-
-**Registered programmatically in C++**:
 ```cpp
-auto wm = analyzer.getPlugin<WeightManager>("weights");
-
-// Scale factors: named per-event multiplicative corrections (dataframe columns)
-wm->addScaleFactor("pileup_sf",  "pu_weight");
-wm->addScaleFactor("btag_sf",    "btag_weight");
-
-// Normalization weights: scalar factors applied uniformly to all events
+auto wm = WeightManager::create(analyzer);
+wm->addScaleFactor("pileup_sf", "pu_weight");
+wm->addScaleFactor("btag_sf", "btag_weight");
 wm->addNormalization("lumi_xsec", 0.0412);  // e.g. xsec * lumi / sumWeights
 
-// Systematic weight variations: named up/down shifts
-wm->addWeightVariation("pileup", "pu_weight_up", "pu_weight_down");
-
-// Define the nominal combined weight column on the dataframe
+// The variation family replaces the named pileup component once.
+wm->addWeightVariation("pileup", "pileup_sf", "pu_weight_up", "pu_weight_down");
 wm->defineNominalWeight("weight_nominal");
-
-// Define varied weight columns (for systematic histograms)
-wm->defineVariedWeight("pileup", "up",   "weight_pileup_up");
+wm->defineVariedWeight("pileup", "up", "weight_pileup_up");
 wm->defineVariedWeight("pileup", "down", "weight_pileup_down");
+analyzer.getSystematicManager().registerVariationColumns(
+    "weight_nominal", "pileup", "weight_pileup_up", "weight_pileup_down");
 ```
 
-After `analyzer->run()`, per-component audit statistics (sum, mean, min, max, negative-event count) are written to the meta ROOT file and logged.
+This example assumes the referenced columns already exist and systematics
+are enabled. Use `weight_nominal` in systematic-aware histogram booking.
+After `analyzer.run()` check the combined weight's sum, mean, range and
+negative-event count in the output metadata and log.
 
 ### RegionManager Configuration
 
-RegionManager is configured **programmatically** in your analysis C++ code. Regions are declared via `declareRegion()` and do not use a config file.
-
-**Main config entry**:
-```yaml
-# RegionManager
-# Note: RegionManager is configured programmatically in your analysis code.
-# Regions are declared using declareRegion() in your analysis.
-RegionManager: RegionManager
-```
-
-**Declared programmatically in C++**:
+Declare predicates and region names in the analysis code.
 ```cpp
 // 1. Define boolean filter columns upfront
-analyzer->Define("pass_presel",  [](float pt){ return pt > 20.f; }, {"pt"});
-analyzer->Define("pass_signal",  [](float mva){ return mva > 0.8f; }, {"mva"});
-analyzer->Define("pass_control", [](float mva){ return mva < 0.4f; }, {"mva"});
+analyzer.Define("pass_presel",  [](float pt){ return pt > 20.f; }, {"pt"});
+analyzer.Define("pass_signal",  [](float mva){ return mva > 0.8f; }, {"mva"});
+analyzer.Define("pass_control", [](float mva){ return mva < 0.4f; }, {"mva"});
 
 // 2. Declare regions (parent before child)
-auto rm = analyzer.getPlugin<RegionManager>("regions");
+auto rm = RegionManager::create(analyzer);
 rm->declareRegion("presel",  "pass_presel");
 rm->declareRegion("signal",  "pass_signal",  "presel");  // child of presel
 rm->declareRegion("control", "pass_control", "presel");  // child of presel
@@ -563,11 +557,11 @@ rm->declareRegion("control", "pass_control", "presel");  // child of presel
 ROOT::RDF::RNode signalDf = rm->getRegionDataFrame("signal");
 ```
 
-Child regions are strict subsets of their parent. `initialize()` validates the hierarchy (no cycles, no missing parents, no duplicate names). `finalize()` writes a region-summary `TNamed` to the meta ROOT file.
+Child regions apply the full parent predicate chain. `initialize()` validates the hierarchy (no cycles, no missing parents, no duplicate names). `finalize()` writes a region-summary `TNamed` to the meta ROOT file.
 
 ### GoldenJsonManager Configuration
 
-Applies CMS data quality certification filters against one or more golden JSON files. The filter is **automatically skipped for MC samples** — it only activates when the config key `type=data`.
+Applies CMS data quality certification filters against one or more golden JSON files. The filter is **automatically skipped for MC samples** — it activates for `dtype: data`, with `type: data` supported as a legacy fallback.
 
 **Main config options**:
 ```yaml
@@ -774,6 +768,13 @@ FSR pairs from `PSWeight`; both default to `true` and take effect when
 `ps_isr0p5_fsr1`, and the FSR pair is `ps_isr1_fsr2` /
 `ps_isr1_fsr0p5`.
 
+### Generator and theory configuration
+
+The [generator and theory guide](THEORY_WEIGHTS.md) is the reference for
+`genWeightMode`, family switches, branch and nominal-column names, PDF member
+IDs/counts and αs offsets. The event author chooses applicability and
+correlations. Materialize and inspect the members before booking histograms.
+
 ### Custom ROOT Dictionaries
 
 For processing custom C++ objects (e.g., MiniAOD-style classes), you can build ROOT dictionaries.
@@ -944,3 +945,18 @@ ls -l cfg/*.yaml
 
 * `correctionDeferInactiveInputs: true` reads each conditional correction's activation column before requesting the numeric input pack. An inactive route returns the neutral correction weight of one.
 * `correctionReuseBinnedLookups: true` prepares compatible groups of conditional scalar corrections with fixed string arguments, identical one-dimensional binning at each level, and constant leaves. The group reuses the selected bin in a slot across outputs at identical coordinates. Other payloads are evaluated by the ordinary correction evaluator.
+
+### Calibration runtime failure policy
+
+| Key | Type | Default | Scope and accepted values |
+| --- | --- | --- | --- |
+| `calibrationFailurePolicy` | String | `error` | Covers unexpected Core correctionlib lookup failures and invalid Core fixed-WP tagging ratios. Stops the worker with the correction/input or weight/object context. Explicit `warn-unity` restores the historical warning and fallback for covered failures. Other values fail during setup. The resolved value is recorded as `framework.calibration_failure_policy` in job provenance. |
+
+Both modes honor successful payload-defined flow, clamping and category
+defaults. For categorical labels that must be explicitly present use
+`CorrectionManager::requireCategoryKeys` at setup. Nonfinite correctionlib
+results fail in both modes. Empty selected collections have an intentional
+weight of one. A configured but disabled correction and an evaluation failure
+are distinct. The booked policy is captured in calibration provenance when
+configured. The [correction catalog](CORRECTION_CATALOG.md) explains the
+coverage boundary and [recovery](TROUBLESHOOTING.md#corrections-and-event-weights).

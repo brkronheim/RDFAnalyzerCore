@@ -1,7 +1,7 @@
 # HTCondor Batch Submission Guide
 
 RDFAnalyzerCore stages, submits, monitors, and validates HTCondor production.
-Use the [Snakemake workflows](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md) to start campaigns or consume completed products.
+Use the [Snakemake workflows](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md) to start campaigns or consume completed products.
 
 Generated workers also carry an immutable, origin-scoped XRootD ranking
 snapshot, preferring the learned user cache over the experiment provider seed.
@@ -16,7 +16,7 @@ regenerate scripts to deploy these changes; existing production is untouched.
 
 ## Standalone production stages
 
-Use a [Snakemake campaign](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#configure-a-campaign)
+Use a [Snakemake campaign](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md#configure-a-campaign)
 to select eras from a sealed collection and share their runtime and submission
 settings. It generates one spec per era and assigns each a distinct run name
 and remote output directory. For a standalone run, write the YAML spec
@@ -26,10 +26,10 @@ shared batch services and Snakemake. The `rdfproduction` CLI also runs directly.
 Set `backend: local` to run every prepared partition on the current host
 with the same verified output index. Local runs write under
 `skimRun_<name>/outputs/` and do not take a Condor output destination or
-Condor sizing pilots. See the [Snakemake local-production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#local-production).
+Condor sizing pilots. See the [Snakemake local-production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md#local-production).
 Set `backend: dask` to use the Dask executor on a local cluster or an
 existing scheduler with a shared filesystem. See the
-[Dask production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#dask-production).
+[Dask production guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md#dask-production).
 
 ```yaml
 version: 1
@@ -38,7 +38,6 @@ exe: runtime/vjet_njetpt
 submit_config: 2022_preEE/bundle/analysis.yaml
 dataset_manifest: 2022_preEE/bundle/datasets.yaml
 options:
-  file_source: rucio
   files_per_job: 4
   x509: credentials/x509
   output_directory: root://eosuser.cern.ch//eos/user/u/user/vjets_pilot_2022_preEE
@@ -74,8 +73,14 @@ repeat `execute` from the same submit environment to resume.
 The pilot uses the default local Condor scheduler, a fresh controller-owned
 run directory, and the integrity policy with file signatures available at the
 stage-out endpoint. The `x509` setting is a path to the credential. Current
-preflight and staging policy still applies. Set `root_setup` to the worker
-setup script for the executable's ROOT release. For an executable built with
+preflight and staging policy still applies. Set `options.root_setup` to the
+worker setup script for the executable's ROOT release. For the v1.1.0
+qualified environment, copy the checkout's `env.sh` and add
+`export RDF_CVMFS_ROOT_RELEASE=6.40.04` before its runtime setup. Give the
+controller a copy of the script itself, with the extension hook markers
+intact. The controller snapshots the discovered extension hooks on the
+submit host. A hand-written Condor wrapper that sources an unrendered copy
+of `env.sh` will also need its repository discovery helper and Python module. For an executable built with
 ROOT 6.42.00-rc1, set `RDF_CVMFS_ROOT_RELEASE=6.42.00-rc1` inside that script
 so the setting also reaches workers. This release reports `6.41.99` through
 `root-config --version`.
@@ -134,6 +139,12 @@ a file source, `threads=1`, and partition mode `auto`, `events`, or
 `entry_range`. The `prepare` command stays submission-free by rejecting specs
 that request Condor sizing pilots. See [job sizing](JOB_SIZING.md) for the
 planning and calibration policies.
+
+Omit `file_source` to discover DAS paths and XRootD directories from a
+single manifest. Each dataset chooses its source through the fields in
+its entry, and can supply explicit files. A manifest with only explicit
+files uses direct preparation. See the
+[mixed manifest example](DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
 
 With the XRootD adaptor enabled, workers check read quality and report site
 measurements. After verified completion, look for

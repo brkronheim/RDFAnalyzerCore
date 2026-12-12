@@ -23,6 +23,12 @@ with `submit` or `execute`. Use `verify` to check existing output and merge
 receipts. See the [batch-stage contract](../../../../docs/BATCH_SUBMISSION.md#standalone-production-stages)
 for initial submission recovery and the supported resume scope.
 
+With `options.file_source` omitted, the production controller selects
+mixed discovery when a dataset needs a Rucio DAS lookup or XRootD listing.
+Each entry can also provide explicit files. A manifest containing only
+explicit files retains direct preparation by default. See the
+[mixed manifest example](../../../../docs/DATASET_MANIFEST.md#mix-discovery-sources-in-one-production).
+
 Use `backend: local` to run every prepared partition through the local skim
 executor and publish the same verified index used by merge. The
 [stitching composition](stitching.md) chains counter production, derivation,

@@ -137,6 +137,28 @@ normalization sums, tag-and-probe, cutflow, preselection histograms or retained
 nodes: those actions may intentionally observe a different event population.
 Shared object calculations can be reused; action populations must remain exact.
 
+## Follow a family from an input to a fit
+
+Register a paired family or explicit member on the column users consume.
+If pT and mass shift together, register both under the same name and define
+the collection from both logical inputs. A dependent callable receives the
+corresponding shifted arguments together and uses nominal columns for
+unaffected inputs. Different families are evaluated one direction at a time
+in the ordinary analysis graph. An independent weight direction does not
+change an object predicate. A kinematic shift can still change a weight
+that depends on varied selected objects. Add each event factor once.
+
+Use an explicit input list in Python and do not hide varied columns inside a
+captured string or opaque lookup. Book model inference after defining the
+varied features, then use the score like another varied column. The
+[compiled inference example](tutorials/NATIVE_INFERENCE.md) measures a
+weighted SR/CR migration and the change in score shape. For uncertainties
+applicable to selected samples or eras, register the family according to
+that job's physics configuration. At fit preparation map the affected
+processes and channels to their template directions. A common nuisance
+name in the model shares a parameter. Analysis column names alone do not
+establish a physics correlation.
+
 ## Diagnose and verify the full path
 
 1. Trace one family from corrected objects through prepared values, mapped
@@ -165,8 +187,8 @@ producer its own physical name and map it intentionally, or correct the input
 mapping if the requests should be identical. Repeated identical requests are
 allowed. A pre-existing producer is still the caller's responsibility.
 
-See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/api/IDataFrameProvider.h),
-[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/detail/DefineVariations.h),
-[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/tests/cpp/testSystematicPropagation.cc),
+See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/api/IDataFrameProvider.h),
+[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/detail/DefineVariations.h),
+[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/tests/cpp/testSystematicPropagation.cc),
 [Python authoring](PYTHON_AUTHORING.md), and
 [the broader framework plan](SYSTEMATIC_GRAPH_CORRECTNESS_AND_WORK_PLAN_20261115.md).

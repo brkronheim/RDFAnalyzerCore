@@ -268,7 +268,9 @@ def bind_refill(spec_path, index_path, template, destination):
     """Freeze the exact terminal skim files as the input manifest of a new run."""
     template = Path(template)
     raw = normalize_spec_paths(load_spec_document(template), template.parent)
-    plan = inspect_spec(template)
+    # This manifest describes which samples to refill. Verified skims
+    # supply their inputs below, so the template must not infer discovery.
+    plan = inspect_spec(template, infer_file_source=False)
     settings = plan["task_parameters"]
     source_bundle = find_bundle(settings["submit_config"])
     sealed = verify_bundle(source_bundle)

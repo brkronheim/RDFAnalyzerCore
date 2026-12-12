@@ -234,6 +234,16 @@ def main():
                 converted[key] = native.values().tolist()
                 variance = native.variances()
                 converted[key + "_variance"] = (np.zeros_like(native.values()) if variance is None else variance).tolist()
+            for stage in ("prefit", "postfit"):
+                per_process = entries.get("hist_" + stage)
+                if per_process is None:
+                    continue
+                hist = per_process.get()
+                process_axis = hist.axes.name.index("processes")
+                converted[stage + "_processes"] = {
+                    str(name): np.take(hist.values(), index, axis=process_axis).tolist()
+                    for index, name in enumerate(hist.axes[process_axis])
+                }
             histograms[channel] = converted
         hist_path = target / "histograms.json"
         hist_path.write_text(json.dumps(dict(model_identity=model["identity"], channels=histograms,

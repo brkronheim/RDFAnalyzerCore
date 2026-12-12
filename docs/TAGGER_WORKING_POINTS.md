@@ -938,6 +938,116 @@ available per-object for downstream use.
 
 ---
 
+## Measure and review an efficiency map
+
+Derive a per-WP efficiency using **all selected taggable MC objects** in
+each denominator bin. Choose the jet algorithm, calibration, flavor and
+discriminator conventions, pT/eta boundaries, event selection and weighting
+before counting. For multiple WPs, use a common denominator and nested
+pass definitions. The working-point thresholds and applicability of
+uncertainty sources depend on the tagger and campaign. Use the exact payload
+flavor coordinates and category names.
+
+1. Build the selected corrected collection, preserving its original indices.
+   Book pass and denominator yields in the same pT, |eta| and flavor bins.
+   The [fraction histogram method](#pre-processing-computing-fraction-histograms)
+   supplies unweighted single-discriminator distributions by pT, |eta| and
+   flavor. Inspect the actual threshold relative to score edges if deriving a
+   count from this distribution. For signed/weighted inputs or two-score
+   charm WPs, book weighted numerator and denominator actions using the
+   complete pass predicate. The built-in efficiency service provides
+   inclusive score or WP-category monitoring, optionally by channel.
+2. Keep count, sumw and sumw2 for numerator and denominator. Pass is a subset
+   of total and the two are statistically dependent. For unit weights a
+   binomial treatment may apply. For signed weights, near-zero denominator
+   and out-of-range ratios are possible. A plain binomial error is
+   inappropriate. Validate effective statistics and the uncertainty method
+   with the chosen sample. Merge sparse bins with a documented policy or
+   stop and derive a better-populated map. Do not clip an unphysical ratio
+   into [0, 1].
+3. Use the supported `efficiency.export_pass_fail` Python utility or
+   export a reviewed correctionlib JSON. The utility expects `TH2` pass/fail
+   histograms with pT on x and |eta| on y. It writes a correction with
+   ordered inputs `flavor` (int), `working_point` (string), `abseta` and
+   `pt` (real). The binding maps numeric columns and the WP separately.
+   The output is a cumulative passing efficiency. The bundled exporter
+   clamps pT and |eta| outside the histogram domain. Review that extrapolation
+   or constrain the inputs to the measured domain. Test bin edges, flavor
+   and WP categories directly.
+4. Set the corresponding `btagEfficiencyFile` / `btagEfficiencyCorrection`
+   or `ctagEfficiencyFile` / `ctagEfficiencyCorrection` on `CmsWeightConfig`
+   as in the [native recipes](tutorials/CMS_NATIVE_RECIPES.md). In a
+   custom Core chain, pass one aligned efficiency and SF vector per WP to
+   `defineFixedWorkingPointWeight`. Use the same definitions for efficiency
+   measurement and application. Recompute selection membership and input
+   kinematics under jet variations. Inspect selected-jet factors and the
+   event product with one, several and zero selected jets.
+
+For a one-WP example, if 60 of 100 unit-weight denominator jets pass, the
+passing fraction is 0.6. With SF 1.1 a passing jet gets 1.1 and a failing
+jet gets `(1 - 0.6 × 1.1) / (1 - 0.6) = 0.85`. A selected one-pass and
+one-fail pair gets 0.935 before other weights. This illustrates the event
+prescription. Validate closure using statistically independent or appropriate
+held-out inputs. Shape weights use discriminator-dependent SFs directly.
+Applying both a shape and a fixed-WP factor on the same jets needs an explicit
+prescription. Run 3 has fixed-WP c-tagging calibrations. Continuous
+Run 3 c-tagging SFs are unavailable. The standard workflow rejects a
+continuous c-tagging request. For inspected UL18 Run 2 CvL/CvB shape payloads,
+use generic correctionlib with a reviewed selection, flavor and systematic
+prescription. See the [correction matrix](CORRECTION_CATALOG.md).
+
+### Measure and export a controlled map
+
+In the [independent native project](tutorials/NATIVE_CPP.md), configure
+with `-DNATIVE_SIGNAL_EFFICIENCY=ON` and build the `native_efficiency`
+target. From a fresh writable run directory execute that binary. It
+writes `tagging-counts.root:taggerEfficiencies` with pass and fail pT×|eta|
+histograms and `tagging-events.root` with two controlled application rows. Read `examples/native-signal/efficiency.cc` to adapt
+`rdf::bookEfficiencyMeasurement` to a pretag selected index vector,
+aligned original NanoAOD properties and an explicit weight. The helper books
+one pair of histograms per flavor code and single-score WP and supports
+folding high pT into the last measured bin. For two-score c-tagging use
+pass/fail definitions that implement both discriminator cuts.
+
+In the run directory, with NumPy, uproot and correctionlib installed:
+
+```bash
+export PYTHONPATH="$RDF_CORE/core/python${PYTHONPATH:+:$PYTHONPATH}"
+python - <<'PYCODE'
+from correctionlib import CorrectionSet
+from efficiency import export_pass_fail
+
+export_pass_fail(
+    [{"path": "tagging-counts.root"}], "maps",
+    groups=["toy"], flavors=[5], working_points=["M"], correction_name="toy_eff",
+)
+eff = CorrectionSet.from_file("maps/toy_btag_efficiencies.json")["toy_eff"]
+assert abs(eff.evaluate(5, "M", 0.4, 55.0) - 0.6) < 1.e-12
+PYCODE
+```
+
+Now run the C++ weight application in the same directory. Copy the
+example config from your project if it is not already present.
+
+```bash
+./build/native_efficiency tagging.yaml
+```
+
+This reads the separate `tagging-events.root` fixture, applies the exported
+map via `CorrectionManager`, and uses `defineFixedWorkingPointWeight` with
+the controlled SF of 1.1. Expect `tagged=1.1 untagged=0.85`. This step
+exercises the same Core weighting API used by the CMS fixed-WP helpers.
+
+The `diagnostics.json` beside the correction contains the weighted
+pass/(pass+fail) result and a propagated statistical error from the disjoint
+pass/fail sums of squares. This is a bin-level, first-order error estimate.
+Jet contributions can be correlated within events. An analysis may need an
+event-level resampling or uncertainty model. The exporter rejects empty
+denominators, negative aggregate pass/fail sums, and incompatible edges.
+It does not derive working points or validate process coverage. This one-bin
+payload demonstrates the file format. A CMS fixed-WP analysis needs the
+applicable flavors, WPs and measured domain described above.
+
 ## Further reading
 
 - **Jet energy corrections**: [JET_ENERGY_CORRECTIONS.md](JET_ENERGY_CORRECTIONS.md)

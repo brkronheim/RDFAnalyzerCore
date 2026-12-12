@@ -25,22 +25,30 @@ defaults:
 nav_links:
   - title: Home
     url: /
-  - title: Getting Started
+  - title: Install
     url: /GETTING_STARTED.html
-  - title: Analysis Guide
-    url: /ANALYSIS_GUIDE.html
-  - title: Configuration
-    url: /CONFIG_REFERENCE.html
-  - title: Python Bindings
-    url: /PYTHON_BINDINGS.html
-  - title: Batch Submission
-    url: /BATCH_SUBMISSION.html
-  - title: Architecture
-    url: /ARCHITECTURE.html
-  - title: Plugin Development
-    url: /PLUGIN_DEVELOPMENT.html
-  - title: API Reference
-    url: /API_REFERENCE.html
+  - title: Native C++
+    url: /tutorials/NATIVE_CPP.html
+  - title: Python authoring
+    url: /tutorials/AUTHORING.html
+  - title: Objects
+    url: /OBJECT_CATALOG.html
+  - title: Corrections
+    url: /CORRECTION_CATALOG.html
+  - title: Signal plots
+    url: /tutorials/SIGNAL_PLOTS.html
+  - title: CMS corrections
+    url: /tutorials/CMS_OBJECTS.html
+  - title: Tutorials
+    url: /tutorials/HOME.html
+  - title: Cookbook
+    url: /COOKBOOK.html
+  - title: Production
+    url: /tutorials/PRODUCTION.html
+  - title: Fit
+    url: /tutorials/FIRST_FIT.html
+  - title: Reference
+    url: /INDEX.html
   - title: Search
     url: /SEARCH.html
   - title: Doxygen Docs

@@ -15,7 +15,7 @@ from submission_backend import ensure_xrootd_redirector, read_config
 
 _SOURCE_PREFIXES = {
     "rucio": "rucioFileList", "xrdfs": "xrdfsFileList", "opendata": "openDataFileList",
-    "manifest": "manifestFileList",
+    "manifest": "manifestFileList", "mixed": "mixedFileList",
 }
 
 
@@ -189,6 +189,24 @@ def _opendata_inventories(entries, requested_names, submit_config):
         yield {"sample": sample, "files": list(dict.fromkeys(files))}
 
 
+def _mixed_discovery_input(entry, blacklist, server, pattern, recursive):
+    """Resolve the backend and inputs of a mixed-manifest dataset."""
+    if entry.files:
+        return {"source": "manifest", "files": list(entry.files)}
+    path = entry.extra.get("xrdfs_path")
+    if path is not None:
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError(f"{entry.name}: xrdfs_path must be a nonempty string")
+        endpoint = entry.extra.get("xrdfs_server") or server
+        if not isinstance(endpoint, str) or not endpoint.strip():
+            raise ValueError(f"{entry.name}: xrdfs_path requires an xrdfs_server")
+        return {"source": "xrdfs", "path": path, "server": endpoint,
+                "pattern": pattern, "recursive": recursive}
+    if isinstance(entry.das, str) and any(path.strip() for path in entry.das.split(",")):
+        return {"source": "rucio", "das": entry.das, "blacklist": list(blacklist)}
+    raise ValueError(f"{entry.name}: mixed discovery requires files, xrdfs_path, or a DAS path in das")
+
+
 def discover_inputs(workspace, name, file_source, dataset_manifest, *, submit_config="",
                     file_source_name="", files_per_job=50, rucio_group_size_gb=10.0,
                     xrdfs_server="", xrdfs_pattern="*.root", xrdfs_recursive=True, workers=4):
@@ -206,6 +224,12 @@ def discover_inputs(workspace, name, file_source, dataset_manifest, *, submit_co
             raise ValueError(f"duplicate discovery dataset: {entry.name}")
         entries[entry.name] = entry
 
+    mixed_inputs = {
+        sample: _mixed_discovery_input(entry, manifest.blacklist, xrdfs_server,
+                                       xrdfs_pattern, xrdfs_recursive)
+        for sample, entry in entries.items()
+    } if file_source == "mixed" else {}
+
     saved = {}
     for path in directory.glob("*.json"):
         if path.name.endswith(".perf.json"):
@@ -220,8 +244,11 @@ def discover_inputs(workspace, name, file_source, dataset_manifest, *, submit_co
             raise ValueError(f"duplicate discovery inventory for {sample} in {directory}")
         if not payload.get("files") and not payload.get("groups"):
             raise ValueError(f"empty discovery inventory for {sample} in {directory}")
-        if file_source == "manifest" and (payload.get("files") != list(entries[sample].files or [])
-                                          or payload.get("groups")):
+        request = mixed_inputs.get(sample)
+        if request is not None and payload.get("discovery") != request:
+            raise ValueError(f"mixed inventory for {sample} differs from its discovery inputs: {path}")
+        explicit = file_source == "manifest" or (request is not None and request["source"] == "manifest")
+        if explicit and (payload.get("files") != list(entries[sample].files or []) or payload.get("groups")):
             raise ValueError(f"explicit inventory for {sample} differs from its dataset manifest: {path}")
         saved[sample] = path
 
@@ -234,23 +261,32 @@ def discover_inputs(workspace, name, file_source, dataset_manifest, *, submit_co
                          + ", ".join(entry.name for entry in missing))
 
     def resolve(entry):
-        if file_source == "manifest":
-            return {"sample": entry.name, "files": list(entry.files or [])}
-        if file_source == "rucio":
-            return _rucio_inventory(entry, manifest, files_per_job, rucio_group_size_gb)
-        return {"sample": entry.name, "files": xrdfs_files(
-            entry, server=xrdfs_server, pattern=xrdfs_pattern, recursive=xrdfs_recursive, strict=True
-        )}
+        request = mixed_inputs.get(entry.name)
+        source = request["source"] if request is not None else file_source
+        if source == "manifest":
+            inventory = {"sample": entry.name, "files": list(entry.files or [])}
+        elif source == "rucio":
+            inventory = _rucio_inventory(entry, manifest, files_per_job, rucio_group_size_gb)
+        else:
+            inventory = {"sample": entry.name, "files": xrdfs_files(
+                entry, server=xrdfs_server, pattern=xrdfs_pattern, recursive=xrdfs_recursive, strict=True
+            )}
+        if request is not None:
+            inventory["discovery"] = request
+        return inventory
 
     if file_source == "opendata":
         inventories = list(_opendata_inventories(entries.values(), {entry.name for entry in missing}, submit_config))
     else:
         with ThreadPoolExecutor(max_workers=min(workers, len(missing))) as executor:
             inventories = list(executor.map(resolve, missing))
-    unresolved = [inventory["sample"] for inventory in inventories if not inventory["files"]]
+    unresolved = [f"{inventory['sample']} ({mixed_inputs[inventory['sample']]['source']})"
+                  if file_source == "mixed" else inventory["sample"]
+                  for inventory in inventories if not inventory["files"]]
     if unresolved:
         raise ValueError(f"{file_source} discovery returned no files for: " + ", ".join(unresolved))
     for inventory in inventories:
         write_json(directory / f"{inventory['sample']}.json", inventory)
-        print(f"{file_source} discovery: {inventory['sample']} → {len(inventory['files'])} file(s)")
+        source = inventory.get("discovery", {}).get("source", file_source)
+        print(f"{source} discovery: {inventory['sample']} → {len(inventory['files'])} file(s)")
     return directory

@@ -189,6 +189,30 @@ class ModelTest(unittest.TestCase):
         jac = np.array([decode(raw[0], records[0])[1], 2., 1.])
         np.testing.assert_allclose(cov, np.outer(jac, jac))
 
+    def test_read_rabbit_histograms_preserves_process_predictions(self):
+        from statistical_inference.results import read_fit_histograms
+
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            model = directory / "model.json"
+            model.write_text(json.dumps({"identity": "fixture", "sources": {}}))
+            path = directory / "histograms.json"
+            path.write_text(json.dumps({
+                "model_identity": "fixture",
+                "channels": {"sr": {"postfit": [4., 6.], "postfit_variance": [1., 2.],
+                                    "postfit_processes": {"signal": [1., 2.], "background": [3., 4.]}}},
+            }))
+            result = {"backend": "rabbit", "fit": {
+                "model_identity": "fixture", "model": str(model), "histograms": str(path),
+            }}
+            loaded, channels = read_fit_histograms(result)
+            self.assertEqual(loaded, path)
+            sr = channels["sr"]
+            np.testing.assert_array_equal(sr["postfit"], [4., 6.])
+            np.testing.assert_array_equal(sr["postfit_variance"], [1., 2.])
+            np.testing.assert_array_equal(sr["postfit_processes"]["signal"], [1., 2.])
+            np.testing.assert_array_equal(sr["postfit_processes"]["background"], [3., 4.])
+
     def test_backend_selection_does_not_mislabel_rabbit(self):
         result = dict(backend="rabbit", rabbit={"status": "rabbit_complete"}, combine={"status": "old"})
         self.assertEqual(fit_section(result)["status"], "rabbit_complete")

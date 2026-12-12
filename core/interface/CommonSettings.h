@@ -105,8 +105,8 @@ private:
     text(input.optionalBranches, SettingId::OptionalBranches);
     text(input.friends, SettingId::Friends);
     if (input.cacheSizeMB) {
-      if (input.cacheEnabled != std::optional<bool>(true))
-        report.addIssue("settings.dependency", "Requires cache_enabled=true; otherwise native code ignores this size",
+      if (!input.cacheEnabled.value_or(true))
+        report.addIssue("settings.dependency", "Cache size requires the input cache policy to be enabled",
                         "input_settings.cache_size_mb");
       for (const auto *key : {"rootTTreeCacheSize", "ROOT_TTREECACHE_SIZE"})
         if (advanced.count(key))

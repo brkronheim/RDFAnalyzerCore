@@ -1,5 +1,7 @@
 # Analysis Guide
 
+For a first analysis, use [the NanoAOD-to-fit tutorials](tutorials/HOME.md). This guide is the reference for longer, checkout-linked C++ analyses.
+
 This comprehensive guide walks you through creating a complete analysis with RDFAnalyzerCore using the config-based approach.
 
 ## Table of Contents
@@ -1895,7 +1897,7 @@ Leave `index_branches` empty for position-based (sequential) matching.
 
 - **Understand internals**: See [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Add custom features**: See [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md)
-- Run local or HTCondor production through the [Snakemake workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md).
+- Run local or HTCondor production through the [Snakemake workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
 - **Configuration reference**: See [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md)
 
 Happy analyzing!
