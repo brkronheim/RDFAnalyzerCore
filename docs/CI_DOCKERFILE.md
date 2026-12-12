@@ -13,7 +13,7 @@ Key features
 - Preinstalled: ROOT (binary distribution), CMake, Boost, TBB, build-essential
 - Python 3.12 with pip and venv support for Snakemake 9 and PyROOT
 - System libraries useful for building Python packages: OpenBLAS, LAPACK, gfortran
-- XRootD client headers and libraries for the default adaptor, plus GSL and xxHash for ROOT
+- XRootD client headers and libraries for the default adaptor, plus GSL, Vdt and xxHash for ROOT
 - GitHub Actions runner bundle included for convenience
 
 The repository's **CI Build** workflow runs on pushes and pull requests
@@ -70,8 +70,9 @@ done
 ## Image notes
 
 - The Dockerfile sets `PYTHONPATH=$ROOTSYS/lib` so the system `python3` can
-  import PyROOT from the ROOT binary distribution. A build-time smoke test
-  verifies `import ROOT` during image build.
+  import PyROOT from the ROOT binary distribution. The image build checks
+  both the Python import and a CMake consumer that links and runs a one-row
+  ROOT RDataFrame.
 - The Core CI workflow passes its virtual environment's interpreter to CMake
   so the binding build, CTest, and the installed authoring check use the same Python.
 - The image also provides a writable default Python environment for older workflows

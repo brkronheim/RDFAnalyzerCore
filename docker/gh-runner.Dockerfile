@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y \
     libgif-dev \
     libgsl-dev \
     libssl-dev \
+    libvdt-dev \
     libx11-dev \
     libxext-dev \
     libxft-dev \
@@ -64,6 +65,23 @@ ENV PYTHONPATH=$ROOTSYS/lib
 
 # Verify PyROOT at build time (smoke test) to fail fast if Python/ROOT mismatch
 RUN python3 -c "import ROOT; print('PyROOT OK —', ROOT.gROOT.GetVersion())"
+
+# Check that a CMake consumer can resolve ROOT's exported native dependencies.
+RUN mkdir root-cmake-check \
+    && printf '%s\n' 'cmake_minimum_required(VERSION 3.19)' \
+        'project(RootCMakeCheck LANGUAGES CXX)' \
+        'find_package(ROOT REQUIRED)' \
+        'set(CMAKE_CXX_STANDARD "${ROOT_CXX_STANDARD}")' \
+        'add_executable(root_check main.cc)' \
+        'target_link_libraries(root_check PRIVATE ROOT::ROOTDataFrame)' \
+        > root-cmake-check/CMakeLists.txt \
+    && printf '%s\n' '#include <ROOT/RDataFrame.hxx>' \
+        'int main() { return *ROOT::RDataFrame(1).Count() == 1 ? 0 : 1; }' \
+        > root-cmake-check/main.cc \
+    && cmake -S root-cmake-check -B root-cmake-check/build \
+    && cmake --build root-cmake-check/build \
+    && root-cmake-check/build/root_check \
+    && rm -rf root-cmake-check
 
 # Startup script
 COPY start.sh .
