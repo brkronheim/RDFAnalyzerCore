@@ -20,7 +20,7 @@ These are correctness/typing checks, not a performance promotion.
 Six strict installed-interface clients and three basic installed tutorials also
 pass pinned Pyright1.1.414;13 deliberate invalid calls are rejected at their
 expected sites. See [Pyright acceptance and limits](PYRIGHT_ACCEPTANCE.md).
-The [lightweight hosted workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/.github/workflows/python-authoring.yml)
+The [lightweight hosted workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/.github/workflows/python-authoring.yml)
 is now defined for pull requests/manual runs. Its exact nine-module command
 passes locally from a frozen core-only source tree on Python3.12.11:57 tests,
 two optional-CMS skips. A separate local checkout run passes all57, including
@@ -57,7 +57,7 @@ python /path/to/prefix/share/rdfanalyzer/examples/python-authoring/analysis.py -
 
 Both modes work without input data or importing the native/numeric stack. They
 describe configuration, not a constructed RDF graph. The
-[example guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/python-authoring/README.md) gives explicit data
+[example guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/python-authoring/README.md) gives explicit data
 creation/execution commands and expected results. Those installed execution
 checks now pass, including native histogram persistence and one traversal.
 
@@ -90,7 +90,7 @@ advanced options retain their existing behavior.
 
 ## Checks and remaining work
 
-The [synthetic systematics/inference tutorial](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/systematics-inference/README.md)
+The [synthetic systematics/inference tutorial](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/systematics-inference/README.md)
 adds explicit shape and weight slices, signed weights and the native BDT manager
 inside the event graph. Its mathematical oracle and recorded graph setup pass
 lightweight tests. Native BDT/Numba output, signed-bin variances, varied acceptance,

@@ -732,7 +732,7 @@ Standard output histograms use a nominal `weight_nominal`. Check original
 and mapped categories and weight normalization before mapping templates
 to a likelihood. This workflow uses the configured classification and
 uncertainty tables. It does not derive a physics prescription from the
-samples' names alone. The [API header](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/plugins/StxsManager/StxsManager.h)
+samples' names alone. The [API header](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/plugins/StxsManager/StxsManager.h)
 lists configuration and accessors.
 
 ### CorrectionManager
@@ -2182,7 +2182,7 @@ public:
 
 `SystematicValidationResult` and `IDataFrameProvider` are declared in the
 same public API headers. See
-[`ISystematicManager.h`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/interface/api/ISystematicManager.h) for the
+[`ISystematicManager.h`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/api/ISystematicManager.h) for the
 complete documented contract and method semantics.
 
 Automatic systematic discovery requires the nominal base column to exist.

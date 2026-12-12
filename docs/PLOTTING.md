@@ -307,7 +307,7 @@ pays its own ROOT initialization/font/image-plugin memory cost.
 
 Snakemake's manifest plotting stage expands configured regions and renders each
 batch with PlottingUtility. Each job needs its own drawing session. See the
-[downstream workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md).
+[downstream workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
 
 ## Validation examples
 

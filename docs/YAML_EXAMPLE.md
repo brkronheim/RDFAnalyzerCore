@@ -135,4 +135,4 @@ python core/python/convert_config.py --kind records cfg/corrections.txt cfg/corr
 python core/python/convert_config.py --kind list cfg/output.txt cfg/output.yaml
 ```
 
-Use the Snakemake production workflow to generate worker configurations. Each generated job receives a YAML configuration. See the [Snakemake guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md) and the [native YAML reference](YAML_CONFIG_SUPPORT.md).
+Use the Snakemake production workflow to generate worker configurations. Each generated job receives a YAML configuration. See the [Snakemake guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md) and the [native YAML reference](YAML_CONFIG_SUPPORT.md).

@@ -54,7 +54,7 @@ analysis. Start with a branch, build a jet selection, add CMS corrections, and
 - [Run bundles](RUN_BUNDLES.md), [stitching](STITCHING.md) and [portable statistical models](PORTABLE_STATISTICAL_MODELS.md)
 - [Analyzer SDK](ANALYZER_SDK.md), [authoring compatibility](AUTHORING_COMPATIBILITY.md), and [native bindings](PYTHON_BINDINGS.md)
 - [ONNX Runtime](ONNX_IMPLEMENTATION.md), [SOFIE](SOFIE_IMPLEMENTATION.md) and [tag and probe](TAG_AND_PROBE.md)
-- [v1.0.1 release notes and migration](releases/v1.0.1/RELEASE_NOTES.md)
+- [v1.1.0 release notes and migration](releases/v1.1.0/RELEASE_NOTES.md)
 
 ## Framework development
 

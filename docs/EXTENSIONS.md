@@ -96,7 +96,7 @@ The optional `authoring_modules` service exports `module_specs()` returning
 the existing Python service registry; frontend imports do no discovery. Providers
 can also offer ordinary module factories without manifest-based discovery.
 See [module composition](MODULES_AND_PLUGINS.md) and the
-[external example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/authoring-extension/README.md). Native manager
+[external example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/authoring-extension/README.md). Native manager
 metadata remains optional and does not change C++ plugin contracts.
 
 Job preparation snapshots the marked extension-environment block in the framework

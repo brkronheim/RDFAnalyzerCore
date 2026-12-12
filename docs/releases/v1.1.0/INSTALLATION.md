@@ -1,4 +1,4 @@
-# Install the coordinated RDFAnalyzer v1.0.1 release
+# Install the coordinated RDFAnalyzer v1.1.0 release
 
 Use the [installation and first-plot guide](../../GETTING_STARTED.md) for
 an ordinary Core-only or CMS-enabled build. The published tag selects this
@@ -36,7 +36,7 @@ for CMS or the [installed Core-only C++ SDK](../../ANALYZER_SDK.md)
 for a standalone native project. Use an independent build directory when
 changing ROOT, the compiler or the extension pairing. The optional Python
 authoring package exposes `rdfanalyzer.__version__`; the renderer provides
-`rdf-plot --version`. Both should identify 1.0.1.
+`rdf-plot --version`. Both should identify 1.1.0.
 
 ## Run the release tests
 
@@ -51,7 +51,7 @@ Use trusted machine-local scratch for transient test files on systems
 with NFS home directories. For example, run:
 
 ```bash
-export TMPDIR="$(mktemp -d /tmp/rdf-v101-tests.XXXXXXXX)"
+export TMPDIR="$(mktemp -d /tmp/rdf-v110-tests.XXXXXXXX)"
 ctest --test-dir build --output-on-failure
 python -m pytest -q -rs --basetemp "$TMPDIR/pytest" core/tests/python
 ```

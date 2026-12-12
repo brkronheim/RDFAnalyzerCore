@@ -11,7 +11,7 @@ RDFAnalyzerCMS owns the CMS payload registry, the CMS correction and
 event-cleaning implementations, and their usage and physics documentation.
 Core owns the generic extension interface, correctionlib evaluator,
 systematic propagation, weight composition and tagging-efficiency tools.
-Use the [paired CMS documentation](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/tree/rdfanalyzer-v1.0.1/docs)
+Use the [paired CMS documentation](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/tree/rdfanalyzer-v1.1.0/docs)
 for the experiment-specific recipes.
 
 ## Download and build

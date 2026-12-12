@@ -187,8 +187,8 @@ producer its own physical name and map it intentionally, or correct the input
 mapping if the requests should be identical. Repeated identical requests are
 allowed. A pre-existing producer is still the caller's responsibility.
 
-See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/interface/api/IDataFrameProvider.h),
-[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/interface/detail/DefineVariations.h),
-[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/core/tests/cpp/testSystematicPropagation.cc),
+See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/api/IDataFrameProvider.h),
+[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/detail/DefineVariations.h),
+[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/tests/cpp/testSystematicPropagation.cc),
 [Python authoring](PYTHON_AUTHORING.md), and
 [the broader framework plan](SYSTEMATIC_GRAPH_CORRECTNESS_AND_WORK_PLAN_20261115.md).

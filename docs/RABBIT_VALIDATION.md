@@ -2,7 +2,7 @@
 
 The integration was exercised on four NVIDIA L40 GPUs (46,068 MiB each), with
 NVIDIA driver 615.71.10. The dedicated environment uses the pinned Rabbit commit
-and CUDA dependencies in [the lock file](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/requirements/rabbit-gpu.lock).
+and CUDA dependencies in [the lock file](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/requirements/rabbit-gpu.lock).
 
 ## Completed checks
 

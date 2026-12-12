@@ -12,9 +12,9 @@ core="$PWD"
 cms="$core/extensions/cms"
 core_commit="${APPROVED_CORE:?set the full approved Core hash from the receipt}"
 cms_commit="${APPROVED_CMS:?set the full approved CMS hash from the receipt}"
-release=refs/heads/release/v1.0.1
-core_tag=v1.0.1
-cms_tag=rdfanalyzer-v1.0.1
+release=refs/heads/release/v1.1.0
+core_tag=v1.1.0
+cms_tag=rdfanalyzer-v1.1.0
 core_url=https://github.com/brkronheim/RDFAnalyzerCore.git
 cms_url=https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS.git
 test "$(git -C "$core" remote get-url --push origin)" = git@github.com:brkronheim/RDFAnalyzerCore.git
@@ -59,7 +59,7 @@ server capabilities and publication state.
 ## Publish CMS and verify analyst access
 
 ```bash
-git -C "$cms" tag -a "$cms_tag" "$cms_commit" -m 'RDFAnalyzerCMS 1.0.1'
+git -C "$cms" tag -a "$cms_tag" "$cms_commit" -m 'RDFAnalyzerCMS 1.1.0'
 git -C "$cms" push --atomic origin "$cms_commit:$release" "refs/tags/$cms_tag"
 verify_release "$cms" origin "$cms_tag" "$cms_commit"
 
@@ -75,8 +75,8 @@ verify_release "$cms" "$cms_url" "$cms_tag" "$cms_commit"
 git clone --branch "$cms_tag" --single-branch "$cms_url" "$verify_dir/cms"
 test "$(git -C "$verify_dir/cms" rev-parse HEAD)" = "$cms_commit"
 test "$(git -C "$verify_dir/cms" cat-file -t "refs/tags/$cms_tag")" = tag
-glab release create "$cms_tag" --repo "$cms_url" --name 'RDFAnalyzerCMS 1.0.1' \
-  --notes-file "$verify_dir/cms/docs/RELEASE_NOTES_v1.0.1.md"
+glab release create "$cms_tag" --repo "$cms_url" --name 'RDFAnalyzerCMS 1.1.0' \
+  --notes-file "$verify_dir/cms/docs/RELEASE_NOTES_v1.1.0.md"
 ```
 
 Prepare the CMS `main` integration using the procedure below. Keep the
@@ -86,7 +86,7 @@ Core lock on the released CMS commit even if integration creates a merge.
 
 ```bash
 require_new_refs "$core" "$core_tag"
-git -C "$core" tag -a "$core_tag" "$core_commit" -m 'RDFAnalyzerCore 1.0.1'
+git -C "$core" tag -a "$core_tag" "$core_commit" -m 'RDFAnalyzerCore 1.1.0'
 git -C "$core" push --atomic origin "$core_commit:$release" "refs/tags/$core_tag"
 verify_release "$core" "$core_url" "$core_tag" "$core_commit"
 git clone --branch "$core_tag" "$core_url" "$verify_dir/core"
@@ -99,7 +99,7 @@ test "$(git -C "$verify_dir/core" cat-file -t "refs/tags/$core_tag")" = tag
   test "$(git -C extensions/cms rev-parse HEAD)" = "$cms_commit"
 )
 gh release create "$core_tag" --repo brkronheim/RDFAnalyzerCore --verify-tag \
-  --title 'RDFAnalyzerCore 1.0.1' --notes-file "$verify_dir/core/docs/releases/v1.0.1/RELEASE_NOTES.md"
+  --title 'RDFAnalyzerCore 1.1.0' --notes-file "$verify_dir/core/docs/releases/v1.1.0/RELEASE_NOTES.md"
 ```
 
 In the fresh clone follow the [release installation](INSTALLATION.md).
@@ -110,11 +110,9 @@ installation before proceeding to downstream integration.
 
 ## Integrate the released commits on fresh branches
 
-Recheck ancestry against the actual live tips. The observed Core `dev`
-tip was an ancestor of the candidate. Core `main` had diverged. CERN
-GitLab live refs need authenticated access. Its cached `origin/main`
-was an ancestor of the CMS candidate. The commands below handle either
-case and preserve intervening remote commits.
+Recheck ancestry against the actual live tips before integrating the
+release. The commands below handle fast-forward and diverged branches
+and preserve intervening remote commits.
 
 ```bash
 integration_dir=$(mktemp -d)
@@ -124,7 +122,7 @@ prepare_integration() {
   local work="$integration_dir/$project-$branch"
   git -C "$repo" fetch --no-tags origin "refs/heads/$branch:$target"
   git -C "$repo" rev-list --left-right --count "$target...$commit"
-  git -C "$repo" worktree add -b "review/v1.0.1-$branch" "$work" "$target"
+  git -C "$repo" worktree add -b "review/v1.1.0-$branch" "$work" "$target"
   if git -C "$work" merge-base --is-ancestor "$target" "$commit" ||
      git -C "$work" merge-base --is-ancestor "$commit" "$target"; then
     git -C "$work" merge --ff-only "$commit"

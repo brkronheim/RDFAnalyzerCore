@@ -1897,7 +1897,7 @@ Leave `index_branches` empty for position-based (sequential) matching.
 
 - **Understand internals**: See [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Add custom features**: See [PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md)
-- Run local or HTCondor production through the [Snakemake workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md).
+- Run local or HTCondor production through the [Snakemake workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
 - **Configuration reference**: See [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md)
 
 Happy analyzing!

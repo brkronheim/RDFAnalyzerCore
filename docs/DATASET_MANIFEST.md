@@ -526,7 +526,7 @@ assert reloaded.friend_trees[0].alias == "calib"
 Set `dataset_manifest` in the production spec to the sealed bundle's dataset
 entrypoint. The discovery stage reads the declared datasets and groups the
 resolved file inventory before partitioning. Configure the source in
-`options.file_source`. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.0.1/examples/snakemake/README.md).
+`options.file_source`. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
 
 ## Legacy Format Compatibility
 

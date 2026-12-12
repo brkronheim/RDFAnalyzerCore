@@ -1,4 +1,4 @@
-# Migrate an analysis to v1.0.1
+# Migrate an analysis to v1.1.0
 
 ## Decide whether to regenerate output
 

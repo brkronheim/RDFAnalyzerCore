@@ -44,7 +44,7 @@ determine which CMS recipes a checkout can use.
 
 ## Release and migration
 
-Read the [v1.0.1 release notes](releases/v1.0.1/RELEASE_NOTES.md) for changes
+Read the [v1.1.0 release notes](releases/v1.1.0/RELEASE_NOTES.md) for changes
 that may affect earlier templates, calibration choices and native binaries.
 The [installation guide](GETTING_STARTED.md) uses the coordinated Core/CMS pair.
 

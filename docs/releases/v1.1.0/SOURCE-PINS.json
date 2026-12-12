@@ -1,8 +1,8 @@
 {
   "schema": "rdfanalyzer-release-source-pins-v1",
-  "version": "v1.0.1",
+  "version": "v1.1.0",
   "qualified_sources": {
-    "cms": "711f4a0923d684cb465990c9941dc9a0f90b0a17"
+    "cms": "3f4712aea1bb43844d0c7131337a6eeae563594d"
   },
   "core_submodules": {
     "core/extern/XGBoost-FastForest": "557e523f71bc632599877af37bcaccc8f66cfb27",
