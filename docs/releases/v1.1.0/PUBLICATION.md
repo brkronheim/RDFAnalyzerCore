@@ -2,7 +2,8 @@
 
 Run this from the approved Core release worktree, with the
 matched CMS worktree at `extensions/cms`. Set the two approved hashes from
-the final qualification receipt. The commands below are for the owner.
+the final handoff. See the [qualification receipt](QUALIFICATION.md) for
+what each check covers. The commands below are for the owner.
 
 ## Verify the release inputs
 
@@ -30,16 +31,6 @@ git -C "$cms" log --oneline rdfanalyzer-v1.0.0.."$cms_commit"
 git -C "$core" diff --stat v1.0.0 "$core_commit"
 git -C "$cms" diff --stat rdfanalyzer-v1.0.0 "$cms_commit"
 
-require_new_refs() {
-  local repo=$1 tag=$2 refs
-  refs=$(git -C "$repo" ls-remote origin "$release" "refs/tags/$tag" "refs/tags/$tag^{}")
-  test -z "$refs"
-  if git -C "$repo" show-ref --verify --quiet "refs/tags/$tag"; then
-    printf 'Local release tag already exists in %s: %s\n' "$repo" "$tag" >&2
-    return 1
-  fi
-}
-
 verify_release() {
   local repo=$1 remote=$2 tag=$3 commit=$4 refs
   refs=$(git -C "$repo" ls-remote "$remote" "$release" "refs/tags/$tag" "refs/tags/$tag^{}")
@@ -47,23 +38,68 @@ verify_release() {
   test "$(awk -v r="refs/tags/$tag^{}" '$2==r {print $1}' <<< "$refs")" = "$commit"
 }
 
-require_new_refs "$cms" "$cms_tag"
-require_new_refs "$core" "$core_tag"
+publish_release_refs() {
+  local repo=$1 tag=$2 commit=$3 title=$4 refs branch_ref tag_ref peeled_ref
+  refs=$(git -C "$repo" ls-remote origin "$release" "refs/tags/$tag" "refs/tags/$tag^{}") || return
+  branch_ref=$(awk -v r="$release" '$2==r {print $1}' <<< "$refs")
+  tag_ref=$(awk -v r="refs/tags/$tag" '$2==r {print $1}' <<< "$refs")
+  peeled_ref=$(awk -v r="refs/tags/$tag^{}" '$2==r {print $1}' <<< "$refs")
+  if [[ -n $branch_ref && $branch_ref != "$commit" ]] ||
+     [[ -n $tag_ref && $peeled_ref != "$commit" ]]; then
+    printf 'Existing remote refs do not match the approved release in %s\n' "$repo" >&2
+    return 1
+  fi
+  if git -C "$repo" show-ref --verify --quiet "refs/tags/$tag"; then
+    [[ $(git -C "$repo" cat-file -t "refs/tags/$tag") == tag &&
+       $(git -C "$repo" rev-parse "refs/tags/$tag^{}") == "$commit" ]] || return 1
+    if [[ -n $tag_ref && $(git -C "$repo" rev-parse "refs/tags/$tag") != "$tag_ref" ]]; then
+      printf 'Local and remote annotated tag objects differ in %s\n' "$repo" >&2
+      return 1
+    fi
+  elif [[ -n $tag_ref ]]; then
+    git -C "$repo" fetch origin "refs/tags/$tag:refs/tags/$tag" || return
+    [[ $(git -C "$repo" rev-parse "refs/tags/$tag") == "$tag_ref" ]] || return 1
+  else
+    git -C "$repo" tag -a "$tag" "$commit" -m "$title" || return
+  fi
+  if [[ -z $branch_ref || -z $tag_ref ]]; then
+    git -C "$repo" push --atomic origin "$commit:$release" "refs/tags/$tag" || return
+  fi
+  verify_release "$repo" origin "$tag" "$commit"
+}
+
+verify_integrated() {
+  local repo=$1 branch=$2 commit=$3
+  git -C "$repo" fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch" || return
+  git -C "$repo" merge-base --is-ancestor "$commit" "refs/remotes/origin/$branch"
+}
+
+verify_clone() {
+  local remote=$1 tag=$2 commit=$3 path=$4
+  if [[ ! -e $path ]]; then
+    git clone --branch "$tag" --single-branch "$remote" "$path" || return
+  fi
+  test "$(git -C "$path" remote get-url origin)" = "$remote" || return
+  test "$(git -C "$path" rev-parse HEAD)" = "$commit" || return
+  test "$(git -C "$path" cat-file -t "refs/tags/$tag")" = tag || return
+  test "$(git -C "$path" rev-parse "refs/tags/$tag^{}")" = "$commit"
+}
+
+verify_dir=${VERIFY_DIR:-$(mktemp -d)}
+test -d "$verify_dir"
 ```
 
-If a branch or tag already exists, stop and inspect both exact targets
-before resuming from the corresponding verification step. Preserve an
-existing tag. If the server rejects atomic pushes, stop and review the
-server capabilities and publication state.
+Publication can resume with an already approved local or remote annotated
+tag. A mismatched ref, a lightweight tag, a rejected atomic push, or a
+rejected fetch stops the procedure for owner review. Keep the worktree,
+verification directory and approved hashes when resuming. For release
+metadata creation, check whether the release entry exists before rerunning
+the creation command.
 
 ## Publish CMS and verify analyst access
 
 ```bash
-git -C "$cms" tag -a "$cms_tag" "$cms_commit" -m 'RDFAnalyzerCMS 1.1.0'
-git -C "$cms" push --atomic origin "$cms_commit:$release" "refs/tags/$cms_tag"
-verify_release "$cms" origin "$cms_tag" "$cms_commit"
-
-verify_dir=$(mktemp -d)
+publish_release_refs "$cms" "$cms_tag" "$cms_commit" 'RDFAnalyzerCMS 1.1.0'
 ```
 
 Use an ordinary analyst account or a fresh session with the expected
@@ -72,26 +108,27 @@ Owner SSH access by itself does not verify this installation path.
 
 ```bash
 verify_release "$cms" "$cms_url" "$cms_tag" "$cms_commit"
-git clone --branch "$cms_tag" --single-branch "$cms_url" "$verify_dir/cms"
-test "$(git -C "$verify_dir/cms" rev-parse HEAD)" = "$cms_commit"
-test "$(git -C "$verify_dir/cms" cat-file -t "refs/tags/$cms_tag")" = tag
-glab release create "$cms_tag" --repo "$cms_url" --name 'RDFAnalyzerCMS 1.1.0' \
-  --notes-file "$verify_dir/cms/docs/RELEASE_NOTES_v1.1.0.md"
+verify_clone "$cms_url" "$cms_tag" "$cms_commit" "$verify_dir/cms"
 ```
 
-Prepare the CMS `main` integration using the procedure below. Keep the
-Core lock on the released CMS commit even if integration creates a merge.
+Return to the owner session to create the release entry if it is absent.
+
+```bash
+glab release create "$cms_tag" --repo "$cms_url" --name 'RDFAnalyzerCMS 1.1.0' \
+  --notes-file "$cms/docs/RELEASE_NOTES_v1.1.0.md"
+```
+
+Complete and verify the CMS `main` integration using the procedure below
+before publishing Core. Keep the lock on the released CMS commit if
+integration creates a merge.
 
 ## Publish Core and check a clean install
 
 ```bash
-require_new_refs "$core" "$core_tag"
-git -C "$core" tag -a "$core_tag" "$core_commit" -m 'RDFAnalyzerCore 1.1.0'
-git -C "$core" push --atomic origin "$core_commit:$release" "refs/tags/$core_tag"
+verify_integrated "$cms" main "$cms_commit"
+publish_release_refs "$core" "$core_tag" "$core_commit" 'RDFAnalyzerCore 1.1.0'
 verify_release "$core" "$core_url" "$core_tag" "$core_commit"
-git clone --branch "$core_tag" "$core_url" "$verify_dir/core"
-test "$(git -C "$verify_dir/core" rev-parse HEAD)" = "$core_commit"
-test "$(git -C "$verify_dir/core" cat-file -t "refs/tags/$core_tag")" = tag
+verify_clone "$core_url" "$core_tag" "$core_commit" "$verify_dir/core"
 (
   cd "$verify_dir/core"
   git submodule update --init --recursive -- core/extern
@@ -115,13 +152,19 @@ release. The commands below handle fast-forward and diverged branches
 and preserve intervening remote commits.
 
 ```bash
-integration_dir=$(mktemp -d)
+integration_dir=${INTEGRATION_DIR:-$(mktemp -d)}
+test -d "$integration_dir"
 prepare_integration() {
   local repo=$1 project=$2 branch=$3 commit=$4
   local target="refs/remotes/origin/$branch"
   local work="$integration_dir/$project-$branch"
   git -C "$repo" fetch --no-tags origin "refs/heads/$branch:$target"
   git -C "$repo" rev-list --left-right --count "$target...$commit"
+  if [[ -d $work ]]; then
+    git -C "$work" status --short
+    printf 'Resume the existing review at %s after checking the live target.\n' "$work"
+    return
+  fi
   git -C "$repo" worktree add -b "review/v1.1.0-$branch" "$work" "$target"
   if git -C "$work" merge-base --is-ancestor "$target" "$commit" ||
      git -C "$work" merge-base --is-ancestor "$commit" "$target"; then
@@ -143,6 +186,7 @@ prepare_integration "$cms" cms main "$cms_commit"
 # After CMS main is reviewed and integrated, and Core publication is verified:
 prepare_integration "$core" core dev "$core_commit"
 # After Core dev is integrated and its checks pass:
+verify_integrated "$core" dev "$core_commit"
 prepare_integration "$core" core main "$core_commit"
 ```
 
@@ -170,6 +214,10 @@ test "$(git -C "$work" ls-remote origin "refs/heads/$branch" | awk '{print $1}')
 ```
 
 ## Verify the landing page and GitHub Pages
+
+```bash
+verify_integrated "$core" main "$core_commit"
+```
 
 The [Pages workflow](https://github.com/brkronheim/RDFAnalyzerCore/actions/workflows/jekyll-gh-pages.yml)
 builds on `dev` and `main`. Its deploy job runs after a qualifying `main`

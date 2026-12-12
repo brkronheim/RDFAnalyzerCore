@@ -27,6 +27,8 @@ qualification.
   gates unchanged add zero inference rows. Set `systematicBundle: off`
   to compare with independent inference or use a batch-sensitive export.
   An explicit bundle mode remains available for compatible fixed batches.
+  Setup rejects non-float32 model tensors because the native score
+  interface exchanges float32 buffers.
   See [ONNX inference](../../ONNX_IMPLEMENTATION.md#same-event-systematic-inference).
 - SOFIE accepts a batch callable alongside the compiled scalar callable.
   Batch-capable registrations use the same grouping, exact-input reuse
@@ -144,18 +146,6 @@ mixing v1.0.0 and v1.1.0 results. See [migration](MIGRATION.md).
 
 ## Local release verification
 
-- The combined Core/CMS build passed all 158 CTest entries at executable
-  candidate `00f9c9b56cff`, with CMS pinned to `3f4712aea1bb`.
-- The default-discovery regression prepared four job configs for one
-  manifest with a Rucio sample, an XRootD directory and an explicit file
-  URL. It checked the final file lists, Rucio grouping and replica hints.
-  Catalogue queries and remote listings were mocked. Tests also
-  exercised explicit mode selection, matching named inventories and
-  refill input binding.
-- The inference checks cover varied scores, the scalar fallback, and
-  SOFIE reuse of duplicate input rows. The native histogram tutorial
-  checked results at one and two threads. This qualification measured
-  correctness. Production throughput for the new inference path remains
-  unmeasured.
-- The Python module and the plotting CLI reported version 1.1.0. A fresh
-  local checkout materialized the exact CMS commit from the lock.
+See the [qualification receipt](QUALIFICATION.md) for the tested scope,
+live mixed discovery, bounded inference timings, numerical and production
+results, and remaining owner verification steps.
