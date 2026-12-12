@@ -65,9 +65,10 @@ protected:
 
 // Construction
 TEST_F(OnnxManagerTest, RejectsNonFloatOutputsBeforeBooking) {
-  configManager->set("onnxConfig", "cfg/onnx_model_nonfloat_output.yaml");
+  auto invalidConfig = ManagerFactory::createConfigurationManager("cfg/test_data_config_minimal.yaml");
+  invalidConfig->set("onnxConfig", "cfg/onnx_model_nonfloat_output.yaml");
   try {
-    OnnxManager invalid(*configManager);
+    OnnxManager invalid(*invalidConfig);
     FAIL() << "A model with an integer output was accepted.";
   } catch (const std::runtime_error &error) {
     EXPECT_NE(std::string(error.what()).find("output tensor 0 must have float32 elements"),
