@@ -37,6 +37,24 @@ void SystematicManager::registerSystematic(
     return;
   }
   const std::string normalizedSyst = normalizeSystematicName(syst);
+  if (strictDefinitions_m) {
+    if (normalizedSyst.empty())
+      throw std::invalid_argument("Systematics: expected a nonempty variation family");
+    for (const std::string &label : {normalizedSyst + "Up", normalizedSyst + "Down"}) {
+      checkAxisLabel(label);
+      for (const auto &variable : affectedVariables) {
+        const auto mappings = variationColumnMap_m.find(variable);
+        // A conventional registration preserves an existing explicit mapping.
+        if (mappings == variationColumnMap_m.end() || !mappings->second.count(label))
+          checkRegistration(variable, label, variable + "_" + label);
+      }
+    }
+  }
+  addFamily(normalizedSyst, affectedVariables);
+}
+
+void SystematicManager::addFamily(const std::string &normalizedSyst,
+                                  const std::set<std::string> &affectedVariables) {
   for (const auto &var : affectedVariables) {
     systematicToVariableMap_m[normalizedSyst].insert(var);
     variableToSystematicMap_m[var].insert(normalizedSyst);
@@ -48,6 +66,9 @@ void SystematicManager::setEnabled(bool enabled) {
   if (enabled_m == enabled) {
     return;
   }
+
+  if (strictDefinitions_m && (!variationConsumers_m.empty() || !axisConsumer_m.empty()))
+    throw std::logic_error("Systematics: configure enableSystematics before booking the graph");
 
   enabled_m = enabled;
   if (!enabled_m) {
@@ -68,21 +89,69 @@ void SystematicManager::setEnabled(bool enabled) {
 
 bool SystematicManager::isEnabled() const { return enabled_m; }
 
+void SystematicManager::setStrictDefinitions(bool enabled) {
+  if (strictDefinitions_m && !enabled)
+    throw std::logic_error("Systematics: strictSystematics cannot be turned off on an active manager");
+  strictDefinitions_m = enabled;
+}
+
+bool SystematicManager::strictDefinitions() const { return strictDefinitions_m; }
+
+void SystematicManager::recordVariationInputs(const std::vector<std::string> &inputs,
+                                              const std::string &consumer) {
+  if (!strictDefinitions_m || !enabled_m) return;
+  for (const auto &input : inputs) variationConsumers_m.try_emplace(input, consumer);
+}
+
+void SystematicManager::recordVariationAxis(const std::string &consumer) {
+  if (strictDefinitions_m && enabled_m && axisConsumer_m.empty()) axisConsumer_m = consumer;
+}
+
+void SystematicManager::checkAxisLabel(const std::string &label) const {
+  if (axisConsumer_m.empty() || explicitVariationLabels_m.count(label)) return;
+  const auto family = normalizeSystematicName(label);
+  if (family != label && systematics_m.count(family)) return;
+  throw std::invalid_argument("Systematics: cannot add variation '" + label +
+      "' after booking " + axisConsumer_m + "; register source variations before booking actions");
+}
+
+void SystematicManager::checkRegistration(const std::string &variable,
+                                          const std::string &label,
+                                          const std::string &column) const {
+  if (variable.empty() || label.empty() || column.empty() || label == "Nominal")
+    throw std::invalid_argument("Systematics: invalid mapping for '" + variable +
+        "', variation '" + label + "', physical column '" + column + "'");
+  checkAxisLabel(label);
+  const auto consumer = variationConsumers_m.find(variable);
+  if (consumer == variationConsumers_m.end()) return;
+  const auto current = getVariationColumnName(variable, label);
+  if (current != column)
+    throw std::invalid_argument("Systematics: cannot map '" + variable + "' variation '" + label +
+        "' from '" + current + "' to '" + column + "' after booking " + consumer->second +
+        "; register source variations before their consumers");
+}
+
 void SystematicManager::registerVariationColumns(
     const std::string &variable, const std::string &systematicName,
     const std::string &upColumn, const std::string &downColumn) {
   if (!enabled_m) {
     return;
   }
+  const auto normalizedSyst = normalizeSystematicName(systematicName);
+  const auto up = normalizedSyst + "Up";
+  const auto down = normalizedSyst + "Down";
+  if (strictDefinitions_m) {
+    if (normalizedSyst.empty())
+      throw std::invalid_argument("Systematics: expected a nonempty variation family for '" + variable + "'");
+    checkRegistration(variable, up, upColumn);
+    checkRegistration(variable, down, downColumn);
+  }
   if (variable.empty() || systematicName.empty() || upColumn.empty() ||
       downColumn.empty()) {
     return;
   }
 
-  const std::string normalizedSyst = normalizeSystematicName(systematicName);
-  registerSystematic(normalizedSyst, {variable});
-  const auto up = normalizedSyst + "Up";
-  const auto down = normalizedSyst + "Down";
+  addFamily(normalizedSyst, {variable});
   variationColumnMap_m[variable][up] = upColumn;
   variationColumnMap_m[variable][down] = downColumn;
   rdf::detail::observeVariationMapping(*this, variable, up, upColumn);
@@ -95,6 +164,7 @@ void SystematicManager::registerVariationColumn(
   if (!enabled_m) {
     return;
   }
+  if (strictDefinitions_m) checkRegistration(variable, variationLabel, column);
   if (variable.empty() || variationLabel.empty() || column.empty()) {
     return;
   }
@@ -419,6 +489,13 @@ SystematicValidationResult SystematicManager::autoRegisterSystematics(
    // Return the cached list if this branchName has already been materialized.
    auto it = materializedSystLists_m.find(branchName);
    if (it != materializedSystLists_m.end()) {
+     if (strictDefinitions_m) {
+       auto node = dataManager.getDataFrame();
+       for (const auto &label : it->second) {
+         const auto column = label == "Nominal" ? branchName : branchName + "_" + label;
+         rdf::detail::requireVariationColumn(node, branchName, column, label, "systematic axis");
+       }
+     }
      return it->second;
    }
 
@@ -430,6 +507,14 @@ SystematicValidationResult SystematicManager::autoRegisterSystematics(
    auto df = dataManager.getDataFrame();
    const auto existingColumns = df.GetColumnNames();
    std::unordered_set<std::string> columnSet(existingColumns.begin(), existingColumns.end());
+   if (strictDefinitions_m) {
+     for (const auto &label : systList) {
+       const auto column = label == "Nominal" ? branchName : branchName + "_" + label;
+       if (columnSet.count(column))
+         throw std::invalid_argument("Systematic axis '" + branchName + "': physical column '" +
+             column + "' already exists for variation '" + label + "'");
+     }
+   }
    auto ensureColumn = [&](const std::string &name, int index) {
      if (columnSet.find(name) != columnSet.end()) {
        return;
@@ -450,6 +535,7 @@ SystematicValidationResult SystematicManager::autoRegisterSystematics(
 
    // Cache the list for this branchName so future calls are no-ops.
    materializedSystLists_m[branchName] = systList;
+   recordVariationAxis("systematic axis '" + branchName + "'");
    return systList;
  }
 

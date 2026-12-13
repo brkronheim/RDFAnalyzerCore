@@ -454,6 +454,7 @@ TEST_F(BDTManagerTest, SharedFlatRowsUseOneInputAndPropagateFeaturesWithIndepend
   {std::ofstream out(configuration);out<<"bdtConfig="<<models.string()<<"\nbdtInputLayout=flatRows\nbdtFlatRowsInputColumn=shared_rows\n";}
   ConfigurationManager config(configuration.string());BDTManager manager(config);
   DataManager data(4);SystematicManager systematics;
+  systematics.setStrictDefinitions(true);
   auto calls=std::make_shared<std::atomic<unsigned>>(0);
   auto node=data.getDataFrame()
     .Define("shared_rows",[calls]{calls->fetch_add(1);return ROOT::VecOps::RVec<float>{0,2,3,1,2,3};})
@@ -463,6 +464,8 @@ TEST_F(BDTManagerTest, SharedFlatRowsUseOneInputAndPropagateFeaturesWithIndepend
   data.setDataFrame(node);systematics.registerVariationColumn("shared_rows","shape","shifted_rows");
   ManagerContext context{config,data,systematics,*logger,*skimSink,*metaSink};manager.setContext(context);
   manager.applyAllBDTs();node=data.getDataFrame();
+  EXPECT_THROW(systematics.registerVariationColumn("shared_rows", "shape", "shared_rows"),
+               std::invalid_argument);
   EXPECT_FALSE(node.HasColumn("input_a"));EXPECT_FALSE(node.HasColumn("input_b"));
   auto a=node.Take<ROOT::VecOps::RVec<float>>("a");auto b=node.Take<ROOT::VecOps::RVec<float>>("b");
   auto up=node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("a","shape"));

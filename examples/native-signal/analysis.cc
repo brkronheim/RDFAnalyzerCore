@@ -1,5 +1,6 @@
 #include "Physics.h"
 
+#include <HistogramVariations.h>
 #include <RegionManager.h>
 #include <WeightManager.h>
 #include <analyzer.h>
@@ -91,34 +92,25 @@ int main(int argc, char **argv) {
     auto regions = RegionManager::create(analysis);
     regions->declareRegion("sr", "sr");
     regions->declareRegion("cr", "cr");
-    auto frame = analysis.getDataFrameProvider().getDataFrame();
     std::vector<ROOT::RDF::RResultPtr<TH1D>> histograms;
+    const auto store = [&](std::vector<ROOT::RDF::RResultPtr<TH1D>> slices) {
+      histograms.insert(histograms.end(), slices.begin(), slices.end());
+    };
     std::string labels;
     for (const auto &label : variations.getVariationLabels()) {
       labels += labels.empty() ? label : "," + label;
-      const auto column = [&](const std::string &name) {
-        return label == "Nominal" ? name : variations.getVariationColumnName(name, label);
-      };
-      const auto suffix = label == "Nominal" ? "" : "_" + label;
-      for (const std::string region : {"sr", "cr"}) {
-        // The RegionManager's RDF handles use nominal predicates. For each
-        // variation bind its predicate explicitly on the inclusive node.
-        auto selected = label == "Nominal" ? regions->getRegionDataFrame(region)
-            : frame.Filter([](bool pass) { return pass; }, {column(region)});
-        const auto name = "fit_pt_" + region + suffix;
-        histograms.push_back(selected.Histo1D<float, double>(
-            {name.c_str(), "Leading selected jet p_{T} [GeV]", 3,
-             region == "sr" ? 100. : 25., region == "sr" ? 250. : 100.},
-            column("leading_pt"), column("event_weight")));
-      }
-      const auto name = "candidate_mass" + suffix;
-      histograms.push_back(frame.Filter([](bool pass) { return pass; }, {column("two_jets")})
-                               .Histo1D<float, double>(
-                                   {name.c_str(), "Best dijet mass [GeV]", 30, 0., 300.},
-                                   column("candidate_mass"), column("event_weight")));
     }
+    store(rdf::BookHistogramVariations(analysis,
+        {"fit_pt_sr", "Leading selected jet p_{T} [GeV]", 3, 100., 250.},
+        "leading_pt", "event_weight", "sr"));
+    store(rdf::BookHistogramVariations(analysis,
+        {"fit_pt_cr", "Leading selected jet p_{T} [GeV]", 3, 25., 100.},
+        "leading_pt", "event_weight", "cr"));
+    store(rdf::BookHistogramVariations(analysis,
+        {"candidate_mass", "Best dijet mass [GeV]", 30, 0., 300.},
+        "candidate_mass", "event_weight", "two_jets"));
     if (corrected)
-      histograms.push_back(frame.Histo1D<float, double>(
+      histograms.push_back(analysis.getDataFrameProvider().getDataFrame().Histo1D<float, double>(
           {"corrected_met", "Corrected PUPPI missing p_{T} [GeV]", 50, 0., 250.},
           "PuppiMET_pt_corr_nominal", "event_weight"));
 

@@ -63,7 +63,7 @@ def run_job(path):
         calibration_options["calibrationFailurePolicy"] = config["calibrationFailurePolicy"]
     analysis = Analysis(AnalysisConfig(
         files=sources, tree="Events", output=config["saveFile"], skim=False,
-        persist_histograms=True, systematics=True,
+        persist_histograms=True, systematics=True, strict_systematics=True,
         options={"metaFile": config["metaFile"], "name": config["name"],
                  "enableCounters": "true", "counterWeightBranch": "genWeight", **calibration_options},
     ))

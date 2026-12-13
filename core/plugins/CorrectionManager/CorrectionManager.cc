@@ -39,7 +39,11 @@ void defineSlotCorrection(IDataFrameProvider &provider, ISystematicManager &syst
                           const std::string &name, Evaluate evaluate,
                           const std::vector<std::string> &columns, bool propagate) {
   auto df = provider.getDataFrame();
-  if (df.HasColumn(name)) return;
+  if (df.HasColumn(name)) {
+    if (systematics.strictDefinitions())
+      throw std::invalid_argument("Correction '" + name + "': nominal physical column already exists");
+    return;
+  }
   // ROOT supplies the slot directly to the callable, including in varied Defines.
   const auto book = [&](ROOT::RDF::RNode node, const std::string &output,
                         const std::vector<std::string> &inputs) {
@@ -64,11 +68,16 @@ void defineCorrectionInputPacks(
     IDataFrameProvider &provider, const std::string &name,
     const std::vector<std::string> &inputs, ISystematicManager &systematics,
     bool propagate) {
+  const auto book = [](ROOT::RDF::RNode node, const auto &out, const auto &args) {
+    return rdfcolumnpacker::defineFlattenedNumericInputs(node, out, args, "CorrectionManager");
+  };
+  if (propagate && systematics.strictDefinitions()) {
+    provider.DefineWithVariationsFromInputs(name, inputs, systematics, book);
+    return;
+  }
   const auto pack = [&](const std::string &output, const std::vector<std::string> &columns) {
     if (provider.getDataFrame().HasColumn(output)) return;
-    provider.DefineFromInputs(output, columns, [](ROOT::RDF::RNode node, const auto &out, const auto &args) {
-      return rdfcolumnpacker::defineFlattenedNumericInputs(node, out, args, "CorrectionManager");
-    });
+    provider.DefineFromInputs(output, columns, book);
   };
   pack(name, inputs);
   if (!propagate) return;

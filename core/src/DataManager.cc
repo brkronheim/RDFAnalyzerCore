@@ -504,16 +504,13 @@ void DataManager::defineVectorImpl(std::string name,
   // Define nominal and each paired variation through the same compiled/JIT
   // path.  Keeping this in one helper ensures systematic columns preserve all
   // existing type checks and scalar/RVec conversion behavior.
-  auto defineVectorColumn = [&](const std::string &outputName,
+  const auto bookVector = [&](ROOT::RDF::RNode node, const std::string &outputName,
                                 const std::vector<std::string> &inputColumns,
                                 const std::string &label) {
-    if (df_m.HasColumn(outputName)) {
-      return;
-    }
 
     std::vector<std::string> missing;
     for (const auto &column : inputColumns) {
-      if (!df_m.HasColumn(column)) {
+      if (!node.HasColumn(column)) {
         missing.push_back(column);
       }
     }
@@ -530,7 +527,7 @@ void DataManager::defineVectorImpl(std::string name,
     std::vector<DefineVectorTypeToken> inputTypes;
     inputTypes.reserve(inputColumns.size());
     for (const auto &column : inputColumns) {
-      const std::string colType = df_m.GetColumnType(column);
+      const std::string colType = node.GetColumnType(column);
       columnTypes.push_back(colType);
       const bool columnIsRVec = isRVecColumnType(colType);
       isRVec.push_back(columnIsRVec);
@@ -560,65 +557,84 @@ void DataManager::defineVectorImpl(std::string name,
         rdf::detail::observeBooking(*this, "define", outputName, inputColumns, name, label, {}, "vector pack");
     };
     if (useJit) {
-      df_m = rdfcolumnpacker::definePackedVector(df_m, outputName, inputColumns,
+      node = rdfcolumnpacker::definePackedVector(node, outputName, inputColumns,
           type, allScalar ? rdfcolumnpacker::PackingLayout::Scalars
                           : rdfcolumnpacker::PackingLayout::Concatenate);
-      pristineInputScope_ = false;
       recordPack();
-      return;
+      return node;
     }
 
     switch (targetType) {
     case DefineVectorTypeToken::Bool:
-      df_m = defineSmallVectorColumn<Bool_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Bool_t>(node, outputName, inputColumns,
                                                 inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Float:
-      df_m = defineSmallVectorColumn<Float_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Float_t>(node, outputName, inputColumns,
                                                  inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Double:
-      df_m = defineSmallVectorColumn<Double_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Double_t>(node, outputName, inputColumns,
                                                   inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Int:
-      df_m = defineSmallVectorColumn<Int_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Int_t>(node, outputName, inputColumns,
                                                inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::UInt:
-      df_m = defineSmallVectorColumn<UInt_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<UInt_t>(node, outputName, inputColumns,
                                                 inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Short:
-      df_m = defineSmallVectorColumn<Short_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Short_t>(node, outputName, inputColumns,
                                                  inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::UShort:
-      df_m = defineSmallVectorColumn<UShort_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<UShort_t>(node, outputName, inputColumns,
                                                   inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Char:
-      df_m = defineSmallVectorColumn<Char_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Char_t>(node, outputName, inputColumns,
                                                 inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::UChar:
-      df_m = defineSmallVectorColumn<UChar_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<UChar_t>(node, outputName, inputColumns,
                                                  inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Long64:
-      df_m = defineSmallVectorColumn<Long64_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<Long64_t>(node, outputName, inputColumns,
                                                   inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::ULong64:
-      df_m = defineSmallVectorColumn<ULong64_t>(df_m, outputName, inputColumns,
+      node = defineSmallVectorColumn<ULong64_t>(node, outputName, inputColumns,
                                                    inputTypes, allScalar);
       break;
     case DefineVectorTypeToken::Unsupported:
       throw std::runtime_error(
           "DefineVector: unsupported target type in compiled path.");
     }
-    pristineInputScope_ = false;
     recordPack();
+    return node;
+  };
+
+  if (propagateSystematics && systematicManager.strictDefinitions()) {
+    const auto book = [&](ROOT::RDF::RNode node, const std::string &output,
+                          const std::vector<std::string> &inputs) {
+      return bookVector(node, output, inputs, output == name ? "Nominal"
+                                                            : output.substr(name.size() + 1));
+    };
+    df_m = rdf::detail::defineWithVariations(df_m, name, columns,
+                                              systematicManager, book);
+    pristineInputScope_ = false;
+    return;
+  }
+
+  const auto defineVectorColumn = [&](const std::string &output,
+                                      const std::vector<std::string> &inputs,
+                                      const std::string &label) {
+    if (df_m.HasColumn(output)) return;
+    df_m = bookVector(df_m, output, inputs, label);
+    pristineInputScope_ = false;
   };
 
   defineVectorColumn(name, columns, "Nominal");

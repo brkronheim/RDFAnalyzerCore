@@ -2,9 +2,9 @@ name: CI Build
 
 on:
   push:
-    branches: [ main, dev, release/v1.1.0 ]
+    branches: [ main, dev, release/v1.1.1 ]
   pull_request:
-    branches: [ main, dev, release/v1.1.0 ]
+    branches: [ main, dev, release/v1.1.1 ]
   workflow_dispatch:
 
 jobs:

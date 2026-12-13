@@ -408,7 +408,7 @@ public:
         output.Close();
     }
     std::unordered_map<std::string, std::string> collectProvenanceEntries() const override {
-        return {{"authoring_api_version","4"},
+        return {{"authoring_api_version","5"},
                 {"histograms", std::to_string(actions_->histograms.size())},
                 {"counts", std::to_string(actions_->counts.size())},
                 {"sums", std::to_string(actions_->sums.size())},
@@ -510,7 +510,7 @@ public:
         }
         // A compiled call already supplies its complete argument list. Enumerate
         // the current node only for expression inference or systematic discovery.
-        const bool discover = propagate && sysMgr.isEnabled();
+        const bool discover = propagate && sysMgr.isEnabled() && !sysMgr.strictDefinitions();
         const auto names = compiledFunction.empty() || discover
             ? df.GetColumnNames() : std::vector<std::string>{};
         const auto inferred = compiledFunction.empty()
@@ -902,6 +902,10 @@ public:
         for(const auto& item:components){
             if(!names.insert(item.first).second)throw std::invalid_argument("Duplicate weight component: "+item.first);
             checkColumn(item.second);
+            if (sys.strictDefinitions())
+                for (const auto &label : labels)
+                    rdf::detail::requireVariationColumn(node, item.second,
+                        sys.getVariationColumnName(item.second, label), label, "weight '" + output + "'");
         }
         std::unordered_set<std::string> paired;
         for(const auto& variation:variations){
@@ -941,6 +945,7 @@ public:
             sys.registerVariationColumns(output,variation[0],up,down);
             result[variation[0]+"Up"]=up;result[variation[0]+"Down"]=down;
         }
+        if (sys.strictDefinitions()) sys.recordVariationInputs(columns, "weight '" + output + "'");
         if (recordGraph_) {
             GraphOperation operation{"weights", output, graphStage_, "component-product", columns};
             operation.materializations.push_back({output, columns});
@@ -1659,6 +1664,22 @@ private:
         rdf::observeAction(branch, name, inputs, attrs);
     }
 
+    void validateVariedHistogramInputs(const std::string &name, const std::string &variation,
+                                       const std::vector<std::string> &columns) {
+        auto &systematics = analyzer_.getSystematicManager();
+        if (!systematics.strictDefinitions() || variation == "Nominal") return;
+        auto node = analyzer_.getDF();
+        std::vector<std::string> inputs;
+        const auto consumer = "histogram '" + name + "'";
+        for (const auto &column : columns) {
+            if (column.empty()) continue;
+            rdf::detail::requireVariationColumn(node, column,
+                systematics.getVariationColumnName(column, variation), variation, consumer);
+            inputs.push_back(column);
+        }
+        systematics.recordVariationInputs(inputs, consumer);
+    }
+
     AnalyzerPythonWrapper& bookHistogramImpl(
         const std::string& name, const std::string& variable, int bins,
         double low, double high, const std::string& weight,
@@ -1675,6 +1696,7 @@ private:
         const auto labels = systematics.getVariationLabels();
         if (std::find(labels.begin(), labels.end(), variation) == labels.end())
             throw std::invalid_argument("Unknown histogram variation '" + variation + "'");
+        validateVariedHistogramInputs(name, variation, {variable, weight, selection});
         const auto mask = systematics.getSelectionMaskColumn(variation);
         const auto selected = selection.empty() ? "" : systematics.getVariationColumnName(selection, variation);
         auto slice = histogramSlice(mask, selected, slices);
@@ -1733,6 +1755,7 @@ private:
         const auto labels = systematics.getVariationLabels();
         if (std::find(labels.begin(), labels.end(), variation) == labels.end())
             throw std::invalid_argument("Unknown histogram variation '" + variation + "'");
+        validateVariedHistogramInputs(name, variation, {variable, weight, selection});
         const auto mask = systematics.getSelectionMaskColumn(variation);
         const auto selected = selection.empty() ? "" : systematics.getVariationColumnName(selection, variation);
         auto slice = histogramSlice(mask, selected, slices);
@@ -2003,7 +2026,7 @@ PYBIND11_MODULE(rdfanalyzer, m) {
         return false;
     });
     m.doc() = "Python bindings for RDFAnalyzerCore framework";
-    m.attr("python_authoring_api_version")=4;
+    m.attr("python_authoring_api_version")=5;
     bindHistogramIO(m);
 
     py::class_<histInfo>(m, "HistInfo",

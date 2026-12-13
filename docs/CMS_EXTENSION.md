@@ -1,6 +1,8 @@
 # Optional CMS extension
 
 For the first corrected signal plot, use [Apply CMS object corrections](tutorials/CMS_OBJECTS.md).
+Review the [public CMS capability inventory](releases/v1.1.1/CMS_CAPABILITIES.md)
+to check campaign coverage before requesting extension access.
 
 CMS support lives in the independently versioned `extensions/cms` checkout
 (RDFAnalyzerCMS). RDFAnalyzerCore configures and builds without that checkout.
@@ -24,11 +26,12 @@ From the core checkout on a supported CVMFS-backed machine:
 
 ```bash
 python3 scripts/fetch_cms.py
+export RDF_CVMFS_ROOT_RELEASE=6.40.04
 source env.sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
-source build.sh -DRDF_REQUIRED_EXTENSIONS=cms -DPython3_EXECUTABLE="$VIRTUAL_ENV/bin/python"
+source build.sh -DRDF_REQUIRED_EXTENSIONS=cms -DPython_EXECUTABLE="$VIRTUAL_ENV/bin/python"
 ```
 
 Re-running the helper verifies the existing checkout. To test a different

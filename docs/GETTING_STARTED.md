@@ -3,18 +3,17 @@
 Use a fresh Bash shell on x86-64 EL9 with `/cvmfs/sft.cern.ch`, Git, CMake
 (3.19 or later) and outbound access for the initial dependency downloads.
 This covers CERN lxplus and matching CVMFS-backed sites or containers. The
-v1.1.0 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
+v1.1.1 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
 XrdCl 5.7.2 and ONNX Runtime 1.24.1.
-[Release installation and exact pins](releases/v1.1.0/INSTALLATION.md).
+[Release qualification](releases/v1.1.1/QUALIFICATION.md).
 
 ## Quick start
 
-Use the published v1.1.0 tag after the coordinated release is available.
-If you received a local candidate checkout, start there and follow the same
-build commands against its matching CMS checkout when needed.
+Use the v1.1.1 source tag after publication. For a local release candidate,
+start at its checkout and use the same build commands.
 
 ```bash
-git clone --branch v1.1.0 https://github.com/brkronheim/RDFAnalyzerCore.git
+git clone --branch v1.1.1 https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 ```
 
@@ -123,6 +122,11 @@ from an older build to a new ROOT environment.
   build, add your analysis to `analyses/` and configure `RDF_ANALYSES` to select
   it. For an independent core-only CMake project, use the
   [Analyzer SDK](ANALYZER_SDK.md). The current SDK has a narrower build matrix.
+- **Apptainer** provides a clean EL9 shell with the same toolchain and ROOT
+  setup. Follow the [container procedure](CONTAINER.md) on a CVMFS host.
+- **Minimal targets** Build `rdfanalyzer` and `rdf-plot` for Python onboarding,
+  `analyzerSDKArtifacts` for the complete Core-only C++ SDK, or install the
+  [header-only native authoring helpers](COMPILED_CPP_WORKFLOWS.md) independently.
 - **Standalone ROOT installation** requires an existing ROOT with development
   headers plus ABI-matched compiler and Python. Activate its `thisroot.sh`
   in a fresh shell and use the CMake commands above. ROOT's CMake package

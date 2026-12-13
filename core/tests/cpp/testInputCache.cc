@@ -132,7 +132,14 @@ TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransition
 }
 
 TEST_F(InputCacheTest, NextFileWarmupSkipsPlainRootFiles) {
-  for (const auto &lookahead : {"", "treeCachePrefetchNextFile=1\n"}) {
+  std::vector<std::string> settings{""};
+  if (RDF_TEST_HAS_XRD_ADAPTOR) {
+    settings.emplace_back("treeCachePrefetchNextFile=1\n");
+  } else {
+    auto cfg = config("treeCachePrefetchNextFile=1\n");
+    EXPECT_THROW(DataManager{cfg}, std::runtime_error);
+  }
+  for (const auto &lookahead : settings) {
     auto cfg = config(std::string("treeCacheAsyncPrefetch=0\n") + lookahead);
     testing::internal::CaptureStdout();
     {

@@ -653,6 +653,7 @@ resolution and explicit conversion of saved text configurations, see
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `enableSystematics` | Boolean | `true` | Enable systematic registration and propagation throughout the framework. Set to `false` for a nominal-only graph; registrations, varied definitions, varied selection masks, and systematic histogram axes are disabled. |
+| `strictSystematics` | Boolean | `false` | Reject new producers that collide with existing columns and changes to consumed variation mappings. See [strict graph construction](SYSTEMATIC_AUTHORING.md#enable-strict-graph-construction). |
 
 ### Histogram Backend
 

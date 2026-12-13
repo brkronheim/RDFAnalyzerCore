@@ -99,7 +99,11 @@ bool hasUsableSystematicColumns(IDataFrameProvider &dataMgr, ISystematicManager 
   for (const auto &label : variationLabels) {
     if (label == "Nominal") continue;
     const auto column = sysMgr.getVariationColumnName(variable, label);
-    if (column != variable && df.HasColumn(column)) return true;
+    if (column != variable) {
+      if (sysMgr.strictDefinitions())
+        rdf::detail::requireVariationColumn(df, variable, column, label, "systematic bundle");
+      if (df.HasColumn(column)) return true;
+    }
   }
   return false;
 }
@@ -126,6 +130,8 @@ defineScalarBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr,
   spec.resolvedColumnNames = resolveVariationColumns(sysMgr, baseVariable, variationLabels);
   dataMgr.DefineVectorNominal(bundleColumnName, spec.resolvedColumnNames,
                               "Float_t", sysMgr);
+  if (sysMgr.strictDefinitions() && variationLabels.size() > 1)
+    sysMgr.recordVariationInputs({baseVariable}, "bundle '" + bundleColumnName + "'");
   return spec;
 }
 
@@ -163,14 +169,17 @@ definePackedInputBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr,
     const auto cols = f.GetColumnNames();
     return std::unordered_set<std::string>(cols.begin(), cols.end());
   }();
+  auto df = dataMgr.getDataFrame();
   for (std::size_t v = 0; v < nVariations; ++v) {
     for (const auto &feat : inputFeatures) {
       const std::string resolved = sysMgr.getVariationColumnName(feat, variationLabels[v]);
+      if (sysMgr.strictDefinitions())
+        rdf::detail::requireVariationColumn(df, feat, resolved, variationLabels[v],
+                                           "input bundle '" + bundleColumnName + "'");
       spec.resolvedColumnNames.push_back(
           existingCols.count(resolved) ? resolved : sysMgr.getVariationColumnName(feat, "Nominal"));
     }
   }
-  auto df = dataMgr.getDataFrame();
   bool anyVector = false;
   bool allVector = true;
   for (const auto &column : spec.resolvedColumnNames) {
@@ -208,6 +217,8 @@ definePackedInputBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr,
         rdfcolumnpacker::PackingLayout::Concatenate);
   }
   dataMgr.setDataFrame(df);
+  if (sysMgr.strictDefinitions())
+    sysMgr.recordVariationInputs(inputFeatures, "input bundle '" + bundleColumnName + "'");
   return spec;
 }
 
@@ -225,6 +236,8 @@ defineSelectionMaskBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMg
     const std::vector<std::string> broadcastCols(variationLabels.size(), selectionColumn);
     dataMgr.DefineVectorNominal(bundleColumnName, broadcastCols, "Bool_t",
                                 sysMgr);
+    if (sysMgr.strictDefinitions())
+      sysMgr.recordVariationInputs({selectionColumn}, "gate bundle '" + bundleColumnName + "'");
     spec.resolvedColumnNames = broadcastCols;
     return spec;
   }
@@ -247,10 +260,26 @@ defineSelectionMaskBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMg
     }
   }
   dataMgr.DefineVectorNominal(bundleColumnName, resolvedCols, "Bool_t", sysMgr);
+  if (sysMgr.strictDefinitions())
+    sysMgr.recordVariationInputs({selectionColumn}, "gate bundle '" + bundleColumnName + "'");
   return spec;
 }
 
 namespace {
+void validateResultColumn(ISystematicManager &systematics,
+                          const std::unordered_set<std::string> &columns,
+                          const std::string &logical, const std::string &physical,
+                          const std::string &label) {
+  if (!systematics.strictDefinitions()) return;
+  const auto mapped = systematics.getVariationColumnName(logical, label);
+  if (mapped != logical && mapped != physical)
+    throw std::invalid_argument("Result bundle '" + logical + "': variation '" + label +
+        "' would book '" + physical + "' with existing mapping '" + mapped + "'");
+  if (columns.count(physical))
+    throw std::invalid_argument("Result bundle '" + logical + "': physical column '" +
+        physical + "' already exists for variation '" + label + "'");
+}
+
 void registerBundleOutputs(ISystematicManager &sysMgr,
                            const std::vector<std::string> &variationLabels,
                            const std::vector<std::string> &outputNames) {
@@ -292,6 +321,7 @@ fanOutScalarResultBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr
     const auto &label = variationLabels[i];
     std::string outColName = (label == "Nominal") ? outputBaseName : outputBaseName + "_" + label;
     spec.outputColumnNames.push_back(outColName);
+    validateResultColumn(sysMgr, colSet, outputBaseName, outColName, label);
     if (colSet.count(outColName)) continue;
     df = df.Define(outColName, [i](const ROOT::VecOps::RVec<float> &bundle) -> float {
       return (i < bundle.size()) ? bundle[i] : 0.0f;
@@ -324,6 +354,7 @@ fanOutMultiOutputResultBundle(IDataFrameProvider &dataMgr, ISystematicManager &s
       const std::size_t flatIndex = o * nVariations + v;
       std::string outColName = (label == "Nominal") ? outputBaseNames[o] : outputBaseNames[o] + "_" + label;
       spec.outputColumnNames.push_back(outColName);
+      validateResultColumn(sysMgr, colSet, outputBaseNames[o], outColName, label);
       if (colSet.count(outColName)) continue;
       df = df.Define(outColName, [flatIndex](const ROOT::VecOps::RVec<float> &bundle) -> float {
         return (flatIndex < bundle.size()) ? bundle[flatIndex] : 0.0f;

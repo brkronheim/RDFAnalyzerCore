@@ -627,6 +627,76 @@ TEST_F(SystematicPropagationTest, CheckedDefinitionRejectsSharedRequestedOutput)
   EXPECT_FALSE(analyzer->getDataFrameProvider().getDataFrame().HasColumn("shared_physical_score"));
 }
 
+TEST_F(SystematicPropagationTest, StrictDefinitionsRejectLateAndConflictingProducers) {
+  auto &systematics = analyzer->getSystematicManager();
+  systematics.setStrictDefinitions(true);
+  analyzer->DefineNominal("x", [] { return 1.f; });
+  analyzer->DefineNominal("calibrated_up", [] { return 3.f; });
+  analyzer->DefineNominal("calibrated_down", [] { return -1.f; });
+  const auto twice = [](float value) { return 2 * value; };
+  systematics.registerVariationColumns("x", "scale", "calibrated_up", "x");
+  systematics.registerVariationColumns("x", "scale", "calibrated_up", "calibrated_down");
+  systematics.registerVariationColumn("x", "scaleUp", "calibrated_up");
+  EXPECT_THROW(analyzer->DefineNominal("calibrated_up", [] { return 99.f; }), std::invalid_argument);
+  analyzer->Define("twice", twice, {"x"});
+  analyzer->DefineVector("packed", {"twice"}, "Float_t");
+  EXPECT_THROW(analyzer->Define("twice", twice, {"x"}), std::invalid_argument);
+  EXPECT_THROW(analyzer->DefineVector("packed", {"twice"}, "Float_t"), std::invalid_argument);
+  EXPECT_NO_THROW(systematics.registerVariationColumns("x", "scale", "calibrated_up", "calibrated_down"));
+  EXPECT_THROW(systematics.registerVariationColumns("x", "scale", "calibrated_up", "x"), std::invalid_argument);
+  EXPECT_THROW(systematics.registerVariationColumn("x", "late", "calibrated_up"), std::invalid_argument);
+  EXPECT_THROW(systematics.registerVariationColumn("twice", "late", "calibrated_up"), std::invalid_argument);
+  EXPECT_FALSE(systematics.isVariableAffectedBySystematic("x", "late"));
+  EXPECT_EQ(systematics.getVariationColumnName("x", "scaleDown"), "calibrated_down");
+
+  analyzer->DefineNominal("collision_scaleDown", [] { return 0.f; });
+  EXPECT_THROW(analyzer->Define("collision", twice, {"x"}), std::invalid_argument);
+  EXPECT_THROW(analyzer->DefineVector("collision", {"x"}, "Float_t"), std::invalid_argument);
+  EXPECT_FALSE(analyzer->HasColumn("collision_scaleUp"));
+  EXPECT_FALSE(analyzer->HasColumn("collision"));
+  analyzer->DefineNominal("missing_input", [] { return 1.f; });
+  systematics.registerVariationColumn("missing_input", "replica", "missing_physical");
+  EXPECT_THROW(analyzer->Define("bad", twice, {"missing_input"}), std::invalid_argument);
+  EXPECT_FALSE(analyzer->HasColumn("bad"));
+
+  auto node = analyzer->getDataFrameProvider().getDataFrame();
+  auto nominal = node.Take<ROOT::VecOps::RVec<float>>("packed");
+  auto up = node.Take<ROOT::VecOps::RVec<float>>("packed_scaleUp");
+  auto down = node.Take<ROOT::VecOps::RVec<float>>("packed_scaleDown");
+  EXPECT_FLOAT_EQ(nominal->front()[0], 2.f);
+  EXPECT_FLOAT_EQ(up->front()[0], 6.f);
+  EXPECT_FLOAT_EQ(down->front()[0], -2.f);
+}
+
+TEST_F(SystematicPropagationTest, StrictHistogramRetainsMigrationsAndWeightMoments) {
+  auto &systematics = analyzer->getSystematicManager();
+  systematics.setStrictDefinitions(true);
+  analyzer->DefineNominal("pt", [](ULong64_t i) { return i % 2 ? 15.f : 5.f; }, {"rdfentry_"});
+  analyzer->DefineNominal("shift", [](float value) { return 20.f - value; }, {"pt"});
+  analyzer->DefineNominal("weight", [] { return -2.f; });
+  analyzer->DefineNominal("weight_alt", [] { return 3.f; });
+  systematics.registerVariationColumn("pt", "shape", "shift");
+  systematics.registerVariationColumn("weight", "rate", "weight_alt");
+  analyzer->Filter("threshold", [](float pt) { return pt > 10; }, {"pt"});
+  auto manager = NDHistogramManager::create(*analyzer);
+  histInfo histogram("pt", "pt", "pt", "weight", 1, 0.f, 20.f);
+  manager->BookSingleHistogram(histogram);
+  EXPECT_THROW(systematics.registerVariationColumn("weight", "rate", "weight"), std::invalid_argument);
+  EXPECT_THROW(systematics.registerVariationColumn("new_input", "late", "shift"), std::invalid_argument);
+  analyzer->run();
+  auto *result = manager->GetHistos().front().GetPtr();
+  const auto labels = systematics.getVariationLabels();
+  std::map<std::string, std::pair<double, double>> moments;
+  std::vector<int> coordinates(result->GetNdimensions());
+  for (Long64_t bin = 0; bin < result->GetNbins(); ++bin) {
+    const auto yield = result->GetBinContent(bin, coordinates.data());
+    moments[labels.at(coordinates[3] - 1)] = {yield, result->GetBinError2(bin)};
+  }
+  EXPECT_EQ(moments["Nominal"], std::make_pair(-4., 8.));
+  EXPECT_EQ(moments["shape"], std::make_pair(-6., 12.));
+  EXPECT_EQ(moments["rate"], std::make_pair(6., 18.));
+}
+
 TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMoments) {
   ChangeToTestSourceDir();
   ROOT::DisableImplicitMT();

@@ -1,0 +1,26 @@
+# RDFAnalyzerCore v1.1.1
+
+v1.1.1 focuses on systematic graph safety and independent onboarding.
+
+- Set `strictSystematics: true` in native settings or `strict_systematics=True`
+  in Python to catch duplicate producers, missing shifted inputs, and late
+  remapping of consumed quantities during booking. Register source shifts
+  before derived observables, weights, selections, model scores and histograms.
+- The native signal project uses `rdf::BookHistogramVariations` for weighted
+  TH1 templates. Each slice uses that label's observable, weight, selection and
+  cumulative event mask. The ONNX example illustrates a compact region and
+  systematic histogram with an independent bin and variance check.
+- The install guide links the standalone C++ SDK, Python first plot, EL9
+  Apptainer procedure, and a public CMS capability inventory. The coordinated
+  CMS release remains RDFAnalyzerCMS 1.1.0, selected by the extension lock.
+- The source compatibility policy documents which APIs, settings, and output
+  schemas users can depend on. Rebuild compiled workers, bindings and extensions
+  for the new version.
+
+Previously valid v1.1.0 graphs can keep their outputs. If enabling strict mode
+finds a collision or stale binding, fix the graph, then regenerate the affected
+worker products and their merged templates, plots and fits. Compare nominal and
+varied bin contents and sumw2 before replacing a production result.
+
+[Migration](MIGRATION.md) · [Installation](../../GETTING_STARTED.md) ·
+[CMS coverage](CMS_CAPABILITIES.md) · [Qualification](QUALIFICATION.md)

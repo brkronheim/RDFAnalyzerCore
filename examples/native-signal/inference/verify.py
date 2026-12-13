@@ -13,8 +13,13 @@ def expected_bins(events, axis):
     shifts = {"Nominal": 1.0, "jetPtUp": 1.05, "jetPtDown": 0.95}
     bins = defaultdict(lambda: [0.0, 0.0])
     for event in events:
+        # The only accepted muon is exactly on the subleading jet in the
+        # overlap events, leaving no pair. This fixture oracle is independent
+        # of the framework's collection and DeltaR implementation.
+        if (event.event - 1) % 11 == 0:
+            continue
         for label, scale in shifts.items():
-            # The fixture has exactly two accepted jets in every variation.
+            # For the remaining events both jets pass every pT variation.
             pt = [float(x) * scale for x in event.Jet_pt]
             eta, phi, mass = event.Jet_eta, event.Jet_phi, event.Jet_mass
             momenta = [

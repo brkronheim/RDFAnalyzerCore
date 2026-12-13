@@ -1,0 +1,4 @@
+# Synthetic muon selection and geometric cleaning for the tutorial.
+tutorialMuonPtMin: 25.0
+tutorialMuonAbsEtaMax: 2.4
+tutorialJetMuonDR: 0.4

@@ -135,6 +135,7 @@ class AnalysisConfig:
     range_mode: str = 'filter'
     input_settings: InputSettings = field(default_factory=InputSettings)
     skim_settings: SkimSettings = field(default_factory=SkimSettings)
+    strict_systematics: bool = False
 
     def __post_init__(self):
         object.__setattr__(self,'input_settings',InputSettings.from_mapping(self.input_settings))
@@ -150,7 +151,7 @@ class AnalysisConfig:
             raise ValueError("tree must be a nonempty name")
         if type(self.threads) is not int or self.threads == 0 or self.threads < -1:
             raise ValueError("threads must be -1 or a positive integer")
-        for key in ("systematics", "skim", "persist_histograms"):
+        for key in ("systematics", "skim", "persist_histograms", "strict_systematics"):
             if type(getattr(self, key)) is not bool:
                 raise ValueError(f"{key} must be a boolean")
         if self.save_columns is not None:
@@ -161,7 +162,7 @@ class AnalysisConfig:
                 raise ValueError("save_columns must contain nonempty column names")
             object.__setattr__(self, "save_columns", tuple(self.save_columns))
         reserved = {"fileList", "saveFile", "saveTree", "treeList", "threads",
-                    "enableSystematics", "enableSkim", "saveConfig", "persistPythonHistograms"}
+                    "enableSystematics", "strictSystematics", "enableSkim", "saveConfig", "persistPythonHistograms"}
         if self.range_mode not in ('filter','source'):
             raise ValueError('range_mode must be filter or source')
         if self.entry_range is None:
@@ -221,7 +222,8 @@ class AnalysisConfig:
         metadata = str(Path(self.output).with_suffix(".metadata.root"))
         ranges={} if self.entry_range is None else {'firstEntry':str(self.entry_range[0]),
             'lastEntry':str(self.entry_range[1]),'entryRangeMode':self.range_mode}
-        return {"metaFile": metadata, **self.options, **ranges, "fileList": ",".join(self.files),
+        strict = {"strictSystematics": "true"} if self.strict_systematics else {}
+        return {"metaFile": metadata, **self.options, **ranges, **strict, "fileList": ",".join(self.files),
                 "saveFile": self.output, "treeList": self.tree,
                 "saveTree": self.tree, "threads": str(self.threads),
                 "enableSystematics": "true" if self.systematics else "false",
@@ -305,6 +307,8 @@ class Analysis:
         import rdfanalyzer
         if getattr(rdfanalyzer,'python_authoring_api_version',0)<_NATIVE_API_VERSION:
             raise RuntimeError('Native rdfanalyzer is older than this Python frontend; rebuild/install both from the same build')
+        if config.strict_systematics and getattr(rdfanalyzer, 'python_authoring_api_version', 0) < 5:
+            raise RuntimeError('Strict systematics requires the v1.1.1 native module; rebuild/install both from the same build')
         self.config = config
         self._native_functions = []
         self._numba_bridges = []

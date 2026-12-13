@@ -2,6 +2,7 @@ fileList: inputs/signal.root
 treeList: Events
 enableSkim: false
 enableSystematics: true
+strictSystematics: true
 enableCounters: true
 counterWeightBranch: genWeight
 name: signal
@@ -10,3 +11,4 @@ threads: 1
 metaFile: score.root
 onnxConfig: models.yaml
 histogramConfig: histograms.yaml
+floatConfig: object-selection.yaml

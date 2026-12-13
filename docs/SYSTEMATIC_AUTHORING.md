@@ -16,23 +16,38 @@ A registered label does not prove its intended function was installed or that
 histograms consume it. Resolve physical columns through the systematic manager;
 do not assume `<quantity>_<label>` is always the mapping.
 
-**Compatibility hazard:** legacy C++ `Define` and `DefineNominal` silently keep
-an existing nominal column; Python authoring rejects duplicate nominal names.
-Automatic propagation also reuses existing variation columns. Consequently,
-`DefineNominal("met_ResponseUp", calibratedUp, ...)` can silently keep an earlier
-automatic `met_ResponseUp` with a different computation. Current registration
-methods can overwrite mappings, and changing a mapping does not rebuild
-already-defined descendants. These are not general strict-definition APIs.
+## Enable strict graph construction
 
-The shared typed-C++/Python expression planner now preflights **one expansion**:
-it rejects newly requested physical output names that collide with different
-resolved input lists, before that expansion attaches nodes or registers derived
-outputs. Identical requests can share the existing single producer. This check
-does not inspect the producer of a pre-existing column, detect conflicts across
-separate calls, validate arbitrary mapping replacements, or cover the separate
-`DataManager::DefineVector` lowering. It is a useful guard, not a complete
-ownership system. The source change takes effect when its callers are rebuilt;
-a previously built Python module or worker retains its compiled behavior.
+Set `strictSystematics: true` in native YAML, or construct
+`AnalysisConfig(..., strict_systematics=True)` in Python. The installed native
+module must come from v1.1.1 or newer. Keep `enableSystematics: true` to build
+varied results. Strict mode discovers conventional input pairs at setup and
+requires explicit registration for shifts produced later.
+
+- `Define`, `DefineNominal`, and `DefineVector` on `Analyzer` require a fresh
+  output. Python expression and compiled-call definitions use the same
+  expansion planner. A shared exact label and input tuple across paired and
+  explicit registration has one automatic producer. To reuse an existing
+  computation, refer to its column or give it an explicit mapping.
+- Automatic definitions validate resolved physical inputs and claim their
+  varied output names before booking. A repeated mapping is allowed. Replacing
+  an unused mapping is allowed. Once an input has been consumed by a
+  systematic-aware definition, packed inference path, weight product, filter,
+  or varied histogram, a later registration that changes its binding fails.
+  An action that materializes the full systematic axis locks its label list.
+- `DefineNominal` deliberately consumes the supplied physical columns and
+  bypasses propagation. The framework cannot infer the intent of direct RDF
+  operations, arbitrary third-party plugins, or the nominal-only RDF branch
+  returned by `RegionManager::getRegionDataFrame`. Use the ND histogram region
+  binding or `rdf::BookHistogramVariations` for varied region membership.
+  Keep source registrations before analysis branches, and use new physical
+  columns for intentional transformations of an existing input.
+
+With strict mode disabled, legacy C++ `Define` and `DefineNominal` can reuse
+an existing nominal column, and automatic expressions can reuse an existing
+shift. Python expressions continue to reject an existing nominal name.
+`rdf::DefineChecked` checks the outputs of one definition in legacy mode.
+Existing descendants retain their bindings after a legacy mapping change.
 
 ## Define calibrated variations under distinct names
 
@@ -47,19 +62,16 @@ C++ example, with analysis-provided `applyNominal`, `applyUp`, `applyDown` and
 
 ```cpp
 an.Define("met", applyNominal, {"prepared"});
-const std::string up = "met_calibrated_ResponseUp";
-const std::string down = "met_calibrated_ResponseDown";
-if (an.HasColumn(up) || an.HasColumn(down))
-  throw std::runtime_error("Calibrated Response columns already exist");
-an.DefineNominal(up, applyUp, {"prepared"});
-an.DefineNominal(down, applyDown, {"prepared"});
-an.getSystematicManager().registerVariationColumns("met", "Response", up, down);
+an.DefineNominal("met_calibrated_ResponseUp", applyUp, {"prepared"});
+an.DefineNominal("met_calibrated_ResponseDown", applyDown, {"prepared"});
+an.getSystematicManager().registerVariationColumns(
+    "met", "Response", "met_calibrated_ResponseUp", "met_calibrated_ResponseDown");
 an.Define("met_pt", extractPt, {"met"});
 ```
 
 `DefineNominal` is essential for these terminal functions: a propagated `Define`
 can create unintended combinations or inherit a nuisance that is already being
-applied explicitly. Check both target names before defining either. Scope the
+applied explicitly. Enable strict construction for these definitions. Scope the
 functions by process, calibration applicability and enabled uncertainties.
 
 Equivalent Python expression pattern, where the correction functions are
@@ -187,8 +199,8 @@ producer its own physical name and map it intentionally, or correct the input
 mapping if the requests should be identical. Repeated identical requests are
 allowed. A pre-existing producer is still the caller's responsibility.
 
-See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/api/IDataFrameProvider.h),
-[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/detail/DefineVariations.h),
-[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/tests/cpp/testSystematicPropagation.cc),
+See [the API contract](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/api/IDataFrameProvider.h),
+[variation planner](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/detail/DefineVariations.h),
+[systematic propagation tests](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/tests/cpp/testSystematicPropagation.cc),
 [Python authoring](PYTHON_AUTHORING.md), and
 [the broader framework plan](SYSTEMATIC_GRAPH_CORRECTNESS_AND_WORK_PLAN_20261115.md).
