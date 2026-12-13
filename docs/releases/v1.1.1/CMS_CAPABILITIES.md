@@ -1,11 +1,13 @@
 # CMS capability inventory for Core v1.1.1
 
 Core v1.1.1 pairs with RDFAnalyzerCMS 1.1.0 at Core extension API level 1.
-The [extension lock](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/extensions/cms.lock.json) is authoritative for
-the paired source. The campaign rows below follow `CmsYearRegistry::load`
-and `loadEgammaTau` in the v1.1.0 CMS source. The registry is an inventory
-of implemented recipes and configured payload keys. Availability depends on
-the selected payload revision and whether the worker can read it.
+The coordinated [extension lock](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/extensions/cms.lock.json)
+carries forward the v1.1.0 pin. The campaign rows follow `CmsYearRegistry::load`
+and `loadEgammaTau` at the locally inspected CMS revision `3f4712aea1bb`.
+The [qualification record](QUALIFICATION.md#cms-release-gate) tracks the
+outstanding exact-lock source and build verification. These rows inventory
+implemented recipes and configured keys. Payload availability depends on
+the selected revision and whether the worker can read it.
 
 ## NanoAOD coverage
 

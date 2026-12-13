@@ -9,3 +9,11 @@ the dependent selections, weights, model inputs and histograms. Start with
 one file from each campaign and inspect the nominal and varied templates.
 See the [CMS qualification gate](../releases/v1.1.1/QUALIFICATION.md#cms-release-gate)
 for the exact extension revision and tested scope.
+
+The locally tested CMS release source needs `strictSystematics: false`
+for recipes that publish identity lepton shifts through ordinary `Define`,
+including the tested Summer22 electron and muon data paths. Strict mode
+rejects their source registration because it follows a managed definition
+that consumes the nominal lepton column. An extension update can book the
+fixed shift columns with `DefineNominal` and register them before downstream
+analysis definitions. Keep strict enabled for the jet, MET and pileup tutorials.

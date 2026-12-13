@@ -104,3 +104,174 @@ remote I/O, exact locked CMS installation, Docker and Podman, GPU inference,
 and a fresh Combine build remain separate qualification scopes. The public
 CMS inventory describes implemented recipes and existing checks, with physics
 validation owned by the analysis and relevant CMS groups.
+
+## Final integration review
+
+The starting candidate was `35a9ed598f9579b1f34ecb8a835b2737ff366978`.
+The clean targeted builds exercised runtime revision
+`3358ea2374293ae0a3110513f5c875b264e1feaf`. The tutorial settings were
+committed at `8e19962594a9bf8f791c32e8e1934346c382cf0e`. The final executable
+source is `25207cd605a59b087b5712db85047b0bb1291c7f`. It changes strict
+scalar batch booking and its regression tests. The earlier suite, production
+and fit results remain associated with their recorded source.
+
+### CMS release gate
+
+The lock still selects `00409759f0f7f901f5a4dd18734c2ddcfdd80b69`. The local
+CMS checkout and the earlier CMS qualification source both resolve to
+`3f4712aea1bb43844d0c7131337a6eeae563594d`. The locked object was absent from
+the available checkouts and bundle. CERN GitLab HTTPS and SSH both required
+credentials unavailable to the qualification session. The v1.1.0 release
+record describes a CI-only change between these revisions. An independent
+tree comparison requires the locked object. The public campaign inventory
+therefore describes the locally inspected registry and its documented
+qualification scope. **The exact lock is a coordinated CMS release blocker.**
+
+The local 2022 pre-EE tutorial reproduced an erroneous strict-mode rejection
+on the shared `cms_jes_Total` Up/Down factor. Core now checks the correction
+name, ordered inputs, arguments and evaluation settings and permits identical
+vector bindings on the same managed graph. Strict vector batches build their
+shared input pack once, including any shifts required by later outputs.
+The strict native production replay also exposed a repeated shared-input
+definition when booking the three pileup outputs in one scalar batch. The
+final runtime books that pack once and tests a batch containing both a
+nominal-only output and a propagated output. Legacy mode remains the default.
+
+The local CMS Summer22 data-electron and data-muon recipes create identity
+shift columns with `Define` on nominal lepton kinematics, then register them
+as variations of those inputs. The strict fixtures rejected that ordering
+during registration. The strict simulation electron and muon cases booked
+and ran before the corresponding data failures. The extension needs
+`DefineNominal` for such fixed physical outputs, including the Run 2
+electron identity path. The Core regression exercises
+explicitly calibrated columns derived from the nominal input using
+`DefineNominal`. The [CMS recipe guide](../../tutorials/CMS_NATIVE_RECIPES.md)
+documents the local compatibility limitation. The late-binding guard stays
+active for ordinary `Define`.
+
+A targeted repeat kept the data identity cases and Run 2 identity electrons
+in legacy mode while retaining strict mode for Summer22 simulation leptons
+and AK8. The non-unity correction and varied-selection assertions passed.
+The private CMS source and lock were unchanged.
+
+### Graph and interface checks
+
+- A late binding on a source or intermediate used by a managed definition
+  remains rejected. The tests exercise a chain, a varied histogram weight,
+  a migration predicate, and packed BDT inputs. Two additional cases now
+  reject promoting exact labels to a pair after an axis is booked and
+  generating an automatic shift that an existing mapping would hide at nominal.
+- Failure during filter lowering leaves the preceding cumulative masks in
+  place. The predicate may already have been defined. After a composite
+  booking failure, discard the Analyzer and reconstruct the graph. The
+  supported boundary and examples are in [systematic authoring](../../SYSTEMATIC_AUTHORING.md#enable-strict-graph-construction).
+- The v1.1.0 abstract systematic-manager contract has ten pure virtual methods.
+  Its existing virtual signatures carry forward. A representative injected
+  manager implementing only those hooks builds and executes a column graph in
+  legacy mode. Its inherited strict setter rejects opt-in. A custom manager
+  implementing strict mode must enforce binding and axis checks and report
+  strict capability. The extension manifest API level remains **1** for this
+  source contract. C++ objects, plugins, bindings and extensions require
+  rebuilding for the new binary layout.
+
+### Python collection reconciliation
+
+Collected the published v1.1.0 archive and the v1.1.1 candidate with
+`python -m pytest --collect-only -q -p no:cacheprovider core/tests/python`
+in the same Python 3.12 environment, with each revision's own binding and
+Python source. All **1,885 Core IDs** agreed in order. The hash of the
+newline-delimited IDs was `4d5a8d19369d7843c2ef476e910f32591de88bc942336c66f02d21dbd2012af0`
+for both. `core/tests/python` is unchanged between the releases.
+
+The earlier v1.1.0 temporary test directory contains CMS pytest fixtures.
+The local CMS suite adds **45** IDs from `test_authoring.py`,
+`test_preflight.py` and `test_rucio_discovery.py`. Its separate replay
+passed **45 tests and nine subtests**. The v1.1.0 combined total was
+1,930 collected outcomes (1,912 passed and 18 skipped). The prior v1.1.1
+Core-only total was 1,885 (1,872 passed and 13 skipped). Adding the CMS
+collection accounts for the 45-ID difference and the nine subtests. The
+historical per-test skip record is unavailable, so the five differences in
+pass versus skip status cannot be assigned to specific IDs. There is no
+Core Python collection loss to restore.
+
+### Targeted qualification results
+
+The follow-up used the same EL9, ROOT 6.40.04, GCC 11.5.0 and Python 3.12
+environment. Builds used new directories and local-disk test scratch.
+
+| Runtime source and scope | Commands and results |
+| --- | --- |
+| `3358ea2374`, Core-only release build with the Analyzer SDK | CMake used `RDF_BUILD_EXTENSIONS=OFF`, `RDF_ENABLE_XRD_ADAPTOR=OFF`, `RDF_BUILD_ANALYZER_SDK=ON` and `BUILD_TESTS=ON`. Eight CTest entries passed, covering the systematic manager and propagation, correction manager, BDT, ONNX, ND histogram manager and native inference with one and two threads. The Python authoring CTest hit its 120-second limit on the shared filesystem. `python core/tests/cpp/test_python_authoring.py` from local scratch against the same binding passed all 30 cases. |
+| `3358ea2374`, local CMS 3f4712 | Configured `RDF_REQUIRED_EXTENSIONS=cms`, `RDF_ENABLE_CMS=ON` and `BUILD_TESTS=ON` and rebuilt the binding and fixture executables. The infrastructure, electron, and MET binaries passed **66**, **17**, and **16** checks respectively from local scratch. Jet energy scale, corrected object collections and native authoring passed under CTest. Native object authoring hit the shared-filesystem timeout and passed from local scratch in legacy mode. The strict variant of native authoring passed the non-unity JEC/JER, MET and acceptance checks. The real Summer22 tutorial ran in strict mode with **168 events**, signed generator weights, efficiency shifts and region-specific JES/JER histograms. |
+| Installed SDK and initial setup | `cmake --install ... --component AnalyzerSDK` and `--component Python` supplied the C++ and Python runtimes for the AGC replay. The standalone AGC target configured with `-DAGC_CORE_VERSION=1.1.1 -DCMAKE_PREFIX_PATH=<SDK>` and built against that prefix. A clean Core configure downloaded CPU ONNX Runtime 1.24.1 with `ONNXRUNTIME_ROOT_DIR` unset. The Apptainer result above still requires CVMFS and records its cached dependencies. |
+| `8e19962594`, recommended Python authoring | Ran `examples/python-authoring/analysis.py --mode run`, `examples/systematics-inference/analysis.py --mode run` and `examples/native-signal/author.py` against the clean follow-up module after generating their fixture inputs. All completed with strict mode enabled, including the BDT example's event counts and weighted histogram assertions. |
+| `25207cd605`, final Core runtime | Rebuilt `rdfanalyzer`, `testCorrectionManager` and `testSystematicPropagation` in the Core-only configuration. The two suites passed **72** and **30** checks respectively, including strict scalar batch reuse, nominal-only calibrated bindings, late registration and TH1/ND parity with signed weights and migration. |
+| `25207cd605`, standalone installed SDK | Installed the `AnalyzerSDK`, `Python` and `PythonController` components into a fresh local prefix, built the installed `analyzer-sdk` CMake example and ran native C++ and Python/Numba from that installation. Both strict graphs processed **168** events in one event loop each, matched the signed sum of **120** and agreed in histogram contents, flows and sumw2 to floating-point precision. |
+| `25207cd605`, native CMS production with local CMS 3f4712 | Rebuilt `native_signal` and `rdfanalyzer`. Ran `production.py --prepare --native-exe …` and the tutorial Snakefile with `--cores 2`. `rdfproduction verify --output-index … --merge-receipt … --storage` verified all **four** partitions and both merges. Direct and merged outputs matched in bin contents for **44** physics TH1s and **four** counters, including underflow and overflow. The largest absolute sumw2 difference was `1.14e-13`. The corrected fit model accepted both merged templates and generated the SR and CR cards. The earlier Core-only Rabbit results above remain the fit reproduction evidence. |
+
+The installed SDK, direct runtime, signed-bin and production checks qualify
+Core-only use. The coordinated release still requires access to the locked
+CMS source and a rebuild and test against it. Public AGC links beyond the
+upstream specification depend on the separate project's publication.
+
+The updated documentation rendered with the official GitHub Pages builder.
+The final link check covered 136 rendered pages and 134 search entries,
+including the CMS gate and reference-analysis anchors. The upstream IRIS-HEP
+AGC v2.0.0 release link resolves. Private CMS links remain access-restricted.
+
+### AGC evidence and scope
+
+The separate local AGC checkout contains working-tree changes and unpublished
+qualification outputs. Its initial recorded Core candidate is `35a9ed598f`.
+The independent CMake project explicitly pins its SDK version. The v1.1.1
+rebuild selects `-DAGC_CORE_VERSION=1.1.1` and recompiles against the installed
+SDK. The older exact-version rejection is expected CMake behavior.
+
+The small CMS checkpoint uses one SHA-256-verified public file with 36,651
+entries. The local replay on the initial candidate compared bare ROOT,
+C++ legacy and strict, Python/Numba legacy and strict, and Coffea against
+the upstream v2.0.0 processor at
+`c37bf595519089fb1f20272721c705a20cd34d24`. All six agreed on the counts
+and contents and variances of all 20 slices, including flows. The separate
+local AGC working records also show integrated strict inference and the native
+histogram helper matching the comparison on the small CMS checkpoint, and
+an ATLAS strict checkpoint. Those additional records are local AGC evidence.
+The reported 370 GeV boundary migration in the nine-sample comparison
+comes from the analysis's float32 versus common64 trijet arithmetic. It is
+outside Core's booking and storage contract.
+
+The same upstream oracle passed all five bare and Core routes after a clean
+SDK install at runtime revision `3358ea2374`. The maximum absolute residuals
+were `1.57e-13` in bin contents and `2.85e-13` in sumw2. The earlier Coffea
+comparison used a separate AGC environment. The new driver stopped at the
+Coffea route because its Core environment lacked `hist`. The upstream oracle
+ran using the existing Coffea environment. It validates the new runs rather
+than treating the earlier Coffea artifact as a new execution. The final
+scalar-batch patch does not touch the weights used by this bounded replay.
+
+The local AGC full CMS graph comparison booked 242 histogram actions. Two
+reverse-order trials of its manual path measured strict-minus-legacy booking
+differences of **+31 ms** and **−120 ms**. A separate single checkpoint booked
+the same strict physics graph in 292 ms with manual actions and 411 ms with
+the helper, with matching outputs. These observations include the graph and
+histogram setup and have insufficient controls to isolate strict validation or
+helper cost. They establish neither a general overhead bound nor an event-loop
+speed claim. The [scalar benchmark above](#performance) isolates a smaller
+booking workload.
+
+### Follow-up performance work
+
+1. Profile per-entry transport and histogram filling on a matched varied
+   workload with identical contents, flows, sumw2 and output work. Separate
+   storage occupancy, action cost and intermediate-vector allocations before
+   changing a histogram or object representation.
+2. Measure fresh-worker Python/Numba compile time and RSS separately from warm
+   execution. Compare persistent workers and versioned kernel artifacts under
+   the same CPU, output and lifetime constraints.
+3. Compare inference end to end, including feature formation, gating and
+   candidate ranking, across the applicable native backends. Keep score,
+   winning-candidate and variation-template parity in the acceptance gate.
+
+Keep these investigations out of the patch release. The matched AGC study
+compares workloads and frontends. It does not establish third-party adoption
+or certification.
