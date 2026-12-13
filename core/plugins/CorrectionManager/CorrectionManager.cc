@@ -895,11 +895,19 @@ void CorrectionManager::applyCorrectionBatch(
     });
     if (!hasVector)
       throw std::invalid_argument("Correction '" + name + "': a vector batch needs at least one RVec input");
+  }
+  if (strict) {
     const bool expand = propagateSystematics.empty() ||
         std::any_of(propagateSystematics.begin(), propagateSystematics.end(), [](bool value) { return value; });
-    rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
-      defineCorrectionInputPacks(*dataManager_m, packed, resolved, *systematicManager_m, expand);
-    });
+    if (vector) {
+      rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+        defineCorrectionInputPacks(*dataManager_m, packed, resolved, *systematicManager_m, expand);
+      });
+    } else if (expand) {
+      dataManager_m->DefineVector(packed, resolved, "double", *systematicManager_m);
+    } else {
+      dataManager_m->DefineVectorNominal(packed, resolved, "double", *systematicManager_m);
+    }
   }
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const bool expand = propagateSystematics.empty() || propagateSystematics[i];
@@ -962,12 +970,14 @@ void CorrectionManager::applyCorrectionImpl(
     throw std::runtime_error("CorrectionManager: unknown correction '" + correctionName + "'");
   }
 
-  std::cout << "Defining input features for correction " << correctionName << std::endl;
-  if (propagateSystematics) {
-    // A later output in the batch may be the first to request input variations.
-    dataManager_m->DefineVector(inputColName, resolvedInputs, "double", *systematicManager_m);
-  } else {
-    dataManager_m->DefineVectorNominal(inputColName, resolvedInputs, "double", *systematicManager_m);
+  if (packedInput.empty() || !systematicManager_m->strictDefinitions()) {
+    std::cout << "Defining input features for correction " << correctionName << std::endl;
+    if (propagateSystematics) {
+      // A later legacy batch output can be the first to request input variations.
+      dataManager_m->DefineVector(inputColName, resolvedInputs, "double", *systematicManager_m);
+    } else {
+      dataManager_m->DefineVectorNominal(inputColName, resolvedInputs, "double", *systematicManager_m);
+    }
   }
   const auto book = [&](const auto &correction, auto outputTag) {
     using Output = decltype(outputTag);

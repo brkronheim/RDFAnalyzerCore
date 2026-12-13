@@ -632,8 +632,8 @@ TEST_F(SystematicPropagationTest, StrictDefinitionsRejectLateAndConflictingProdu
   auto &systematics = analyzer->getSystematicManager();
   systematics.setStrictDefinitions(true);
   analyzer->DefineNominal("x", [] { return 1.f; });
-  analyzer->DefineNominal("calibrated_up", [] { return 3.f; });
-  analyzer->DefineNominal("calibrated_down", [] { return -1.f; });
+  analyzer->DefineNominal("calibrated_up", [](float x) { return x + 2.f; }, {"x"});
+  analyzer->DefineNominal("calibrated_down", [](float x) { return x - 2.f; }, {"x"});
   const auto twice = [](float value) { return 2 * value; };
   systematics.registerVariationColumns("x", "scale", "calibrated_up", "x");
   systematics.registerVariationColumns("x", "scale", "calibrated_up", "calibrated_down");

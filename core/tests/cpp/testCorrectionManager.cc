@@ -1233,6 +1233,22 @@ TEST_F(CorrectionManagerTest, BatchSharesInputsAndPreservesMappedShapeVariations
   EXPECT_THROW(correctionManager->applyCorrections("test_correction", {{"A"}}, {}, {"x", "y"}), std::invalid_argument);
 }
 
+TEST_F(CorrectionManagerTest, StrictScalarBatchBooksSharedPackOnce) {
+  systematicManager->setStrictDefinitions(true);
+  dataManager->DefineNominal("float_arg", [] { return .5; });
+  dataManager->DefineNominal("float_high", [] { return 1.5; });
+  dataManager->DefineNominal("int_arg", [] { return 1.; });
+  systematicManager->registerVariationColumns("float_arg", "shape", "float_high", "float_arg");
+
+  correctionManager->applyCorrections("test_correction", {{"A"}, {"B"}}, {},
+                                      {"batch_a", "batch_b"}, {false, true});
+  auto df = dataManager->getDataFrame();
+  EXPECT_FALSE(df.HasColumn("batch_a_shapeUp"));
+  EXPECT_NEAR(df.Take<float>("batch_a")->at(0), .1f, 1.e-6);
+  EXPECT_NEAR(df.Take<float>("batch_b")->at(0), .5f, 1.e-6);
+  EXPECT_NEAR(df.Take<float>("batch_b_shapeUp")->at(0), .6f, 1.e-6);
+}
+
 TEST_F(CorrectionManagerTest, BatchVectorSharesMixedInputs) {
   dataManager->DefineNominal("float_arg", []() { return ROOT::VecOps::RVec<float>{.5f, 1.5f}; });
   dataManager->DefineNominal("int_arg", []() { return 1.; });
