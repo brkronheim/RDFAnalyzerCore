@@ -56,6 +56,10 @@ an ephemeral runner finishes a job. Each container requests a new registration
 token on startup, so its PAT must remain valid. Once started, check container
 logs and confirm the runners appear online in the repository's Actions settings.
 
+Each runner uses its container's writable layer for `_work` and recreates that
+directory before it registers. Rebuild the image and recreate the containers
+with the current launcher to remove a previous `_work` tmpfs mount.
+
 {% raw %}
 ```bash
 systemctl is-enabled docker.service
