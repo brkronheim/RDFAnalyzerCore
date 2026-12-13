@@ -1,5 +1,6 @@
 #include <analyzer.h>
 #include <CheckedDefine.h>
+#include <HistogramVariations.h>
 #include <Producer.h>
 #include <MeasuredDefine.h>
 #include <yaml-cpp/yaml.h>
@@ -678,6 +679,8 @@ TEST_F(SystematicPropagationTest, StrictHistogramRetainsMigrationsAndWeightMomen
   systematics.registerVariationColumn("pt", "shape", "shift");
   systematics.registerVariationColumn("weight", "rate", "weight_alt");
   analyzer->Filter("threshold", [](float pt) { return pt > 10; }, {"pt"});
+  auto slices = rdf::BookHistogramVariations<float, float>(*analyzer,
+      {"pt_slice", "pt", 1, 0., 20.}, "pt", "weight");
   auto manager = NDHistogramManager::create(*analyzer);
   histInfo histogram("pt", "pt", "pt", "weight", 1, 0.f, 20.f);
   manager->BookSingleHistogram(histogram);
@@ -695,6 +698,11 @@ TEST_F(SystematicPropagationTest, StrictHistogramRetainsMigrationsAndWeightMomen
   EXPECT_EQ(moments["Nominal"], std::make_pair(-4., 8.));
   EXPECT_EQ(moments["shape"], std::make_pair(-6., 12.));
   EXPECT_EQ(moments["rate"], std::make_pair(6., 18.));
+  ASSERT_EQ(slices.size(), labels.size());
+  for (std::size_t i = 0; i < slices.size(); ++i) {
+    EXPECT_DOUBLE_EQ(slices[i]->GetBinContent(1), moments[labels[i]].first);
+    EXPECT_DOUBLE_EQ(slices[i]->GetSumw2()->At(1), moments[labels[i]].second);
+  }
 }
 
 TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMoments) {

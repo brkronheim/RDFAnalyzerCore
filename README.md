@@ -55,7 +55,7 @@ A first weighted histogram from the generated tutorial input:
 from rdfanalysis import Analysis, AnalysisConfig
 
 analysis = Analysis(AnalysisConfig(
-    files=["signal.root"], tree="Events", output="events.root",
+    files=["inputs/signal.root"], tree="Events", output="events.root",
     skim=False, persist_histograms=True, strict_systematics=True,
 ))
 analysis.define("leading_pt", "Jet_pt.empty() ? -1.f : Jet_pt[0]", ["Jet_pt"])
