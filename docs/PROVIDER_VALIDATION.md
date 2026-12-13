@@ -117,6 +117,6 @@ compatibility fallbacks remain native-owned. Muon mass remains an existing colum
 Direct `recipe.apply(analysis)` retains its returned column mapping; module setup
 uses the same native call and its return value is ignored. Downstream variation
 resolution remains with the native SystematicManager. Setup failures require a
-fresh Analysis. See the [CMS authoring guide](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/505e81b28e5ec39bf6761c7a151e6d18dd98850f/docs/PYTHON_AUTHORING.md).
+fresh Analysis. See the [CMS authoring guide](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/PYTHON_AUTHORING.md).
 
 Validation adds setup work, with no Python callback per event.

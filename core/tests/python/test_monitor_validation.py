@@ -140,6 +140,33 @@ class TestValidationReceipts(unittest.TestCase):
         self.assertEqual(self.validate.call_count, 2)
         self.assertEqual({j["status"] for j in self.task._load_state()["datasets"]["sample"]["jobs"].values()}, {"done"})
 
+    def test_known_hold_retries_before_other_output_validation(self):
+        for info, _ in self.jobs.values():
+            directory = Path(info["dir"])
+            directory.mkdir()
+            (directory / "submit_config.txt").write_text(
+                f"enableSkim=true\nsaveFile={info['save']}\nmetaFile={info['meta']}\nsaveTree=Events\n")
+        submitted = {"datasets": [{"dataset_name": "sample", "submission_dir": str(self.root),
+                                   "cluster_id": "123"}]}
+        observed = []
+        self.validate.side_effect = lambda **kwargs: observed.append("verify") or []
+        self.task.poll_interval = 0
+
+        def retry(dataset, slot, dataset_state, job, **kwargs):
+            observed.append("retry")
+            job["status"] = "perm_fail"
+
+        with patch("rdfproduction.transport.condor_q_ads",
+                   return_value={1: {"JobStatus": 5, "HoldReason": "test hold"}}), \
+             patch("rdfproduction.transport.condor_history_exit", return_value={0: 0}), \
+             patch("rdfproduction.transport.condor_rm_job", return_value=True) as remove, \
+             patch.object(self.task, "_try_resubmit", side_effect=retry), \
+             patch.object(self.task, "_update_site_rankings"), \
+             patch.object(self.task, "_update_job_sizing"):
+            self.task.monitor(submitted)
+        self.assertEqual(observed, ["retry", "verify"])
+        remove.assert_called_once_with("123", 1)
+
     def test_changed_attempt_or_tree_cannot_reuse_old_receipt(self):
         self.check()
         self.states[("sample", 0)]["cluster"] = "456"

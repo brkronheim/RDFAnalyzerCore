@@ -37,6 +37,10 @@ public:
   bool statisticsEnabled() const { return statistics_; }
 
 private:
+  friend std::unique_ptr<TChain> makeInputCacheChain(
+      const std::string &, const IConfigurationProvider &, bool);
+  InputCacheChain(const std::string &name, const IConfigurationProvider &config,
+                  bool optimize, bool asyncOpenNextFile, bool prefetchNextFile);
   void configureCurrentTree();
   void scheduleNextFileOpen();
   void scheduleNextFilePrefetch();
@@ -78,7 +82,7 @@ private:
 
 /// Statistics are enabled by default independently of optimization. Returns
 /// an ordinary TChain only when neither statistics nor optimization is needed.
-/// allowOptimization=false is used for friends. Never changes ROOT threading.
+/// allowOptimization=false is used for friends. Never enables ROOT implicit MT.
 std::unique_ptr<TChain> makeInputCacheChain(
     const std::string &name, const IConfigurationProvider &config,
     bool allowOptimization = true);

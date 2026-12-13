@@ -52,8 +52,26 @@ def _output_file_info_batch(output_paths: list[str]) -> dict[str, dict | None]:
     return result
 
 
-def _root_file_tree_error(path: str, tree_name: Optional[str]) -> Optional[str]:
-    """Check a ROOT file, optionally requiring a named tree inside it."""
+def _metadata_counter_error(root_file, path: str, sample: Optional[str], *,
+                            pyroot: bool = False) -> Optional[str]:
+    if sample is None:
+        return None
+    errors = []
+    for prefix, description in (
+        ("counter_weightSum_", "raw generator-weight counter"),
+        ("counter_weightSignSum_", "generator-weight sign counter"),
+    ):
+        try:
+            _derivation_correctionlib._read_scalar_counter(
+                root_file, prefix + sample, path, pyroot=pyroot)
+        except Exception as exc:  # malformed ROOT metadata can raise backend-specific errors
+            errors.append(f"invalid {description}: {exc}")
+    return "; ".join(errors) or None
+
+
+def _root_file_tree_error(path: str, tree_name: Optional[str], *,
+                          mc_sample: Optional[str] = None) -> Optional[str]:
+    """Check a ROOT file and any required tree or MC metadata counters."""
     if not path:
         return "output path is not configured"
 
@@ -91,13 +109,13 @@ def _root_file_tree_error(path: str, tree_name: Optional[str]) -> Optional[str]:
                         # Compact metadata is part of the artifact contract.
                         # Validate while the file is already open; legacy files
                         # without the versioned keys retain their old contract.
-                        from metadata_io import JOB_KEY, REFERENCE_KEY, load_metadata_records
+                        from metadata_io import JOB_KEY, REFERENCE_KEY, load_root_metadata_records
                         if JOB_KEY in root_file or REFERENCE_KEY in root_file:
                             try:
-                                load_metadata_records(open_path)
+                                load_root_metadata_records(root_file, open_path)
                             except Exception as exc:
                                 return f"invalid compact metadata: {exc}"
-                        return None
+                        return _metadata_counter_error(root_file, open_path, mc_sample)
                     obj = root_file[tree_name]
                     classname = getattr(obj, "classname", None)
                     if classname is not None and classname not in ("TTree", "ROOT::RNTuple"):
@@ -129,7 +147,7 @@ def _root_file_tree_error(path: str, tree_name: Optional[str]) -> Optional[str]:
                             return f"invalid compact metadata: {exc}"
                     if root_file.Get(REFERENCE_KEY):
                         return "merged metadata references require uproot for integrity validation"
-                    return None
+                    return _metadata_counter_error(root_file, open_path, mc_sample, pyroot=True)
                 obj = root_file.Get(tree_name)
                 if not obj or not obj.InheritsFrom("TTree"):
                     return f"object '{tree_name}' is missing or is not a TTree"
@@ -178,21 +196,9 @@ def _skim_job_output_errors(
     if not meta_path:
         errors.append("metadata output path is not configured")
     else:
-        reason = _root_file_tree_error(meta_path, None)
+        reason = _root_file_tree_error(
+            meta_path, None, mc_sample=dataset_name if dtype.lower() == "mc" else None)
         if reason:
             errors.append(f"metadata output {meta_path!r}: {reason}")
 
-    if dtype.lower() == "mc" and meta_path and not any(
-        error.startswith("metadata output") for error in errors
-    ):
-        for description, reader in (
-            ("raw generator-weight counter", _derivation_correctionlib._read_weight_sum),
-            ("generator-weight sign counter", _derivation_correctionlib._read_weight_sign_sum),
-        ):
-            try:
-                reader(meta_path, dataset_name)
-            except Exception as exc:  # malformed ROOT metadata can raise backend-specific errors
-                errors.append(
-                    f"metadata output {meta_path!r} has invalid {description}: {exc}"
-                )
     return errors

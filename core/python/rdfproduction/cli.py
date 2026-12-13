@@ -42,6 +42,11 @@ def main(argv=None):
     execute.add_argument("--retry-limit", type=int, help="raise the retry budget without changing the sealed spec")
     execute.add_argument("--allow-partial", action="store_true",
                          help="accept exhausted Condor partitions if every dataset has verified output")
+    prune = commands.add_parser("prune-inputs", help="write a reviewed manifest excluding whole input omissions")
+    prune.add_argument("--output-index", type=Path, required=True)
+    prune.add_argument("--manifest", type=Path, required=True)
+    prune.add_argument("--dataset", required=True)
+    prune.add_argument("--destination", type=Path, required=True)
     verify = commands.add_parser("verify", help="check artifact receipts, optionally querying storage")
     verify.add_argument("--output-index", type=Path, required=True)
     verify.add_argument("--merge-receipt", type=Path)
@@ -117,6 +122,11 @@ def main(argv=None):
         elif args.command == "preflight":
             results = preflight(*args.spec)
             print(json.dumps(results[0] if len(results) == 1 else results, sort_keys=True))
+        elif args.command == "prune-inputs":
+            from .output_index import prune_manifest_inputs
+            print(json.dumps(prune_manifest_inputs(
+                args.output_index, args.manifest, args.destination, args.dataset
+            ), indent=2, sort_keys=True))
         elif args.command == "verify":
             from .artifacts import verify_outputs
             print(json.dumps(verify_outputs(

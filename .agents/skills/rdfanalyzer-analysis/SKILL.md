@@ -5,6 +5,8 @@ description: Understand, run, or extend an analysis built with RDFAnalyzerCore b
 
 # Understand and use an RDFAnalyzer analysis
 
+For human onboarding use the [native C++ and Python tutorial map](../../../docs/tutorials/HOME.md). The [object catalog](../../../docs/OBJECT_CATALOG.md) maps physics tasks to the public operations.
+
 Use this skill when a task asks what an analysis does, where a selection or weight comes from, how to run it, or where an analysis-level change belongs. An analysis owns its physics decisions; RDFAnalyzerCore supplies the `Analyzer`, the RDataFrame-backed graph, manager/plugin infrastructure, and output lifecycle.
 
 ## Load only the relevant task skill

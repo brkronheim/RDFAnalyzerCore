@@ -180,7 +180,6 @@ systematics:
   JES:
     type: "shape"
     distribution: "shape"
-    variation: 0.03  # For placeholder variations
     applies_to:
       signal: true
       ttbar: true
@@ -194,7 +193,6 @@ Defines systematic uncertainties:
 - **type**: `"rate"` for normalization, `"shape"` for shape variation
 - **distribution**: `"lnN"` for log-normal, `"shape"` for shape uncertainties
 - **value**: Uncertainty value (for rate uncertainties)
-- **variation**: Variation size (for shape uncertainties, placeholder)
 - **applies_to**: Dictionary of process names and whether systematic applies
 - **regions**: List of regions where systematic applies (all if not specified)
 - **correlated**: Whether systematic is correlated across regions
@@ -270,14 +268,13 @@ Your ROOT files should contain:
 - `mT_JESUp` (up variation)
 - `mT_JESDown` (down variation)
 
-#### Fallback Behavior
+#### Missing shape variations
 
-If systematic variation histograms are not found in the input files, the script will:
-1. Print a warning
-2. Create placeholder variations by scaling the nominal histogram by ±`variation` parameter
-3. Use these placeholders in the datacard (not recommended for final results)
-
-For production analyses, always provide proper systematic variations in your input ROOT files.
+The generator requires the requested Up and Down templates for each applicable
+sample. A missing variation fails card generation with the sample, process,
+region and nuisance name. Supply the variation or explicitly adjust its
+applicability in the model. The `variation` placeholder shown in older examples
+does not synthesize missing templates.
 
 See [DATACARD_SYSTEMATICS_EXAMPLE.md](DATACARD_SYSTEMATICS_EXAMPLE.md) for detailed examples of creating 
 histograms with systematic variations in your RDFAnalyzer code.
@@ -394,7 +391,7 @@ control_regions:
 - Use `rootls` or `rootbrowse` to inspect your ROOT files
 
 ### Missing Systematic Variations
-- If shape systematics are missing from input files, placeholder variations will be created
+- Missing shape systematics cause generation to fail
 - For production use, ensure your analysis outputs include systematic variations
 
 ### Empty Histograms
@@ -600,7 +597,7 @@ root -l higgsCombine_MyAnalysis.AsymptoticLimits.mH120.root
   ```
 
 ### Missing Systematic Variations
-- If shape systematics are missing from input files, placeholder variations will be created with a warning
+- Missing shape systematics cause generation to fail
 - For production use, ensure your analysis outputs include systematic variations
 - See [DATACARD_SYSTEMATICS_EXAMPLE.md](DATACARD_SYSTEMATICS_EXAMPLE.md) for examples
 

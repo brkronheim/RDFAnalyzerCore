@@ -441,6 +441,8 @@ class MonitorOperations(SubmissionOperations):
                             "cluster": key[0], "proc": key[1], "exit_code": evidence[0],
                         }
 
+            # Retry jobs already known to be held before potentially slow ROOT checks.
+            handled_holds = set()
             successful_jobs: dict[tuple[str, int], tuple[dict, tuple[str, ...]]] = {}
             for dataset_name, job_info in dataset_job_info.items():
                 dataset_state = state["datasets"][dataset_name]
@@ -461,6 +463,27 @@ class MonitorOperations(SubmissionOperations):
                         continue
                     cluster_id = str(job_state["cluster"])
                     proc = job_state["proc"]
+                    if (not job_state.get("deferred_retry_reason")
+                            and live_status.get((cluster_id, proc)) == 5):
+                        handled_holds.add((dataset_name, idx))
+                        hold_reason = live_hold_reason.get((cluster_id, proc), "held without reported reason")
+                        removed = _transport.condor_rm_job(cluster_id, proc)
+                        if removed:
+                            self.publish_message(f"[{dataset_name}] Job {idx} held and removed from queue: {hold_reason}")
+                        else:
+                            self.publish_message(f"[{dataset_name}] Job {idx} held (could not confirm condor_rm): {hold_reason}")
+                            continue
+                        self._try_resubmit(
+                            dataset_name,
+                            idx,
+                            dataset_state,
+                            job_state,
+                            reason=f"held: {hold_reason}",
+                            job_info=job_info,
+                            monitor_state=state,
+                        )
+                        continue
+
                     if live_status.get((cluster_id, proc)) is not None:
                         continue
                     if history_exit.get((cluster_id, proc)) != 0:
@@ -483,6 +506,8 @@ class MonitorOperations(SubmissionOperations):
                 dataset_state = state["datasets"][dataset_name]
                 submission_dir = str(dataset_state["submission_dir"])
                 for idx in sorted(list(job_info.keys())):
+                    if (dataset_name, idx) in handled_holds:
+                        continue
                     key = str(idx)
                     job_state = dataset_state["jobs"][key]
                     cluster_id = str(job_state["cluster"])
@@ -546,25 +571,6 @@ class MonitorOperations(SubmissionOperations):
                                     f"[{dataset_name}] Job {idx} exceeded Condor runtime "
                                     "but could not be removed; leaving it running."
                                 )
-                        continue
-
-                    if condor_status == 5:
-                        hold_reason = live_hold_reason.get((cluster_id, proc), "held without reported reason")
-                        removed = _transport.condor_rm_job(cluster_id, proc)
-                        if removed:
-                            self.publish_message(f"[{dataset_name}] Job {idx} held and removed from queue: {hold_reason}")
-                        else:
-                            self.publish_message(f"[{dataset_name}] Job {idx} held (could not confirm condor_rm): {hold_reason}")
-                            continue
-                        self._try_resubmit(
-                            dataset_name,
-                            idx,
-                            dataset_state,
-                            job_state,
-                            reason=f"held: {hold_reason}",
-                            job_info=job_info,
-                            monitor_state=state,
-                        )
                         continue
 
                     if condor_status is None and exit_code is not None and exit_code != 0:

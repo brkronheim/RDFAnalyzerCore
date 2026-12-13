@@ -16,6 +16,9 @@ class TypedSettingsTests(unittest.TestCase):
         base=dict(files=['input.root'],output='out.root')
         self.assertNotIn('treeCacheEnabled',AnalysisConfig(**base).native_config())
         self.assertNotIn('skimCompressionLevel',AnalysisConfig(**base).native_config())
+        sized=AnalysisConfig(**base,input_settings=InputSettings(cache_size_mb=64)).native_config()
+        self.assertEqual(sized['treeCacheSizeMB'],'64')
+        self.assertNotIn('treeCacheEnabled',sized)
         with tempfile.TemporaryDirectory() as temporary:
             constants=str(Path(temporary)/'constants.txt')
             typed=AnalysisConfig(**base,input_settings=InputSettings(cache_enabled=True,cache_size_mb=64,
@@ -35,7 +38,8 @@ class TypedSettingsTests(unittest.TestCase):
             self.assertEqual(separate.native_config()['treeList'],'Events')
 
     def test_bad_typed_values_conflicts_and_opaque_extensions(self):
-        for kind,kwargs in ((InputSettings,{'cache_enabled':'true'}),(InputSettings,{'cache_size_mb':32}),
+        for kind,kwargs in ((InputSettings,{'cache_enabled':'true'}),
+                           (InputSettings,{'cache_enabled':False,'cache_size_mb':32}),
                            (InputSettings,{'cache_enabled':True,'cache_size_mb':513}),
                            (InputSettings,{'cache_enabled':True,'cache_size_mb':True}),
                            (SkimSettings,{'compression_level':10}),

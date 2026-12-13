@@ -20,12 +20,13 @@ _INT_OPTIONS = {"files_per_job", "entries_per_job", "prepare_workers", "request_
 _BOOL_OPTIONS = {"make_test_job", "stage_in", "sizing_pilots", "xrdfs_recursive"}
 _CHOICES = {
     "submission_backend": {"auto", "standard", "eossubmit"},
-    "file_source": {"", "rucio", "xrdfs", "opendata", "manifest"},
+    "file_source": {"", "rucio", "xrdfs", "opendata", "manifest", "mixed"},
     "partition": {"auto", "file_group", "file", "entry_range", "events"},
     "entry_range_mode": {"filter", "source"},
     "stitch_mode": {"none", "correctionlib"},
 }
 _TEXT_OPTIONS = {"container_setup", "want_os", "xrdfs_server", "xrdfs_pattern"}
+_XRDFS_OPTIONS = {"xrdfs_server", "xrdfs_pattern", "xrdfs_recursive"}
 
 
 def _json_object(path):
@@ -107,7 +108,21 @@ def normalize_spec_paths(document, base):
     return result
 
 
-def _options(raw, base):
+def _needs_input_discovery(entry):
+    if entry.files:
+        return False
+    if entry.extra.get("xrdfs_path") is not None:
+        return True
+    if not isinstance(entry.das, str):
+        return False
+    # A DAS dataset has primary, processed, and tier components. Preserve
+    # direct file paths and Open Data record IDs used by explicit workflows.
+    paths = (path.strip() for path in entry.das.split(","))
+    return any(re.fullmatch(r"/[^/]+/[^/]+/[^/]+", path) and not path.lower().endswith(".root")
+               for path in paths)
+
+
+def _options(raw, base, *, dataset_manifest=None):
     if not isinstance(raw, dict):
         raise ValueError("options must be a JSON object")
     options = {"sizing_pilots": False, "output_validation": "integrity"}
@@ -143,18 +158,25 @@ def _options(raw, base):
             options[key] = value
         else:
             raise ValueError(f"unsupported option or invalid value: {key}")
+    if dataset_manifest is not None and "file_source" not in options:
+        from dataset_manifest import DatasetManifest
+
+        if "file_source_name" in options or options.keys() & _XRDFS_OPTIONS or any(
+            _needs_input_discovery(entry) for entry in DatasetManifest.load(dataset_manifest).datasets
+        ):
+            options["file_source"] = "mixed"
     if options["sizing_pilots"] and (
         not options.get("file_source") or options.get("partition", "auto") not in {"auto", "events", "entry_range"}
     ):
         raise ValueError("sizing_pilots requires a file_source and partition auto, events, or entry_range")
-    if "file_source_name" in options and options.get("file_source") not in {"rucio", "xrdfs", "opendata"}:
-        raise ValueError("file_source_name requires a Rucio, XRootD, or Open Data source")
-    if options.get("file_source") != "xrdfs" and options.keys() & {"xrdfs_server", "xrdfs_pattern", "xrdfs_recursive"}:
-        raise ValueError("xrdfs options require file_source: xrdfs")
+    if "file_source_name" in options and options.get("file_source") not in {"rucio", "xrdfs", "opendata", "mixed"}:
+        raise ValueError("file_source_name requires a Rucio, XRootD, Open Data, or mixed source")
+    if options.get("file_source") not in {"xrdfs", "mixed"} and options.keys() & _XRDFS_OPTIONS:
+        raise ValueError("xrdfs options require file_source: xrdfs or mixed")
     return options
 
 
-def inspect_spec(path):
+def inspect_spec(path, *, infer_file_source=True):
     """Resolve a batch specification and verify its local inputs."""
     path = Path(path).resolve()
     data = normalize_spec_paths(load_spec_document(path), path.parent)
@@ -178,7 +200,8 @@ def inspect_spec(path):
         if not member.is_relative_to(bundle) or str(member.relative_to(bundle)) not in sealed["files"]:
             raise ValueError(f"{key} is outside the declared bundle contents: {member}")
 
-    options = _options(data.get("options", {}), path.parent)
+    options = _options(data.get("options", {}), path.parent,
+                       dataset_manifest=paths["dataset_manifest"] if infer_file_source else None)
     backend = data.get("backend", "htcondor")
     if backend not in ("htcondor", "local", "dask"):
         raise ValueError("backend must be htcondor, local, or dask")

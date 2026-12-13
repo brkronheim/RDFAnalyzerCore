@@ -63,6 +63,10 @@ std::vector<std::string> resolveVariationLabels(
     IDataFrameProvider &dataMgr,
     const std::string &branchName);
 
+// Resolve labels needed by these inputs without materializing the global counter.
+std::vector<std::string> resolveInputVariationLabels(
+    ISystematicManager &sysMgr, const std::vector<std::string> &inputs);
+
 bool hasUsableSystematicColumns(
     IDataFrameProvider &dataMgr,
     ISystematicManager &sysMgr,

@@ -639,7 +639,7 @@ TEST_F(TaggerWorkingPointManagerTest, FixedWPWeightsKeepObjectAndWorkingPointOrd
   df = df.Define("score2", [] { return ROOT::VecOps::RVec<float>{0.9, 0.9, 0.5, 0.9}; });
   df = df.Define("sfL", [] { return ROOT::VecOps::RVec<float>{1.1, 1, 1.05, 1.2}; });
   df = df.Define("sfM", [] { return ROOT::VecOps::RVec<float>{0.9, 1, 0.95, 0.8}; });
-  df = df.Define("sfLUp", [] { return ROOT::VecOps::RVec<float>{1.2, 1, 1.1, 1.3}; });
+  df = df.Define("sfLUp", [] { return ROOT::VecOps::RVec<float>{1.2, 1, 1.1, 1.23}; });
   df = df.Define("sfMUp", [] { return ROOT::VecOps::RVec<float>{1, 1, 1, 0.9}; });
   df = df.Define("effL", [] { return ROOT::VecOps::RVec<float>{0.6, 0.5, 0.7, 0.8}; });
   df = df.Define("effM", [] { return ROOT::VecOps::RVec<float>{0.2, 0.1, 0.4, 0.5}; });
@@ -682,6 +682,7 @@ TEST_F(TaggerWorkingPointManagerTest, MultiScoreAndFixedWPRejectMisalignedEmptyA
 
 TEST_F(TaggerWorkingPointManagerTest,
        FixedWPWeightNegativeIntermediateNumeratorFallsBackToUnity) {
+  config->set("calibrationFailurePolicy", "warn-unity");
   auto dm = std::make_unique<DataManager>(1);
   auto mgr = makeMgr(*dm);
 
@@ -1225,5 +1226,28 @@ TEST_F(TaggerWorkingPointManagerTest, SelectedJetWithoutScaleFactorThrows) {
     else mgr->addVariation("testSF", "sf", "sf", "weight", "weight");
     mgr->execute();
     EXPECT_THROW(dm.getDataFrame().Take<float>("weight").GetValue(), std::runtime_error);
+  }
+}
+
+TEST_F(TaggerWorkingPointManagerTest, DefaultFixedWPReportsInvalidEfficiency) {
+  DataManager dm(1);
+  auto mgr = makeMgr(dm);
+  mgr->setObjectColumns("pt", "eta", "phi", "mass");
+  mgr->setTaggerColumn("score");
+  mgr->addWorkingPoint("T", .5f);
+  mgr->setInputObjectCollection("jets");
+  defineCollectionColumn(dm, "jets", 50.f);
+  defineRVecColumn(dm, "score", .3f);
+  defineRVecColumn(dm, "eff", -.2f);
+  defineRVecColumn(dm, "sf", 1.1f);
+  mgr->defineFixedWorkingPointWeight({"sf"}, {"eff"}, "weight");
+  mgr->execute();
+  try {
+    dm.getDataFrame().Take<float>("weight").GetValue();
+    FAIL() << "Expected a negative efficiency to fail";
+  } catch (const std::runtime_error &error) {
+    const std::string message = error.what();
+    EXPECT_NE(message.find("weight"), std::string::npos);
+    EXPECT_NE(message.find("object index 0"), std::string::npos);
   }
 }

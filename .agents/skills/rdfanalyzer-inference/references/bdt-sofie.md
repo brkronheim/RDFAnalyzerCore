@@ -36,11 +36,15 @@ for a false bool gate. Use independent generated sessions under ROOT
 multithreading, and verify feature order and a known prediction.
 
 SOFIE propagates paired and explicit feature shifts through `DefineVector`
-and gate shifts through the score definition. Its registered callable consumes
-one enabled variation at a time. ONNX's optional `systematicBundle` path
-batches eligible variation rows from one event. See the
+and gate shifts through the score definition. Register a batch callable
+alongside the scalar callable to group enabled variations from one event
+and reuse scores for identical float rows. Scalar-only registration runs
+one call per enabled variation. Verify the generated session's batch
+contract and compare both paths on the same rows. See the
 [SOFIE systematic execution guide](../../../../docs/SOFIE_IMPLEMENTATION.md#systematic-variations).
 
-The current SOFIE optional-config parser catches configuration exceptions. An initialized manager or metadata listing is therefore insufficient evidence that the expected config/callable exists. For a missing output inspect parsed feature/runVar maps, registered inference functions, and the explicit application call.
+An explicitly configured SOFIE recipe must exist and contain a name,
+feature list and gate for each record. The callable comes from the analysis.
+
 
 Tests: [BDTManager](../../../../core/tests/cpp/testBDTManager.cc) and [SofieManager](../../../../core/tests/cpp/testSofieManager.cc). For SOFIE generation/build examples read [SOFIE_IMPLEMENTATION](../../../../docs/SOFIE_IMPLEMENTATION.md). Compare a known prediction, feature order, and gate behavior after changes. Use [build](../../rdfanalyzer-build/SKILL.md) for compiled resource/ROOT dependencies.

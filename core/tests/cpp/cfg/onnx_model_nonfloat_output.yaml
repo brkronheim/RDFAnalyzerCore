@@ -1,0 +1,4 @@
+- file: cfg/test_model_nonfloat_output.onnx
+  name: nonfloat_output
+  inputVariables: features
+  runVar: enabled

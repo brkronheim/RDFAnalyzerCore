@@ -17,6 +17,7 @@
 #include <DataManager.h>
 #include <ROOT/RDataFrame.hxx>
 #include <ROOT/RVec.hxx>
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <stdexcept>
@@ -226,6 +227,7 @@ TEST_F(CorrectionManagerTest, ApplyCorrectionWithBoundaryValues) {
 }
 
 TEST_F(CorrectionManagerTest, ApplyCorrectionRangeErrorsUseNeutralFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(3);
   setContextFor(*testDataManager);
 
@@ -255,7 +257,43 @@ TEST_F(CorrectionManagerTest, ApplyCorrectionRangeErrorsUseNeutralFallback) {
   setContextFor(*dataManager);
 }
 
+TEST_F(CorrectionManagerTest, DefaultCalibrationFailureReportsInputAndCorrection) {
+  dataManager->Define("float_arg", [] { return -0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  correctionManager->applyCorrection("test_correction_range_error", {"A"});
+  auto result = dataManager->getDataFrame().Take<float>("test_correction_range_error_A");
+  try {
+    result.GetValue();
+    FAIL() << "Expected an out-of-domain input to fail";
+  } catch (const std::runtime_error &error) {
+    const std::string message = error.what();
+    EXPECT_NE(message.find("test_correction_range_error"), std::string::npos);
+    EXPECT_NE(message.find("Index below bounds"), std::string::npos);
+    EXPECT_NE(message.find("-0.5"), std::string::npos);
+  }
+  EXPECT_EQ(correctionManager->collectProvenanceEntries().at("calibration_failure_policy"),
+            "error");
+}
+
+TEST_F(CorrectionManagerTest, ExplicitStrictCalibrationRejectsMissingCategory) {
+  configManager->set("calibrationFailurePolicy", "error");
+  dataManager->Define("float_arg", [] { return 0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  correctionManager->applyCorrection("test_correction", {"missing_year"});
+  EXPECT_THROW(dataManager->getDataFrame().Take<float>("test_correction_missing_year").GetValue(),
+               std::runtime_error);
+}
+
+TEST_F(CorrectionManagerTest, RejectsUnknownCalibrationFailurePolicyAtBooking) {
+  configManager->set("calibrationFailurePolicy", "strict");
+  dataManager->Define("float_arg", [] { return 0.5; }, {}, *systematicManager);
+  dataManager->Define("int_arg", [] { return 1; }, {}, *systematicManager);
+  EXPECT_THROW(correctionManager->applyCorrection("test_correction_range_error", {"A"}),
+               std::invalid_argument);
+}
+
 TEST_F(CorrectionManagerTest, MissingCategoryWarnsForEveryScalarFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   dataManager->Define("float_arg", []() { return 0.5; }, {}, *systematicManager);
   dataManager->Define("int_arg", []() { return 1; }, {}, *systematicManager);
   correctionManager->applyCorrection("test_correction", {"missing_year"});
@@ -624,6 +662,7 @@ TEST_F(CorrectionManagerTest, ApplyVectorCorrectionEmptyVector) {
 }
 
 TEST_F(CorrectionManagerTest, ApplyVectorCorrectionRangeErrorsUseNeutralFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(1);
   setContextFor(*testDataManager);
 
@@ -657,6 +696,7 @@ TEST_F(CorrectionManagerTest, ApplyVectorCorrectionRangeErrorsUseNeutralFallback
 }
 
 TEST_F(CorrectionManagerTest, MissingCategoryWarnsForEveryVectorFallback) {
+  configManager->set("calibrationFailurePolicy", "warn-unity");
   auto testDataManager = std::make_unique<DataManager>(1);
   setContextFor(*testDataManager);
   testDataManager->Define(
@@ -1617,4 +1657,34 @@ TEST_F(CorrectionManagerTest, GroupPreparationChecksBothAxesFlowAndFormula) {
   group->evaluate(0, 10, values, 2);
   EXPECT_EQ(values[0], 17.);
   EXPECT_EQ(values[1], 23.);
+}
+
+TEST_F(CorrectionManagerTest, ExplicitCategoriesRejectDefaultsAndRespectSelectedMode) {
+  const auto path = std::filesystem::temp_directory_path() /
+      ("rdf_category_keys_" + std::to_string(getpid()) + ".json");
+  {
+    std::ofstream file(path);
+    file << R"({"schema_version":2,"corrections":[{"name":"test","version":1,
+      "inputs":[{"name":"mode","type":"string"},{"name":"syst","type":"string"},
+                {"name":"pt","type":"real"}],
+      "output":{"name":"sf","type":"real"},
+      "data":{"nodetype":"category","input":"mode","content":[
+        {"key":"dm","value":{"nodetype":"category","input":"syst","content":[
+          {"key":"nom","value":{"nodetype":"binning","input":"pt",
+            "edges":[0.0,Infinity],"content":[0.9],"flow":"error"}},
+          {"key":"dm_up","value":1.1}],"default":0.9}},
+        {"key":"pt","value":{"nodetype":"category","input":"syst","content":[
+          {"key":"nom","value":0.91},{"key":"up","value":1.1}],"default":0.91}}]}}]})";
+  }
+  correctionManager->registerCorrection("test", path.string(), "test", {});
+  EXPECT_NO_THROW(correctionManager->requireCategoryKeys("test", "syst", {"nom", "dm_up"},
+                                                        {{"mode", "dm"}}));
+  EXPECT_THROW(correctionManager->requireCategoryKeys("test", "syst", {"up"},
+                                                      {{"mode", "dm"}}), std::invalid_argument);
+  EXPECT_THROW(correctionManager->requireCategoryKeys("test", "syst", {"typo"}), std::invalid_argument);
+  const auto entries = correctionManager->collectProvenanceEntries();
+  EXPECT_EQ(entries.at("calibration.test.sha256").size(), 64u);
+  EXPECT_EQ(entries.at("calibration.test.key"), "test");
+  EXPECT_EQ(entries.at("calibration.test.missing_category_policy"), "error");
+  std::filesystem::remove(path);
 }

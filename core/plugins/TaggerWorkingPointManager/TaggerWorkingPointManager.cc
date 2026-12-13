@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include "TaggerWorkingPointManager.h"
 #include <ArrayValidation.h>
 #include <RDFColumnPacker.h>
@@ -691,9 +692,10 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
   const std::string categoryCol = wpCategoryColumn();
   const std::size_t nWorkingPoints = workingPoints_m.size();
 
+  const bool strict = rdf::detail::strictCalibrationFailures(*configManager_m);
   dataManager_m->DefineColumn(
       outputWeightColumn,
-      [nWorkingPoints, outputWeightColumn,
+      [nWorkingPoints, strict, outputWeightColumn,
        categoryContext = outputWeightColumn + " category",
        sfContext = outputWeightColumn + " SF",
        efficiencyContext = outputWeightColumn + " efficiency"](
@@ -702,23 +704,26 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
           const ROOT::VecOps::RVec<Float_t> &sfPacked,
           const ROOT::VecOps::RVec<Float_t> &effPacked)
           -> Float_t {
-        const auto warn = [&](const std::string &detail) {
+        const auto failOrWarn = [&](const std::string &detail) {
+          if (strict)
+            throw std::runtime_error("TaggerWorkingPointManager: '" +
+                                     outputWeightColumn + "': " + detail);
           static std::mutex warningMutex;
           const std::lock_guard<std::mutex> lock(warningMutex);
           std::cerr << "Warning: TaggerWorkingPointManager: '" << outputWeightColumn
                     << "': " << detail << "; using fallback 1\n";
         };
         auto unityIfInvalid = [&](Float_t numerator,
-                                 Float_t denominator) -> Float_t {
+                                 Float_t denominator, Int_t index) -> Float_t {
           if (!std::isfinite(numerator) || !std::isfinite(denominator) ||
               denominator <= 0.0f || numerator < 0.0f) {
-            warn("invalid fixed-WP ratio numerator=" + std::to_string(numerator) +
-                 " denominator=" + std::to_string(denominator));
+            failOrWarn("invalid fixed-WP ratio numerator=" + std::to_string(numerator) +
+                 " denominator=" + std::to_string(denominator) + " at index " + std::to_string(index));
             return 1.0f;
           }
           const Float_t value = numerator / denominator;
           if (!std::isfinite(value) || value < 0.0f) {
-            warn("invalid fixed-WP ratio result");
+            failOrWarn("invalid fixed-WP ratio result at index " + std::to_string(index));
             return 1.0f;
           }
           return value;
@@ -740,15 +745,31 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
 
           if (cat < 0 || static_cast<std::size_t>(cat) > nWorkingPoints)
             throw std::runtime_error(outputWeightColumn + ": invalid working-point category " + std::to_string(cat));
+          if (strict) {
+            for (std::size_t wp = 0; wp < nWorkingPoints; ++wp) {
+              const auto efficiency = effValues[wp];
+              const auto sf = sfValues[wp];
+              const auto corrected = efficiency * sf;
+              if (!std::isfinite(efficiency) || efficiency < 0.f || efficiency > 1.f ||
+                  !std::isfinite(sf) || sf < 0.f ||
+                  !std::isfinite(corrected) || corrected > 1.f ||
+                  (wp > 0 && (efficiency > effValues[wp - 1] ||
+                              corrected > effValues[wp - 1] * sfValues[wp - 1])))
+                failOrWarn("invalid or non-nested efficiencies/SFs at object index " +
+                           std::to_string(idx) + ", WP index " + std::to_string(wp));
+            }
+          }
           if (cat == 0) {
             const Float_t effLoose = effValues[0];
             const Float_t sfLoose = sfValues[0];
             factor = unityIfInvalid(1.0f - sfLoose * effLoose,
-                                    1.0f - effLoose);
+                                    1.0f - effLoose, idx);
           } else if (static_cast<std::size_t>(cat) >= nWorkingPoints) {
+            if (strict && effValues[nWorkingPoints - 1] == 0.f)
+              failOrWarn("zero tight-category efficiency at index " + std::to_string(idx));
             factor = sfValues[nWorkingPoints - 1];
             if (!std::isfinite(factor) || factor < 0.0f) {
-              warn("invalid passing-jet SF at index " + std::to_string(idx));
+              failOrWarn("invalid passing-jet SF at index " + std::to_string(idx));
               factor = 1.0f;
             }
           } else {
@@ -759,11 +780,13 @@ void TaggerWorkingPointManager::defineFixedWorkingPointWeightColumn(
             const Float_t sfLower = sfValues[lower];
             const Float_t sfUpper = sfValues[upper];
             factor = unityIfInvalid(sfLower * effLower - sfUpper * effUpper,
-                                    effLower - effUpper);
+                                    effLower - effUpper, idx);
           }
 
           weight *= factor;
         }
+        if (strict && !std::isfinite(weight))
+          failOrWarn("non-finite fixed-WP event weight");
         return weight;
       },
       {collectionCol, categoryCol, packedSFCol, packedEffCol});
@@ -1435,6 +1458,8 @@ void TaggerWorkingPointManager::reportMetadata() {
 std::unordered_map<std::string, std::string>
 TaggerWorkingPointManager::collectProvenanceEntries() const {
   std::unordered_map<std::string, std::string> entries;
+  if (configManager_m)
+    entries["calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(*configManager_m);
 
   if (!ptColumn_m.empty()) {
     entries["pt_column"]   = ptColumn_m;

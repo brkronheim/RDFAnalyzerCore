@@ -8,6 +8,7 @@
 #include <DataManager.h>
 #include <InputCache.h>
 #include <TChain.h>
+#include <TChainElement.h>
 #include <RDFColumnPacker.h>
 #include <cctype>
 #include <cstdlib>
@@ -448,6 +449,24 @@ void DataManager::markInputDependenciesIncomplete(const std::string &reason) {
  * @return Pointer to the main TChain
  */
 TChain &DataManager::getChain() const { return *chain_vec_m[0]; }
+
+void DataManager::verifyInputCoverage() const {
+  const auto verifyChains = [](const auto &chains) {
+    for (const auto &chain : chains) {
+      const auto *files = chain->GetListOfFiles();
+      if (!files) continue;
+      for (const auto *obj : *files) {
+        const auto *file = static_cast<const TChainElement *>(obj);
+        if (file->GetLoadResult() < 0)
+          throw std::runtime_error("Input coverage is incomplete: " +
+                                   std::string(file->GetTitle()) + " (ROOT LoadTree status " +
+                                   std::to_string(file->GetLoadResult()) + ")");
+      }
+    }
+  };
+  verifyChains(chain_vec_m);
+  verifyChains(friend_chains_m);
+}
 
 /**
  * @brief Define a vector variable in the dataframe.

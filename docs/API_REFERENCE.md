@@ -686,6 +686,12 @@ public:
         std::shared_ptr<SofieInferenceFunction> inferenceFunc,
         const std::vector<std::string>& features,
         const std::string& runVar);
+    void registerModel(
+        const std::string& name,
+        std::shared_ptr<SofieInferenceFunction> inferenceFunc,
+        const std::vector<std::string>& features,
+        const std::string& runVar,
+        SofieBatchInferenceFunction batchInference);
     void applyModel(const std::string& modelName);
     void applyAllModels();
     std::shared_ptr<SofieInferenceFunction> getModel(const std::string& key) const;
@@ -700,7 +706,34 @@ exist. The resulting column is a scalar `Float_t` named after the model.
 The manager publishes element zero for enabled events, throws on an empty
 result, and publishes `-1.0f` when the gate is false.
 
+The batch callable takes flat feature rows and their count and returns
+one score per row. See [same-event systematic inference for SOFIE](SOFIE_IMPLEMENTATION.md#systematic-variations).
+
 See the [generated-session example](SOFIE_IMPLEMENTATION.md#register-and-apply-the-compiled-model).
+
+### StxsManager
+
+Use this manager for Simplified Template Cross Section (STXS) classification
+and acceptance/migration histogram inputs in applicable Higgs simulation.
+Create it with `StxsManager::create(analyzer)` before consumers and set
+`stxsEnabled: true` in the job. The default is disabled. Supply the analysis's
+reviewed `stxsBinConfig` and auxiliary assets with `stxsAuxDirectory`. You can
+configure distinct migration bin tables and acceptance/migration specs using
+`stxsMigrationBinConfig`, `stxsAcceptanceSpecs` and `stxsMigrationSpecs`.
+Supply process classification through explicit positive `stxsSignalProcessId`
+and optional `stxsProductionModeId`, or configure the sample, group and
+process mapping.
+
+The default coarse and fine inputs are `HTXS_stage1_1_cat_pTjet30GeV` and
+`HTXS_stage1_1_fine_cat_pTjet30GeV`. Set the analysis and decay-channel
+columns to match your tables. Use the native `stxs_analysis_bin`,
+`stxs_template_bin` and documented acceptance/migration weight columns.
+Standard output histograms use a nominal `weight_nominal`. Check original
+and mapped categories and weight normalization before mapping templates
+to a likelihood. This workflow uses the configured classification and
+uncertainty tables. It does not derive a physics prescription from the
+samples' names alone. The [API header](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/plugins/StxsManager/StxsManager.h)
+lists configuration and accessors.
 
 ### CorrectionManager
 
@@ -716,6 +749,9 @@ Both application APIs validate the numeric-column and string-argument counts
 against the payload schema before defining the graph. Numeric columns follow
 the order of numeric inputs in the schema; compound integer inputs retain
 their declared type. A mismatch raises a descriptive error during setup.
+Covered lookup failures stop the event loop by default. See the
+[calibration failure policy](CONFIG_REFERENCE.md#calibration-runtime-failure-policy)
+for the diagnostic, explicit legacy behavior and specialized CMS scope.
 
 #### `applyCorrection`
 
@@ -2146,7 +2182,7 @@ public:
 
 `SystematicValidationResult` and `IDataFrameProvider` are declared in the
 same public API headers. See
-[`ISystematicManager.h`](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/core/interface/api/ISystematicManager.h) for the
+[`ISystematicManager.h`](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/core/interface/api/ISystematicManager.h) for the
 complete documented contract and method semantics.
 
 Automatic systematic discovery requires the nominal base column to exist.

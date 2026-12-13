@@ -19,6 +19,7 @@
 #include <functions.h>
 #include <api/ISystematicManager.h>
 #include <api/IDataFrameProvider.h>
+#include <GitVersion.h>
 #include <OnnxManager.h>
 #include <BDTManager.h>
 #include <CorrectionManager.h>
@@ -2509,7 +2510,7 @@ PYBIND11_MODULE(rdfanalyzer, m) {
                py::return_value_policy::reference_internal);
     
     // Version info
-    m.attr("__version__") = "1.0.0";
+    m.attr("__version__") = RDFANALYZER_VERSION;
 
     // Plotting calculations and rendering run entirely in C++.
     py::enum_<PlotKind>(m, "PlotKind")

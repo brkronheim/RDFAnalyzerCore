@@ -29,8 +29,8 @@ struct SettingSpec {
 /** The same keys/ranges drive native lowering, validation and explicit help. */
 inline const std::array<SettingSpec, 14> &commonSettingSpecs() {
   static constexpr std::array<SettingSpec, 14> specs{{
-      {"input_settings.cache_enabled", "treeCacheEnabled", SettingType::Boolean, "Enable the existing input cache policy."},
-      {"input_settings.cache_size_mb", "treeCacheSizeMB", SettingType::Integer, "Requested cache MiB; requires cache_enabled=true.", 0, 512},
+      {"input_settings.cache_enabled", "treeCacheEnabled", SettingType::Boolean, "Input cache policy (enabled by default)."},
+      {"input_settings.cache_size_mb", "treeCacheSizeMB", SettingType::Integer, "Requested cache MiB with the input cache policy enabled.", 0, 512},
       {"input_settings.cache_statistics", "treeCacheStats", SettingType::Boolean, "Report input cache statistics."},
       {"input_settings.cache_verbosity", "treeCacheVerbosity", SettingType::Integer, "Input cache diagnostic verbosity.", 0, 2},
       {"input_settings.float_constants", "floatConfig", SettingType::String, "Native floating-point constants config.", 0, 0, true, true},

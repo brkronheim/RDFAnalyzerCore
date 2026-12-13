@@ -141,6 +141,8 @@ A `DatasetEntry` is a Python dataclass (`@dataclass`) that models a single HEP d
 |---|---|---|---|
 | `das` | `str \| None` | `None` | Comma-separated DAS path(s) for CMS NanoAOD Rucio discovery (e.g. `/TTto2L2Nu.../NANOAODSIM`). |
 | `files` | `list[str]` | `[]` | Explicit list of ROOT file paths or XRootD URLs. Used instead of `das` for open-data or local file inputs. |
+| `xrdfs_path` | `str` | Omitted | Directory to list for an XRootD sample. |
+| `xrdfs_server` | `str` | Production default | XRootD endpoint for this dataset's directory. |
 
 ### Provenance Field
 
@@ -525,8 +527,54 @@ assert reloaded.friend_trees[0].alias == "calib"
 
 Set `dataset_manifest` in the production spec to the sealed bundle's dataset
 entrypoint. The discovery stage reads the declared datasets and groups the
-resolved file inventory before partitioning. Configure the source in
-`options.file_source`. See the [campaign guide](../examples/snakemake/README.md).
+resolved file inventory before partitioning. An omitted `options.file_source`
+lets the production spec infer discovery from its inputs. See the [campaign guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md).
+
+### Mix discovery sources in one production
+
+Leave `options.file_source` unset to use mixed discovery automatically
+when a dataset needs a DAS lookup or an `xrdfs` listing. Use one
+`datasets` list for both sources and any known file URLs.
+
+```yaml
+datasets:
+  - name: central_dy
+    dtype: mc
+    das: /DYto2L-2Jets_MLL-50/ExampleNanoAOD/NANOAODSIM
+
+  - name: private_directory
+    dtype: mc
+    xrdfs_path: /store/user/alice/private_sample
+    xrdfs_server: root://private.example.org
+
+  - name: private_known_files
+    dtype: mc
+    files:
+      - root://another.example.org//private/sample_01.root
+```
+
+A nonempty `files` list is used directly, even if the entry also records
+its parent DAS path. Otherwise, an `xrdfs_path` selects XRootD directory
+listing. Set `xrdfs_server` on the dataset to override the production
+default, or set `options.xrdfs_server` once for multiple directories.
+The campaign's `xrdfs_pattern` and `xrdfs_recursive` options
+apply to directory samples. Remaining entries resolve their `das`
+paths through the enabled Rucio provider. Entries with no usable input
+source fail preparation.
+
+If a private store allows file reads but disallows directory listing,
+use full file URLs in `files`. Explicit paths must be readable by the
+workers or available to their configured stage-in. Rucio credentials
+and the CMS extension are needed for CMS catalogue lookups. The mixed
+inventory preserves Rucio replica information and file groups alongside
+the other datasets' file lists. Reusing a named mixed inventory requires
+matching discovery inputs for each requested dataset.
+
+A manifest with only explicit files keeps direct preparation by default.
+Set `options.file_source: manifest` if you want to partition those files.
+Explicit `file_source` settings take precedence over inference. Use
+`opendata` for Open Data record lookup, and keep the explicit source
+when reusing a named single-source inventory.
 
 ## Legacy Format Compatibility
 

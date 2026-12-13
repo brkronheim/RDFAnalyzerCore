@@ -1,3 +1,4 @@
+#include <detail/CalibrationFailurePolicy.h>
 #include <detail/CorrectionEvaluation.h>
 #include <detail/BookColumns.h>
 #include <set>
@@ -10,7 +11,13 @@
 #include <api/ILogger.h>
 #include <api/ISystematicManager.h>
 #include <experimental/DeferredRdfDefine.h>
+#include <openssl/evp.h>
+#include <rapidjson/document.h>
+#include <zlib.h>
 #include <algorithm>
+#include <array>
+#include <fstream>
+#include <iomanip>
 #include <cctype>
 #include <cmath>
 #include <limits>
@@ -181,9 +188,10 @@ Output evaluateScalarCorrection(const CorrectionRef &correction,
                                 const std::vector<std::string> &stringArgs,
                                 const std::vector<CorrectionInputKind> &inputKinds,
                                 const ROOT::VecOps::RVec<double> &inputs,
-                                CorrectionScratch &scratch) {
+                                CorrectionScratch &scratch, bool strictCategories,
+                                bool strictFailures) {
   populateCorrectionValues(scratch.values, inputKinds, stringArgs, inputs.begin());
-  return safeEvaluate<Output>(correction, scratch);
+  return safeEvaluate<Output>(correction, scratch, Output(1), strictCategories, strictFailures);
 }
 
 template <typename CorrectionRef>
@@ -192,7 +200,8 @@ ROOT::VecOps::RVec<Float_t> evaluateVectorCorrection(
     const std::vector<std::string> &stringArgs,
     const std::vector<CorrectionInputKind> &inputKinds,
     const ROOT::VecOps::RVec<double> &flatInputVector,
-    size_t featureCount, CorrectionScratch &scratch) {
+    size_t featureCount, CorrectionScratch &scratch, bool strictCategories,
+                                bool strictFailures) {
   if (featureCount == 0) {
     throw std::runtime_error("evaluateVectorCorrection: featureCount must be positive");
   }
@@ -208,7 +217,7 @@ ROOT::VecOps::RVec<Float_t> evaluateVectorCorrection(
   for (size_t i = 0; i < objectCount; ++i) {
     auto doubleArgIt = flatInputVector.begin() + static_cast<std::ptrdiff_t>(i * featureCount);
     populateCorrectionValues(values, inputKinds, stringArgs, doubleArgIt);
-    result[i] = safeEvaluate(correction, scratch);
+    result[i] = safeEvaluate(correction, scratch, 1.0f, strictCategories, strictFailures);
   }
   return result;
 }
@@ -242,26 +251,170 @@ CorrectionManager::CorrectionManager(IConfigurationProvider const& configProvide
   initialized_m = true;
 }
 
-std::shared_ptr<const correction::CorrectionSet>
-CorrectionManager::loadCorrectionSet(const std::string &file) {
-  std::error_code error;
-  const auto canonicalPath = std::filesystem::weakly_canonical(file, error);
-  const std::string cacheKey = error
-                                   ? std::filesystem::path(file)
-                                         .lexically_normal()
-                                         .string()
-                                   : canonicalPath.string();
+namespace {
+std::string resolvedPayloadPath(const std::string &file) {
+  return std::filesystem::canonical(file).string();
+}
 
-  const auto cached = correctionSets_m.find(cacheKey);
-  if (cached != correctionSets_m.end()) {
-    return cached->second;
+std::string payloadSha256(const std::string &path) {
+  std::ifstream stream(path, std::ios::binary);
+  if (!stream) throw std::runtime_error("Cannot read calibration asset " + path);
+  const auto context = std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)>(
+      EVP_MD_CTX_new(), EVP_MD_CTX_free);
+  if (!context || EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1)
+    throw std::runtime_error("Cannot initialize calibration SHA-256 for " + path);
+
+  std::array<char, 65536> block;
+  while (stream.read(block.data(), block.size()) || stream.gcount() > 0) {
+    if (EVP_DigestUpdate(context.get(), block.data(), stream.gcount()) != 1)
+      throw std::runtime_error("Cannot compute calibration SHA-256 for " + path);
   }
+  std::array<unsigned char, EVP_MAX_MD_SIZE> digest;
+  unsigned size = 0;
+  if (stream.bad() || !stream.eof() ||
+      EVP_DigestFinal_ex(context.get(), digest.data(), &size) != 1)
+    throw std::runtime_error("Cannot finish calibration SHA-256 for " + path);
+  std::ostringstream encoded;
+  encoded << std::hex << std::setfill('0');
+  for (unsigned i = 0; i < size; ++i)
+    encoded << std::setw(2) << static_cast<unsigned>(digest[i]);
+  return encoded.str();
+}
 
-  auto loaded = correction::CorrectionSet::from_file(file);
-  auto correctionSet =
-      std::shared_ptr<const correction::CorrectionSet>(std::move(loaded));
-  return correctionSets_m.emplace(cacheKey, std::move(correctionSet))
+std::string readPayloadJson(const std::string &path) {
+  // zlib also accepts uncompressed files through its transparent read mode.
+  auto stream = std::unique_ptr<gzFile_s, decltype(&gzclose)>(
+      gzopen(path.c_str(), "rb"), gzclose);
+  if (!stream) throw std::runtime_error("Cannot read calibration asset " + path);
+  std::array<char, 65536> block;
+  std::string result;
+  int bytes = 0;
+  while ((bytes = gzread(stream.get(), block.data(), block.size())) > 0)
+    result.append(block.data(), bytes);
+  int error = Z_OK;
+  gzerror(stream.get(), &error);
+  if (bytes < 0 || (error != Z_OK && error != Z_STREAM_END))
+    throw std::runtime_error("Cannot decompress calibration asset " + path);
+  return result;
+}
+
+bool hasExplicitCategoryKey(
+    const rapidjson::Value &node, const std::string &category,
+    const std::string &key,
+    const std::unordered_map<std::string, std::string> &selectors) {
+  if (node.IsArray()) {
+    for (const auto &child : node.GetArray())
+      if (hasExplicitCategoryKey(child, category, key, selectors)) return true;
+    return false;
+  }
+  if (!node.IsObject()) return false;
+  if (node.HasMember("nodetype") && node["nodetype"] == "category") {
+    const std::string input = node["input"].GetString();
+    const auto fixed = selectors.find(input);
+    for (const auto &entry : node["content"].GetArray()) {
+      const auto &label = entry["key"];
+      if (input == category && label.IsString() && label.GetString() == key)
+        return true;
+      if (input != category &&
+          (fixed == selectors.end() ||
+           (label.IsString() && label.GetString() == fixed->second)) &&
+          hasExplicitCategoryKey(entry["value"], category, key, selectors))
+        return true;
+    }
+    // An explicit selector must match an explicit branch, even when the
+    // payload provides a default for another string input.
+    return input != category && fixed == selectors.end() &&
+           node.HasMember("default") &&
+           hasExplicitCategoryKey(node["default"], category, key, selectors);
+  }
+  for (const char *field : {"content", "flow"}) {
+    if (node.HasMember(field) &&
+        hasExplicitCategoryKey(node[field], category, key, selectors))
+      return true;
+  }
+  return false;
+}
+} // namespace
+
+std::shared_ptr<const correction::CorrectionSet>
+CorrectionManager::loadCorrectionSet(const std::string &path) {
+  const auto cached = correctionSets_m.find(path);
+  if (cached != correctionSets_m.end()) return cached->second;
+  auto loaded = correction::CorrectionSet::from_file(path);
+  payloadDigests_m.emplace(path, payloadSha256(path));
+  return correctionSets_m.emplace(
+      path, std::shared_ptr<const correction::CorrectionSet>(std::move(loaded)))
       .first->second;
+}
+
+void CorrectionManager::requireCategoryKeys(
+    const std::string &name, const std::string &category,
+    const std::vector<std::string> &keys,
+    const std::unordered_map<std::string, std::string> &selectors) {
+  const auto &asset = calibrationAssets_m.at(name);
+  auto json = readPayloadJson(asset.path);
+  rapidjson::Document document;
+  // Older CAT files use numeric Infinity for open-ended bins. Match
+  // correctionlib's parser so those files can also be checked for category keys.
+  document.ParseInsitu<rapidjson::kParseNanAndInfFlag>(json.data());
+  if (document.HasParseError() || !document.IsObject() || !document.HasMember("corrections"))
+    throw std::runtime_error("Cannot inspect correctionlib schema " + asset.path);
+
+  for (const auto &item : document["corrections"].GetArray()) {
+    if (item["name"].GetString() != asset.key) continue;
+    for (const auto &key : keys) {
+      if (!hasExplicitCategoryKey(item["data"], category, key, selectors))
+        throw std::invalid_argument("CorrectionManager: correction '" +
+            asset.key + "' in '" + asset.path + "' has no explicit category '" +
+            category + "' key '" + key + "' for the requested selectors.");
+    }
+    rejectMissingCategories(name);
+    return;
+  }
+  throw std::invalid_argument("CorrectionManager: category validation requires a simple correction, got '" +
+                              asset.key + "' in '" + asset.path + "'.");
+}
+
+void CorrectionManager::rejectMissingCategories(const std::string &name) {
+  if (!calibrationAssets_m.count(name))
+    throw std::invalid_argument("CorrectionManager: unknown correction '" + name + "'");
+  strictCategories_m.insert(name);
+}
+
+std::unordered_map<std::string, std::string>
+CorrectionManager::collectProvenanceEntries() const {
+  auto entries = calibrationBindings_m;
+  if (configManager_m)
+    entries["calibration_failure_policy"] = rdf::detail::calibrationFailurePolicy(*configManager_m);
+  for (const auto &[name, asset] : calibrationAssets_m) {
+    const auto prefix = "calibration." + name + ".";
+    entries.emplace(prefix + "path", asset.path);
+    entries.emplace(prefix + "sha256", payloadDigests_m.at(asset.path));
+    entries.emplace(prefix + "key", asset.key);
+    if (strictCategories_m.count(name))
+      entries.emplace(prefix + "missing_category_policy", "error");
+    const auto &columns = features_m.at(name);
+    std::string inputs;
+    for (const auto &column : columns) {
+      if (!inputs.empty()) inputs += ',';
+      inputs += column;
+    }
+    entries.emplace(prefix + "columns", std::move(inputs));
+  }
+  return entries;
+}
+
+void CorrectionManager::recordBinding(
+    const std::string &correction, const std::string &output,
+    const std::vector<std::string> &arguments,
+    const std::vector<std::string> &inputs, bool propagate) {
+  std::ostringstream value;
+  value << (propagate ? "varied" : "nominal");
+  for (const auto &arg : arguments) value << ' ' << std::quoted(arg);
+  value << " from";
+  for (const auto &column : inputs) value << ' ' << std::quoted(column);
+  calibrationBindings_m.emplace("calibration." + correction + ".binding." + output,
+                                 value.str());
 }
 
 /**
@@ -324,7 +477,8 @@ void CorrectionManager::registerCorrection(
         "' is already registered. Use a unique name for each correction.");
   }
   try {
-    auto correctionSet = loadCorrectionSet(file);
+    const auto path = resolvedPayloadPath(file);
+    auto correctionSet = loadCorrectionSet(path);
     const auto [corr, compoundCorr] =
         lookupCorrectionOrCompound(correctionSet, correctionlibName);
     if (corr) {
@@ -332,6 +486,7 @@ void CorrectionManager::registerCorrection(
     } else {
       compoundObjects_m.emplace(name, compoundCorr);
     }
+    calibrationAssets_m.emplace(name, CalibrationAsset{path, correctionlibName});
   } catch (const std::exception &e) {
     throw std::runtime_error(
         "CorrectionManager::registerCorrection: failed to load correction '" +
@@ -454,14 +609,22 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
     correction::CompoundCorrection::Ref compound;
     std::vector<CorrectionInputKind> kinds;
     std::vector<std::string> strings;
+    bool strictCategories = false;
+    bool strictFailures = false;
   };
   std::vector<std::vector<PreparedCase>> preparedBatch;
+  const bool strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m);
   for (std::size_t i = 0; i < caseSets.size(); ++i) {
     if (caseSets[i].empty() || outputs[i].empty())
       throw std::invalid_argument("CorrectionManager: selected correction needs cases and an output");
     std::vector<PreparedCase> prepared;
     for (const auto &item : caseSets[i]) {
+      if (!dataManager_m->getDataFrame().HasColumn(outputs[i]))
+        recordBinding(item.correctionName, outputs[i] + ".case" + std::to_string(prepared.size()),
+                      item.stringArguments, inputColumns, propagate.empty() || propagate[i]);
       PreparedCase entry;
+      entry.strictFailures = strictFailures;
+      entry.strictCategories = strictCategories_m.count(item.correctionName) != 0;
       if (objects_m.count(item.correctionName)) {
         entry.correction = objects_m.at(item.correctionName);
         entry.kinds = buildCorrectionInputKinds(entry.correction);
@@ -516,8 +679,8 @@ void CorrectionManager::applySelectedCorrectionsVecBatch(
             const auto &entry = prepared[selected];
             populateCorrectionValues(values, entry.kinds, entry.strings,
                                      flat.begin() + (perObjectInputs ? i * stride : 0));
-            result[i] = entry.correction ? safeEvaluate(entry.correction, scratch)
-                                         : safeEvaluate(entry.compound, scratch);
+            result[i] = entry.correction ? safeEvaluate(entry.correction, scratch, 1.0f, entry.strictCategories, entry.strictFailures)
+                                         : safeEvaluate(entry.compound, scratch, 1.0f, entry.strictCategories, entry.strictFailures);
           }
           return result;
         };
@@ -565,6 +728,9 @@ void CorrectionManager::applyConditionalCorrections(
     for (std::size_t i = 0; i < arguments.size(); ++i) {
       if (outputs[i].empty()) throw std::invalid_argument("CorrectionManager: conditional correction needs an output");
       validateCorrectionInputs(name, kinds, resolved.size(), arguments[i].size());
+      if (!df.HasColumn(outputs[i]))
+        recordBinding(name, outputs[i] + ".when." + condition, arguments[i], resolved,
+                      propagate.empty() || propagate[i]);
     }
     std::string packed;
     do {
@@ -594,7 +760,9 @@ void CorrectionManager::applyConditionalCorrections(
         using Output = decltype(outputTag);
         const auto slots = std::make_shared<CorrectionSlots>(df.GetNSlots());
         const auto evaluateActive = [correction, kinds, strings = arguments[i], prepareInputs, slots,
-                                     binGroup, binSlots, i](unsigned slot, const ROOT::RVecD &values) -> Output {
+                                     binGroup, binSlots, i,
+                                     strict = strictCategories_m.count(name) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](unsigned slot, const ROOT::RVecD &values) -> Output {
           const auto evaluate = [&](const ROOT::RVecD &coordinates) -> Output {
             if (binGroup) {
               // Keep the original fallback, warning, and output-range semantics.
@@ -606,7 +774,7 @@ void CorrectionManager::applyConditionalCorrections(
               } catch (const std::runtime_error &) {
               }
             }
-            return evaluateScalarCorrection<Output>(correction, strings, kinds, coordinates, (*slots)[slot]);
+            return evaluateScalarCorrection<Output>(correction, strings, kinds, coordinates, (*slots)[slot], strict, strictFailures);
           };
           if (!prepareInputs)
             return evaluate(values);
@@ -748,6 +916,10 @@ void CorrectionManager::applyCorrectionImpl(
   const std::vector<std::string> &resolvedInputs =
       inputColumns.empty() ? getCorrectionFeatures(correctionName) : inputColumns;
 
+  if (!dataManager_m->getDataFrame().HasColumn(branchName))
+    recordBinding(correctionName, branchName, stringArguments, resolvedInputs,
+                  propagateSystematics);
+
   if (const auto it = objects_m.find(correctionName); it != objects_m.end()) {
     validateCorrectionInputs(correctionName, buildCorrectionInputKinds(it->second),
                              resolvedInputs.size(), stringArguments.size());
@@ -771,9 +943,11 @@ void CorrectionManager::applyCorrectionImpl(
     const auto stringArgs = stringArguments;
     const auto inputKinds = buildCorrectionInputKinds(correction);
     const auto slots = std::make_shared<CorrectionSlots>(dataManager_m->getDataFrame().GetNSlots());
-    const auto evaluate = [correction, stringArgs, inputKinds, slots](
+    const auto evaluate = [correction, stringArgs, inputKinds, slots,
+                           strict = strictCategories_m.count(correctionName) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](
         unsigned slot, const ROOT::VecOps::RVec<double> &inputs) -> Output {
-      return evaluateScalarCorrection<Output>(correction, stringArgs, inputKinds, inputs, (*slots)[slot]);
+      return evaluateScalarCorrection<Output>(correction, stringArgs, inputKinds, inputs, (*slots)[slot], strict, strictFailures);
     };
     defineSlotCorrection(*dataManager_m, *systematicManager_m, branchName, evaluate,
                          {inputColName}, propagateSystematics);
@@ -855,6 +1029,10 @@ void CorrectionManager::applyCorrectionVecImpl(
   const std::vector<std::string> &resolvedInputs =
       inputColumns.empty() ? getCorrectionFeatures(correctionName) : inputColumns;
 
+  if (!dataManager_m->getDataFrame().HasColumn(branchName))
+    recordBinding(correctionName, branchName, stringArguments, resolvedInputs,
+                  propagateSystematics);
+
   if (const auto it = objects_m.find(correctionName); it != objects_m.end()) {
     validateCorrectionInputs(correctionName, buildCorrectionInputKinds(it->second),
                              resolvedInputs.size(), stringArguments.size());
@@ -928,8 +1106,10 @@ void CorrectionManager::applyCorrectionVecImpl(
   const auto book = [&](const auto &correction) {
     auto slots = std::make_shared<CorrectionSlots>(dataManager_m->getDataFrame().GetNSlots());
     auto evaluate = [correction, strings = stringArguments, kinds = buildCorrectionInputKinds(correction),
-                     count = resolvedInputs.size(), slots](unsigned slot, const ROOT::VecOps::RVec<double> &inputs) {
-      return evaluateVectorCorrection(correction, strings, kinds, inputs, count, (*slots)[slot]);
+                     count = resolvedInputs.size(), slots,
+                     strict = strictCategories_m.count(correctionName) != 0,
+                     strictFailures = rdf::detail::strictCalibrationFailures(*configManager_m)](unsigned slot, const ROOT::VecOps::RVec<double> &inputs) {
+      return evaluateVectorCorrection(correction, strings, kinds, inputs, count, (*slots)[slot], strict, strictFailures);
     };
     defineSlotCorrection(*dataManager_m, *systematicManager_m, branchName, evaluate,
                          {inputVecName}, propagateSystematics);
@@ -973,20 +1153,8 @@ void CorrectionManager::registerCorrectionlib(
     auto inputVariableVector =
         configProvider.splitString(entryKeys.at("inputVariables"), ",");
 
-    // load correction object from json
-    auto correctionF = loadCorrectionSet(entryKeys.at("file"));
-    const auto [correction, compoundCorrection] =
-        lookupCorrectionOrCompound(correctionF, entryKeys.at("correctionName"));
-
-    // Add the correction and feature list to their maps
-    std::cout << "Adding correction " << entryKeys.at("name") << "!"
-              << std::endl;
-    if (correction) {
-      objects_m.emplace(entryKeys.at("name"), correction);
-    } else {
-      compoundObjects_m.emplace(entryKeys.at("name"), compoundCorrection);
-    }
-    features_m.emplace(entryKeys.at("name"), inputVariableVector);
+    registerCorrection(entryKeys.at("name"), entryKeys.at("file"),
+                       entryKeys.at("correctionName"), inputVariableVector);
   }
 } 
 
@@ -999,40 +1167,7 @@ void CorrectionManager::setupFromConfigFile() {
     throw std::runtime_error("CorrectionManager: ConfigManager not set");
   }
 
-  auto correctionConfigFile = configManager_m->get("correctionConfig");
-  if (correctionConfigFile.empty()) {
-    correctionConfigFile = configManager_m->get("correctionlibConfig");
-  }
-  if (correctionConfigFile.empty()) {
-    initialized_m = true;
-    return;
-  }
-
-  const auto correctionConfig = configManager_m->parseMultiKeyConfig(
-    correctionConfigFile,
-    {"file", "correctionName", "name", "inputVariables"});
-
-  for (const auto &entryKeys : correctionConfig) {
-    // Split the variable list on commas, save to vector
-    auto inputVariableVector =
-        configManager_m->splitString(entryKeys.at("inputVariables"), ",");
-
-    // load correction object from json
-    auto correctionF = loadCorrectionSet(entryKeys.at("file"));
-    const auto [correction, compoundCorrection] =
-      lookupCorrectionOrCompound(correctionF, entryKeys.at("correctionName"));
-
-    // Add the correction and feature list to their maps
-    std::cout << "Adding correction " << entryKeys.at("name") << "!"
-              << std::endl;
-    if (correction) {
-      objects_m.emplace(entryKeys.at("name"), correction);
-    } else {
-      compoundObjects_m.emplace(entryKeys.at("name"), compoundCorrection);
-    }
-    features_m.emplace(entryKeys.at("name"), inputVariableVector);
-  }
-
+  registerCorrectionlib(*configManager_m);
   initialized_m = true;
 }
 void CorrectionManager::initialize() {

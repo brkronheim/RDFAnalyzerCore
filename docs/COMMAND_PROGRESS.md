@@ -36,7 +36,7 @@ python -S -m rdfworkflow run /absolute/spec.json \
 python -S -m rdfworkflow status /absolute/logs/run-001
 ```
 
-The installed [steering example](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/compiled-controller/README.md)
+The installed [steering example](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/compiled-controller/README.md)
 accepts `--progress-interval 5` with `--mode run`, including an explicitly
 requested build. Inspect and validate modes never start progress reporting.
 

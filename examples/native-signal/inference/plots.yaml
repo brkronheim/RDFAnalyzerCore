@@ -1,0 +1,17 @@
+schema_version: 1
+plots:
+  - metaFile: score.root
+    outputFile: sr-score.png
+    additionalOutputs: [sr-score.pdf]
+    title: Signal region
+    experiment: custom
+    experimentLabel: ""
+    xAxisTitle: Tutorial model score
+    yAxisTitle: Signed weighted events / bin
+    drawRatio: false
+    processes:
+      - histogramName: score
+        legendLabel: Synthetic signal
+        selections:
+          channel: [sr]
+        readSystematics: true

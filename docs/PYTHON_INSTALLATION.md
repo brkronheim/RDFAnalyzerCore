@@ -1,6 +1,8 @@
 # Install and check Python authoring
 
-For production stages, install the language-free [SnakemakeController component](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#install-a-relocatable-workflow-controller).
+For the tested starting commands and a local signal plot, use [Getting started](GETTING_STARTED.md). This page describes additional Python installation and diagnostic options.
+
+For production stages, install the language-free [SnakemakeController component](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md#install-a-relocatable-workflow-controller).
 
 For Python orchestration of prebuilt C++ executables, the separate
 [`PythonController` installation](COMPILED_CPP_WORKFLOWS.md#build-and-install-the-controller)
@@ -18,13 +20,15 @@ The Python component also installs authoring/settings/stage/collection IDE
 signatures and a [small Python/Numba tutorial](PYTHON_TYPING_AND_TUTORIAL.md).
 
 ```bash
+export RDF_CVMFS_ROOT_RELEASE=6.40.04
 source env.sh
+git submodule update --init --recursive -- core/extern
 export PYTHONPATH="$ROOTSYS/lib:${PYTHONPATH:-}"
 python -m pip install -r requirements-python.txt
-cmake -S . -B build -DPython_EXECUTABLE="$(command -v python)"
+cmake -S . -B build -DBUILD_TESTS=OFF -DPython_EXECUTABLE="$(command -v python)"
 cmake --build build --target rdfanalyzer -j4
-cmake --install build --prefix "$PWD/local-python" --component Python
-export PYTHONPATH="$PWD/local-python/python:$PYTHONPATH"
+cmake --install build --prefix "$PWD/build/install" --component Python
+export PYTHONPATH="$PWD/build/install/python:$PYTHONPATH"
 python -m rdfanalysis doctor --numba
 ```
 

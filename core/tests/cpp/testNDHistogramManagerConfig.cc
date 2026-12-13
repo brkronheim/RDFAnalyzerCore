@@ -148,7 +148,7 @@ protected:
   }
 
   void expectShapeVariationCanMigrateHistogramRegion(
-      const std::string &backend = "") {
+      const std::string &backend = "", bool shiftObservableAndWeight = false) {
     dataManager->Define(
         "obs",
         []() { return ROOT::VecOps::RVec<Float_t>{1.0f, 2.0f}; }, {},
@@ -165,6 +165,16 @@ protected:
                         *systematicManager);
     systematicManager->registerVariationColumns(
         "controlRegion", "jes", "controlRegion_jesUp", "controlRegion_jesDown");
+    if (shiftObservableAndWeight) {
+      dataManager->Define("obsUp", [] { return ROOT::VecOps::RVec<float>{-1.f, 6.f}; },
+                          {}, *systematicManager);
+      dataManager->Define("obsDown", [] { return ROOT::VecOps::RVec<float>{0.5f, 3.5f}; },
+                          {}, *systematicManager);
+      dataManager->Define("weightUp", [] { return -2.f; }, {}, *systematicManager);
+      dataManager->Define("weightDown", [] { return 3.f; }, {}, *systematicManager);
+      systematicManager->registerVariationColumns("obs", "jes", "obsUp", "obsDown");
+      systematicManager->registerVariationColumns("weight", "jes", "weightUp", "weightDown");
+    }
 
     if (!backend.empty()) {
       configManager->set("histogramBackend", backend);
@@ -204,11 +214,18 @@ protected:
       const float content = histogram->GetBinContent(bin, indices.data());
       if (content != 0.0f) {
         regionYields[{indices[1], indices[3]}] += content;
+        if (shiftObservableAndWeight && indices[3] == 2) {
+          EXPECT_TRUE(indices[4] == 0 || indices[4] == 6);
+          EXPECT_FLOAT_EQ(content, -2.f);
+          EXPECT_DOUBLE_EQ(histogram->GetBinError2(bin), 4.);
+        }
       }
     }
     EXPECT_FLOAT_EQ(regionYields.at(std::make_pair(1, 1)), 2.0f);
-    EXPECT_FLOAT_EQ(regionYields.at(std::make_pair(2, 2)), 2.0f);
-    EXPECT_FLOAT_EQ(regionYields.at(std::make_pair(3, 3)), 2.0f);
+    EXPECT_FLOAT_EQ(regionYields.at(std::make_pair(2, 2)),
+                    shiftObservableAndWeight ? -4.f : 2.f);
+    EXPECT_FLOAT_EQ(regionYields.at(std::make_pair(3, 3)),
+                    shiftObservableAndWeight ? 6.f : 2.f);
   }
 
   std::unique_ptr<IConfigurationProvider> configManager;
@@ -1010,6 +1027,10 @@ TEST_F(NDHistogramManagerConfigTest, AutoDetectDoesNotDuplicateManualRegistratio
   const auto& systs = systematicManager->getSystematics();
   ASSERT_EQ(systs.size(), 1u);
   EXPECT_NE(systs.find("jes"), systs.end());
+}
+
+TEST_F(NDHistogramManagerConfigTest, OneVariationChangesObservableWeightAndRegion) {
+  expectShapeVariationCanMigrateHistogramRegion("", true);
 }
 
 TEST_F(NDHistogramManagerConfigTest, ShapeVariationCanMigrateHistogramRegion) {

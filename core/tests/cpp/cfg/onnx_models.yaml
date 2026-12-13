@@ -6,6 +6,7 @@
   name: test_model2
   inputVariables: feature4,feature5,feature6
   runVar: run_number2
+  systematicBundle: off
 - file: cfg/test_model_multi_output.onnx
   name: test_model_multi
   inputVariables: feature1,feature2,feature3

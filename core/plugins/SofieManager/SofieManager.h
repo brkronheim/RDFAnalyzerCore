@@ -6,6 +6,7 @@
 #include <NamedObjectManager.h>
 #include <ROOT/RVec.hxx>
 #include <RtypesCore.h>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -30,6 +31,10 @@ class Analyzer;
 // Type alias for SOFIE inference function
 // Takes a vector of floats (input features) and returns a vector of floats (outputs)
 using SofieInferenceFunction = std::function<std::vector<float>(const std::vector<float>&)>;
+
+// Takes flat variation-major rows and returns the first score of each row.
+using SofieBatchInferenceFunction =
+    std::function<std::vector<float>(const std::vector<float>&, std::size_t)>;
 
 class SofieManager
     : public NamedObjectManager<std::shared_ptr<SofieInferenceFunction>> {
@@ -97,6 +102,13 @@ public:
                      const std::vector<std::string> &features,
                      const std::string &runVar);
 
+  /// Register a batch-capable, row-independent callable alongside scalar inference.
+  void registerModel(const std::string &name,
+                     std::shared_ptr<SofieInferenceFunction> inferenceFunc,
+                     const std::vector<std::string> &features,
+                     const std::string &runVar,
+                     SofieBatchInferenceFunction batchInference);
+
   /**
    * @brief Return the type of the manager
    */
@@ -132,6 +144,7 @@ private:
    * @brief Map from model name to run variable name.
    */
   std::unordered_map<std::string, std::string> model_runVars_m;
+  std::unordered_map<std::string, std::shared_ptr<SofieBatchInferenceFunction>> batchInference_m;
 };
 
 

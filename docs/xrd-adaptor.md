@@ -292,7 +292,9 @@ malformed records are rejected rather than partially loaded. Alias resolution
 is one level. Ambiguous worker aliases are omitted. Endpoint mappings identify
 hosts for diagnostics; they do not rewrite URLs or select nonexistent replicas.
 
-`treeCachePrefetchNextFile` is for sequential, single-threaded chains. After
+Next-file lookahead defaults to on for single-threaded XRootD adaptor chains
+using the optimized input cache. Use `treeCachePrefetchNextFile: false` to
+disable it independently. After
 ROOT has learned the current tree's cached branches, RDFAnalyzerCore opens the
 next file in the background, enables those branches, and reads entry zero to
 prime that file's first TTreeCache cluster. The XrdAdaptor warmup bypasses

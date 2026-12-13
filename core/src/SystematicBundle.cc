@@ -70,6 +70,29 @@ resolveVariationLabels(ISystematicManager &sysMgr, IDataFrameProvider &dataMgr, 
   return sysMgr.makeSystList(branchName, dataMgr);
 }
 
+std::vector<std::string> resolveInputVariationLabels(
+    ISystematicManager &sysMgr, const std::vector<std::string> &inputs) {
+  std::vector<std::string> labels{"Nominal"};
+  const auto varies = [&](const std::string &label) {
+    return std::any_of(inputs.begin(), inputs.end(), [&](const auto &input) {
+      return sysMgr.getVariationColumnName(input, label) != input;
+    });
+  };
+  for (const auto &family : sysMgr.getSystematics()) {
+    const auto up = family + "Up";
+    const auto down = family + "Down";
+    if (varies(up) || varies(down)) {
+      labels.push_back(up);
+      labels.push_back(down);
+    }
+  }
+  const std::unordered_set<std::string> paired(labels.begin(), labels.end());
+  for (const auto &label : sysMgr.getExplicitVariationLabels()) {
+    if (!paired.count(label) && varies(label)) labels.push_back(label);
+  }
+  return labels;
+}
+
 bool hasUsableSystematicColumns(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr,
                                  const std::string &variable, const std::vector<std::string> &variationLabels) {
   auto df = dataMgr.getDataFrame();
@@ -227,6 +250,33 @@ defineSelectionMaskBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMg
   return spec;
 }
 
+namespace {
+void registerBundleOutputs(ISystematicManager &sysMgr,
+                           const std::vector<std::string> &variationLabels,
+                           const std::vector<std::string> &outputNames) {
+  const auto explicitLabels = sysMgr.getExplicitVariationLabels();
+  const std::unordered_set<std::string> exact(explicitLabels.begin(), explicitLabels.end());
+  const std::set<std::string> outputs(outputNames.begin(), outputNames.end());
+  for (const auto &label : variationLabels) {
+    if (label == "Nominal") continue;
+    std::string family = label;
+    if (label.size() > 2 && label.substr(label.size() - 2) == "Up") {
+      family.resize(label.size() - 2);
+    } else if (label.size() > 4 && label.substr(label.size() - 4) == "Down") {
+      family.resize(label.size() - 4);
+    }
+    if (!exact.count(label) || (family != label && sysMgr.getSystematics().count(family))) {
+      sysMgr.registerSystematic(family, outputs);
+    }
+    if (exact.count(label)) {
+      for (const auto &output : outputNames) {
+        sysMgr.registerVariationColumn(output, label, output + "_" + label);
+      }
+    }
+  }
+}
+} // namespace
+
 SystematicBundleOutputSpec
 fanOutScalarResultBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr,
                           const std::string &outputBaseName, const std::vector<std::string> &variationLabels,
@@ -249,15 +299,8 @@ fanOutScalarResultBundle(IDataFrameProvider &dataMgr, ISystematicManager &sysMgr
     colSet.insert(outColName);
   }
   dataMgr.setDataFrame(df);
-  if (registerOutputs) {
-    for (const auto &label : variationLabels) {
-      if (label == "Nominal") continue;
-      std::string systName = label;
-      if (label.size() > 2 && label.substr(label.size()-2) == "Up") systName = label.substr(0, label.size()-2);
-      else if (label.size() > 4 && label.substr(label.size()-4) == "Down") systName = label.substr(0, label.size()-4);
-      sysMgr.registerSystematic(systName, {outputBaseName});
-    }
-  }
+  if (registerOutputs)
+    registerBundleOutputs(sysMgr, variationLabels, {outputBaseName});
   return spec;
 }
 
@@ -290,14 +333,7 @@ fanOutMultiOutputResultBundle(IDataFrameProvider &dataMgr, ISystematicManager &s
     specs.push_back(std::move(spec));
   }
   dataMgr.setDataFrame(df);
-  if (registerOutputs) {
-    for (const auto &label : variationLabels) {
-      if (label == "Nominal") continue;
-      std::string systName = label;
-      if (label.size() > 2 && label.substr(label.size()-2) == "Up") systName = label.substr(0, label.size()-2);
-      else if (label.size() > 4 && label.substr(label.size()-4) == "Down") systName = label.substr(0, label.size()-4);
-      sysMgr.registerSystematic(systName, {outputBaseNames[0]});
-    }
-  }
+  if (registerOutputs)
+    registerBundleOutputs(sysMgr, variationLabels, outputBaseNames);
   return specs;
 }

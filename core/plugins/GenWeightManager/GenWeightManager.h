@@ -49,6 +49,7 @@ private:
   ISystematicManager *systematicManager_m = nullptr;
   ILogger *logger_m = nullptr;
 
+  bool strict_m = false;
   bool enableLheScale_m = true;
   bool enablePs_m = true;
   bool enableIsr_m = true;

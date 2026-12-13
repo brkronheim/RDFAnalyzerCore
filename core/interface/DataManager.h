@@ -66,6 +66,9 @@ public:
    */
   TChain &getChain() const;
 
+  /// Reject a failed ROOT chain transition even if an event loop returned.
+  void verifyInputCoverage() const;
+
 
   /**
    * @brief Define a vector variable in the dataframe.

@@ -6,6 +6,12 @@ set -euo pipefail
 : "${GITHUB_OWNER:?Set GITHUB_OWNER}"
 : "${GITHUB_REPO:?Set GITHUB_REPO}"
 
+# Docker restarts the same container for the next job. Start with a clean
+# workspace owned by the runner, and validate it before accepting a job.
+rm -rf -- _work
+mkdir -m 0700 -- _work
+mkdir -- _work/_tool
+
 if ! REG_TOKEN=$(curl --fail --silent --show-error --retry 5 --max-time 30 -X POST \
   -H "Authorization: Bearer $GITHUB_PAT" \
   -H "Accept: application/vnd.github+json" \
@@ -16,11 +22,12 @@ if ! REG_TOKEN=$(curl --fail --silent --show-error --retry 5 --max-time 30 -X PO
 fi
 unset GITHUB_PAT
 
-# The workspace is a Docker tmpfs. Replace the previous registration for this name.
+# Replace the previous registration for this name.
 rm -f .runner .credentials .credentials_rsaparams
 ./config.sh \
   --url "https://github.com/$GITHUB_OWNER/$GITHUB_REPO" \
   --token "$REG_TOKEN" \
+  --work _work \
   --unattended \
   --ephemeral \
   --replace

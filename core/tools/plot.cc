@@ -214,6 +214,10 @@ int main(int argc, char **argv) {
     unsigned repeat = 1, processes = 1;
     for (int i = 1; i < argc; ++i) {
       const std::string flag = argv[i];
+      if (flag == "--version") {
+        std::cout << "rdf-plot " << RDFANALYZER_VERSION << '\n';
+        return 0;
+      }
       if (flag == "--help") {
         std::cout << "rdf-plot --config plots.yaml [--workers N] [--report "
                      "report.yaml] [--repeat N] [--render-processes N]\n";

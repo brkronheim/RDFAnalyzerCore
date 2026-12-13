@@ -175,7 +175,7 @@ samples. The report also records active-bin normalization and excluded bins.
 ## Snakemake workflow
 
 Compose a counter campaign and an application campaign with the
-[Snakemake stitching configuration](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/snakemake/README.md#two-pass-stitching).
+[Snakemake stitching configuration](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md#two-pass-stitching).
 The campaigns can choose local, Dask, or HTCondor independently. The workflow
 derives weights from the verified counter output index and stages them into
 the application pass after derivation. Validation uses the verified

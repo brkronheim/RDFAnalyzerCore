@@ -1,11 +1,16 @@
 # RDFAnalyzer release notes and migration guide
 
+See [v1.1.0 release notes](releases/v1.1.0/RELEASE_NOTES.md) and
+[migration](releases/v1.1.0/MIGRATION.md) for the coordinated Core/CMS release.
+The following material documents the original v1.0.0 transition.
+
+
 ## Workflow and configuration
 
 Snakemake is the supported production workflow. Use a YAML campaign, a sealed
 bundle and a dataset manifest. Choose `plan`, `preflight`, `prepare`, `smoke`,
 `production`, `merge` or `verify` as needed. For an existing verified product,
-run the [standalone downstream workflow](../examples/snakemake/README.md) with
+run the [standalone downstream workflow](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md) with
 its product receipt. The downstream stages can run without reprocessing the
 workers. Use the V+jets workflow's separate Boundary D capture and replay stages
 when persistence is enabled.
@@ -39,7 +44,7 @@ python -m convert_config old-worker.txt worker.yaml
 python -m convert_config --kind samples old-samples.txt datasets.yaml
 ```
 
-See the [workflow guide](../examples/snakemake/README.md), [YAML reference](YAML_CONFIG_SUPPORT.md) and [CMS provider requirements](CMS_EXTENSION.md).
+See the [workflow guide](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/snakemake/README.md), [YAML reference](YAML_CONFIG_SUPPORT.md) and [CMS provider requirements](CMS_EXTENSION.md).
 
 ## Provenance and systematics
 

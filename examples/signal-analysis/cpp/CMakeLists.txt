@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.19)
+if(NOT TARGET coreAll)
+    project(SignalPlot LANGUAGES CXX)
+    find_package(RDFAnalyzerCore CONFIG REQUIRED)
+endif()
+
+add_executable(signal_cpp analysis.cc)
+if(TARGET coreAll)
+    target_link_libraries(signal_cpp PRIVATE coreAll)
+else()
+    target_link_libraries(signal_cpp PRIVATE RDFAnalyzer::Core)
+endif()

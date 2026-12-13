@@ -1,0 +1,4 @@
+- name: score
+  file: linear.onnx
+  inputVariables: pt_feature,mass_feature,dr_feature
+  runVar: two_jets

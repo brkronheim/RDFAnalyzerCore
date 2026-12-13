@@ -188,6 +188,9 @@ class AnalysisConfig:
         if any(not isinstance(k, str) or not isinstance(v, str)
                for k, v in self.options.items()):
             raise ValueError("options keys and values must be strings")
+        policy = self.options.get("calibrationFailurePolicy", "error")
+        if policy not in ("error", "warn-unity"):
+            raise ValueError(f"calibrationFailurePolicy must be error or warn-unity (got {policy!r})")
         object.__setattr__(self, "options", MappingProxyType(dict(self.options)))
 
     @classmethod

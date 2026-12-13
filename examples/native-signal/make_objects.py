@@ -1,0 +1,70 @@
+"""Generate aligned input vectors for the native CMS correction probes."""
+from pathlib import Path
+
+import ROOT
+
+
+def main():
+    path = Path("objects.root")
+    if path.exists():
+        raise FileExistsError("Use a fresh directory for objects.root")
+    frame = (ROOT.RDataFrame(3)
+        .Define("event", "rdfentry_ + 1")
+        .Define("run", "355100u")
+        .Define("luminosityBlock", "1u")
+        .Define("Rho_fixedGridRhoFastjetAll", "22.f")
+        .Define("Jet_pt", "ROOT::RVecF{70.f, 85.f}")
+        .Define("Jet_eta", "ROOT::RVecF{0.2f, -0.4f}")
+        .Define("Jet_phi", "ROOT::RVecF{0.3f, 2.6f}")
+        .Define("Jet_mass", "ROOT::RVecF{10.f, 11.f}")
+        .Define("Jet_area", "ROOT::RVecF{0.5f, 0.5f}")
+        .Define("Jet_rawFactor", "ROOT::RVecF{0.12f, 0.1f}")
+        .Define("Jet_genJetIdx", "ROOT::RVecI{0, 1}")
+        .Define("GenJet_pt", "ROOT::RVecF{68.f, 83.f}")
+        .Define("GenJet_eta", "Jet_eta")
+        .Define("GenJet_phi", "Jet_phi")
+        .Define("FatJet_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{305.f, 420.f}")
+        .Define("FatJet_eta", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.2f, -0.4f}")
+        .Define("FatJet_phi", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.3f, 2.6f}")
+        .Define("FatJet_mass", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{79.f, 108.f}")
+        .Define("FatJet_area", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{2.f, 2.f}")
+        .Define("FatJet_rawFactor", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.12f, 0.1f}")
+        .Define("FatJet_genJetAK8Idx", "rdfentry_ == 2 ? ROOT::RVecI{} : ROOT::RVecI{0, 1}")
+        .Define("GenJetAK8_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{300.f, 410.f}")
+        .Define("GenJetAK8_eta", "FatJet_eta")
+        .Define("GenJetAK8_phi", "FatJet_phi")
+        .Define("Photon_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{64.f, 82.f}")
+        .Define("Photon_eta", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.2f, 1.8f}")
+        .Define("Photon_phi", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.3f, 2.2f}")
+        .Define("Photon_r9", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.95f, 0.92f}")
+        .Define("Electron_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{45.f, 51.f}")
+        .Define("Electron_eta", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.4f, -1.7f}")
+        .Define("Electron_phi", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.2f, -2.f}")
+        .Define("Electron_mass", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.000511f, 0.000511f}")
+        .Define("Electron_deltaEtaSC", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.02f, -0.01f}")
+        .Define("Electron_r9", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.96f, 0.91f}")
+        .Define("Muon_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{42.f, 54.f}")
+        .Define("Muon_eta", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.3f, -1.2f}")
+        .Define("Muon_phi", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{1.2f, -0.6f}")
+        .Define("Muon_mass", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.10566f, 0.10566f}")
+        .Define("Muon_charge", "rdfentry_ == 2 ? ROOT::RVecI{} : ROOT::RVecI{-1, 1}")
+        .Define("Muon_nTrackerLayers", "rdfentry_ == 2 ? ROOT::RVecI{} : ROOT::RVecI{13, 16}")
+        # Treat the invented leptons as selected for this payload probe.
+        .Define("SelectedMuon_pt", "Muon_pt")
+        .Define("SelectedMuon_eta", "Muon_eta")
+        .Define("SelectedMuon_absEta", "abs(Muon_eta)")
+        .Define("SelectedElectron_pt", "Electron_pt")
+        .Define("SelectedElectron_phi", "Electron_phi")
+        .Define("SelectedElectron_scEta", "Electron_eta + Electron_deltaEtaSC")
+        .Define("Tau_pt", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{48.f, 63.f}")
+        .Define("Tau_eta", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.6f, -0.9f}")
+        .Define("Tau_phi", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{0.6f, -1.9f}")
+        .Define("Tau_mass", "rdfentry_ == 2 ? ROOT::RVecF{} : ROOT::RVecF{1.f, 1.3f}")
+        .Define("Tau_decayMode", "rdfentry_ == 2 ? ROOT::RVecI{} : ROOT::RVecI{0, 10}")
+        .Define("Tau_genPartFlav",
+                "rdfentry_ == 2 ? ROOT::RVec<unsigned char>{} : ROOT::RVec<unsigned char>{5, 5}"))
+    frame.Snapshot("Events", str(path))
+
+
+if __name__ == "__main__":
+    main()

@@ -5,6 +5,8 @@ description: Generate or audit RDFAnalyzerCore Combine datacards, shape inputs, 
 
 # Datacards and fits
 
+For a runnable introductory model and expected fits fed by the signal project, start with [the first fit tutorial](../../../docs/tutorials/FIRST_FIT.md).
+
 [diagnostics.py](../../../core/python/statistical_inference/diagnostics.py)
 provides logged subprocess execution and content identities for saved fit
 diagnostics. [covariance.py](../../../core/python/statistical_inference/covariance.py)

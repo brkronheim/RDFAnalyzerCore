@@ -72,7 +72,6 @@ for i in $(seq 1 "$NUM"); do
     -e GITHUB_REPO="$REPO" \
     --restart always \
     --tmpfs /tmp \
-    --tmpfs /home/runner/_work:rw,uid=1000,gid=1000,exec \
     --cap-drop ALL \
     --security-opt no-new-privileges \
     "$IMAGE"

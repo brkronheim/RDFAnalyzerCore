@@ -2,9 +2,9 @@ name: CI Build
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, release/v1.1.0 ]
   pull_request:
-    branches: [ main, dev ]
+    branches: [ main, dev, release/v1.1.0 ]
   workflow_dispatch:
 
 jobs:
@@ -44,10 +44,16 @@ jobs:
         fi
         
     - name: Install Python test dependencies
-      run: pip3 install -r requirements-ci.txt
+      run: |
+        python3 -m venv "$RUNNER_TEMP/rdf-venv"
+        "$RUNNER_TEMP/rdf-venv/bin/python" -m pip install -r requirements-ci.txt
+        echo "$RUNNER_TEMP/rdf-venv/bin" >> "$GITHUB_PATH"
 
     - name: Configure CMake
-      run: cmake -S . -B build -DBUILD_TESTS=ON -DRDF_BUILD_EXTENSIONS=OFF -DUSE_CUDA=OFF -DONNXRUNTIME_USE_CUDA=OFF
+      run: >-
+        cmake -S . -B build -DBUILD_TESTS=ON -DRDF_BUILD_EXTENSIONS=OFF
+        -DUSE_CUDA=OFF -DONNXRUNTIME_USE_CUDA=OFF
+        -DPython_EXECUTABLE="$RUNNER_TEMP/rdf-venv/bin/python"
 
     - name: Build
       run: |
