@@ -26,7 +26,8 @@ def prepare(native_exe):
     if native_exe:
         native_exe = native_exe.resolve(strict=True)
         runtime = {"exe": str(native_exe)}
-        settings = {"era": "22pre", "enableSystematics": True, "enableCounters": True,
+        settings = {"era": "22pre", "enableSystematics": True, "strictSystematics": True,
+                    "enableCounters": True,
                     "counterWeightBranch": "genWeight", "treeList": "Events",
                     "tutorialPileup": True, "tutorialLuminosityPb": 1000.}
     else:

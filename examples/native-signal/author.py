@@ -38,7 +38,8 @@ def main():
     parser.add_argument("--output", default="native-kernel.root")
     args = parser.parse_args()
     analysis = Analysis(AnalysisConfig(files=[args.input], output=args.output, skim=False,
-                                       persist_histograms=True, systematics=False))
+                                       persist_histograms=True, systematics=False,
+                                       strict_systematics=True))
     jets = CollectionRef("jets", {key: "Jet_" + key for key in ("pt", "eta", "phi", "mass")})
     analysis.define_numba("candidate", ranked_mass, list(jets.fields.values()), return_type="double")
     analysis.define("valid_candidate", "candidate >= 0.", ["candidate"])

@@ -27,7 +27,8 @@ snakemake -s "$RDF_CORE/examples/snakemake/Snakefile" \
 
 `production.py --prepare` splits each input into two non-overlapping files
 in `parts/`, writes `datasets.yaml` and the worker settings, and seals a
-snapshot in `bundle/`. The manifest gives each sample's cross section and
+snapshot in `bundle/`. Both tutorial workers use strict systematic graph
+construction. The manifest gives each sample's cross section and
 generated sum of weights. Each job uses the total for its **sample**.
 One job per file writes the same histograms produced by `analysis.py`
 and the generator-weight counters used to verify MC outputs. The
