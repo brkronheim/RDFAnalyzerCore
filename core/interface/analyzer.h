@@ -260,7 +260,6 @@ public:
         maskByInputs.emplace(key, cumulative);
       }
       cumulativeMasks.push_back(cumulative);
-      systematics.registerSelectionMaskColumn(label, cumulative);
       if (rdf::observationPlanEnabled(*dataFrameProvider_m)) {
         std::vector<std::string> maskInputs;
         if (!previous.empty()) maskInputs.push_back(previous);
@@ -269,11 +268,6 @@ public:
         // actual Define is a producer; later labels refer to that booking.
         rdf::detail::observeBooking(*dataFrameProvider_m, sharedMask ? "mask_mapping" : "mask",
                                     cumulative, maskInputs, filterLabel, label);
-      }
-      if (systematics.getSelectionMaskColumn(label) != cumulative) {
-        throw std::logic_error(
-            "Analyzer::Filter requires the systematic manager to store "
-            "per-variation selection mask columns");
       }
     }
 
@@ -288,6 +282,13 @@ public:
       uniqueMasks.push_back(mask);
     }
     df = rdf::detail::filterAnyMask(df, uniqueMasks, filterLabel);
+    for (std::size_t index = 0; index < variationLabels.size(); ++index) {
+      const auto &label = variationLabels[index];
+      const auto &mask = cumulativeMasks[index];
+      systematics.registerSelectionMaskColumn(label, mask);
+      if (systematics.getSelectionMaskColumn(label) != mask)
+        throw std::logic_error("Analyzer::Filter requires the systematic manager to store per-variation selection mask columns");
+    }
     rdf::detail::observeBooking(*dataFrameProvider_m, "filter", filterLabel, uniqueMasks,
                                 filterLabel, {}, {}, "any cumulative mask");
     rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);

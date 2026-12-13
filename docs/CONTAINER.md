@@ -6,6 +6,11 @@ checkout read/write for the build. A Core-only run needs no CMS repository,
 grid credentials, or calibration data. Git and the initial dependency
 downloads still need network access.
 
+This is a clean contained **source build** that uses institutional software
+from CVMFS. The mounted CVMFS trees, Core source, and downloaded dependencies
+are required at the steps shown here. Standalone portable images and prebuilt
+Core distributions are separate installation routes.
+
 From a local checkout of the candidate or a published release on an x86-64
 CVMFS host with Apptainer:
 
@@ -30,6 +35,13 @@ in a writable directory under the bind, such as `first-rdf-analysis` under
 the checkout. Use the same container and ROOT environment to run your build.
 For CMS builds, start with [CMS installation](CMS_EXTENSION.md#download-and-build)
 and verify payload and grid paths explicitly for the chosen analysis.
+
+Leave `ONNXRUNTIME_ROOT_DIR` unset on a fresh build to let CMake download
+the pinned CPU runtime. On a site with a local copy, set
+`-DONNXRUNTIME_ROOT_DIR=/path/to/onnxruntime-linux-x64-1.24.1`. Keep an
+installed Python binding in its install prefix with the adjacent `lib/`
+directory. When staging the binding alone, make the matching ONNX Runtime
+libraries available on the worker's loader path.
 
 See [qualification](releases/v1.1.1/QUALIFICATION.md) for the tested container
 steps. Docker and Podman have separate runtime and mount requirements.

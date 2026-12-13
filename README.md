@@ -32,6 +32,7 @@ for campaign and payload scope.
 | Add weights, systematics and regions | [From one plot to an analysis](docs/tutorials/WEIGHTS_AND_REGIONS.md) |
 | Scale to many files and samples | [Production](docs/tutorials/PRODUCTION.md) |
 | Fit a signal strength | [Prepare templates and fit with Combine or Rabbit](docs/tutorials/FIRST_FIT.md) |
+| Evaluate externally specified CMS and ATLAS workloads | [Analysis Grand Challenge reference analysis](docs/REFERENCE_ANALYSES.md#analysis-grand-challenge) |
 | Look up a specific operation | [Cookbook](docs/COOKBOOK.md) |
 
 ## Choose Python or C++

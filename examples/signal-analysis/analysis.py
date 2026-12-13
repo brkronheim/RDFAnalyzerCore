@@ -160,7 +160,7 @@ def main():
     analysis = Analysis(AnalysisConfig(
         files=args.inputs, tree=args.tree, output=str(output / "events.root"),
         skim=False, persist_histograms=True, systematics=args.stage == "fit" or bool(args.cms_era),
-        strict_systematics=not bool(args.cms_era),
+        strict_systematics=True,
     ))
     if args.inspect:
         for name in sorted(analysis.columns):

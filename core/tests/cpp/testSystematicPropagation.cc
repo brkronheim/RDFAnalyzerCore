@@ -659,6 +659,9 @@ TEST_F(SystematicPropagationTest, StrictDefinitionsRejectLateAndConflictingProdu
   systematics.registerVariationColumn("missing_input", "replica", "missing_physical");
   EXPECT_THROW(analyzer->Define("bad", twice, {"missing_input"}), std::invalid_argument);
   EXPECT_FALSE(analyzer->HasColumn("bad"));
+  systematics.registerVariationColumn("masked_output", "scaleUp", "masked_output");
+  EXPECT_THROW(analyzer->Define("masked_output", twice, {"x"}), std::invalid_argument);
+  EXPECT_FALSE(analyzer->HasColumn("masked_output"));
 
   auto node = analyzer->getDataFrameProvider().getDataFrame();
   auto nominal = node.Take<ROOT::VecOps::RVec<float>>("packed");
@@ -667,6 +670,31 @@ TEST_F(SystematicPropagationTest, StrictDefinitionsRejectLateAndConflictingProdu
   EXPECT_FLOAT_EQ(nominal->front()[0], 2.f);
   EXPECT_FLOAT_EQ(up->front()[0], 6.f);
   EXPECT_FLOAT_EQ(down->front()[0], -2.f);
+}
+
+TEST_F(SystematicPropagationTest, StrictFilterFailureKeepsPriorMasksAvailable) {
+  auto &systematics = analyzer->getSystematicManager();
+  systematics.setStrictDefinitions(true);
+  analyzer->DefineNominal("pt", [] { return 10.f; });
+  analyzer->DefineNominal("shift", [] { return 20.f; });
+  systematics.registerVariationColumn("pt", "shape", "shift");
+  analyzer->Filter("inclusive", [] { return true; });
+  const auto prior = systematics.getSelectionMaskColumn("Nominal");
+  analyzer->DefineNominal("__rdf_filter_mask_1_1", [] { return true; });
+  EXPECT_ANY_THROW(analyzer->Filter("threshold", [](float pt) { return pt > 15; }, {"pt"}));
+  EXPECT_EQ(systematics.getSelectionMaskColumn("Nominal"), prior);
+  EXPECT_EQ(systematics.getSelectionMaskColumn("shape"), prior);
+  EXPECT_FALSE(analyzer->HasColumn("__rdf_filter_mask_1_0"));
+}
+
+TEST_F(SystematicPropagationTest, StrictModeRejectsEnablingSystematicsAfterNominalBooking) {
+  auto &systematics = analyzer->getSystematicManager();
+  systematics.setStrictDefinitions(true);
+  systematics.setEnabled(false);
+  analyzer->DefineNominal("source", [] { return 10.f; });
+  analyzer->Define("derived", [](float value) { return value + 1.f; }, {"source"});
+  EXPECT_THROW(systematics.setEnabled(true), std::logic_error);
+  EXPECT_FALSE(systematics.isEnabled());
 }
 
 TEST_F(SystematicPropagationTest, StrictHistogramRetainsMigrationsAndWeightMoments) {

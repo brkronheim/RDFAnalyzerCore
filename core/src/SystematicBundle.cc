@@ -271,10 +271,8 @@ void validateResultColumn(ISystematicManager &systematics,
                           const std::string &logical, const std::string &physical,
                           const std::string &label) {
   if (!systematics.strictDefinitions()) return;
-  const auto mapped = systematics.getVariationColumnName(logical, label);
-  if (mapped != logical && mapped != physical)
-    throw std::invalid_argument("Result bundle '" + logical + "': variation '" + label +
-        "' would book '" + physical + "' with existing mapping '" + mapped + "'");
+  rdf::detail::requireVariationOutputMapping(systematics, logical, physical, label,
+                                            "Result bundle '" + logical + "'");
   if (columns.count(physical))
     throw std::invalid_argument("Result bundle '" + logical + "': physical column '" +
         physical + "' already exists for variation '" + label + "'");

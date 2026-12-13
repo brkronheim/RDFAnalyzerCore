@@ -18,7 +18,7 @@ do not assume `<quantity>_<label>` is always the mapping.
 
 ## Enable strict graph construction
 
-Set `strictSystematics: true` in native YAML, or construct
+For new analyses, set `strictSystematics: true` in native YAML, or construct
 `AnalysisConfig(..., strict_systematics=True)` in Python. The installed native
 module must come from v1.1.1 or newer. Keep `enableSystematics: true` to build
 varied results. Strict mode discovers conventional input pairs at setup and
@@ -34,7 +34,11 @@ requires explicit registration for shifts produced later.
   an unused mapping is allowed. Once an input has been consumed by a
   systematic-aware definition, packed inference path, weight product, filter,
   or varied histogram, a later registration that changes its binding fails.
-  An action that materializes the full systematic axis locks its label list.
+  An action that materializes the full systematic axis locks label identities
+  and order. Register paired families before booking those actions.
+- The vector correction API can reuse an output booked by the same correction
+  manager with identical bindings, such as a shared JES factor used in both
+  directions. Use separate output columns for different bindings.
 - `DefineNominal` deliberately consumes the supplied physical columns and
   bypasses propagation. The framework cannot infer the intent of direct RDF
   operations, arbitrary third-party plugins, or the nominal-only RDF branch
@@ -48,6 +52,13 @@ an existing nominal column, and automatic expressions can reuse an existing
 shift. Python expressions continue to reject an existing nominal name.
 `rdf::DefineChecked` checks the outputs of one definition in legacy mode.
 Existing descendants retain their bindings after a legacy mapping change.
+
+Individual mapping calls validate both directions of a pair before publishing
+either. Composite graph builders can attach some definitions or book lazy
+actions before a later operation throws. After a filter, correction recipe,
+inference application or histogram-bank construction fails, fix the cause and
+construct a fresh Analyzer before running or retrying the graph. Restoring a
+raw RDF branch does not restore its systematic registry or booked actions.
 
 ## Define calibrated variations under distinct names
 

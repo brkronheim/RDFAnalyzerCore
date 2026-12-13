@@ -975,6 +975,42 @@ TEST_F(CorrectionManagerTest, ApplyVectorCorrection_ExplicitInputColumns) {
 
   setContextFor(*dataManager);
 }
+
+TEST_F(CorrectionManagerTest, StrictVectorCorrectionReusesOnlyItsIdenticalBinding) {
+  systematicManager->setStrictDefinitions(true);
+  dataManager->DefineNominal("pt", [] { return ROOT::RVecD{0.5, 1.5}; });
+  dataManager->DefineNominal("bin", [] { return ROOT::RVecD{1., 2.}; });
+  correctionManager->applyCorrectionVec("test_correction", {"A"}, {"pt", "bin"}, "jes_factor");
+  EXPECT_NO_THROW(correctionManager->applyCorrectionVec("test_correction", {"A"}, {"pt", "bin"}, "jes_factor"));
+  EXPECT_THROW(correctionManager->applyCorrectionVec("test_correction", {"B"}, {"pt", "bin"}, "jes_factor"),
+               std::invalid_argument);
+  EXPECT_THROW(correctionManager->applyCorrectionVec("test_correction", {"A"}, {"bin", "pt"}, "jes_factor"),
+               std::invalid_argument);
+  auto node = dataManager->getDataFrame();
+  auto factors = node.Take<ROOT::RVecF>("jes_factor");
+  ASSERT_EQ(factors->front().size(), 2u);
+  EXPECT_FLOAT_EQ(factors->front()[0], 0.1f);
+  EXPECT_FLOAT_EQ(factors->front()[1], 0.4f);
+}
+
+TEST_F(CorrectionManagerTest, StrictVectorBatchSharesPackWithNominalAndVariedOutputs) {
+  systematicManager->setStrictDefinitions(true);
+  dataManager->DefineNominal("pt", [] { return ROOT::RVecD{0.5, 1.5}; });
+  dataManager->DefineNominal("pt_shift", [] { return ROOT::RVecD{1.5, 0.5}; });
+  dataManager->DefineNominal("bin", [] { return ROOT::RVecD{1., 2.}; });
+  systematicManager->registerVariationColumn("pt", "shape", "pt_shift");
+  correctionManager->applyCorrectionsVec("test_correction", {{"A"}, {"A"}}, {"pt", "bin"},
+                                         {"nominal_only", "varied"}, {false, true});
+  EXPECT_EQ(systematicManager->getVariationColumnName("nominal_only", "shape"), "nominal_only");
+  EXPECT_EQ(systematicManager->getVariationColumnName("varied", "shape"), "varied_shape");
+  correctionManager->applyCorrectionVec("test_correction", {"A"}, {"pt_shift", "bin"}, "explicit_shift");
+  auto node = dataManager->getDataFrame();
+  auto shifted = node.Take<ROOT::RVecF>("varied_shape");
+  auto reference = node.Take<ROOT::RVecF>("explicit_shift");
+  ASSERT_EQ(shifted->front().size(), reference->front().size());
+  for (std::size_t i = 0; i < reference->front().size(); ++i)
+    EXPECT_FLOAT_EQ(shifted->front()[i], reference->front()[i]);
+}
 /**
  * @brief Test that string arguments containing invalid characters are rejected.
  *

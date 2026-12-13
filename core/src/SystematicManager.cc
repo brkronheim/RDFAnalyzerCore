@@ -40,8 +40,8 @@ void SystematicManager::registerSystematic(
   if (strictDefinitions_m) {
     if (normalizedSyst.empty())
       throw std::invalid_argument("Systematics: expected a nonempty variation family");
+    checkAxisFamily(normalizedSyst);
     for (const std::string &label : {normalizedSyst + "Up", normalizedSyst + "Down"}) {
-      checkAxisLabel(label);
       for (const auto &variable : affectedVariables) {
         const auto mappings = variationColumnMap_m.find(variable);
         // A conventional registration preserves an existing explicit mapping.
@@ -99,12 +99,12 @@ bool SystematicManager::strictDefinitions() const { return strictDefinitions_m; 
 
 void SystematicManager::recordVariationInputs(const std::vector<std::string> &inputs,
                                               const std::string &consumer) {
-  if (!strictDefinitions_m || !enabled_m) return;
+  if (!strictDefinitions_m) return;
   for (const auto &input : inputs) variationConsumers_m.try_emplace(input, consumer);
 }
 
 void SystematicManager::recordVariationAxis(const std::string &consumer) {
-  if (strictDefinitions_m && enabled_m && axisConsumer_m.empty()) axisConsumer_m = consumer;
+  if (strictDefinitions_m && axisConsumer_m.empty()) axisConsumer_m = consumer;
 }
 
 void SystematicManager::checkAxisLabel(const std::string &label) const {
@@ -113,6 +113,16 @@ void SystematicManager::checkAxisLabel(const std::string &label) const {
   if (family != label && systematics_m.count(family)) return;
   throw std::invalid_argument("Systematics: cannot add variation '" + label +
       "' after booking " + axisConsumer_m + "; register source variations before booking actions");
+}
+
+void SystematicManager::checkAxisFamily(const std::string &family) const {
+  if (axisConsumer_m.empty() || systematics_m.count(family)) return;
+  checkAxisLabel(family + "Up");
+  checkAxisLabel(family + "Down");
+  // Moving two existing explicit labels into a paired family changes their
+  // positions relative to the axis already materialized by a consumer.
+  throw std::invalid_argument("Systematics: cannot register paired family '" + family +
+      "' after booking " + axisConsumer_m + "; register paired families before booking actions");
 }
 
 void SystematicManager::checkRegistration(const std::string &variable,
@@ -143,6 +153,7 @@ void SystematicManager::registerVariationColumns(
   if (strictDefinitions_m) {
     if (normalizedSyst.empty())
       throw std::invalid_argument("Systematics: expected a nonempty variation family for '" + variable + "'");
+    checkAxisFamily(normalizedSyst);
     checkRegistration(variable, up, upColumn);
     checkRegistration(variable, down, downColumn);
   }

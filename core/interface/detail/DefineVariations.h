@@ -49,6 +49,15 @@ inline void requireVariationColumn(ROOT::RDF::RNode &node, const std::string &lo
         "' resolves to unavailable physical column '" + physical + "'");
 }
 
+inline void requireVariationOutputMapping(const ISystematicManager &systematics,
+                                          const std::string &logical, const std::string &physical,
+                                          const std::string &label, const std::string &producer) {
+  const auto mapped = systematics.getVariationColumnName(logical, label);
+  if (mapped != physical && (mapped != logical || systematics.isVariableAffectedBySystematic(logical, label)))
+    throw std::invalid_argument(producer + ": variation '" + label + "' cannot book physical column '" +
+        physical + "' with existing mapping '" + mapped + "'");
+}
+
 // Called immediately after a successful physical booking. A measured builder
 // returns its counter with the booked node so its observation can own both.
 inline ROOT::RDF::RNode finishDefinition(ROOT::RDF::RNode node, const IDataFrameProvider *observer,
@@ -131,10 +140,7 @@ ROOT::RDF::RNode defineWithVariations(
                                const std::vector<std::string> &inputs,
                                const std::string &label) {
     if (strict) {
-      const auto mapped = systematics.getVariationColumnName(name, label);
-      if ((mapped != name && mapped != output) || output == name)
-        throw std::invalid_argument(context() + ": variation '" + label +
-            "' cannot book physical column '" + output + "' with existing mapping '" + mapped + "'");
+      requireVariationOutputMapping(systematics, name, output, label, context());
       for (std::size_t i = 0; i < columns.size(); ++i)
         requireVariationColumn(df, columns[i], inputs[i], label, context());
     }

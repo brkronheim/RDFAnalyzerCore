@@ -121,6 +121,7 @@ private:
   void checkRegistration(const std::string &variable, const std::string &label,
                          const std::string &column) const;
   void checkAxisLabel(const std::string &label) const;
+  void checkAxisFamily(const std::string &family) const;
   bool enabled_m = true;
   bool strictDefinitions_m = false;
   std::unordered_map<std::string, std::string> variationConsumers_m;

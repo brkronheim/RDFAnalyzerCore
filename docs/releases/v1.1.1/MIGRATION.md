@@ -3,7 +3,11 @@
 1. Rebuild your workers, extensions, and Python bindings against Core v1.1.1.
    The strict graph hooks extend the systematic manager's C++ virtual interface.
    Rebuild an injected manager even when the analysis uses legacy behavior.
-   The CMS source lock and extension manifest API remain at the v1.1.0 pairing.
+   The four added virtual hooks have default implementations. Managers using
+   the v1.1.0 interface can rebuild with their existing source for legacy mode.
+   Opting an injected manager into strict mode requires implementing the strict
+   hooks and enforcing mapping and axis checks. The default setter rejects that
+   opt-in. The CMS source lock and manifest API stay at the v1.1.0 pairing.
 2. Run your existing configuration against a small reference dataset. Compare
    selections and per-label signed sums, bin contents, and sumw2. The configured
    histogram and production output schema versions carry forward.
