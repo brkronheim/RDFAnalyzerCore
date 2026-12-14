@@ -191,9 +191,16 @@ def main():
         if lane == "exhaust":
             if "Input coverage is incomplete: RDFXrdFile::ReadForeground" in diagnostics:
                 failure_stage = "foreground-read"
+            elif any(f"Input coverage is incomplete: {location}:" in diagnostics
+                     for location in ("TBranch::GetBasket", "TBranchElement::GetBasket")):
+                failure_stage = "root-basket-read"
             elif "XrdCl could not open" in diagnostics and '"status":"open_failed"' in diagnostics:
                 failure_stage = "open"
-            accepted = bool(events and exit_status == 1 and valid is None and failure_stage)
+            unavailable_sites = {event["site"] for event in events if event["action"] == "down"}
+            transport_drained = bool(traffic and traffic[-1].get("full_outstanding") == 0
+                                     and traffic[-1].get("reserved_transport_bytes") == 0)
+            accepted = bool(unavailable_sites == {"a", "b"} and exit_status == 1
+                            and not result.exists() and failure_stage and transport_drained)
         else:
             accepted = parity and exit_status == 0 and (changer is None or bool(events))
         if lane in ("slow-recover", "disconnect"):
