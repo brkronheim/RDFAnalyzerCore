@@ -25,8 +25,9 @@ build. Focused contracts live in `core/tests/native_authoring/` and
 
 The separately selected [Analyzer SDK installer](../../../cmake/InstallAnalyzerSDK.cmake)
 provides `RDFAnalyzerCore`, `RDFAnalyzer::Core` and component `AnalyzerSDK` for
-its validated core-only CPU configuration. It preserves the existing Analyzer
-contract and static archive rescan semantics; it adds no provider/compiler ABI.
+its core-only CPU configurations. The optional XrdAdaptor build installs the
+shared library and ROOT dictionary alongside the SDK. Match the external XrdCl
+runtime to the SDK build. The package retains static archive rescan semantics.
 [SDK usage and acceptance limits](../../../docs/ANALYZER_SDK.md) distinguish
 private installed scalar onboarding from broader HT10/IMT/deployment acceptance.
 The [three-route example](../../../examples/analyzer-sdk/README.md) uses genuine

@@ -14,6 +14,7 @@ For scalar features, BDTManager passes one ordered vector to FastForest's named-
 For `bdtCombineModels=true`, the grouped score producer carries the resources indexed by actual position in its model array. Each individual projection records the same index used by `scores.at(i)`. The shared feature pack and the two gates remain separate operands. Tracing a single projected output identifies its slot. An aggregate built from both fold outputs can report both resources and both gates.
 
 In the next-major C++ API, `getBDT` returns a shared pointer to a const forest. Helpers consuming a model for evaluation should accept `std::shared_ptr<const fastforest::FastForest>` or a const reference. Mutating a loaded forest would invalidate the claim that it came from the recorded bytes. Legacy native inference routines using other engines or custom lambdas remain opaque unless their own loader and call boundaries provide evidence. This schema currently covers FastForest. ONNX external weights, preprocessing assets and registered SOFIE sessions require separate backend-specific identity handling.
+
 ## Raw margin output
 
 `BDTManager::applyBDTWithMargin(modelName, marginColumn)` books an

@@ -58,6 +58,12 @@ uses compiled bool callables for one through four unique masks and an expression
 for larger inventories. This avoids Cling startup for simple native graphs,
 without changing acceptance or the public Filter signature.
 
+Native `BookHistogramVariations` reuses ordered physical selection filters
+on the current DataManager frame. Booking after the shared definitions gives
+multiple actions access to the same filters. Frame assignment and a new RDF
+event-loop generation invalidate the cache. Strict histogram inputs and axis
+dependencies are checked for every booking.
+
 For compact transport, inspect [SystematicBundle](../../../core/interface/SystematicBundle.h), [SystematicBundle.cc](../../../core/src/SystematicBundle.cc), [RDFColumnPacker](../../../core/src/RDFColumnPacker.cc), and [ColumnProjection](../../../core/interface/ColumnProjection.h). Preserve the common ordering of values, weights, labels, and selection masks. Configuration switches at the framework, histogram-manager, per-histogram `nominalOnly`, and skim-output levels have different scopes; trace each consumer.
 
 Python [variation_orchestrator.py](../../../core/python/variation_orchestrator.py) plans available/missing variations; [nuisance_groups.py](../../../core/python/nuisance_groups.py) describes downstream grouping. Neither retroactively produces missing event variations.
