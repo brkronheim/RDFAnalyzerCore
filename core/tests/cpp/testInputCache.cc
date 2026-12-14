@@ -178,7 +178,7 @@ private:
   ManagerContext *context_ = nullptr;
 };
 
-TEST_F(InputCacheTest, DefaultedCorruptBasketCannotQualifyCoverage) {
+TEST_F(InputCacheTest, CorruptBasketAbortsSynchronousReadBeforeUsingDefaults) {
   config("treeCacheEnabled=0\ntreeCacheSizeMB=0\n");
   const auto path = dir / "1.root";
   Long64_t offset = 0;
@@ -210,9 +210,8 @@ TEST_F(InputCacheTest, DefaultedCorruptBasketCannotQualifyCoverage) {
     EXPECT_NE(std::string(error.what()).find("Input coverage is incomplete: TBranch::GetBasket"),
               std::string::npos);
   }
-  // ROOT returned a sum with defaults even though its file-load status stayed
-  // healthy. Analyzer::run must still reject the incomplete attempt.
-  EXPECT_EQ(reader->total, 170);
+  // Do not publish a sum computed using an incomplete basket.
+  EXPECT_EQ(reader->total, 0);
   const auto &data = dynamic_cast<const DataManager &>(analyzer.getDataFrameProvider());
   EXPECT_NO_THROW(data.verifyInputCoverage());
 }
