@@ -301,6 +301,17 @@ that native memory. Failed compilation attempts count toward the signature
 budget. Existing signatures can still be reused at that limit. Closing a session
 prevents new jobs but does not claim to unload native code or clear ROOT state.
 
+The optional `max_lifetime_s` and `max_rss_mib` budgets request recycling
+before a new job starts. Lifetime uses a monotonic clock starting at session
+construction. The RSS budget samples the current Linux process immediately
+before admission. Both preserve completed jobs and leave the proposed job's
+output paths available for a fresh worker. Use the scheduler for resource
+enforcement during an active job.
+
+Session result timing includes `process_cpu_s` for setup and execution
+combined. It includes all threads in the Python worker. The elapsed
+`setup_s`, `execute_s` and `total_s` fields use a separate wall clock.
+
 Construct graphs serially; RDF event execution may use configured threads.
 Reuse the same imported kernel functions to get cache hits. Code, defaults,
 closures, referenced numeric globals/NumPy arrays and helper functions contribute

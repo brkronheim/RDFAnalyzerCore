@@ -737,6 +737,7 @@ class AuthoringTests(unittest.TestCase):
                 self.assertEqual([r.sums["total"] for r in results],[6.,60.,600.])
                 self.assertEqual([r.counts["input"] for r in results],[2,2,2])
                 self.assertEqual([r.event_loops for r in results],[1,1,1])
+                self.assertTrue(all(r.timing["process_cpu_s"] > 0 for r in results))
                 snapshots = [r.to_run_result() for r in results]
                 for original, snapshot in zip(results, snapshots):
                     self.assertEqual(snapshot.as_dict()['histograms'], original.histograms)
@@ -757,12 +758,30 @@ class AuthoringTests(unittest.TestCase):
 
     def test_session_validates_budget_and_output_isolation(self):
         from rdfanalysis import AnalysisSession
-        for kwargs in ({"max_jobs":0},{"max_jobs":True},{"max_numba_signatures":-1}):
+        for kwargs in ({"max_jobs":0},{"max_jobs":True},{"max_numba_signatures":-1},
+                       {"max_lifetime_s":float("inf")},{"max_rss_mib":True},{"max_rss_mib":0}):
             with self.assertRaises(ValueError):AnalysisSession(**kwargs)
         session=AnalysisSession()
         config=AnalysisConfig(files=["unused.root"],output="job.root",options={"metaFile":"job.root"})
         with self.assertRaisesRegex(ValueError,"distinct"):session.run(config,lambda a:None)
         session.close()
+
+    def test_session_recycles_before_claiming_outputs(self):
+        from unittest.mock import patch
+        from rdfanalysis import AnalysisSession, WorkerRecycleRequired
+
+        config = AnalysisConfig(files=["unused.root"], output="job.root")
+        builder = lambda _: self.fail("job started after its budget was exhausted")
+        with patch("rdfanalysis.time.monotonic", side_effect=[100., 110.]):
+            session = AnalysisSession(max_lifetime_s=10.)
+            with self.assertRaisesRegex(WorkerRecycleRequired, "lifetime budget"):
+                session.run(config, builder)
+        self.assertEqual(session.cache_info["jobs_started"], 0)
+        with patch.object(AnalysisSession, "_resident_mib", return_value=128.):
+            session = AnalysisSession(max_rss_mib=128.)
+            with self.assertRaisesRegex(WorkerRecycleRequired, "RSS budget"):
+                session.run(config, builder)
+        self.assertEqual(session.cache_info["jobs_started"], 0)
 
     @unittest.skipUnless(importlib.util.find_spec("numba"), "optional Numba is not installed")
     def test_session_compilation_budget_allows_cached_kernel_only(self):

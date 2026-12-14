@@ -12,6 +12,7 @@ import time
 import copy
 import math
 import hashlib
+import os
 import types
 import sys
 import warnings
@@ -1025,10 +1026,17 @@ class AnalysisSession:
     recycling instead of pretending to evict that native memory. This shares
     the existing process-local Numba registrations, not event results or files.
     """
-    def __init__(self, *, max_jobs=16, max_numba_signatures=64):
+    def __init__(self, *, max_jobs=16, max_numba_signatures=64,
+                 max_lifetime_s=None, max_rss_mib=None):
         if any(type(v) is not int or v < 1 for v in (max_jobs, max_numba_signatures)):
             raise ValueError("session budgets must be positive integers")
+        for value in (max_lifetime_s, max_rss_mib):
+            if value is not None and (type(value) not in (int, float) or value <= 0
+                                      or (type(value) is float and not math.isfinite(value))):
+                raise ValueError("session lifetime and RSS limits must be finite positive numbers")
         self.max_jobs, self.max_numba_signatures = max_jobs, max_numba_signatures
+        self.max_lifetime_s, self.max_rss_mib = max_lifetime_s, max_rss_mib
+        self._created_at = time.monotonic()
         self._jobs = 0
         self._running = False
         self._closed = False
@@ -1045,11 +1053,21 @@ class AnalysisSession:
         if _numba_compilation_attempts >= self.max_numba_signatures:
             raise WorkerRecycleRequired("Numba compilation budget reached; recycle this worker process")
 
+    @staticmethod
+    def _resident_mib():
+        with Path("/proc/self/statm").open() as statm:
+            resident_pages = int(statm.read().split()[1])
+        return resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
+
     def run(self, config, builder, *args, **kwargs):
         if self._closed or self._running:
             raise RuntimeError("session is closed or already running a job")
         if self._jobs >= self.max_jobs:
             raise WorkerRecycleRequired("Job budget reached; recycle this worker process")
+        if self.max_lifetime_s is not None and time.monotonic() - self._created_at >= self.max_lifetime_s:
+            raise WorkerRecycleRequired("Session lifetime budget reached; recycle this worker process")
+        if self.max_rss_mib is not None and self._resident_mib() >= self.max_rss_mib:
+            raise WorkerRecycleRequired("Worker RSS budget reached; recycle this worker process")
         if not isinstance(config, AnalysisConfig) or not callable(builder):
             raise TypeError("run requires an AnalysisConfig and graph-builder callable")
         settings = config.native_config()
@@ -1061,6 +1079,7 @@ class AnalysisSession:
         self._jobs += 1
         self._running = True
         started = time.perf_counter()
+        cpu_started = time.process_time()
         try:
             analysis = Analysis(config)
             analysis._session = self
@@ -1068,9 +1087,11 @@ class AnalysisSession:
             ready = time.perf_counter()
             analysis.run()
             finished = time.perf_counter()
+            process_cpu_s = time.process_time() - cpu_started
             return AnalysisResult(counts=dict(analysis.counts), histograms=dict(analysis.histograms),
                 sums=dict(analysis.sums), compilation=analysis.compilation_stats,
-                timing={"setup_s": ready-started, "execute_s": finished-ready, "total_s": finished-started},
+                timing={"setup_s": ready-started, "execute_s": finished-ready,
+                        "total_s": finished-started, "process_cpu_s": process_cpu_s},
                 event_loops=analysis.native.event_loops, output=config.output if config.skim else None,
                 metadata=settings["metaFile"], nd_histograms=copy.deepcopy(analysis._nd_groups))
         finally:
