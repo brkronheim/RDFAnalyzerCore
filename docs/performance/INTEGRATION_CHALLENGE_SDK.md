@@ -12,6 +12,19 @@ its jobs in place. The latest
 [qualification record](../releases/v1.2.0/QUALIFICATION.md) tracks
 the production, optional adaptor and exact CMS-lock boundaries.
 
+For serial standard ROOT, the matched AGC plan uses a 32 MiB tree
+cache, basket prefetch and ROOT next-file asynchronous open. For a
+separate serial adaptor measurement, the matched lookahead recipe uses
+`rootInputBackend: xrd-adaptor`, `treeCacheSizeMB: 32`,
+`treeCacheAsyncPrefetch: 1`, `treeCachePrefetchNextFile: 1`,
+`treeCacheOpenAheadFiles: 2` and `treeCacheAsyncOpenNext: 0`.
+The WAN comparison selected one read source and disabled initial
+Locate. The multi-site recovery fixtures used distinct replica-aware
+settings. For IMT, keep the standard ROOT baseline and use the adaptor
+only with ROOT-owned per-slot basket buffers. Master-chain and next-file
+lookahead are serial. The exact [qualification record](../releases/v1.2.0/QUALIFICATION.md)
+contains the private 2-, 4- and 8-thread evidence.
+
 Use the immutable stage-two runtime
 `2b07b1e942dead256ab1f746b3f4e66ab203cee1` for the first independent SDK.
 Its working compatibility version is `1.1.1`. The installed native and

@@ -2,6 +2,19 @@
 
 The frozen v1.1.1 checkout is `423daba36b6ac02c39800c140e787e36ffc2845a`. The development checkout and exact detached runtime started at `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Its last runtime change closes interrupted ROOT opens before releasing adaptor ownership. Qualification changes after that commit belong to the harness and documentation. The AGC checkout is independent at `5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1`. The independent CMS Integration Challenge checkout was observed at `6c3285156e563977bd391815f7bc5a45bd99d3a4` with active Condor work. Each retains its own working tree, deployment and campaign records.
 
+## Recovered campaign state
+
+At recovery, the prepared standard-ROOT pair had neither a live controller
+nor an accepted full-inventory receipt under its two intended lane paths.
+The historical stage-two native receipts included an incomplete attempt
+with zero accepted files and a separate completed 787-file run. The
+latest detached build had failed at configure time. The previous close
+probe had finished four lanes and retained exhaustion diagnostics without
+a terminal receipt. Raw-reference subprocesses survived their controller
+and supplied recoverable finalized outputs. Those states justified
+provisioning the clean SDK, revalidating the completed raw outputs, and
+starting only the unfulfilled full-inventory comparisons.
+
 ## Build and regression
 
 The previous detached configure failed on missing correctionlib, GoogleTest, pybind11 and yaml-cpp sources. The isolated build checked out every top-level and nested gitlink from existing local Git objects. The CMake-verified source was clean. Both SDKs use GCC 11.5.0, ROOT 6.40.04, Python 3.12.11, mimalloc and CPU ONNX Runtime 1.24.1. See [installation](INSTALLATION.md), [source pins](SOURCE-PINS.json) and [local evidence checksums](ARTIFACTS.sha256).
