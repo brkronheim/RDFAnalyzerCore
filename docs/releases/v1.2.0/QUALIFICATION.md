@@ -58,7 +58,7 @@ The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 
 | Current comparison | Scope and acceptance |
 | --- | --- |
 | Exact native standard ROOT | Both SDKs passed a local, shifted-physics native comparison with 2,000 events. The two preceding full-controller attempts returned zero accepted shards because the staged frozen SDK lacked the archived driver's required binding, then because the driver rejected explicit ROOT settings. Their logs are preserved. The corrected controller stages the exact frozen binding, uses matching ROOT settings and waits for the Python campaign to preserve shared CPU and WAN conditions. |
-| Exact persistent Python | The frozen and candidate installed-worker preflights each completed 8,000 local events across two jobs in a single session. The full pair uses the same ordered file ranges, four jobs maximum per worker, eight CPU slots and standard ROOT. The frozen full lane started and the candidate follows it. Both use the archived full-native source and histogram oracle until a new full native result is available. |
+| Exact persistent Python | The frozen and candidate installed-worker preflights each completed 8,000 local events across two jobs in a single session. The full pair uses the same ordered file ranges, four jobs maximum per worker, eight CPU slots and standard ROOT. Both full lanes passed the archived full-native source and histogram oracle and independent per-partition checks. |
 | Full adaptor WAN | Planned for the serial lookahead configuration only after the relevant private cleanup checks and same-runtime standard ROOT baseline. Report matched CPU as well as wall, and retain failure/resource telemetry. |
 | Statistical workspace | Historical full-native and frozen Python receipts are retained. The exact-runtime run requires a fresh export and profile comparison after validated source coverage. |
 
@@ -71,6 +71,22 @@ accepted jobs were recovered from interrupted CPU accounting. The highest sample
 RSS was 1,189.70 MiB and the largest measured post-job PSS was 643.81 MiB. The regenerated
 workspace exactly reproduced the archived frozen best twice-NLL and profile crossings
 for `ttbar_norm` (central 0.94509946, interval [0.86595396, 1.02597782]).
+
+The built candidate paired on the same CPU slots and completed the same 102 jobs in
+30 worker processes. It used 11,415.11 child CPU seconds, 2,176.30 elapsed seconds
+and 17,410.38 allocated CPU-slot seconds. Both lanes recorded 297 compiled kernels,
+684 cache hits, zero retries and zero recovered CPU gaps. The candidate's summed job
+compilation intervals were 503.73 seconds versus 537.38 for the frozen lane. These
+intervals can overlap between workers. Maximum observed single-worker RSS was
+1,185.90 MiB and maximum post-job PSS was 1,019.41 MiB. Sampled concurrent RSS/PSS
+peaked at 8,771.67/4,622.64 MiB for candidate and 8,725.79/4,396.24 MiB for frozen.
+The concurrent sampler attached after the frozen lane started.
+
+The matched persistent run shows 2.59% lower actual child CPU and 3.38% lower
+elapsed time on this workload. Both lanes passed every source partition,
+all 1,342 merged histogram slices, generator sums and reconstruction fills. The
+fresh profile comparison produced identical crossings, best twice-NLL, parameter
+values and fit covariance. This is one fully accounted pair on a shared host.
 
 The paired native campaign uses standard ROOT to isolate computation. It preserves probability ranking while exercising candidate bank booking, packed FastForest and folded scoring. The archived longer native prototype used 75.89 child CPU seconds against 79.51 for fresh workers while elapsed time increased from 47.45 to 53.54 seconds. The matched small persistent Python comparison had 127.44 versus 131.55 child CPU seconds for frozen and candidate, with similar elapsed time. The roughly 2× startup CPU benefit against fresh Python is independent of a version-to-version gain. Whole-campaign elapsed and allocated slot time are distinct from actual reaped child CPU.
 
