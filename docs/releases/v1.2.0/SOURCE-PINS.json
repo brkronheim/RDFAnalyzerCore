@@ -1,7 +1,7 @@
 {
   "designated_version": "v1.2.0",
   "status": "candidate",
-  "cmake_package_version": "1.1.1",
+  "cmake_package_version": "1.2.0",
   "core_runtime": "08117ac48ab63f5b2ae21485c8a06dc1f330a3f1",
   "frozen_core_reference": "423daba36b6ac02c39800c140e787e36ffc2845a",
   "prior_combined_ctest_pin": "3190ea02aeb7a907eb08041574658cc2ced49091",
@@ -22,5 +22,18 @@
     "core/extern/gtest": "77f6bd3e75a2e7d3c67a024893417de42f58c418",
     "core/extern/pybind11": "3ae5a173c54ab64339ad4a6c57557896b8bad6f9",
     "core/extern/yaml-cpp": "495cde635d50e303bc5f7463a3327cdbaf821f7f"
+  },
+  "historical_qualified_runtime_cmake_version": "1.1.1",
+  "public_predecessor": {
+    "tag": "v1.1.0",
+    "core": "90177d4192855ae57dff8a548f2456e5914e5cd8",
+    "cms_lock": "00409759f0f7f901f5a4dd18734c2ddcfdd80b69"
+  },
+  "qualification_documentation_commit": "1824a04c41",
+  "cms_exact_pair_status": "pending-source-access",
+  "cms_integration_challenge": {
+    "full_analysis": "6c3285156e563977bd391815f7bc5a45bd99d3a4",
+    "full_core_runtime": "2b07b1e942dead256ab1f746b3f4e66ab203cee1",
+    "followup_analysis": "b24b8aca8c92c8854d77a8e97ad712109e921ac0"
   }
 }

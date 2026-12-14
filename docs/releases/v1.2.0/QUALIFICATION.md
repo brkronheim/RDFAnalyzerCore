@@ -1,4 +1,6 @@
-# v1.2.0 release qualification
+# Historical v1.2 development runtime qualification
+
+This report records the actual runtime used for the development and full-inventory runs. See the [source review](REVIEW.md) for evidence applicability and the [compatibility matrix](COMPATIBILITY.md) for the release scope.
 
 The frozen v1.1.1 checkout is `423daba36b6ac02c39800c140e787e36ffc2845a`. The development checkout and exact detached runtime started at `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Its last runtime change closes interrupted ROOT opens before releasing adaptor ownership. Qualification changes after that commit belong to the harness and documentation. The AGC checkout is independent at `5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1`. The independent CMS Integration Challenge checkout was observed at `6c3285156e563977bd391815f7bc5a45bd99d3a4` with active Condor work. Each retains its own working tree, deployment and campaign records.
 

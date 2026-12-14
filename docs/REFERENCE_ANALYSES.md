@@ -1,5 +1,7 @@
 # Reference analyses and comparisons
 
+See [benchmarks and physics validation](performance/README.md) for the independent AGC and CMS Integration Challenge workloads.
+
 | Reference | What you can reproduce |
 | --- | --- |
 | [Native signal example](tutorials/NATIVE_CPP.md) | Independent CMake build, typed reconstruction, signed weights, region templates, and a route to the local fit. |

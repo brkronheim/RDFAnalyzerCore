@@ -1,8 +1,7 @@
 # RDFAnalyzer release notes and migration guide
 
-See [v1.1.1 release notes](releases/v1.1.1/RELEASE_NOTES.md) and
-[migration](releases/v1.1.1/MIGRATION.md) for the current Core release.
-See [v1.1.0](releases/v1.1.0/RELEASE_NOTES.md) for the previous coordinated release.
+See the [v1.2.0 release notes](releases/v1.2.0/RELEASE_NOTES.md), [upgrade guide](releases/v1.2.0/MIGRATION.md) and [installation](releases/v1.2.0/INSTALLATION.md).
+The previous public release was [v1.1.0](releases/v1.1.0/RELEASE_NOTES.md).
 The following material documents the original v1.0.0 transition.
 
 

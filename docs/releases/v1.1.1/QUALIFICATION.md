@@ -1,5 +1,7 @@
 # RDFAnalyzerCore v1.1.1 qualification
 
+This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
+
 The [source pins](SOURCE-PINS.json) identify the v1.1.0 baseline, the fetched
 `main` and the coordinated CMS lock. The tagged v1.1.0 tree and fetched `main`
 matched at the start of release preparation.

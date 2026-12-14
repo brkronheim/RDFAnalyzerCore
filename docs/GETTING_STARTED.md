@@ -3,17 +3,17 @@
 Use a fresh Bash shell on x86-64 EL9 with `/cvmfs/sft.cern.ch`, Git, CMake
 (3.19 or later) and outbound access for the initial dependency downloads.
 This covers CERN lxplus and matching CVMFS-backed sites or containers. The
-v1.1.1 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
+v1.2.0 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
 XrdCl 5.7.2 and ONNX Runtime 1.24.1.
-[Release qualification](releases/v1.1.1/QUALIFICATION.md).
+[Release qualification](releases/v1.2.0/COMPATIBILITY.md).
 
 ## Quick start
 
-Use the v1.1.1 source tag after publication. For a local release candidate,
+Use the v1.2.0 source tag after publication. For a local release candidate,
 start at its checkout and use the same build commands.
 
 ```bash
-git clone --branch v1.1.1 https://github.com/brkronheim/RDFAnalyzerCore.git
+git clone --branch v1.2.0 https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 ```
 
@@ -49,7 +49,7 @@ source .venv/bin/activate
 python -m pip install PyYAML numpy
 
 cmake -S . -B build -DBUILD_TESTS=OFF -DRDF_BUILD_EXTENSIONS=OFF \
-  -DRDF_ANALYSES=ExampleAnalysis -DPython_EXECUTABLE="$(command -v python)"
+  -DRDF_ENABLE_XRD_ADAPTOR=OFF -DRDF_ANALYSES=ExampleAnalysis -DPython_EXECUTABLE="$(command -v python)"
 cmake --build build --target rdfanalyzer rdf-plot --parallel 4
 cmake --install build --prefix "$RDF_CORE/build/install" --component Python
 ```
@@ -62,8 +62,8 @@ you need them.
 
 ### CMS-enabled build
 
-For CMS analysts with access to the private RDFAnalyzerCMS repository, enable
-CMS in the same build. Before running the CMake configure command above, run
+Exact Core v1.2.0/CMS pairing is pending qualification. For CMS analysts
+with authorized access to the companion repository, configure a separate build. Before running the CMake configure command above, run
 `python scripts/fetch_cms.py` from the Core checkout. Replace
 `-DRDF_BUILD_EXTENSIONS=OFF` with
 `-DRDF_BUILD_EXTENSIONS=ON -DRDF_REQUIRED_EXTENSIONS=cms`. The helper uses the

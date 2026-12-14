@@ -13,10 +13,8 @@ ship in the optional extension.
 [EL9 Apptainer procedure](docs/CONTAINER.md). The
 [installation and verification guide](docs/GETTING_STARTED.md) selects ROOT
 6.40.04, GCC 11.5 and matching Python 3.12. It starts with a local input that
-requires no CMS credentials. CMS analysts can enable the pinned
-[RDFAnalyzerCMS extension](docs/CMS_EXTENSION.md) during the same build if they
-have CERN GitLab access. See the [public CMS coverage inventory](docs/releases/v1.1.1/CMS_CAPABILITIES.md)
-for campaign and payload scope.
+requires no CMS credentials. See the independently versioned
+[RDFAnalyzerCMS extension](docs/CMS_EXTENSION.md) for access and pairing status.
 
 | What you want to do | Start here |
 | --- | --- |
@@ -83,7 +81,8 @@ calculation on the generated input.
 - [Tutorials in order](docs/tutorials/HOME.md) and [troubleshooting](docs/TROUBLESHOOTING.md)
 - [Analysis guide](docs/ANALYSIS_GUIDE.md), [configuration reference](docs/CONFIG_REFERENCE.md) and [API reference](docs/API_REFERENCE.md)
 - [Advanced workflows and framework development](docs/index.md)
-- [v1.1.1 release notes and migration](docs/releases/v1.1.1/RELEASE_NOTES.md)
+- [v1.2.0 release notes](docs/releases/v1.2.0/RELEASE_NOTES.md) and [migration](docs/releases/v1.2.0/MIGRATION.md)
+- [Benchmark and validation reports](docs/performance/README.md)
 - [Compatibility](docs/COMPATIBILITY.md), [reference analyses](docs/REFERENCE_ANALYSES.md), and [contributing](CONTRIBUTING.md)
 
 RDFAnalyzerCore is distributed under the [MIT License](LICENSE). Use the

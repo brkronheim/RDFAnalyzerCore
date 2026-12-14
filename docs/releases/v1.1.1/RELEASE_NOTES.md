@@ -1,5 +1,7 @@
 # RDFAnalyzerCore v1.1.1
 
+This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
+
 v1.1.1 focuses on systematic graph safety and independent onboarding.
 
 - Set `strictSystematics: true` in native settings or `strict_systematics=True`

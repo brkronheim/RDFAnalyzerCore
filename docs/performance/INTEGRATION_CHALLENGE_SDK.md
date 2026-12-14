@@ -1,16 +1,6 @@
 # Core SDK handoff for the CMS Integration Challenge
 
-For an independent new standard-ROOT deployment, the tested v1.2.0
-candidate runtime is `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Both
-Core-only installed SDK variants passed the configured suites,
-standalone C++ and ONNX consumers, and relocated Python sessions. Use
-the compatible compiler, ROOT and Python runtime described in the
-[candidate installation instructions](../releases/v1.2.0/INSTALLATION.md).
-Rebuild native binaries and plugins and stage the new pin in its own
-prefix. Keep the currently deployed Integration Challenge pin and
-its jobs in place. The latest
-[qualification record](../releases/v1.2.0/QUALIFICATION.md) tracks
-the production, optional adaptor and exact CMS-lock boundaries.
+The full independent campaign used Core SDK `2b07b1e942dead256ab1f746b3f4e66ab203cee1`. The instructions here reproduce that historical pin. For a new deployment, use the [v1.2.0 installation](../releases/v1.2.0/INSTALLATION.md) and [execute-node preflight](../ANALYZER_SDK.md#deployment-preflight). See the [benchmark and physics summary](CMS_INTEGRATION_CHALLENGE.md).
 
 For serial standard ROOT, the matched AGC plan uses a 32 MiB tree
 cache, basket prefetch and ROOT next-file asynchronous open. For a
@@ -25,24 +15,7 @@ only with ROOT-owned per-slot basket buffers. Master-chain and next-file
 lookahead are serial. The exact [qualification record](../releases/v1.2.0/QUALIFICATION.md)
 contains the private 2-, 4- and 8-thread evidence.
 
-Use the immutable stage-two runtime
-`2b07b1e942dead256ab1f746b3f4e66ab203cee1` for the first independent SDK.
-Its working compatibility version is `1.1.1`. The installed native and
-relocated Python consumers passed the stage-two checks at this pin. Use
-standard ROOT for threaded remote reading at this revision. Preserve an
-existing Integration Challenge deployment pin.
-
-For a new deployment that needs the adaptor under implicit multithreading
-(IMT), the clean third-stage Core SDK is
-`3190ea02aeb7a907eb08041574658cc2ced49091`. It passed the Core-only native
-and Python test suites with and without the adaptor. The relocated Python
-SDK passed a multi-file remote session check. Select the pin explicitly and
-build into a distinct prefix. The performance branch is a moving reference.
-
-The frozen reference for reproduction is
-`423daba36b6ac02c39800c140e787e36ffc2845a`. Its previously accepted physics
-outputs provide the historical control. Keep the baseline, development
-SDK and any subsequent qualified SDK in distinct install directories.
+The stage-two SDK reports package version `1.1.1`, and was qualified with standard ROOT for threaded input. The later development runtime `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1` covers adaptor cleanup and IMT fixture evidence. Keep those historical binaries identified by their actual pins.
 
 ## Build a pinned SDK
 

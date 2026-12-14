@@ -26,4 +26,4 @@ removal. A correctness fix may need an earlier behavior change when retaining
 the old behavior would produce incorrect results. In that case the migration
 will describe how to recover the intended computation. See the
 [tested authoring environments](AUTHORING_COMPATIBILITY.md) and the
-[current release notes](releases/v1.1.1/RELEASE_NOTES.md).
+[v1.2.0 release notes](releases/v1.2.0/RELEASE_NOTES.md) and [qualification matrix](releases/v1.2.0/COMPATIBILITY.md).

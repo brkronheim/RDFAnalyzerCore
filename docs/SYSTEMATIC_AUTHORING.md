@@ -20,7 +20,7 @@ do not assume `<quantity>_<label>` is always the mapping.
 
 For new analyses, set `strictSystematics: true` in native YAML, or construct
 `AnalysisConfig(..., strict_systematics=True)` in Python. The installed native
-module must come from v1.1.1 or newer. Keep `enableSystematics: true` to build
+module must come from the same strict-capable build as the frontend. Keep `enableSystematics: true` to build
 varied results. Strict mode discovers conventional input pairs at setup and
 requires explicit registration for shifts produced later.
 

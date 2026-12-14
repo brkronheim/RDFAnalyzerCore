@@ -40,7 +40,7 @@ add_executable(my-analysis analysis.cc)
 target_link_libraries(my-analysis PRIVATE RDFAnalyzer::Core)
 ```
 
-Pass the prefix through `CMAKE_PREFIX_PATH`. The target supplies the core/plugin
+Pass the prefix through `CMAKE_PREFIX_PATH`. The package also supports `find_package(RDFAnalyzerCore 1.2.0 EXACT CONFIG REQUIRED)`. Installed CMake and Python metadata record the build revision. The target supplies the core/plugin
 static rescan group, required include trees, bundled matching YAML and ONNX
 libraries, ROOT components, Boost, zlib, threads and platform dl. ROOT and Boost
 must match the producer package versions, and the compiler must match the
@@ -66,4 +66,22 @@ header directly when using its types. Supply friends through `friendConfig` or
 
 ## Run the installed example
 
-Build the consumer under `share/rdfanalyzer/examples/analyzer-sdk` in a separate build directory. Its [instructions](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/analyzer-sdk/README.md) cover direct C++, Python steering and Python-authored event processing. The CPU SDK bundles ONNX Runtime. Supply the matching ROOT, Boost and compiler runtime when relocating the prefix. [Acceptance checks](AUTHORING_ACCEPTANCE.md).
+Build the consumer under `share/rdfanalyzer/examples/analyzer-sdk` in a separate build directory. Its [instructions](../examples/analyzer-sdk/README.md) cover direct C++, Python steering and Python-authored event processing. The CPU SDK bundles ONNX Runtime. Supply the matching ROOT, Boost and compiler runtime when relocating the prefix. [Acceptance checks](AUTHORING_ACCEPTANCE.md).
+
+## Deployment preflight
+
+Run these checks inside the actual batch image or on representative execute nodes, after activating the same ROOT and Python environment the job will use. Run `ldd` only on trusted build products. Keep the reports with the worker manifest.
+
+```bash
+root-config --version
+c++ --version
+ldd /path/to/trusted-analysis
+ldd /path/to/sdk/python/rdfanalyzer*.so
+python -m rdfanalysis doctor --numba
+```
+
+Require zero unresolved libraries in the loader reports and a passing doctor. The doctor reports the interpreter and SOABI, ROOT version, native module path, build revision and compiler, and the optional Numba/llvmlite bridge execution. Omit `--numba` for workflows that never use it. Inspect both executables and libraries since ELF RUNPATH entries are specific to each loaded object.
+
+Supply the originating ROOT package and its transitive runtime libraries. The qualified EL9 ROOT build can require `libtbb.so.2`, `libxxhash.so.0`, `libgsl.so.25` and `libgslcblas.so.0`. Use an ABI-compatible environment such as the matching CVMFS stack. A development symlink or a different SONAME does not meet the loader requirement. The Integration Challenge encountered nodes lacking `libtbb.so.2`; checking an execute-node environment catches that failure before staging a full campaign. [Campaign context](performance/CMS_INTEGRATION_CHALLENGE.md)
+
+For the optional adaptor, check `ldd` on `libRDFXrdAdaptor.so` and keep the DSO, dictionary PCM, rootmap and adjacent headers together. Verify a fresh ROOT process can load the installed library and resolve the `RDFXrdFile` dictionary before submitting remote jobs. The adaptor-free SDK avoids a direct XrdCl link closure from Core. The selected ROOT package can still load its own remote I/O plugin on demand.
