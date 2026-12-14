@@ -62,6 +62,16 @@ The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 
 | Full adaptor WAN | Planned for the serial lookahead configuration only after the relevant private cleanup checks and same-runtime standard ROOT baseline. Report matched CPU as well as wall, and retain failure/resource telemetry. |
 | Statistical workspace | Historical full-native and frozen Python receipts are retained. The exact-runtime run requires a fresh export and profile comparison after validated source coverage. |
 
+The fresh frozen persistent Python lane passed all 787 files, 940,160,174 entries and
+1,342 merged slices, including all reconstruction fill counters and weights on all 102
+partitions in the independent native comparison. It launched 30 workers with 297 compiled
+kernels and 684 cache hits. It used 11,718.88 reaped child CPU seconds across 2,252.51
+elapsed seconds and 18,020.04 allocated CPU-slot seconds. No attempts failed and no
+accepted jobs were recovered from interrupted CPU accounting. The highest sampled worker
+RSS was 1,189.70 MiB and the largest measured post-job PSS was 643.81 MiB. The regenerated
+workspace exactly reproduced the archived frozen best twice-NLL and profile crossings
+for `ttbar_norm` (central 0.94509946, interval [0.86595396, 1.02597782]).
+
 The paired native campaign uses standard ROOT to isolate computation. It preserves probability ranking while exercising candidate bank booking, packed FastForest and folded scoring. The archived longer native prototype used 75.89 child CPU seconds against 79.51 for fresh workers while elapsed time increased from 47.45 to 53.54 seconds. The matched small persistent Python comparison had 127.44 versus 131.55 child CPU seconds for frozen and candidate, with similar elapsed time. The roughly 2× startup CPU benefit against fresh Python is independent of a version-to-version gain. Whole-campaign elapsed and allocated slot time are distinct from actual reaped child CPU.
 
 ## Release boundaries
