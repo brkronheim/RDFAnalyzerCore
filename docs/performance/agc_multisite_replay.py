@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate two-file AGC runs under faults on verified private XRootD links."""
+"""Validate AGC runs under faults on verified private XRootD links."""
 
 import argparse
 import json
@@ -47,9 +47,13 @@ def inject_fault(fixture, lane, log, stop, events):
                     identity = (success[1], success[2])
                     seen_primary[identity] = seen_primary.get(identity, 0) + int(success[3])
                 request = queued.search(line)
-                if request and (request[1], request[2]) in seen_primary:
-                    matched = request
-                    break
+                if request:
+                    advanced = seen_primary.get((request[1], request[2]), 0)
+                    # Force exhaustion after initial tree metadata has been read.
+                    required = 2_000_000 if lane == "exhaust" else 1
+                    if advanced >= required:
+                        matched = request
+                        break
     if matched is None:
         return
     handle, active = matched[1], matched[2]
@@ -84,6 +88,7 @@ def main():
     parser.add_argument("--cpus", required=True, help="taskset CPU list")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--baseline-delay-ms", type=int, default=0)
+    parser.add_argument("--files", nargs="+", default=("verified.root", "second.root"))
     parser.add_argument("--lanes", nargs="+", default=("root", "ranked", "slow-recover", "disconnect", "exhaust"),
                         choices=("root", "ranked", "slow-recover", "disconnect", "exhaust"))
     args = parser.parse_args()
@@ -96,14 +101,16 @@ def main():
     if (os.readlink("/proc/self/ns/net") != os.environ.get("RDF_XRD_FIXTURE_NETNS")
             or not (fixture / "source-sha256.txt").exists()):
         raise RuntimeError("run only inside the verified private-site fixture")
-    for site in ("a", "b"):
-        if not (fixture / site / "data/events/second.root").is_file():
-            raise ValueError(f"missing verified second input at site {site}")
-
-    paths = [fixture / site / "data/events/second.root" for site in ("a", "b")]
-    second_hash = digest(paths[0])
-    if second_hash != digest(paths[1]):
-        raise ValueError("second replicas have different SHA-256 digests")
+    if len(set(args.files)) != len(args.files) or any(
+            not re.fullmatch(r"[A-Za-z0-9_.-]+\.root", name) for name in args.files):
+        parser.error("provide unique ROOT file names without directory components")
+    replica_hashes = {}
+    for name in args.files:
+        paths = [fixture / site / "data/events" / name for site in ("a", "b")]
+        first, second = map(digest, paths)
+        if first != second:
+            raise ValueError(f"{name}: replicas have different SHA-256 digests")
+        replica_hashes[name] = first
 
     base = read_config(args.template)
     oracle = json.loads(args.reference.read_text())
@@ -116,7 +123,7 @@ def main():
                RDF_XRD_READ_AUDIT_DRAIN_SECONDS="12", OMP_NUM_THREADS="1")
     env.pop("RDF_XRD_LOCATE_TIMEOUT_SECONDS", None)
     receipt = {"worker_sha256": digest(args.worker), "reference_sha256": digest(args.reference),
-               "second_replicas_sha256": second_hash, "threads": args.threads, "runs": []}
+               "replica_sha256": replica_hashes, "threads": args.threads, "runs": []}
     failed = False
     if not 0 <= args.baseline_delay_ms <= 1000:
         parser.error("provide a private one-way link delay between 0 and 1000 ms")
@@ -132,7 +139,7 @@ def main():
         config, result = directory / "analysis.yaml", directory / "result.json"
         write_config(base | {
             "threads": str(args.threads),
-            "fileList": [f"root://{host}:19121//events/{file}" for file in ("verified.root", "second.root")],
+            "fileList": [f"root://{host}:19121//events/{file}" for file in args.files],
             "rootInputBackend": "root" if lane == "root" else "xrd-adaptor",
             "xrdInitialLocateSeconds": "3", "xrdSourceProbeIntervalSeconds": "1", "xrdReadDiagnostics": "1",
             "xrdSiteOrigin": "lab", "xrdSiteRankingFile": str(ranking),
@@ -180,9 +187,13 @@ def main():
                       and valid["event_loops"] == 1)
         traffic = [dict((k, int(v)) for k, v in re.findall(r"(\w+)=(\d+)", line))
                    for line in log.read_text().splitlines() if line.startswith("[XrdAdaptor] read-traffic ")]
+        failure_stage = None
         if lane == "exhaust":
-            accepted = bool(events and exit_status == 1 and valid is None
-                            and "Input coverage is incomplete: RDFXrdFile::ReadForeground" in diagnostics)
+            if "Input coverage is incomplete: RDFXrdFile::ReadForeground" in diagnostics:
+                failure_stage = "foreground-read"
+            elif "XrdCl could not open" in diagnostics and '"status":"open_failed"' in diagnostics:
+                failure_stage = "open"
+            accepted = bool(events and exit_status == 1 and valid is None and failure_stage)
         else:
             accepted = parity and exit_status == 0 and (changer is None or bool(events))
         if lane in ("slow-recover", "disconnect"):
@@ -193,7 +204,7 @@ def main():
             accepted = False
         failed |= not accepted
         receipt["runs"].append({"lane": lane, "passed": accepted, "parity": parity, "exit_status": exit_status,
-                                "process": observed, "faults": events, "fault_errors": errors, "traffic": traffic,
+                                "failure_stage": failure_stage, "process": observed, "faults": events, "fault_errors": errors, "traffic": traffic,
                                 "site_link_bytes": {site: {direction: value - before[site][direction]
                                                          for direction, value in counters.items()}
                                                     for site, counters in after.items()}})

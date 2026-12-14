@@ -4,9 +4,15 @@ Use the immutable stage-two runtime
 `2b07b1e942dead256ab1f746b3f4e66ab203cee1` for the first independent SDK.
 Its working compatibility version is `1.1.1`. The installed native and
 relocated Python consumers passed the stage-two checks at this pin. Use
-standard ROOT for threaded remote reading at this revision. The performance
-branch contains ongoing transport changes and is unsuitable as a deployment
-identifier.
+standard ROOT for threaded remote reading at this revision. Preserve an
+existing Integration Challenge deployment pin.
+
+For a new deployment that needs the adaptor under implicit multithreading
+(IMT), the clean third-stage Core SDK is
+`3190ea02aeb7a907eb08041574658cc2ced49091`. It passed the Core-only native
+and Python test suites with and without the adaptor. The relocated Python
+SDK passed a multi-file remote session check. Select the pin explicitly and
+build into a distinct prefix. The performance branch is a moving reference.
 
 The frozen reference for reproduction is
 `423daba36b6ac02c39800c140e787e36ffc2845a`. Its previously accepted physics
@@ -61,7 +67,8 @@ See [Analyzer SDK installation](../ANALYZER_SDK.md).
   `RDF_ENABLE_XRD_ADAPTOR=ON` and matched XrdCl headers and libraries.
   For sequential jobs, qualify `rootInputBackend: xrd-adaptor` with the
   actual storage and shard layout before selecting it. The third-stage
-  slot-cache change will receive a separate immutable qualification pin.
+  pin uses ROOT-owned per-slot basket buffers for adaptor input under IMT.
+  Master-chain input optimization and next-file lookahead remain serial.
   [Input policy](../INPUT_CACHE.md) · [Adaptor configuration](../xrd-adaptor.md)
 - Create one Analyzer and one graph per job. Each graph runs once. Native
   authoring and the Python `AnalysisSession` budget paths need distinct

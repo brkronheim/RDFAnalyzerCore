@@ -2,6 +2,7 @@
 """Generate raw-ranked AGC references against the accepted affected shards."""
 
 import argparse
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
@@ -12,11 +13,37 @@ import subprocess
 import sys
 import time
 
-from agc_raw_margin_shards import bdt_residuals
+from agc_raw_margin_shards import bdt_residuals, merge_affected, run_result
 
 
 def read(path):
     return json.loads(path.read_text())
+
+
+def summarize(rows, candidate, raw_native, output):
+    """Reduce signed histogram moments by sample and scoring audits by shape."""
+    accepted = read(candidate / "receipt.json")["shards"]
+    audit_by_shape = defaultdict(Counter)
+    affected = []
+    for row in rows:
+        key = row["shard"]
+        shard = accepted[key]
+        expected = read(output / row["accepted_result"])
+        probability = run_result(candidate, shard)
+        affected.append((key, shard, expected, probability, None))
+        for shape, values in row["margin_audit"].items():
+            audit_by_shape[shape].update(values)
+    audit_total = Counter()
+    for values in audit_by_shape.values():
+        audit_total.update(values)
+    return {
+        "shards": len(rows),
+        "entries": sum(row["entries"] for row in rows),
+        "same_feature_audit": audit_total,
+        "same_feature_audit_by_shape": audit_by_shape,
+        "merged_samples": merge_affected(affected, raw_native),
+        "child_cpu_s": math.fsum(row["process"]["aggregate_cpu_s"] for row in rows),
+    }
 
 
 def main():
@@ -25,6 +52,8 @@ def main():
         parser.add_argument(f"--{name}", type=lambda p: Path(p).resolve(), required=True)
     parser.add_argument("--cpus", nargs="+", type=int, required=True)
     parser.add_argument("--shards", nargs="+", help="optional bounded subset of the affected manifest")
+    parser.add_argument("--summarize-only", action="store_true",
+                        help="aggregate existing validated receipts without reading inputs again")
     args = parser.parse_args()
     if len(set(args.cpus)) != len(args.cpus) or not set(args.cpus) <= os.sched_getaffinity(0):
         parser.error("choose distinct available CPUs")
@@ -38,6 +67,12 @@ def main():
     selected = args.shards or affected
     if not set(selected) <= set(affected) or len(set(selected)) != len(selected):
         parser.error("the replay must use unique already affected shards")
+    if args.summarize_only:
+        rows = [read(args.output / key / "receipt.json") for key in selected]
+        if [row["shard"] for row in rows] != selected:
+            raise ValueError("ranking receipts do not match the requested manifest")
+        write_json(args.output / "summary.json", summarize(rows, args.candidate, args.affected, args.output))
+        return
     accepted = read(args.candidate / "receipt.json")["shards"]
     worker = args.agc / "integrated/coffea_raw_audit.py"
     config = {"shards": selected, "cpus": args.cpus, "worker_sha256": digest(worker),
@@ -117,7 +152,8 @@ def main():
     order = sorted(selected, key=lambda key: -accepted[key]["expected_and_observed_entries"])
     with ThreadPoolExecutor(max_workers=len(args.cpus)) as workers:
         rows = list(workers.map(replay, order))
-    write_json(args.output / "report.json", {"configuration": config, "rows": rows, "wall_s": time.monotonic()-start})
+    write_json(args.output / "report.json", {"configuration": config, "rows": rows, "wall_s": time.monotonic() - start})
+    write_json(args.output / "summary.json", summarize(rows, args.candidate, args.affected, args.output))
 
 
 if __name__ == "__main__":
