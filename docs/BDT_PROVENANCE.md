@@ -25,3 +25,15 @@ negative infinity for the margin and the existing `-1` for the
 probability. Use the first maximum among enabled candidates in canonical
 row order to break exact margin ties. Existing `applyBDT` and
 `applyAllBDTs` call sites keep their probability outputs.
+
+
+## Score a pair of exclusive folds
+
+`BDTManager::applyFoldedBDT(output, input, firstModel, secondModel)` takes a
+shared row-major float feature column and the names of two configured models
+with identical ordered features. Each model's configured `runVar` must be a
+Boolean column, and at most one gate can accept each event and systematic
+state. A double acceptance is an execution error. With both gates false,
+one `-1` sentinel is returned per input row. The output contains the selected
+model's probabilities in input order. This API books a single output and
+records both models and both gates in the observed graph.

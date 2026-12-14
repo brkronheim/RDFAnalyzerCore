@@ -1,5 +1,6 @@
 #include <OnnxManager.h>
 #include <SystematicBundle.h>
+#include <detail/InferenceBatch.h>
 #include <test_util.h>
 #include <ConfigurationManager.h>
 #include <DataManager.h>
@@ -15,6 +16,22 @@
 #include <api/ManagerContext.h>
 #include <SystematicManager.h>
 #include <ROOT/TThreadExecutor.hxx>
+
+TEST(InferenceBatchTest, ReusedScratchClearsPreviousRowsAndKeepsBitwiseIdentity) {
+  rdf::detail::InferenceBatchRows rows;
+  const auto inactive = rdf::detail::InferenceBatchRows::disabled;
+  const ROOT::VecOps::RVec<float> inputs{0.f, -0.f, 0.f, 3.f};
+  rows.assign(inputs, 1, {true, true, true, false});
+  EXPECT_EQ(rows.representatives, (std::vector<std::size_t>{0, 1}));
+  EXPECT_EQ(rows.rowForVariation, (std::vector<std::size_t>{0, 1, 0, inactive}));
+  rows.assign(inputs, 1, {false, false, true, true});
+  EXPECT_EQ(rows.representatives, (std::vector<std::size_t>{2, 3}));
+  EXPECT_EQ(rows.rowForVariation, (std::vector<std::size_t>{inactive, inactive, 0, 1}));
+  rows.assign(inputs, 1, {true, false, true, false}, false);
+  EXPECT_EQ(rows.representatives, (std::vector<std::size_t>{0, 2}));
+  rows.assign(inputs, 1, {false, false, false, false});
+  EXPECT_TRUE(rows.representatives.empty());
+}
 
 /**
  * @file testOnnxManager.cc

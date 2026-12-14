@@ -34,6 +34,12 @@ remain `RVec<float>`. Nonfinite or unrepresentable outputs still fail. Set this
 before booking corrections; existing columns retain their booked types.
 
 `bdtInputLayout=scalar|flatRows` selects BDTManager input layout (default `scalar`).
+
+`bdtNodeLayout=separate|packed` controls the binary FastForest traversal
+representation (default `separate`). Packed traversal groups a split's feature
+index, threshold and two child indices. It retains the original FastForest
+object for `getBDT()` and adds typically 16 bytes per split node. Both layouts
+use the same comparisons, float32 base response and tree accumulation order.
 `flatRows` consumes a predefined event-local `input_<model>` `RVec<float>` whose
 row width/order follows `inputVariables`, and returns one float score per row.
 Empty inputs are allowed and invalid dimensions fail. An inactive gate returns
