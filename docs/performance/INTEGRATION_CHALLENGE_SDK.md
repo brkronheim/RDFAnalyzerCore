@@ -1,5 +1,17 @@
 # Core SDK handoff for the CMS Integration Challenge
 
+For an independent new standard-ROOT deployment, the tested v1.2.0
+candidate runtime is `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Both
+Core-only installed SDK variants passed the configured suites,
+standalone C++ and ONNX consumers, and relocated Python sessions. Use
+the compatible compiler, ROOT and Python runtime described in the
+[candidate installation instructions](../releases/v1.2.0/INSTALLATION.md).
+Rebuild native binaries and plugins and stage the new pin in its own
+prefix. Keep the currently deployed Integration Challenge pin and
+its jobs in place. The latest
+[qualification record](../releases/v1.2.0/QUALIFICATION.md) tracks
+the production, optional adaptor and exact CMS-lock boundaries.
+
 Use the immutable stage-two runtime
 `2b07b1e942dead256ab1f746b3f4e66ab203cee1` for the first independent SDK.
 Its working compatibility version is `1.1.1`. The installed native and
@@ -30,6 +42,7 @@ find the archive in its existing dependency location.
 ```sh
 git worktree add --detach ../RDFAnalyzerCore-ic-sdk 2b07b1e942dead256ab1f746b3f4e66ab203cee1
 cd ../RDFAnalyzerCore-ic-sdk
+git submodule update --init --recursive
 export RDF_CVMFS_ROOT_RELEASE=6.40.04
 source env.sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
