@@ -326,6 +326,8 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
   if (!depth) throw std::runtime_error("xrdReadPipelineDepth must be 1 to 4");
   const auto hedgeMs = integer("xrdReadHedgeDelayMs", 50, 1000);
   const auto diagnostics = integer("xrdReadDiagnostics", 0, 1);
+  const auto locateSeconds = integer("xrdInitialLocateSeconds", 3, 10);
+  rdf::xrd::configureXrdInitialLocate(locateSeconds);
   rdf::xrd::configureXrdReadScheduling(depth, hedgeMs, diagnostics != 0,
       adaptive ? rdf::xrd::XrdReadPolicy::Adaptive : rdf::xrd::XrdReadPolicy::Legacy);
   rdf::xrd::registerXrdAdaptor();
@@ -339,7 +341,8 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
             << readTimeoutSeconds << " s, initial-open timeout="
             << openTimeoutSeconds << " s, exploration site enabled="
             << (explorationShare > 0 ? "yes" : "no")
-            << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs << " ms)\n";
+            << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs
+            << " ms, configured initial locate deadline=" << locateSeconds << " s)\n";
 #endif
 }
 

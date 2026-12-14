@@ -61,6 +61,7 @@ std::atomic<std::uint64_t> nextManagerId{1};
 thread_local bool backgroundRead = false;
 std::atomic<unsigned> pipelineDepth{2};
 std::atomic<unsigned> hedgeDelayMs{50};
+std::atomic<unsigned> initialLocateSeconds{3};
 std::atomic<bool> readDiagnostics{false};
 std::atomic<XrdReadPolicy> readPolicy{XrdReadPolicy::Adaptive};
 
@@ -1483,6 +1484,10 @@ void configureXrdReadScheduling(unsigned depth, unsigned delay, bool diagnostics
   readDiagnostics = diagnostics;
 }
 
+void configureXrdInitialLocate(unsigned timeoutSeconds) {
+  initialLocateSeconds = std::min(timeoutSeconds, 10U);
+}
+
 XrdSourceManager::XrdSourceManager(std::string url, unsigned probeIntervalSeconds,
                                    std::size_t prefetchCacheBytes,
                                    unsigned readTimeoutSeconds)
@@ -1513,7 +1518,7 @@ XrdSourceManager::XrdSourceManager(std::string url,
     const auto parsed = std::strtoul(value, &end, 10);
     return end && !*end && *value != '-' ? static_cast<unsigned>(std::min<unsigned long>(parsed, cap)) : fallback;
   };
-  const unsigned locateSeconds = envSeconds("RDF_XRD_LOCATE_TIMEOUT_SECONDS", 3, 10);
+  const unsigned locateSeconds = envSeconds("RDF_XRD_LOCATE_TIMEOUT_SECONDS", initialLocateSeconds, 10);
   const unsigned candidateSeconds = std::max(1U, std::min(openTimeoutSeconds_,
       envSeconds("RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS", 8, 30)));
   const XrdCl::URL initialUrl(url_);

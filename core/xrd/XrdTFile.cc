@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -15,6 +17,22 @@
 #include <vector>
 
 ClassImp(RDFXrdFile);
+
+struct RDFXrdFile::ReadTelemetry {
+  using Clock = std::chrono::steady_clock;
+  struct Reads {
+    unsigned long long calls = 0, ranges = 0, bytes = 0;
+    unsigned long long successfulBytes = 0, failures = 0, elapsedNs = 0;
+  };
+  Reads demand, prefetch;
+  Clock::time_point started = Clock::now();
+  unsigned long long acquireNs = 0, initNs = 0;
+  bool transportAcquired = false;
+
+  static unsigned long long elapsedNs(Clock::time_point since) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - since).count();
+  }
+};
 
 RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
                        Int_t compress, Int_t /*netopt*/)
@@ -37,7 +55,17 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
   }
 
   try {
+    static const bool trace = [] {
+      const char *value = std::getenv("RDF_XRD_FILE_TELEMETRY");
+      return value && std::strcmp(value, "1") == 0;
+    }();
+    if (trace) readTelemetry_ = std::make_unique<ReadTelemetry>();
     sourceManager_ = rdf::xrd::acquireXrdSourceManager(path);
+    if (readTelemetry_) {
+      readTelemetry_->acquireNs = ReadTelemetry::elapsedNs(readTelemetry_->started);
+      readTelemetry_->transportAcquired = true;
+      readTelemetry_->started = ReadTelemetry::Clock::now();
+    }
     fRealName = path;
     // Keep ROOT's internal suffix through Init(): it removes the suffix and
     // disables global TFile registration for this open.
@@ -45,7 +73,13 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
     fWritable = kFALSE;
     fD = 0; // XrdCl owns the transport; ROOT only needs an open-file marker.
     Init(kFALSE);
+    if (readTelemetry_) readTelemetry_->initNs = ReadTelemetry::elapsedNs(readTelemetry_->started);
   } catch (...) {
+    if (readTelemetry_) {
+      auto &phase = readTelemetry_->transportAcquired ? readTelemetry_->initNs : readTelemetry_->acquireNs;
+      phase = ReadTelemetry::elapsedNs(readTelemetry_->started);
+      emitReadTelemetry("open_failed");
+    }
     MakeZombie();
     gDirectory = gROOT;
     throw;
@@ -53,6 +87,41 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
 }
 
 RDFXrdFile::~RDFXrdFile() { Close(); }
+
+bool RDFXrdFile::readRanges(const std::vector<rdf::xrd::ReadRange> &ranges, bool prefetch) {
+  if (!readTelemetry_) return sourceManager_->readv(ranges, prefetch);
+  auto &reads = prefetch ? readTelemetry_->prefetch : readTelemetry_->demand;
+  unsigned long long bytes = 0;
+  for (const auto &range : ranges) bytes += range.length;
+  ++reads.calls;
+  reads.ranges += ranges.size();
+  reads.bytes += bytes;
+  const auto started = ReadTelemetry::Clock::now();
+  const bool ok = sourceManager_->readv(ranges, prefetch);
+  reads.elapsedNs += ReadTelemetry::elapsedNs(started);
+  if (ok) reads.successfulBytes += bytes;
+  else ++reads.failures;
+  return ok;
+}
+
+void RDFXrdFile::emitReadTelemetry(const char *status) const noexcept {
+  if (!readTelemetry_) return;
+  const auto &t = *readTelemetry_;
+  const auto transport = sourceManager_ ?
+      static_cast<unsigned long long>(sourceManager_->instanceId()) : 0;
+  std::fprintf(stderr,
+      "[RDFTelemetry] {\"schema\":\"rdf.xrd_file.v1\",\"transport_id\":%llu,"
+      "\"lifetime\":\"root_file_handle\",\"status\":\"%s\",\"background\":%s,"
+      "\"transport_acquire_ns\":%llu,\"root_init_ns\":%llu,"
+      "\"demand\":{\"calls\":%llu,\"ranges\":%llu,\"requested_bytes\":%llu,"
+      "\"delivered_bytes\":%llu,\"failed_calls\":%llu,\"elapsed_ns\":%llu},"
+      "\"prefetch\":{\"calls\":%llu,\"ranges\":%llu,\"requested_bytes\":%llu,"
+      "\"successful_request_bytes\":%llu,\"failed_calls\":%llu,\"elapsed_ns\":%llu}}\n",
+      transport, status, background_ ? "true" : "false", t.acquireNs, t.initNs,
+      t.demand.calls, t.demand.ranges, t.demand.bytes, t.demand.successfulBytes,
+      t.demand.failures, t.demand.elapsedNs, t.prefetch.calls, t.prefetch.ranges,
+      t.prefetch.bytes, t.prefetch.successfulBytes, t.prefetch.failures, t.prefetch.elapsedNs);
+}
 
 Bool_t RDFXrdFile::ReadBuffer(char *buffer, Int_t length) {
   return ReadBuffer(buffer, position_, length);
@@ -69,7 +138,7 @@ Bool_t RDFXrdFile::ReadBuffer(char *buffer, Long64_t position, Int_t length) {
   if (length == 0) return kFALSE;
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position),
                                   static_cast<std::uint32_t>(length), buffer};
-  if (!sourceManager_->readv({range}, false)) {
+  if (!readRanges({range}, false)) {
     Error("ReadBuffer", "XrdCl read failed at offset %lld for %d bytes",
           position, length);
     return kTRUE;
@@ -88,7 +157,7 @@ Bool_t RDFXrdFile::ReadBufferAsync(Long64_t position, Int_t length) {
   if (length == 0) return kFALSE;
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position),
                                   static_cast<std::uint32_t>(length), nullptr};
-  if (!sourceManager_->readv({range}, true)) {
+  if (!readRanges({range}, true)) {
     Error("ReadBufferAsync", "XrdCl prefetch failed at offset %lld for %d bytes",
           position, length);
     return kTRUE;
@@ -120,7 +189,7 @@ Bool_t RDFXrdFile::ReadBuffers(char *buffer, Long64_t *positions,
     total += lengths[i];
   }
   const bool prefetch = buffer == nullptr;
-  if (!sourceManager_->readv(ranges, prefetch)) {
+  if (!readRanges(ranges, prefetch)) {
     Error("ReadBuffers", "XrdCl %s failed for %d ranges",
           prefetch ? "prefetch" : "vector read", count);
     return kTRUE;
@@ -144,6 +213,7 @@ Bool_t RDFXrdFile::IsOpen() const {
 void RDFXrdFile::Close(Option_t *option) {
   if (closed_) return;
   TFile::Close(option);
+  emitReadTelemetry(IsZombie() ? "zombie_closed" : "closed");
   closed_ = true;
   // A warmed file and the active TChain reader can share this transport.
   // Closing one file must not stop its peer; the last owner stops the manager.
@@ -160,7 +230,7 @@ Int_t RDFXrdFile::SysRead(Int_t, void *buffer, Int_t length) {
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position_),
                                   static_cast<std::uint32_t>(length),
                                   static_cast<char *>(buffer)};
-  if (!sourceManager_->readv({range}, false)) return -1;
+  if (!readRanges({range}, false)) return -1;
   position_ += length;
   fOffset = position_;
   fBytesRead += length;

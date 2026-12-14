@@ -34,6 +34,7 @@ bool isBackgroundRead();
 enum class XrdReadPolicy { Adaptive, Legacy };
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics, XrdReadPolicy policy);
+void configureXrdInitialLocate(unsigned timeoutSeconds);
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics = false);
 // Empty file/origin use RDF_XRD_SITE_RANKING_FILE / RDF_XRD_SITE_ORIGIN.
@@ -67,6 +68,7 @@ public:
 
   bool readv(const std::vector<ReadRange> &ranges, bool prefetch);
   std::uint64_t size() const { return fileSize_; }
+  std::uint64_t instanceId() const { return instanceId_; }
   void startDiscovery();
   void stop();
   bool isStopped() const { return stopped_.load(); }

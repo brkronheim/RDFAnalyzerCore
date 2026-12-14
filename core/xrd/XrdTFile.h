@@ -32,6 +32,10 @@ protected:
                 Long_t *modtime) override;
 
 private:
+  struct ReadTelemetry;
+  bool readRanges(const std::vector<rdf::xrd::ReadRange> &ranges, bool prefetch);
+  void emitReadTelemetry(const char *status) const noexcept;
+  std::unique_ptr<ReadTelemetry> readTelemetry_; //!
   std::shared_ptr<rdf::xrd::XrdSourceManager> sourceManager_; //!
   Long64_t position_ = 0; //!
   bool closed_ = false; //!

@@ -97,7 +97,11 @@ Located candidates also seed ordinary replica discovery after the initial open.
 
 Library-level environment controls work with existing analysis executables:
 
-* `RDF_XRD_LOCATE_TIMEOUT_SECONDS=3`: discovery deadline, capped at 10 seconds;
+* `xrdInitialLocateSeconds` sets the initial discovery deadline in a worker
+  configuration. It defaults to three seconds and accepts zero through ten.
+  Zero starts with a direct XrdCl open and leaves retry and read-time discovery
+  available. The existing `RDF_XRD_LOCATE_TIMEOUT_SECONDS` environment variable
+  overrides the configuration when present.
   `0` disables ranked initial discovery and restores ordinary global opens.
 * `RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS=8`: ranked connection deadline, capped
   at 30 seconds and bounded by the configured open timeout (minimum one second).
@@ -561,3 +565,18 @@ file manager retains the separately ranked Locate catalogue for standby
 discovery. Exhausting the initial shortlist or removing a failed primary no
 longer discards its untried endpoints. Existing endpoint cooldown,
 site-level race limits, and global fallback still govern their use.
+
+## RDFXrdFile telemetry
+
+`RDF_XRD_FILE_TELEMETRY=1` emits one `[RDFTelemetry]` JSON record per
+`RDFXrdFile` handle when it closes or its adaptor open fails. The record
+contains the process-local transport ID, transport acquisition and ROOT
+initialization time in nanoseconds, and separate demand and prefetch read
+counts, range counts, payload bytes and time in the adaptor call. Handles
+can share a transport ID. A request's elapsed time includes cache lookup,
+copies and XrdCl completion waits. ROOT initialization time can include
+reads and overlaps those read counters. Successful prefetch bytes measure
+request payload accepted by the adaptor. Demand delivered bytes measure
+successful calls at the ROOT file boundary. Correlate with transport-level
+read audit measurements using the transport ID. The record omits URLs,
+paths and endpoints.
