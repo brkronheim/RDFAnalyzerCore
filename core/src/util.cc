@@ -322,6 +322,9 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
       probeSeconds, static_cast<std::size_t>(cacheMB) * 1024 * 1024,
       preferredSiteBand, explorationShare, maxReadSources,
       readTimeoutSeconds, openTimeoutSeconds);
+  const auto readsPerSite = integer("xrdReadSiteConcurrency", 2, 8);
+  if (readsPerSite < 2) throw std::runtime_error("xrdReadSiteConcurrency must be 2 to 8");
+  rdf::xrd::configureXrdReadSiteConcurrency(readsPerSite);
   const auto depth = integer("xrdReadPipelineDepth", 2, 4);
   if (!depth) throw std::runtime_error("xrdReadPipelineDepth must be 1 to 4");
   const auto hedgeMs = integer("xrdReadHedgeDelayMs", 50, 1000);
@@ -341,6 +344,7 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
             << readTimeoutSeconds << " s, initial-open timeout="
             << openTimeoutSeconds << " s, exploration site enabled="
             << (explorationShare > 0 ? "yes" : "no")
+            << ", simultaneous full reads per site=" << readsPerSite
             << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs
             << " ms, configured initial locate deadline=" << locateSeconds << " s)\n";
 #endif

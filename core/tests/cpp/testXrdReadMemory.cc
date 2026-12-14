@@ -202,6 +202,18 @@ TEST(XrdReadMemory, PipelineDrainsOtherWritersBeforeRethrowing) {
   EXPECT_TRUE(written);
 }
 
+TEST(XrdReadMemory, ExpandedSiteConcurrencyRemainsBounded) {
+  configureXrdReadSiteConcurrency(4);
+  struct Restore { ~Restore() { configureXrdReadSiteConcurrency(2); } } restore;
+  auto &monitor = SiteQualityMonitor::instance();
+  const std::string site = "expanded-site-test";
+  EXPECT_TRUE(monitor.beginFullRead(site, true));
+  for (unsigned i = 0; i < 3; ++i) EXPECT_TRUE(monitor.beginFullRead(site, false));
+  EXPECT_FALSE(monitor.beginFullRead(site, false));
+  for (unsigned i = 0; i < 3; ++i) monitor.endFullRead(site);
+  monitor.endFullRead(site);
+}
+
 TEST(XrdReadMemory, BackgroundReadsLeaveDemandCapacityAndSiteSlot) {
   detail::ReadMemoryBudget budget;
   auto speculative = budget.tryReserve(48 * 1024 * 1024, true);

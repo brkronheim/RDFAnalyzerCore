@@ -45,7 +45,8 @@ constexpr std::size_t kMaxSourcesPerFile = 8;
 constexpr std::size_t kMaxPrefetchEntries = 4096;
 constexpr std::uint64_t kMaxExplorationBytesPerRead = 2ULL * 1024 * 1024;
 // Permit one active-file and one lookahead-file full read to share a site.
-constexpr unsigned kMaxFullReadsPerSite = 2;
+constexpr unsigned kDefaultFullReadsPerSite = 2;
+std::atomic<unsigned> fullReadsPerSite{kDefaultFullReadsPerSite};
 // Small concurrent windows can consume few payload bytes but still multiply
 // transport work across many files. Reserve this limit only for stall rescues.
 constexpr unsigned kMaxAdaptiveHedgesPerProcess = 2;
@@ -646,7 +647,7 @@ public:
   bool beginFullRead(const std::string &site, bool background = false) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto &inFlight = fullReadsInFlight_[site];
-    if (inFlight >= (background ? 1U : kMaxFullReadsPerSite)) return false;
+    if (inFlight >= (background ? 1U : fullReadsPerSite.load())) return false;
     ++inFlight;
     return true;
   }
@@ -1251,17 +1252,19 @@ struct XrdSourceManager::PendingRead {
       ownedBuffers.clear();
       memory.reset();
     }
-    std::ostringstream result;
-    result << std::fixed << std::setprecision(3)
-           << "[XrdAdaptor] full read result handle=" << managerId
-           << " window=" << windowId << " role=" << role << " site=" << source->site << " server="
-           << (source->server.empty() ? "<unknown>" : source->server)
-           << " status=" << (finalSuccess ? "ok" : "failed")
-           << " winner=" << (won ? "yes" : "no")
-           << " bytes=" << totalBytes << " elapsed_s=" << elapsedSeconds
-           << " quality_ms=" << health.qualityMs << " data_used="
-           << (won ? "yes" : "no");
-    logLine(result.str(), finalSuccess ? LogLevel::Info : LogLevel::Error);
+    if (readDiagnostics || !finalSuccess || hedgeAttempt || sourceIndex > 0) {
+      std::ostringstream result;
+      result << std::fixed << std::setprecision(3)
+             << "[XrdAdaptor] full read result handle=" << managerId
+             << " window=" << windowId << " role=" << role << " site=" << source->site << " server="
+             << (source->server.empty() ? "<unknown>" : source->server)
+             << " status=" << (finalSuccess ? "ok" : "failed")
+             << " winner=" << (won ? "yes" : "no")
+             << " bytes=" << totalBytes << " elapsed_s=" << elapsedSeconds
+             << " quality_ms=" << health.qualityMs << " data_used="
+             << (won ? "yes" : "no");
+      logLine(result.str(), finalSuccess ? LogLevel::Info : LogLevel::Error);
+    }
     slot.reset();
   }
 
@@ -1492,6 +1495,10 @@ void configureXrdReadScheduling(unsigned depth, unsigned delay, bool diagnostics
   pipelineDepth = std::clamp(depth, 1U, 4U);
   hedgeDelayMs = std::min(delay, 1000U);
   readDiagnostics = diagnostics;
+}
+
+void configureXrdReadSiteConcurrency(unsigned maximum) {
+  fullReadsPerSite = std::clamp(maximum, 2U, 8U);
 }
 
 void configureXrdInitialLocate(unsigned timeoutSeconds) {
@@ -2216,10 +2223,10 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     const double elapsedMs = std::chrono::duration<double, std::milli>(
                                  std::chrono::steady_clock::now() - readStarted)
                                  .count();
-    // Report every async-prefetch request, plus the first demand read, handoff
-    // hits, and slow demand reads. This keeps routine fast reads quiet while
-    // exposing the requests most likely to contribute to reader stalls.
-    if (!prefetch && demandSequence != 1 && handoffBytes == 0 && elapsedMs < 100.)
+    // Keep startup, stalls and failures visible without formatting hot-path
+    // diagnostics. Detailed tracing includes every prefetch and handoff.
+    if (!readDiagnostics && demandSequence != 1 && elapsedMs < 100. &&
+        (std::strcmp(status, "ok") == 0 || std::strcmp(status, "handoff") == 0))
       return;
     std::ostringstream timingLog;
     timingLog << std::fixed << std::setprecision(3)
@@ -2250,7 +2257,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
 
   readTraffic().handoffBytes += handoffBytes;
   if (pieces.empty()) {
-    if (handoffBytes > 0) {
+    if (readDiagnostics && handoffBytes > 0) {
       std::ostringstream cacheLog;
       cacheLog << "[XrdAdaptor] handoff cache satisfied request handle="
                << instanceId_ << " file=" << url_ << " bytes="
@@ -2345,7 +2352,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
                 std::to_string(instanceId_) + " site=" + source->site +
                 " server=" + source->server +
                 " reason=site-full-read-limit cap=" +
-                std::to_string(kMaxFullReadsPerSite));
+                std::to_string(fullReadsPerSite.load()));
       return false;
     }
 
@@ -2398,14 +2405,16 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     nextBackupAt = attempt->started + delay;
     fullAttempts.push_back(attempt);
 
-    std::ostringstream queued;
-    queued << "[XrdAdaptor] full read queued handle=" << instanceId_
-           << " window=" << requestSequence << " role=" << attempt->role << " site=" << source->site
-           << " server=" << source->server << " bytes=" << networkBytes
-           << " policy=" << (policy == XrdReadPolicy::Adaptive ? "adaptive" : "legacy")
-           << " hedge=" << hedge << " backup_delay_ms=" << delay.count()
-           << " async=1 data_buffer=private";
-    logLine(queued.str());
+    if (readDiagnostics || attempt->hedgeAttempt || attempt->sourceIndex > 0) {
+      std::ostringstream queued;
+      queued << "[XrdAdaptor] full read queued handle=" << instanceId_
+             << " window=" << requestSequence << " role=" << attempt->role << " site=" << source->site
+             << " server=" << source->server << " bytes=" << networkBytes
+             << " policy=" << (policy == XrdReadPolicy::Adaptive ? "adaptive" : "legacy")
+             << " hedge=" << hedge << " backup_delay_ms=" << delay.count()
+             << " async=1 data_buffer=private";
+      logLine(queued.str());
+    }
 
     for (std::size_t first = 0; first < pieces.size();
          first += kMaxChunksPerRequest) {
@@ -2666,7 +2675,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
       handoffStoredBytes += piece->range.length;
     }
   }
-  if (slotDeferrals || budgetDeferrals || hedgeDeferrals) {
+  if (readDiagnostics && (slotDeferrals || budgetDeferrals || hedgeDeferrals)) {
     std::ostringstream contention;
     contention << "[XrdAdaptor] read scheduling handle=" << instanceId_
                << " background=" << background << " slot_deferrals=" << slotDeferrals

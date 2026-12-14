@@ -53,6 +53,7 @@ xrdMaxReadSources: 2
 xrdReadTimeoutSeconds: 120
 xrdOpenTimeoutSeconds: 30
 xrdReadPipelineDepth: 2
+xrdReadSiteConcurrency: 2
 xrdReadPolicy: adaptive
 xrdReadHedgeDelayMs: 50
 xrdReadDiagnostics: 0
@@ -341,10 +342,14 @@ ranges remain newest. The 64 MiB private-payload budget is unchanged.
 
 Future-file warmup has background priority, including reads issued by ROOT's
 prefetch helper for the warm file. Active-file asynchronous prefetch keeps
-demand priority. Background and backup requests cannot allocate the last
-16 MiB of the shared budget or occupy the second per-site full-read slot.
-These are non-preemptive limits: requests already submitted must drain safely.
-This reserves capacity for active reads without increasing the payload budget.
+demand priority. `xrdReadSiteConcurrency` permits 2 through 8 simultaneous
+full reads per scored site per process (default 2). This limit is shared by
+concurrent readers and is independent of the per-logical-read pipeline depth.
+A background request can start only while the site has no full read in
+flight. Background and backup requests leave the last 16 MiB of the shared
+budget for foreground demand. Requests already submitted drain safely under
+these non-preemptive limits. The policy leaves the process payload budget
+unchanged.
 
 #### Read policy
 
@@ -394,8 +399,9 @@ retained lookahead opens are capped by this setting. Files reached before an
 open completes join the existing pooled open. IMT disables this lookahead.
 
 Set `xrdReadDiagnostics=1` for per-request and replica diagnostics on workers;
-normally worker logs suppress successful low-level adaptor messages. Scheduling
-diagnostics include memory-budget and per-site slot deferral counts. Collect
+default logs retain failures, replica attempts, slow reads and startup
+configuration. Scheduling diagnostics include memory-budget and per-site
+slot deferral counts. Collect
 these selectively when measuring contention and duplicate traffic.
 
 `xrdPrefetchCacheMB` caps the temporary warmup ROOT cache and each URL-keyed

@@ -35,6 +35,7 @@ enum class XrdReadPolicy { Adaptive, Legacy };
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics, XrdReadPolicy policy);
 void configureXrdInitialLocate(unsigned timeoutSeconds);
+void configureXrdReadSiteConcurrency(unsigned maximum);
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics = false);
 // Empty file/origin use RDF_XRD_SITE_RANKING_FILE / RDF_XRD_SITE_ORIGIN.
