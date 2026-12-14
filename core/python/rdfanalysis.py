@@ -309,7 +309,7 @@ class Analysis:
         if getattr(rdfanalyzer,'python_authoring_api_version',0)<_NATIVE_API_VERSION:
             raise RuntimeError('Native rdfanalyzer is older than this Python frontend; rebuild/install both from the same build')
         if config.strict_systematics and getattr(rdfanalyzer, 'python_authoring_api_version', 0) < 5:
-            raise RuntimeError('Strict systematics requires the v1.1.1 native module; rebuild/install both from the same build')
+            raise RuntimeError('Strict systematics requires native strict-graph support; rebuild/install both modules from the same build')
         self.config = config
         self._native_functions = []
         self._numba_bridges = []
@@ -1153,6 +1153,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
         source_entry_ranges = 64000 <= root_version < 64100 or root_version == 64199
     if 'rdfanalyzer' in modules:
         native=modules['rdfanalyzer']
+        report['native_build'] = getattr(native, 'build_info', None)
         def native_api():
             if getattr(native,'python_authoring_api_version',0)<_NATIVE_API_VERSION:
                 raise RuntimeError('Native authoring API version is older than this frontend; rebuild/install rdfanalyzer and rdfanalysis together')
@@ -1179,8 +1180,8 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
                 return load('rdfanalyzer_cms')
             check('CMS authoring',cms_api)
     if numba:
-        for name in ('numba','cffi'):check(name,lambda name=name:load(name))
-        if {'ROOT','numba','cffi'}<=modules.keys():
+        for name in ('numba','llvmlite','cffi'):check(name,lambda name=name:load(name))
+        if {'ROOT','numba','llvmlite','cffi'}<=modules.keys():
             def jit_probe():
                 root=modules['ROOT']
                 def square(value):return value*value
@@ -1191,7 +1192,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
                 return {'sum':value,'events':3,'owner_alive':owner is not None}
             check('ROOT/Numba execution bridge',jit_probe)
     if not report['passed']:
-        report['remedy']='Source the ROOT/build environment, use its matching Python ABI, install optional authoring dependencies, rebuild rdfanalyzer, and set the installed or build Python module path.'
+        report['remedy']='Source the ROOT/build environment, use its matching Python ABI, install optional authoring dependencies, rebuild rdfanalyzer, and set the installed or build Python module path. On Linux, run ldd on the trusted native executable or module in the worker environment to identify unresolved shared libraries.'
     return report
 
 

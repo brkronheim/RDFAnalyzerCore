@@ -2,6 +2,10 @@
 
 # A deliberately bounded core-only CPU SDK; no package lookup downloads or builds.
 set(_rdf_sdk_prefix "${PACKAGE_PREFIX_DIR}")
+set(RDFAnalyzerCore_VERSION "@PROJECT_VERSION@")
+set(RDFAnalyzerCore_GIT_HASH "@RDFANALYZER_GIT_HASH@")
+set(RDFAnalyzerCore_GIT_DIRTY "@RDFANALYZER_GIT_DIRTY@")
+set(RDFAnalyzerCore_BUILD_TIMESTAMP "@RDFANALYZER_BUILD_TIMESTAMP@")
 if(TARGET RDFAnalyzer::Core)
     get_target_property(_rdf_sdk_existing RDFAnalyzer::Core RDF_SDK_PREFIX)
     if(NOT _rdf_sdk_existing STREQUAL _rdf_sdk_prefix)

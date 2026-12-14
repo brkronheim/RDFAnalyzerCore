@@ -2534,6 +2534,13 @@ PYBIND11_MODULE(rdfanalyzer, m) {
     
     // Version info
     m.attr("__version__") = RDFANALYZER_VERSION;
+    py::dict buildInfo;
+    buildInfo["version"] = RDFANALYZER_VERSION;
+    buildInfo["git_hash"] = RDFANALYZER_GIT_HASH;
+    buildInfo["git_dirty"] = RDFANALYZER_GIT_DIRTY;
+    buildInfo["build_timestamp"] = RDFANALYZER_BUILD_TIMESTAMP;
+    buildInfo["compiler"] = RDFANALYZER_COMPILER;
+    m.attr("build_info") = std::move(buildInfo);
 
     // Plotting calculations and rendering run entirely in C++.
     py::enum_<PlotKind>(m, "PlotKind")
