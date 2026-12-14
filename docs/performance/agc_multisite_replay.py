@@ -33,10 +33,10 @@ def change_link(fixture, site, action):
     subprocess.run(command, check=True, capture_output=True)
 
 
-def inject_fault(fixture, lane, log, stop, events):
+def inject_fault(fixture, lane, log, stop, events, exhaust_during_root_open):
     start = time.monotonic()
     primary = re.compile(r"full read result handle=(\d+).*site=private-([ab]) .*status=ok winner=yes bytes=(\d+)")
-    queued = re.compile(r"full read queued handle=(\d+).*site=private-([ab]) .*bytes=([0-9]{6,})")
+    queued = re.compile(r"full read queued handle=(\d+) window=(\d+).*site=private-([ab]) .*bytes=(\d+)")
     seen_primary = {}
     with log.open() as stream:
         matched = None
@@ -48,22 +48,28 @@ def inject_fault(fixture, lane, log, stop, events):
                     seen_primary[identity] = seen_primary.get(identity, 0) + int(success[3])
                 request = queued.search(line)
                 if request:
-                    advanced = seen_primary.get((request[1], request[2]), 0)
-                    # Force exhaustion after initial tree metadata has been read.
-                    required = 2_000_000 if lane == "exhaust" else 1
-                    if advanced >= required:
+                    advanced = seen_primary.get((request[1], request[3]), 0)
+                    if lane == "exhaust" and exhaust_during_root_open:
+                        # A later fixture file is already connected and its
+                        # fourth request is still reading ROOT metadata.
+                        trigger = (int(request[1]) > 1 and int(request[2]) == 4
+                                   and advanced > 0 and int(request[4]) < 65_536)
+                    else:
+                        required = 2_000_000 if lane == "exhaust" else 1
+                        trigger = int(request[4]) >= 100_000 and advanced >= required
+                    if trigger:
                         matched = request
                         break
     if matched is None:
         return
-    handle, active = matched[1], matched[2]
+    handle, active = matched[1], matched[3]
     alternate = "b" if active == "a" else "a"
 
     def change(site, action):
         change_link(fixture, site, action)
         events.append({"site": site, "action": action, "seconds": time.monotonic() - start,
                         "handle": int(handle), "prior_successful_bytes": seen_primary[(handle, active)],
-                       "in_flight_window_bytes": int(matched[3])})
+                       "in_flight_window_bytes": int(matched[4])})
 
     if lane == "slow-recover":
         change(active, "slow")
@@ -91,7 +97,11 @@ def main():
     parser.add_argument("--files", nargs="+", default=("verified.root", "second.root"))
     parser.add_argument("--lanes", nargs="+", default=("root", "ranked", "slow-recover", "disconnect", "exhaust"),
                         choices=("root", "ranked", "slow-recover", "disconnect", "exhaust"))
+    parser.add_argument("--exhaust-during-root-open", action="store_true",
+                        help="target an in-flight metadata read on a later fixture file")
     args = parser.parse_args()
+    if args.exhaust_during_root_open and "exhaust" not in args.lanes:
+        parser.error("the root-open witness requires the exhaust lane")
     sys.path.insert(0, str(args.agc / "benchmarks"))
     from agc_compare import compare, digest
     from process_metrics import run_monitored
@@ -155,7 +165,7 @@ def main():
 
         def inject():
             try:
-                inject_fault(fixture, lane, log, stopped, events)
+                inject_fault(fixture, lane, log, stopped, events, args.exhaust_during_root_open)
             except subprocess.CalledProcessError as error:
                 errors.append(str(error))
 
@@ -188,7 +198,15 @@ def main():
         traffic = [dict((k, int(v)) for k, v in re.findall(r"(\w+)=(\d+)", line))
                    for line in log.read_text().splitlines() if line.startswith("[XrdAdaptor] read-traffic ")]
         failure_stage = None
+        interrupted_root_open = []
         if lane == "exhaust":
+            for line in diagnostics.splitlines():
+                if not line.startswith("[RDFTelemetry] "):
+                    continue
+                item = json.loads(line.split(" ", 1)[1])
+                if (item["schema"] == "rdf.xrd_file.v1" and item["status"] == "open_failed"
+                        and item["transport_id"] and item["root_init_ns"] and item["demand"]["failed_calls"]):
+                    interrupted_root_open.append(item)
             if "Input coverage is incomplete: RDFXrdFile::ReadForeground" in diagnostics:
                 failure_stage = "foreground-read"
             elif any(f"Input coverage is incomplete: {location}:" in diagnostics
@@ -200,7 +218,8 @@ def main():
             transport_drained = bool(traffic and traffic[-1].get("full_outstanding") == 0
                                      and traffic[-1].get("reserved_transport_bytes") == 0)
             accepted = bool(unavailable_sites == {"a", "b"} and exit_status == 1
-                            and not result.exists() and failure_stage and transport_drained)
+                            and not result.exists() and failure_stage and transport_drained
+                            and (not args.exhaust_during_root_open or interrupted_root_open))
         else:
             accepted = parity and exit_status == 0 and (changer is None or bool(events))
         if lane in ("slow-recover", "disconnect"):
@@ -211,7 +230,8 @@ def main():
             accepted = False
         failed |= not accepted
         receipt["runs"].append({"lane": lane, "passed": accepted, "parity": parity, "exit_status": exit_status,
-                                "failure_stage": failure_stage, "process": observed, "faults": events, "fault_errors": errors, "traffic": traffic,
+                                "failure_stage": failure_stage, "interrupted_root_open": interrupted_root_open,
+                                "process": observed, "faults": events, "fault_errors": errors, "traffic": traffic,
                                 "site_link_bytes": {site: {direction: value - before[site][direction]
                                                          for direction, value in counters.items()}
                                                     for site, counters in after.items()}})

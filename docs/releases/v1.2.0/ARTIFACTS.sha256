@@ -31,3 +31,6 @@ f0b3cb14dde9db067b8948734cee9f7d50b5cebc66feaf7c0542370274ae46d3  .v120-results/
 d44c263112a7209418e044e47c37c6b38d8c98b8fb54ea27ca9224fba6b91250  .v120-results/final-08117ac48a.ZsMYVdKK/run-adaptor-inventory.sh
 ac38993213529c8932e67f7b5ddfc0b0974557ef5703d5f4125db0f682b9ee62  .v120-results/final-08117ac48a.ZsMYVdKK/private-cleanup-verified-1t/multisite-results.json
 7b519df2d0117add5246b2e7ddecbce003924d06722227b9e951977eafcb8f19  .v120-results/final-08117ac48a.ZsMYVdKK/private-cleanup-verified-4t/multisite-results.json
+36d4ca69df66de50d7651ceb12f78f19d99b111aa1672a5aa187abc5648525d1  .v120-results/final-08117ac48a.ZsMYVdKK/private-cleanup-qualification.json
+ec3c884e709b9ff50bc387b1832e7594cafa29d545a43d132137187d9d4aaff3  .v120-results/final-08117ac48a.ZsMYVdKK/agc-python-versions.txt
+59f6ea4b2b861ac4c3b4df26ceca6474b7005bfd2da576e4badb9da0e910efc1  .v120-results/final-08117ac48a.ZsMYVdKK/private-root-init-witness-4t/artifacts.sha256
