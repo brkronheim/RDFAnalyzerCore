@@ -1,0 +1,72 @@
+--- a/integrated/analysis.cc
++++ b/integrated/analysis.cc
+@@ -179,10 +179,29 @@
+     }
+     a.DefineNominal("run_even_model",[](ULong64_t event){return bool(event%2);},{"event"});
+     a.DefineNominal("run_odd_model",[](ULong64_t event){return !bool(event%2);},{"event"});
+-    manager->applyAllBDTs();
+-    a.Define("agc_scores",[](const agcml::Floats& even,const agcml::Floats& odd,ULong64_t event){return event%2 ? even:odd;},
+-             {"score_even","score_odd","event"});
+-    a.Define("agc_winner",agcml::winner,{"agc_features","agc_scores"});
++    const auto flag = [&](const char *key) {
++      const auto it = settings.find(key);
++      return it != settings.end() && it->second == "true";
++    };
++    if (flag("agcRawRanking")) {
++      manager->applyBDTWithMargin("score_even", "margin_even");
++      manager->applyBDTWithMargin("score_odd", "margin_odd");
++    } else if (flag("agcFoldScores")) {
++      manager->applyFoldedBDT("agc_scores", "agc_features", "score_even", "score_odd");
++    } else {
++      manager->applyAllBDTs();
++    }
++    const auto selectFold = [](const agcml::Floats& even, const agcml::Floats& odd, ULong64_t event) {
++      return event%2 ? even : odd;
++    };
++    if (!flag("agcFoldScores") || flag("agcRawRanking"))
++      a.Define("agc_scores", selectFold, {"score_even", "score_odd", "event"});
++    if (flag("agcRawRanking")) {
++      a.Define("agc_margins", selectFold, {"margin_even", "margin_odd", "event"});
++      a.Define("agc_winner", agcml::winner, {"agc_features", "agc_margins"});
++    } else {
++      a.Define("agc_winner", agcml::winner, {"agc_features", "agc_scores"});
++    }
+     }
+     a.DefineNominal("source_entry",[](ULong64_t i){return i;},{"rdfentry_"});
+     if(systematic) for(const auto& label:(mode=="weights" || mode=="nominal") ? std::vector<std::string>{"Nominal"}:std::vector<std::string>{"Nominal","pt_scale_up","pt_res_up"})
+@@ -228,14 +247,32 @@
+     }
+ #ifdef AGC_HAS_HISTOGRAM_VARIATIONS
+     if (helper) {
++      const auto setting = settings.find("agcHistogramBank");
++      const bool grouped = setting != settings.end() && setting->second == "true";
++      std::vector<rdf::HistogramVariationRequest> requests;
+       for (size_t i = 0; i < definitions.size(); ++i) {
+         const auto &d = definitions[i];
+         const auto &name = d.at("name");
+         const auto column = "agc_feature_" + std::to_string(i);
+         a.Define(column, [i](const agcml::Floats &values) { return values.at(i); }, {"agc_winner"});
+-        bookVariations<float>(a, histograms,
+-            {name.c_str(), "", std::stoi(d.at("bins")), std::stod(d.at("low")), std::stod(d.at("high"))},
+-            column, labels);
++        const ROOT::RDF::TH1DModel model{name.c_str(), "", std::stoi(d.at("bins")),
++                                          std::stod(d.at("low")), std::stod(d.at("high"))};
++        if (grouped) requests.push_back({model, column, "agc_weight", {}});
++        else bookVariations<float>(a, histograms, model, column, labels);
++      }
++      if (grouped) {
++        auto bank = rdf::BookHistogramVariationBank<float, double>(a, requests);
++        if (std::set<std::string>(bank.labels.begin(), bank.labels.end()) !=
++            std::set<std::string>(labels.begin(), labels.end()))
++          throw std::runtime_error("native histogram bank axis differs from the AGC template contract");
++        for (size_t i = 0; i < requests.size(); ++i) {
++          const std::string name = requests[i].model.fName.Data();
++          for (size_t slot = 0; slot < bank.labels.size(); ++slot) {
++            const auto &label = bank.labels[slot];
++            histograms.emplace_back(label == "Nominal" ? name : label + "/" + name,
++                                    std::move(bank.histograms[i][slot]));
++          }
++        }
+       }
+     }
+ #endif

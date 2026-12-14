@@ -1,0 +1,29 @@
+--- a/benchmarks/performance_python.py
++++ b/benchmarks/performance_python.py
+@@ -61,7 +61,7 @@
+                "analysis_configs":{p.name:digest(p) for p in sorted((HERE/"integrated/config").glob("*.yaml"))},
+                "models":{p.name:digest(p) for p in sorted(args.model_dir.glob("model_*"))},
+                "corrections_sha256":digest(args.reference/"analyses/cms-open-data-ttbar/corrections.json"),
+-               "cpus":args.cpus,"mode":args.mode,"files_per_sample":args.files_per_sample,
++               "cpus":args.cpus,"rootInputBackend":"xrd-adaptor","mode":args.mode,"files_per_sample":args.files_per_sample,
+                "files_per_job":args.files_per_job,"max_jobs":args.max_jobs,"cache":args.cache,"prefetch":args.prefetch}
+     config=args.output/"run-config.json"
+     if config.is_file() and json.loads(config.read_text())!=signature:
+@@ -72,7 +72,7 @@
+ 
+ 
+ def execute_session(manifest, output):
+-    sys.path[:0] = [str(HERE / "integrated"), str(Path(os.environ["RDF_AGC_REPO_ROOT"]) / "core/python")]
++    sys.path.insert(0, str(HERE / "integrated"))
+     imports_started = time.perf_counter()
+     binding = core_binding()
+     import ROOT
+@@ -136,7 +136,7 @@
+                   "agcNormalization":repr(CROSS_SECTIONS_PB[process]*LUMINOSITY_INVERSE_PB/sample["normalization_entries"]),
+                   "agcCorrections":str(args.reference/"analyses/cms-open-data-ttbar/corrections.json"),
+                   "agcHistogramBooking":"batch","agcCorrectionBooking":"single","correctionScalarOutputType":"double",
+-                  "agcBookGenWeights":"true","batch":"true","rootInputBackend":"root","treeCacheEnabled":args.cache,
++                  "agcBookGenWeights":"true","batch":"true","rootInputBackend":"xrd-adaptor","xrdMaxReadSources":"1","treeCacheEnabled":args.cache,
+                   "treeCacheSizeMB":"32","treeCacheAsyncPrefetch":args.prefetch,"treeCacheStats":"0",
+               }}
+         result.append({"key":f"{process}/{variation}","id":location.name,"files":files,"labels":labels,"config":data})

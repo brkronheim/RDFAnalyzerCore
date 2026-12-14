@@ -1,0 +1,91 @@
+--- a/integrated/analysis.cc
++++ b/integrated/analysis.cc
+@@ -55,6 +55,14 @@
+     if(helper) throw std::runtime_error("native histogram helper requires Core v1.1.1");
+ #endif
+     if(helper && !systematic) throw std::runtime_error("native histogram helper requires the normalized contract");
++    const auto stressVariations = settings.count("agcStressVariations")
++        ? std::stoul(cfg.get("agcStressVariations")) : 0;
++    const auto stressCopies = settings.count("agcStressHistogramCopies")
++        ? std::stoul(cfg.get("agcStressHistogramCopies")) : 1;
++    if (stressVariations && (!systematic || mode != "nominal" || !helper))
++      throw std::invalid_argument("AGC derivative requires the strict nominal base and native helpers");
++    if (stressVariations > 64 || stressCopies < 1 || stressCopies > 4)
++      throw std::invalid_argument("invalid AGC derivative size");
+     const auto initialized=Clock::now();
+     const bool audit=settings.count("agcAuditCalls") && cfg.get("agcAuditCalls")=="true";
+     const double normalization=systematic ? std::stod(cfg.get("agcNormalization")) : 1.;
+@@ -75,7 +83,35 @@
+     std::vector<std::string> labels{"Nominal"};
+     if(systematic) {
+       a.DefineNominal("agc_pt",agcml::nominalPt,{"Jet_pt"});
+-      a.DefineNominal("agc_weight",[normalization](){return normalization;});
++      if (stressVariations) {
++        a.DefineNominal("agc_weight", [normalization](float weight) {
++          return std::copysign(normalization, weight);
++        }, {"genWeight"});
++      } else {
++        a.DefineNominal("agc_weight",[normalization](){return normalization;});
++      }
++      for (std::size_t variation = 0; variation < stressVariations; ++variation) {
++        const auto label = "stress_" + std::to_string(variation);
++        const auto shifted = "agc_" + label;
++        const auto scale = 0.965 + 0.001 * variation;
++        // Four distinct kinematic states per sixteen states. The rest are
++        // independent rate modifiers and do not trigger feature rebuilding.
++        if (variation % 4 == 0) {
++          a.DefineNominal(shifted, [scale](const agcml::Doubles &nominal) {
++            agcml::Doubles values;
++            values.reserve(nominal.size());
++            for (const auto value : nominal) values.emplace_back(value * scale);
++            return values;
++          }, {"agc_pt"});
++          sys.registerVariationColumn("agc_pt", label, shifted);
++        } else {
++          a.DefineNominal(shifted, [scale](double weight, ULong64_t event) {
++            return weight * (scale + 0.01 * (event % 5));
++          }, {"agc_weight", "event"});
++          sys.registerVariationColumn("agc_weight", label, shifted);
++        }
++        labels.push_back(label);
++      }
+       if(mode!="weights" && mode!="nominal") {
+       a.DefineNominal("agc_pt_scale",agcml::scalePt,{"Jet_pt"});
+       a.DefineNominal("agc_pt_resolution",agcml::resolutionPt,{"Jet_pt","event","run","luminosityBlock"});
+@@ -250,15 +286,30 @@
+       const auto setting = settings.find("agcHistogramBank");
+       const bool grouped = setting != settings.end() && setting->second == "true";
+       std::vector<rdf::HistogramVariationRequest> requests;
+-      for (size_t i = 0; i < definitions.size(); ++i) {
+-        const auto &d = definitions[i];
+-        const auto &name = d.at("name");
++      if (stressCopies > 1) {
++        a.Define("agc_stress_low", [](const agcml::Floats &values) {
++          return values.at(0) < 180.f;
++        }, {"agc_winner"});
++        a.Define("agc_stress_high", [](const agcml::Floats &values) {
++          return values.at(0) >= 160.f;
++        }, {"agc_winner"});
++      }
++      for (size_t i = 0; i < definitions.size() * stressCopies; ++i) {
++        const auto feature = i % definitions.size();
++        const auto copy = i / definitions.size();
++        const auto &d = definitions[feature];
++        const auto name = copy ? d.at("name") + "_" + std::to_string(copy) : d.at("name");
+         const auto column = "agc_feature_" + std::to_string(i);
+-        a.Define(column, [i](const agcml::Floats &values) { return values.at(i); }, {"agc_winner"});
++        const std::string selection = copy == 0 ? "" : copy % 2 ? "agc_stress_low" : "agc_stress_high";
++        a.Define(column, [feature, copy](const agcml::Floats &values) {
++          if (!copy) return values.at(feature);
++          return values.at(feature) + 0.005f * static_cast<float>(copy) *
++              std::abs(values.at((feature + copy) % values.size()));
++        }, {"agc_winner"});
+         const ROOT::RDF::TH1DModel model{name.c_str(), "", std::stoi(d.at("bins")),
+                                           std::stod(d.at("low")), std::stod(d.at("high"))};
+-        if (grouped) requests.push_back({model, column, "agc_weight", {}});
+-        else bookVariations<float>(a, histograms, model, column, labels);
++        if (grouped) requests.push_back({model, column, "agc_weight", selection});
++        else bookVariations<float>(a, histograms, model, column, labels, selection);
+       }
+       if (grouped) {
+         auto bank = rdf::BookHistogramVariationBank<float, double>(a, requests);

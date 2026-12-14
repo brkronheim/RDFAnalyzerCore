@@ -1,0 +1,55 @@
+--- a/benchmarks/remote_campaign.py
++++ b/benchmarks/remote_campaign.py
+@@ -98,6 +98,8 @@
+             "--strict", "--native-booking", "helper", "--share-matrix", "--prune-records",
+             "--timeout", str(args.worker_timeout), "--backends", *args.backends,
+         ]
++        for setting in args.native_setting:
++            command += ["--native-setting", setting]
+         if args.bare_executable is not None:
+             command += ["--bare-executable", str(args.bare_executable)]
+         exit_code = None
+@@ -139,6 +141,8 @@
+     parser.add_argument("--chunksize", type=int, default=500_000)
+     parser.add_argument("--worker-timeout", type=int, default=7200)
+     parser.add_argument("--attempts", type=int, default=2)
++    parser.add_argument("--native-setting", action="append", default=[],
++                        help="candidate-specific native worker setting as KEY=VALUE")
+     parser.add_argument("--stratified", action="store_true")
+     parser.add_argument("--wait-for-preflight", type=int, default=0, help="seconds to wait while the preflight is active")
+     args = parser.parse_args()
+@@ -172,7 +176,7 @@
+                   executable_sha256=sha256(args.executable.read_bytes()).hexdigest(),
+                   backends=args.backends, files_per_shard=args.files_per_shard,
+                   stratified=args.stratified, chunksize=args.chunksize,
+-                  cpu_slots=args.cpus)
++                  cpu_slots=args.cpus, native_settings=args.native_setting)
+     if args.bare_executable is not None:
+         config["bare_executable_sha256"] = sha256(args.bare_executable.read_bytes()).hexdigest()
+     previous = args.output / "config.json"
+--- a/integrated/compare.py
++++ b/integrated/compare.py
+@@ -103,6 +103,8 @@
+     parser.add_argument('--cpu',default=str(min(os.sched_getaffinity(0))))
+     parser.add_argument('--strict',action='store_true',help='use the Core v1.1.1 checked graph APIs')
+     parser.add_argument('--native-booking',choices=('manual','helper'),default='manual')
++    parser.add_argument('--native-setting', action='append', default=[],
++                        help='candidate-specific native worker setting as KEY=VALUE')
+     parser.add_argument('--audit-rows',action='store_true',help='same extra feature/score snapshot for every backend; separate output contract')
+     parser.add_argument('--audit-original-precision',action='store_true')
+     parser.add_argument('--systematics',action='store_true',help='normalized AGC ttbar ML with two pT shifts and eight correctionlib weight slices')
+@@ -336,6 +338,14 @@
+                     settings['saveConfig']=str(cols)
+                 if args.strict:settings['strictSystematics']='true'
+                 if args.native_booking=='helper':settings['agcNativeHistogramHelper']='true'
++                for override in args.native_setting:
++                    key, separator, value = override.partition('=')
++                    if not separator or key not in {
++                        'agcHistogramBank', 'bdtNodeLayout', 'agcFoldScores', 'agcRawRanking',
++                        'treeCacheEnabled', 'treeCacheAsyncPrefetch', 'treeCacheAsyncOpenNext',
++                    }:
++                        raise ValueError('unknown native optimization setting: ' + override)
++                    settings[key] = value
+                 write_config(settings, config)
+                 command=[str(binary),'{}'.format(config),str(result)]
+             elif backend == 'bare':
