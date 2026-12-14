@@ -761,8 +761,14 @@ TEST(HistogramSelectionTest, RebindingPreservesIndependentPopulationsAndFlows) {
     const auto book = [&](const char *name) {
       return rdf::BookHistogramVariations(analysis, {name, "x", 1, 0., 10.}, "x", "w", "selected");
     };
-    auto even = book("even");
-    auto alsoEven = book("also_even");
+    auto bank = rdf::BookHistogramVariationBank(
+        analysis, {{{"even", "x", 1, 0., 10.}, "x", "w", "selected"},
+                   {{"also_even", "x", 1, 0., 10.}, "x", "w", "selected"}});
+    ASSERT_EQ(bank.labels, (std::vector<std::string>{"Nominal", "rate"}));
+    ASSERT_EQ(bank.histograms.size(), 2u);
+    auto &even = bank.histograms[0];
+    auto &alsoEven = bank.histograms[1];
+    auto sameFrame = book("same_frame");
     EXPECT_EQ(source.GetFilterNames().size(), 1u);
     auto rebound = frame;
     provider.setDataFrame(rebound.Redefine("selected", [](ULong64_t i) { return i % 2 == 1; }, {"rdfentry_"}));
@@ -775,7 +781,7 @@ TEST(HistogramSelectionTest, RebindingPreservesIndependentPopulationsAndFlows) {
       const double weight = i == 0 ? -2. : 3.;
       for (int bin = 0; bin <= 2; ++bin) {
         const auto flowWeight = bin == 1 ? 0. : weight;
-        for (auto *group : {&even, &alsoEven, &restored}) {
+        for (auto *group : {&even, &alsoEven, &sameFrame, &restored}) {
           EXPECT_EQ((*group)[i]->GetBinContent(bin), flowWeight);
           EXPECT_EQ((*group)[i]->GetSumw2()->At(bin), flowWeight * flowWeight);
         }
@@ -783,6 +789,8 @@ TEST(HistogramSelectionTest, RebindingPreservesIndependentPopulationsAndFlows) {
         EXPECT_EQ(odd[i]->GetSumw2()->At(bin), bin == 1 ? 2. * weight * weight : 0.);
       }
     }
+    EXPECT_STREQ(even[0]->GetName(), "even");
+    EXPECT_STREQ(alsoEven[1]->GetName(), "also_even_rate");
     EXPECT_EQ(frame.GetNRuns(), 1u);
     auto nextLoop = book("next_loop");
     EXPECT_EQ(nextLoop.front()->GetBinContent(0), -2.);
