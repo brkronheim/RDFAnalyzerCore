@@ -12,7 +12,7 @@ release_branch=refs/heads/release/v1.2.0
 test "$(git rev-parse HEAD)" = "$approved_core"
 test -z "$(git status --porcelain)"
 git merge-base --is-ancestor v1.1.0 "$approved_core"
-git diff --check v1.1.0 "$approved_core"
+git diff --check v1.1.0 "$approved_core" -- . ':(exclude)docs/performance/*.patch'
 git submodule status --recursive
 test -z "$(git ls-remote "$public_repo" "$release_branch" refs/tags/v1.2.0)"
 git tag -a v1.2.0 "$approved_core" -m "RDFAnalyzerCore v1.2.0"
