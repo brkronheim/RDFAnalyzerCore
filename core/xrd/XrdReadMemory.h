@@ -1,6 +1,8 @@
 #ifndef RDFANALYZER_XRD_READ_MEMORY_H
 #define RDFANALYZER_XRD_READ_MEMORY_H
 
+#include <chrono>
+#include <condition_variable>
 #include <cstddef>
 #include <memory>
 #include <mutex>
@@ -16,8 +18,13 @@ public:
   class Reservation {
   public:
     ~Reservation() {
-      std::lock_guard<std::mutex> lock(budget_.mutex_);
-      budget_.used_ -= bytes_;
+      bool idle;
+      {
+        std::lock_guard<std::mutex> lock(budget_.mutex_);
+        budget_.used_ -= bytes_;
+        idle = budget_.used_ == 0;
+      }
+      if (idle) budget_.idle_.notify_all();
     }
     Reservation(const Reservation &) = delete;
     Reservation &operator=(const Reservation &) = delete;
@@ -41,8 +48,19 @@ public:
     return reservation;
   }
 
+  bool waitUntilIdle(std::chrono::steady_clock::time_point deadline) {
+    std::unique_lock<std::mutex> lock(mutex_);
+    return idle_.wait_until(lock, deadline, [this] { return used_ == 0; });
+  }
+
+  std::size_t reservedBytes() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return used_;
+  }
+
 private:
   std::mutex mutex_;
+  std::condition_variable idle_;
   std::size_t used_ = 0;
 };
 

@@ -81,6 +81,17 @@ std::chrono::milliseconds backupDelay(XrdReadPolicy policy, unsigned floorMs,
       std::clamp(estimate, static_cast<double>(std::min(minimum, maximum)), maximum)));
 }
 
+unsigned readAuditDrainSeconds() {
+  static const unsigned seconds = [] {
+    const char *setting = std::getenv("RDF_XRD_READ_AUDIT_DRAIN_SECONDS");
+    if (!setting || !*setting || *setting == '-') return 0U;
+    char *end = nullptr;
+    const auto value = std::strtoul(setting, &end, 10);
+    return *end == '\0' ? static_cast<unsigned>(std::min(value, 60UL)) : 0U;
+  }();
+  return seconds;
+}
+
 struct ReadTraffic {
   std::atomic<std::uint64_t> primaryOpens{0}, replicaOpens{0};
   std::atomic<std::uint64_t> fullRequests{0}, hedgeRequests{0}, replacements{0};
@@ -105,8 +116,20 @@ struct ReadTraffic {
     if (!success) errorBytes += bytes;
     else if (won) winningBytes += bytes;
     else losingBytes += bytes;
-    --outstanding;
+    if (--outstanding == 0 && readAuditDrainSeconds()) {
+      const std::lock_guard<std::mutex> lock(drainMutex_);
+      drained_.notify_all();
+    }
   }
+
+  bool waitUntilIdle(std::chrono::steady_clock::time_point deadline) const {
+    std::unique_lock<std::mutex> lock(drainMutex_);
+    return drained_.wait_until(lock, deadline, [this] { return outstanding.load() == 0; });
+  }
+
+private:
+  mutable std::mutex drainMutex_;
+  mutable std::condition_variable drained_;
 };
 
 ReadTraffic &readTraffic() {
@@ -734,6 +757,14 @@ public:
       bool blacklisted = false;
     };
     const auto &traffic = readTraffic();
+    const auto begun = std::chrono::steady_clock::now();
+    const auto waitSeconds = readAuditDrainSeconds();
+    if (waitSeconds) {
+      const auto deadline = begun + std::chrono::seconds(waitSeconds);
+      if (traffic.waitUntilIdle(deadline)) readMemoryBudget().waitUntilIdle(deadline);
+    }
+    const auto drainTime = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - begun).count();
     const auto won = traffic.winningBytes.load(), lost = traffic.losingBytes.load();
     const auto failed = traffic.errorBytes.load();
     std::ostringstream metrics;
@@ -742,6 +773,8 @@ public:
             << " stall_hedges=" << traffic.hedgeRequests << " hedge_wins=" << traffic.hedgeWins
             << " replacements=" << traffic.replacements << " replacement_wins=" << traffic.replacementWins
             << " full_outstanding=" << traffic.outstanding << " peak_full_outstanding=" << traffic.peakOutstanding
+            << " reserved_transport_bytes=" << readMemoryBudget().reservedBytes()
+            << " drain_budget_s=" << waitSeconds << " drain_wait_us=" << drainTime
             << " full_requested_bytes=" << traffic.requestedFullBytes
             << " hedge_requested_bytes=" << traffic.requestedHedgeBytes
             << " full_completed_bytes=" << (won + lost + failed) << " winning_bytes=" << won
@@ -1241,7 +1274,6 @@ struct XrdSourceManager::PendingRead {
     auto& traffic = readTraffic();
     if (won && hedgeAttempt) ++traffic.hedgeWins;
     else if (won && sourceIndex > 0) ++traffic.replacementWins;
-    traffic.finishFull(finalSuccess, won, totalBytes);
     if (auto *audit = ReadAudit::enabled())
       audit->completed(fileKey, managerId, windowId, source->site, source->server, expectedBytes,
                        totalBytes, elapsedSeconds, started, finalSuccess, won, hedgeAttempt,
@@ -1266,6 +1298,7 @@ struct XrdSourceManager::PendingRead {
       logLine(result.str(), finalSuccess ? LogLevel::Info : LogLevel::Error);
     }
     slot.reset();
+    traffic.finishFull(finalSuccess, won, totalBytes);
   }
 
   std::string fileKey;

@@ -202,6 +202,21 @@ TEST(XrdReadMemory, PipelineDrainsOtherWritersBeforeRethrowing) {
   EXPECT_TRUE(written);
 }
 
+TEST(XrdReadMemory, ShutdownWaitObservesReservationLifetime) {
+  detail::ReadMemoryBudget budget;
+  using Clock = std::chrono::steady_clock;
+  auto reservation = budget.tryReserve(detail::ReadMemoryBudget::kWindow);
+  ASSERT_NE(reservation, nullptr);
+  EXPECT_EQ(budget.reservedBytes(), detail::ReadMemoryBudget::kWindow);
+  EXPECT_FALSE(budget.waitUntilIdle(Clock::now()));
+  auto waiter = std::async(std::launch::async, [&budget] {
+    return budget.waitUntilIdle(Clock::now() + std::chrono::seconds(2));
+  });
+  reservation.reset();
+  EXPECT_TRUE(waiter.get());
+  EXPECT_EQ(budget.reservedBytes(), 0U);
+}
+
 TEST(XrdReadMemory, ExpandedSiteConcurrencyRemainsBounded) {
   configureXrdReadSiteConcurrency(4);
   struct Restore { ~Restore() { configureXrdReadSiteConcurrency(2); } } restore;

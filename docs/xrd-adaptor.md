@@ -462,6 +462,14 @@ Per-request diagnostics include the handle, endpoint, request size, role and
 rescue deadline. Initial open attempts and catalog lookups are recorded
 separately in open diagnostics.
 
+The final traffic summary reports outstanding full reads and live private
+payload reservations separately. For a bounded audit of late hedge callbacks,
+set `RDF_XRD_READ_AUDIT_DRAIN_SECONDS` to a nonzero exit budget (capped at
+60 seconds). The final summary waits up to that single deadline for both
+callbacks and payload release, then reports the time spent draining and any
+remaining requests or buffers. The default exit budget is zero. Include the
+drain interval when comparing end-to-end worker lifetimes.
+
 A site canary should run both policies on identical files and entry ranges,
 including single and chained input, with a warm primary, an unknown primary,
 a slow primary, and a failed primary. Check event IDs, counters, outputs,
