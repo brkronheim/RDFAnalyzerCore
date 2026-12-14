@@ -57,7 +57,7 @@ The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 
 
 | Current comparison | Scope and acceptance |
 | --- | --- |
-| Exact native standard ROOT | Both SDKs passed a local, shifted-physics native comparison with 2,000 events. The two preceding full-controller attempts returned zero accepted shards because the staged frozen SDK lacked the archived driver's required binding, then because the driver rejected explicit ROOT settings. Their logs are preserved. The corrected controller stages the exact frozen binding, uses matching ROOT settings and waits for the Python campaign to preserve shared CPU and WAN conditions. |
+| Exact native standard ROOT | Both SDKs passed a local, shifted-physics native comparison with 2,000 events. The two preceding full-controller attempts returned zero accepted shards because the staged frozen SDK lacked the archived driver's required binding, then because the driver rejected explicit ROOT settings. Their logs are preserved. The corrected controller staged the exact frozen binding and matching ROOT settings, then completed both full native lanes after the Python pair. Both native lanes passed full physics and profile validation. |
 | Exact persistent Python | The frozen and candidate installed-worker preflights each completed 8,000 local events across two jobs in a single session. The full pair uses the same ordered file ranges, four jobs maximum per worker, eight CPU slots and standard ROOT. Both full lanes passed the archived full-native source and histogram oracle and independent per-partition checks. |
 | Full adaptor WAN | Planned for the serial lookahead configuration only after the relevant private cleanup checks and same-runtime standard ROOT baseline. Report matched CPU as well as wall, and retain failure/resource telemetry. |
 | Statistical workspace | Historical full-native and frozen Python receipts are retained. The exact-runtime run requires a fresh export and profile comparison after validated source coverage. |
@@ -87,6 +87,41 @@ elapsed time on this workload. Both lanes passed every source partition,
 all 1,342 merged histogram slices, generator sums and reconstruction fills. The
 fresh profile comparison produced identical crossings, best twice-NLL, parameter
 values and fit covariance. This is one fully accounted pair on a shared host.
+
+The exact native pair completed 102 shards and 787 files per lane with no failed
+attempts. The independent validator checked source identities and all 23,760
+shard-level slices, including reconstruction fill counts. It also verified
+the candidate Python outputs against the exact native candidate. The two
+native reductions passed all 1,342 merged slices including flows and sumw2.
+
+| Native metric | Frozen v1.1.1 | Candidate |
+| --- | ---: | ---: |
+| Reaped worker CPU (s) | 10,591.61 | 9,342.79 |
+| Whole-attempt CPU including inspection and staging (s) | 11,154.78 | 9,919.17 |
+| Campaign elapsed through worker coverage (s) | 2,219.63 | 2,079.32 |
+| Allocated CPU-slot seconds | 17,757.00 | 16,634.58 |
+| Summed initialization wall (s) | 323.55 | 350.87 |
+| Summed graph booking wall (s) | 24.76 | 22.71 |
+| Summed RDF event-loop wall (s) | 14,793.14 | 13,723.11 |
+| Peak sampled worker RSS (MiB) | 780.52 | 777.09 |
+| Sampled concurrent RSS/PSS (MiB) | 5,524.09/2,479.74 | 5,593.90/2,549.09 |
+| ROOT bytes / read calls | 112,854,104,035 / 18,784 | 112,854,373,723 / 19,396 |
+| Merge wall (s) | 3.05 | 2.31 |
+
+Worker CPU improved by 11.79%, whole-attempt CPU by 11.08%, and elapsed time
+by 6.32% in this pair. The actual CPU reduction establishes a benefit for
+these AGC settings. Both lanes used the same eight physical CPU slots, ROOT
+version, compiler, allocator and partition plan. Campaign phases were ordered
+to avoid overlap with the other qualification lanes. The host and WAN
+remained shared.
+
+Both common statistical workspaces meet the existing workspace tolerances.
+The native `ttbar_norm` profile crossings differ by at most `2.11e-10`,
+and the best twice-NLL differs by `1.08e-9` in the shared-start check.
+The optimizer central value differs by `1.28e-6` and the numerical Hessian
+covariance differs as well. The fit receipt preserves both estimates.
+The candidate native and persistent Python workspaces also agree at the
+existing workspace tolerances.
 
 The paired native campaign uses standard ROOT to isolate computation. It preserves probability ranking while exercising candidate bank booking, packed FastForest and folded scoring. The archived longer native prototype used 75.89 child CPU seconds against 79.51 for fresh workers while elapsed time increased from 47.45 to 53.54 seconds. The matched small persistent Python comparison had 127.44 versus 131.55 child CPU seconds for frozen and candidate, with similar elapsed time. The roughly 2× startup CPU benefit against fresh Python is independent of a version-to-version gain. Whole-campaign elapsed and allocated slot time are distinct from actual reaped child CPU.
 

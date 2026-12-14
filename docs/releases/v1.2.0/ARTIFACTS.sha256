@@ -44,3 +44,11 @@ f93cb42f364f4b4eb624b57ca62fdec81bdb3356acc4a72a5bad50a651961e2b  .v120-results/
 5166e2e41150087c4695aea14cdb1f08c01ba51becd10992aec0282fb2e1f98b  .v120-results/final-08117ac48a.ZsMYVdKK/python-candidate/summary.json
 8a2e84b9ae2ba2c57ccc2318bfa5f75d836baefb080fc08d0f56bbb268990294  .v120-results/final-08117ac48a.ZsMYVdKK/python-candidate-shard-parity.json
 a460034a9113128cb010def3560f5325d840bb95297bb18252fad6be185de5b1  .v120-results/final-08117ac48a.ZsMYVdKK/attempt-accounting-artifacts.sha256
+6637d38035d7aa394592953d8354ebf1ac6d899d9ae694d6b818d65be256f678  .v120-results/final-08117ac48a.ZsMYVdKK/native-pair-accounting.json
+68b59ca8e25fb8a1a59d9537f9a18cdc73e1b55befa191c628003d82aea874c8  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-parity.json
+18b1220d45270cd2b4e907477306026952330835b825429c0b897f865e31698e  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-shard-parity.json
+49d2e46d51de2f46641fb016b016a9dae8f9f70b1cc5f5266474ea1cd4f3aa29  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-profile.json
+76d6741d87bffe97e38cec215c8247bb3232bc3649f98c43c61940f6613e9b08  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-workspace-parity.json
+6a0c2465988f42c8c3332da767968497dca3a9bc1448ad173f7e963b1a8df391  .v120-results/final-08117ac48a.ZsMYVdKK/python-candidate-exact-native-parity.json
+15a947b5b022b99489dc48281b142863b0c493b89184efc8668ac12ccde6052b  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-frozen/receipt.json
+e056e17af38dbc9098fcd9f2d48232ce33b7835ae88c8643bc048d00d2917c85  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-candidate/receipt.json
