@@ -1,0 +1,81 @@
+# Core SDK handoff for the CMS Integration Challenge
+
+Use the immutable stage-two runtime
+`2b07b1e942dead256ab1f746b3f4e66ab203cee1` for the first independent SDK.
+Its working compatibility version is `1.1.1`. The installed native and
+relocated Python consumers passed the stage-two checks at this pin. Use
+standard ROOT for threaded remote reading at this revision. The performance
+branch contains ongoing transport changes and is unsuitable as a deployment
+identifier.
+
+The frozen reference for reproduction is
+`423daba36b6ac02c39800c140e787e36ffc2845a`. Its previously accepted physics
+outputs provide the historical control. Keep the baseline, development
+SDK and any subsequent qualified SDK in distinct install directories.
+
+## Build a pinned SDK
+
+In a Core checkout that owns the selected Git object, create an independent
+detached worktree and configure the core-only installation. The commands
+below reproduce the build layout used for qualification. Set
+`ONNXRUNTIME_ROOT_DIR` to the matching CPU distribution if CMake cannot
+find the archive in its existing dependency location.
+
+```sh
+git worktree add --detach ../RDFAnalyzerCore-ic-sdk 2b07b1e942dead256ab1f746b3f4e66ab203cee1
+cd ../RDFAnalyzerCore-ic-sdk
+export RDF_CVMFS_ROOT_RELEASE=6.40.04
+source env.sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DRDF_BUILD_EXTENSIONS=OFF -DRDF_BUILD_ANALYZER_SDK=ON \
+  -DRDF_ENABLE_XRD_ADAPTOR=OFF
+cmake --build build --parallel
+cmake --install build --component AnalyzerSDK --prefix /path/to/pinned/core-sdk
+cmake --install build --component Python --prefix /path/to/pinned/core-sdk
+```
+
+The external analysis can use
+`find_package(RDFAnalyzerCore 1.1.1 EXACT CONFIG REQUIRED)` and link
+`RDFAnalyzer::Core`. Point `CMAKE_PREFIX_PATH` at the selected prefix.
+Use that prefix's `python` directory for the Python worker and run
+`python -m rdfanalysis doctor` in the deployment environment. Record the
+SDK commit, executable and binding hashes, ROOT version, compiler ABI,
+Python SOABI, and optional XrdCl version alongside the analysis revision
+and model/correction checksums. Rebuild native consumers when changing Core
+pins across these development stages. Relocated Python bindings must use
+the compatible native libraries and ROOT runtime from the same deployment.
+See [Analyzer SDK installation](../ANALYZER_SDK.md).
+
+## Authoring and production
+
+- Enable `strictSystematics` and register physical shifted columns and
+  selection masks before booking consumers. Cases where an event can enter
+  or leave a selection need their variation-specific masks, including
+  positive and negative weights. Use `BookHistogramVariationBank` on a
+  completed frame for a set of related histograms. The return order is
+  request order followed by label order. Existing interleaved authoring
+  remains valid. [Histogram bank](../CONFIG_HISTOGRAMS.md)
+- Standard ROOT is the default. Its asynchronous open and next-file
+  lookahead are serial optimizations. At the pinned SDK, use standard
+  ROOT for IMT. An adaptor-enabled SDK can be built separately with
+  `RDF_ENABLE_XRD_ADAPTOR=ON` and matched XrdCl headers and libraries.
+  For sequential jobs, qualify `rootInputBackend: xrd-adaptor` with the
+  actual storage and shard layout before selecting it. The third-stage
+  slot-cache change will receive a separate immutable qualification pin.
+  [Input policy](../INPUT_CACHE.md) · [Adaptor configuration](../xrd-adaptor.md)
+- Create one Analyzer and one graph per job. Each graph runs once. Native
+  authoring and the Python `AnalysisSession` budget paths need distinct
+  metadata and output paths for each attempt. The Python session reuses
+  process-local compilation and applies lifetime and resource admission
+  limits between jobs. Pass verified `metadataAnalysisGitHash` and
+  `metadataAnalysisGitDirty` in sealed deployment configs when available.
+  [Production observability](../PRODUCTION_OBSERVABILITY.md)
+- Treat worker exit and output validation as prerequisites to accepting a
+  shard. Reconcile attempts with the manifest's file identifiers and entry
+  ranges before merging. A retry may repeat computation while the
+  committed output still covers each range exactly once.
+
+The coordinated CMS extension lock has a separate qualification boundary.
+The core-only SDK and CMS-shaped AGC input checks do not qualify that exact
+CMS extension source. Preserve the Integration Challenge deployment pin and
+use a minimal reproducer to evaluate any new Core issue against it.

@@ -1,0 +1,83 @@
+--- a/integrated/coffea_analysis.py
++++ b/integrated/coffea_analysis.py
+@@ -107,9 +107,14 @@
+                 event=ak.to_numpy(events.event[accepted])
+                 repeated=np.repeat(event,counts)
+                 scores=np.empty(len(features),dtype='float32')
++                ranking_scores=np.empty_like(scores) if args.raw_ranking else scores
+                 for fold,model in models.items():
+                     selection=repeated%2==(1 if fold=='even' else 0)
+-                    if np.any(selection):scores[selection]=model.inplace_predict(features[selection])
++                    if np.any(selection):
++                        selected_features = features[selection]
++                        scores[selection] = model.inplace_predict(selected_features)
++                        if args.raw_ranking:
++                            ranking_scores[selection] = model.inplace_predict(selected_features, predict_type='margin')
+             counters={'selected':n,'permutation_rows':len(features)} if label=='Nominal' else {}
+             if getattr(args,'profile_stages',False) and label!='Nominal':
+                 counters['permutation_rows/'+label]=len(features)
+@@ -119,7 +124,7 @@
+                     counters.update({"selected/"+name.split("/")[0]:n for name in fills if not name.startswith("reco/")})
+                 return {"counts":counters,"histograms":reconstruction,"reconstruction_fills":fills}
+             weights=np.full(n,normalization if systematic else 1.,dtype='float64')
+-            histograms,winners=histogram_result(features,scores,counts,contract,weights)
++            histograms,winners=histogram_result(features,ranking_scores,counts,contract,weights)
+             if label!='Nominal':histograms={label+'/'+name:value for name,value in histograms.items()}
+             if systematic and label=='Nominal' and args.systematic_mode not in ('shapes','nominal'):
+                 for i in range(4):
+@@ -127,7 +132,7 @@
+                         weight_label=f'btag_var_{i}_{direction}'
+                         pts=ak.to_numpy(j[accepted].pt[:,i]).astype('float64')
+                         factor=cset['event_systematics'].evaluate('btag_var',direction,pts)
+-                        varied,_=histogram_result(features,scores,counts,contract,weights*factor)
++                        varied,_=histogram_result(features,ranking_scores,counts,contract,weights*factor)
+                         histograms.update({weight_label+'/'+name:value for name,value in varied.items()})
+                         counters['selected/'+weight_label]=n
+                 if getattr(args,'process','ttbar')=='wjets':
+@@ -135,13 +140,17 @@
+                         weight_label='scale_var_'+direction
+                         pts=ak.to_numpy(j[accepted].pt[:,0]).astype('float64')
+                         factor=cset['event_systematics'].evaluate('scale_var',direction,pts)
+-                        varied,_=histogram_result(features,scores,counts,contract,weights*factor)
++                        varied,_=histogram_result(features,ranking_scores,counts,contract,weights*factor)
+                         histograms.update({weight_label+'/'+name:value for name,value in varied.items()})
+                         counters['selected/'+weight_label]=n
+             histograms.update(reconstruction)
+             result={'counts':counters,'reconstruction_fills':fills,
+                     'histograms':{name:{field:np.asarray(values) for field,values in payload.items()}
+                                   for name,payload in histograms.items()}}
++            if getattr(args, "audit_fastforest", False):
++                from agc_margin_audit import get_margin_audit
++                result["margin_audit/" + label] = get_margin_audit(args.models).evaluate(
++                    features, ranking_scores, counts, event)
+             if args.audit_output:
+                 metadata=events.metadata
+                 source=offsets[metadata['filename']]+int(metadata['entrystart'])+np.flatnonzero(ak.to_numpy(accepted))
+@@ -219,6 +228,9 @@
+             'precision':args.precision,'metrics':{k:v for k,v in metrics.items() if isinstance(v,(float,int))},
+             'packages':packages}
+     if 'bookkeeping' in result:output['bookkeeping']=result['bookkeeping']
++    if args.audit_fastforest:
++        output["margin_audit"] = {key.split("/", 1)[1]: value for key, value in result.items()
++                                  if key.startswith("margin_audit/")}
+     if args.audit_output:
+         import uproot
+         with uproot.recreate(args.audit_output,compression=uproot.ZLIB(1)) as target:
+@@ -242,6 +254,8 @@
+     parser.add_argument('--chunksize',type=int,default=DEFAULT_CHUNKSIZE)
+     parser.add_argument('--precision',choices=('common64','original32'),default='common64')
+     parser.add_argument('--audit-output',type=Path)
++    parser.add_argument('--raw-ranking',action='store_true')
++    parser.add_argument('--audit-fastforest',action='store_true')
+     parser.add_argument('--stage',choices=('reco','features','score','integrated'),default='integrated')
+     parser.add_argument('--profile-stages',action='store_true')
+     parser.add_argument('--systematics',action='store_true')
+@@ -253,6 +267,8 @@
+     parser.add_argument('--book-genweights',action='store_true')
+     parser.add_argument('--prune-records',action='store_true')
+     args=parser.parse_args()
++    if args.audit_fastforest and not (args.raw_ranking and args.stage == 'integrated'):
++        parser.error('the FastForest audit requires integrated raw ranking')
+     if args.chunksize<1:parser.error('positive chunk size required')
+     if args.stage!="integrated" and args.audit_output:parser.error("row export requires the integrated stage")
+     worker(args)
