@@ -429,6 +429,41 @@ DataManager::DataManager(size_t nEntries)
  */
 ROOT::RDF::RNode DataManager::getDataFrame() { return df_m; }
 
+ROOT::RDF::RNode rdf::detail::selectHistogramRows(
+    IDataFrameProvider &provider, const ROOT::RDF::RNode &frame,
+    const std::string &mask, const std::string &selection,
+    SelectionNodes &booking) {
+  if (mask.empty() && selection.empty()) return frame;
+
+  auto *nodes = &booking;
+  // Injected providers can supply a new frame on each access. Only the native
+  // provider guarantees a fixed frame until installDataFrame is called.
+  if (typeid(provider) == typeid(DataManager)) {
+    auto &manager = static_cast<DataManager &>(provider);
+    const auto run = frame.GetNRuns();
+    if (manager.histogramSelectionRun_ != run) {
+      manager.histogramSelections_.clear();
+      manager.histogramSelectionRun_ = run;
+    }
+    nodes = &manager.histogramSelections_;
+  }
+
+  const auto pass = [](bool value) { return value; };
+  const auto &first = mask.empty() ? selection : mask;
+  const auto prefixKey = std::make_pair(first, std::string{});
+  auto prefix = nodes->find(prefixKey);
+  if (prefix == nodes->end()) {
+    auto parent = frame;
+    prefix = nodes->emplace(prefixKey, parent.Filter(pass, {first})).first;
+  }
+  if (selection.empty() || selection == first) return prefix->second;
+
+  const auto key = std::make_pair(first, selection);
+  const auto match = nodes->find(key);
+  if (match != nodes->end()) return match->second;
+  return nodes->emplace(key, prefix->second.Filter(pass, {selection})).first->second;
+}
+
 /**
  * @brief Set the current RDataFrame node
  * @param node The RNode to set
@@ -623,9 +658,8 @@ void DataManager::defineVectorImpl(std::string name,
       return bookVector(node, output, inputs, output == name ? "Nominal"
                                                             : output.substr(name.size() + 1));
     };
-    df_m = rdf::detail::defineWithVariations(df_m, name, columns,
-                                              systematicManager, book);
-    pristineInputScope_ = false;
+    installDataFrame(rdf::detail::defineWithVariations(df_m, name, columns,
+                                                       systematicManager, book));
     return;
   }
 
@@ -633,8 +667,7 @@ void DataManager::defineVectorImpl(std::string name,
                                       const std::vector<std::string> &inputs,
                                       const std::string &label) {
     if (df_m.HasColumn(output)) return;
-    df_m = bookVector(df_m, output, inputs, label);
-    pristineInputScope_ = false;
+    installDataFrame(bookVector(df_m, output, inputs, label));
   };
 
   defineVectorColumn(name, columns, "Nominal");
@@ -742,8 +775,7 @@ void DataManager::registerAliases(const IConfigurationProvider &configProvider, 
       continue;
     }
     std::cout << "Aliasing " << existing << " to " << alias << std::endl;
-    df_m = df_m.Alias(alias, existing);
-    pristineInputScope_ = false;
+    installDataFrame(df_m.Alias(alias, existing));
     rdf::detail::observeBooking(*this, "alias", alias, {existing}, alias);
   }
 }
@@ -774,13 +806,11 @@ void DataManager::registerOptionalBranches(
     const auto install = [&](auto fallback) {
       if (exists) {
 #ifdef HAS_DEFAULT_VALUE_FOR
-        df_m = df_m.DefaultValueFor<decltype(fallback)>(name, fallback);
-        pristineInputScope_ = false;
+        installDataFrame(df_m.DefaultValueFor<decltype(fallback)>(name, fallback));
         rdf::detail::observeBooking(*this, "redefine", name, {name}, name, {}, {}, "optional branch default");
 #endif
       } else {
-        df_m = saveVar(std::move(fallback), name, df_m);
-        pristineInputScope_ = false;
+        installDataFrame(saveVar(std::move(fallback), name, df_m));
         rdf::detail::observeBooking(*this, "define", name, {}, name, {}, {}, "absent optional branch default");
       }
     };

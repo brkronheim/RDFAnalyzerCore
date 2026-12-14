@@ -17,7 +17,8 @@ std::vector<ROOT::RDF::RResultPtr<TH1D>> BookHistogramVariations(
     const std::string &value, const std::string &weight,
     const std::string &selection = {}) {
   auto &systematics = analysis.getSystematicManager();
-  auto node = analysis.getDataFrameProvider().getDataFrame();
+  auto &provider = analysis.getDataFrameProvider();
+  auto node = provider.getDataFrame();
   const auto labels = systematics.getVariationLabels();
   const std::string name = model.fName.Data();
   const std::string consumer = "histogram '" + name + "'";
@@ -25,7 +26,7 @@ std::vector<ROOT::RDF::RResultPtr<TH1D>> BookHistogramVariations(
   if (!selection.empty()) inputs.push_back(selection);
   std::vector<ROOT::RDF::RResultPtr<TH1D>> histograms;
   histograms.reserve(labels.size());
-  const auto pass = [](bool selected) { return selected; };
+  detail::SelectionNodes booking;
   for (const auto &label : labels) {
     std::vector<std::string> columns;
     for (const auto &input : inputs) {
@@ -33,11 +34,9 @@ std::vector<ROOT::RDF::RResultPtr<TH1D>> BookHistogramVariations(
       detail::requireVariationColumn(node, input, resolved, label, consumer);
       columns.push_back(resolved);
     }
-    auto selected = node;
     const auto mask = systematics.getSelectionMaskColumn(label);
-    if (!mask.empty()) selected = selected.Filter(pass, {mask});
-    if (!selection.empty() && columns.back() != mask)
-      selected = selected.Filter(pass, {columns.back()});
+    auto selected = detail::selectHistogramRows(
+        provider, node, mask, selection.empty() ? std::string{} : columns.back(), booking);
     auto varied = model;
     if (label != "Nominal") varied.fName = (name + "_" + label).c_str();
     histograms.push_back(selected.Histo1D<Value, Weight>(varied, columns[0], columns[1]));

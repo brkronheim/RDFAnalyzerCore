@@ -733,6 +733,63 @@ TEST_F(SystematicPropagationTest, StrictHistogramRetainsMigrationsAndWeightMomen
   }
 }
 
+TEST(HistogramSelectionTest, RebindingPreservesIndependentPopulationsAndFlows) {
+  ChangeToTestSourceDir();
+  ASSERT_FALSE(ROOT::IsImplicitMTEnabled());
+  for (const bool imt : {false, true}) {
+    if (imt) ROOT::EnableImplicitMT(2);
+    struct DisableMT {
+      ~DisableMT() { ROOT::DisableImplicitMT(); }
+    } resetMT;
+
+    auto cfg = std::make_unique<ConfigurationManager>("cfg/test_data_config_minimal.yaml");
+    ROOT::RDataFrame source(4);
+    auto data = std::make_unique<DataManager>(4);
+    data->setDataFrame(source);
+    Analyzer analysis(std::move(cfg), std::move(data), {},
+                      std::make_unique<SystematicManager>(), std::make_unique<DefaultLogger>(),
+                      std::make_unique<NullOutputSink>(), std::make_unique<RootOutputSink>());
+    auto &systs = analysis.getSystematicManager();
+    systs.setStrictDefinitions(true);
+    analysis.DefineNominal("x", [](ULong64_t i) { return i == 0 ? -1.f : i == 2 ? 11.f : 5.f; }, {"rdfentry_"});
+    analysis.DefineNominal("w", [] { return -2.; });
+    analysis.DefineNominal("w_up", [] { return 3.; });
+    analysis.DefineNominal("selected", [](ULong64_t i) { return i % 2 == 0; }, {"rdfentry_"});
+    systs.registerVariationColumn("w", "rate", "w_up");
+    auto &provider = analysis.getDataFrameProvider();
+    auto frame = provider.getDataFrame();
+    const auto book = [&](const char *name) {
+      return rdf::BookHistogramVariations(analysis, {name, "x", 1, 0., 10.}, "x", "w", "selected");
+    };
+    auto even = book("even");
+    auto alsoEven = book("also_even");
+    EXPECT_EQ(source.GetFilterNames().size(), 1u);
+    auto rebound = frame;
+    provider.setDataFrame(rebound.Redefine("selected", [](ULong64_t i) { return i % 2 == 1; }, {"rdfentry_"}));
+    auto odd = book("odd");
+    provider.setDataFrame(frame);
+    auto restored = book("restored");
+
+    ASSERT_EQ(systs.getVariationLabels(), (std::vector<std::string>{"Nominal", "rate"}));
+    for (std::size_t i = 0; i < even.size(); ++i) {
+      const double weight = i == 0 ? -2. : 3.;
+      for (int bin = 0; bin <= 2; ++bin) {
+        const auto flowWeight = bin == 1 ? 0. : weight;
+        for (auto *group : {&even, &alsoEven, &restored}) {
+          EXPECT_EQ((*group)[i]->GetBinContent(bin), flowWeight);
+          EXPECT_EQ((*group)[i]->GetSumw2()->At(bin), flowWeight * flowWeight);
+        }
+        EXPECT_EQ(odd[i]->GetBinContent(bin), bin == 1 ? 2. * weight : 0.);
+        EXPECT_EQ(odd[i]->GetSumw2()->At(bin), bin == 1 ? 2. * weight * weight : 0.);
+      }
+    }
+    EXPECT_EQ(frame.GetNRuns(), 1u);
+    auto nextLoop = book("next_loop");
+    EXPECT_EQ(nextLoop.front()->GetBinContent(0), -2.);
+    EXPECT_EQ(frame.GetNRuns(), 2u);
+  }
+}
+
 TEST(ObservationPlanTest, TracesMigratingShapesAndWeightOnlyLanesWithIdenticalMoments) {
   ChangeToTestSourceDir();
   ROOT::DisableImplicitMT();

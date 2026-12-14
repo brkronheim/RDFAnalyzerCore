@@ -1,0 +1,27 @@
+--- a/integrated/analysis.cc
++++ b/integrated/analysis.cc
+@@ -2,0 +3 @@
++#include <ROOT/RDFHelpers.hxx>
+@@ -230,0 +232,7 @@
++      const auto copies = settings.count("agcHistogramCopies")
++          ? std::stoul(cfg.get("agcHistogramCopies")) : 1UL;
++      const bool sameFrame = settings.count("agcHistogramCopies");
++      if (sameFrame)
++        for (size_t i = 0; i < definitions.size(); ++i)
++          a.Define("agc_feature_" + std::to_string(i),
++                   [i](const agcml::Floats &values) { return values.at(i); }, {"agc_winner"});
+@@ -235,4 +243,8 @@
+-        a.Define(column, [i](const agcml::Floats &values) { return values.at(i); }, {"agc_winner"});
+-        bookVariations<float>(a, histograms,
+-            {name.c_str(), "", std::stoi(d.at("bins")), std::stod(d.at("low")), std::stod(d.at("high"))},
+-            column, labels);
++        if (!sameFrame)
++          a.Define(column, [i](const agcml::Floats &values) { return values.at(i); }, {"agc_winner"});
++        for (size_t copy = 0; copy < copies; ++copy) {
++          const auto output = copy ? name + "_copy" + std::to_string(copy) : name;
++          bookVariations<float>(a, histograms,
++              {output.c_str(), "", std::stoi(d.at("bins")), std::stod(d.at("low")), std::stod(d.at("high"))},
++              column, labels);
++        }
+@@ -244,0 +257 @@
++    if (settings.count("agcGraphDot")) ROOT::RDF::SaveGraph(finalNode, cfg.get("agcGraphDot"));
