@@ -52,3 +52,12 @@ a460034a9113128cb010def3560f5325d840bb95297bb18252fad6be185de5b1  .v120-results/
 6a0c2465988f42c8c3332da767968497dca3a9bc1448ad173f7e963b1a8df391  .v120-results/final-08117ac48a.ZsMYVdKK/python-candidate-exact-native-parity.json
 15a947b5b022b99489dc48281b142863b0c493b89184efc8668ac12ccde6052b  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-frozen/receipt.json
 e056e17af38dbc9098fcd9f2d48232ce33b7835ae88c8643bc048d00d2917c85  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-candidate/receipt.json
+4fb0e2687817bf6d1564877e91e89eace76dc0f142876d4dc4c9eb2cf2f8c6de  .v120-results/final-08117ac48a.ZsMYVdKK/final-campaign-accounting.json
+f03f8db5ae7b7e04f85e65d5e971368dbc321fca4b80e4b4667d54ea400e6101  .v120-results/final-08117ac48a.ZsMYVdKK/adaptor-final-validation.json
+ed1f05c572e8831624601025863319a1772fbe3ad6317b4ea5d4e249655f33d4  .v120-results/final-08117ac48a.ZsMYVdKK/adaptor-parity.json
+cd73f1af0aa30637e9d9f5372101877d773369fe6307e31e5f3b2b64a9d84d35  .v120-results/final-08117ac48a.ZsMYVdKK/adaptor-inventory-shard-parity.json
+1b2862b224c399b84552a128616dfb3ec3a4a949e9269a699ac4516b6345670f  .v120-results/final-08117ac48a.ZsMYVdKK/adaptor-profile.json
+593fbf749c180485b4ca18b48028facda2db9d7a175d9a28e255949cc9e94390  .v120-results/final-08117ac48a.ZsMYVdKK/adaptor-inventory/receipt.json
+b88e85333d89b566b582780800442b64f7ee3e183dee1da9e120cc00da3384a9  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-frozen-output-bytes.json
+c29e0049d22d33c7dcf6a70002646637961945d2379991b68036046884cbb1b9  .v120-results/final-08117ac48a.ZsMYVdKK/native-r3-candidate-output-bytes.json
+0bd68a19c71bee0bffa5da64e730a4e6c569b1955e59f4aa57512eed7666f4b1  .v120-results/final-08117ac48a.ZsMYVdKK/campaign-accounting-script.sha256

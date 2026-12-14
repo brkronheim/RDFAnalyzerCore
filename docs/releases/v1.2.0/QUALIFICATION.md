@@ -59,8 +59,8 @@ The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 
 | --- | --- |
 | Exact native standard ROOT | Both SDKs passed a local, shifted-physics native comparison with 2,000 events. The two preceding full-controller attempts returned zero accepted shards because the staged frozen SDK lacked the archived driver's required binding, then because the driver rejected explicit ROOT settings. Their logs are preserved. The corrected controller staged the exact frozen binding and matching ROOT settings, then completed both full native lanes after the Python pair. Both native lanes passed full physics and profile validation. |
 | Exact persistent Python | The frozen and candidate installed-worker preflights each completed 8,000 local events across two jobs in a single session. The full pair uses the same ordered file ranges, four jobs maximum per worker, eight CPU slots and standard ROOT. Both full lanes passed the archived full-native source and histogram oracle and independent per-partition checks. |
-| Full adaptor WAN | Planned for the serial lookahead configuration only after the relevant private cleanup checks and same-runtime standard ROOT baseline. Report matched CPU as well as wall, and retain failure/resource telemetry. |
-| Statistical workspace | Historical full-native and frozen Python receipts are retained. The exact-runtime run requires a fresh export and profile comparison after validated source coverage. |
+| Full adaptor WAN | Completed on the exact candidate SDK after private cleanup qualification and the standard ROOT pair. The serial lookahead lane passed all source, physics, workspace, and terminal resource checks. |
+| Statistical workspace | Fresh workspaces and profiles passed for the native pair, persistent Python pair, and adaptor versus the same-runtime standard ROOT lane. Historical receipts are retained alongside them. |
 
 The fresh frozen persistent Python lane passed all 787 files, 940,160,174 entries and
 1,342 merged slices, including all reconstruction fill counters and weights on all 102
@@ -125,8 +125,46 @@ existing workspace tolerances.
 
 The paired native campaign uses standard ROOT to isolate computation. It preserves probability ranking while exercising candidate bank booking, packed FastForest and folded scoring. The archived longer native prototype used 75.89 child CPU seconds against 79.51 for fresh workers while elapsed time increased from 47.45 to 53.54 seconds. The matched small persistent Python comparison had 127.44 versus 131.55 child CPU seconds for frozen and candidate, with similar elapsed time. The roughly 2× startup CPU benefit against fresh Python is independent of a version-to-version gain. Whole-campaign elapsed and allocated slot time are distinct from actual reaped child CPU.
 
+## Full serial adaptor confirmation
+
+The exact candidate used the same 102 partitions, eight serial worker slots,
+official input identities, strict graph and probability ranking as its
+standard ROOT lane. The adaptor used the sequential lookahead recipe from
+the representative WAN study. Public inputs were read normally after the
+private cleanup gate passed.
+
+| Candidate metric | Standard ROOT | XrdAdaptor lookahead |
+| --- | ---: | ---: |
+| Reaped worker CPU (s) | 9,342.79 | 9,337.33 |
+| Whole-attempt CPU including inspection and staging (s) | 9,919.17 | 9,911.90 |
+| Campaign elapsed through worker coverage (s) | 2,079.32 | 1,945.85 |
+| Allocated CPU-slot seconds | 16,634.58 | 15,566.77 |
+| Summed initialization / RDF event-loop wall (s) | 350.87 / 13,723.11 | 403.48 / 12,621.86 |
+| Peak sampled worker RSS (MiB) | 777.09 | 889.21 |
+| Sampled concurrent RSS/PSS (MiB) | 5,593.90/2,549.09 | 6,422.62/3,383.21 |
+| Failed attempts | 0 | 0 |
+
+The adaptor saved 6.42% elapsed time with a 0.06% change in worker CPU and
+0.07% in whole-attempt CPU. It used more peak memory in this pair. The
+campaign logged 787 primary opens, 23,870 completed full transport requests,
+121.04 GB of completed payload and 14.24 GB of handoff hits. Time summed
+over ROOT handles was 229.03 seconds for transport acquisition and
+4,013.77 seconds for ROOT initialization. Those intervals can overlap.
+There were no replica opens, replacements, hedge wins or failed responses
+in this normal access run. All 102 worker audits ended with zero
+outstanding reads and zero reserved bytes. The raw accounting keeps ROOT
+and adaptor payload counters separately because the counting boundaries differ.
+
+Every adaptor partition matched the standard ROOT candidate, including
+reconstruction fill counts, weights, flows and sumw2. The nine merged
+groups contain 1,342 matching slices. The maximum workspace bin difference
+was `3.64e-12` and the profile crossings agreed within `1.18e-9`.
+Reduction, export and likelihood validation took 40.52 seconds after
+worker coverage. The accepted adaptor workers wrote 23,362,413 bytes
+of result JSON and 285,986 bytes of ROOT metadata.
+
 ## Release boundaries
 
-Core-only SDK reproducibility and installed authoring are qualified at the pinned runtime. Full-inventory controlled performance and exact-runtime workspace parity require the current production receipts. The optional adaptor has a separate correctness and whole-campaign confirmation boundary. The coordinated CMS pin `00409759f0f7f901f5a4dd18734c2ddcfdd80b69` is absent locally, and the read-only HTTPS lookup failed with `could not read Username for 'https://gitlab.cern.ch': terminal prompts disabled`. The available local extension `3f4712aea1bb43844d0c7131337a6eeae563594d` and its older qualification do not establish the locked build.
+The pinned Core-only candidate passes the exact regressions, independent SDK installations, and requested AGC full-inventory comparisons. Standard ROOT remains the default. The optional adaptor passes the exercised private cleanup, supported IMT and serial full-inventory acceptance gates. CMake identifies the qualified provisional package as `1.1.1`. The coordinated CMS pin `00409759f0f7f901f5a4dd18734c2ddcfdd80b69` is absent locally, and the read-only HTTPS lookup failed with `could not read Username for 'https://gitlab.cern.ch': terminal prompts disabled`. The available local extension `3f4712aea1bb43844d0c7131337a6eeae563594d` and its older qualification do not establish the locked build.
 
 The local evidence root is `.v120-results/final-08117ac48a.ZsMYVdKK/`. It contains both build and CTest inventories, dependency and toolchain provenance, installed prefixes, standalone consumer results, reconstructed raw-ranking validation and active campaign controller logs. Prior stage-three WAN, model and IMT observations remain in `.v120-results/v1.2-stage3.md` and the adjacent experiment directories. The full stage-two native and historical Python products remain under `.v112-stage2/` and `analyses/AGC/build-performance-v111/python-full/`.
