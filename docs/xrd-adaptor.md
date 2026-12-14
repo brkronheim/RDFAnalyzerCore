@@ -396,7 +396,13 @@ to the sequential XrdAdaptor path with `treeCachePrefetchNextFile` enabled.
 It does not construct extra ROOT trees or prefetch additional file payloads:
 data warmup still targets only the immediately following file. Outstanding and
 retained lookahead opens are capped by this setting. Files reached before an
-open completes join the existing pooled open. IMT disables this lookahead.
+open completes join the existing pooled open. IMT disables this lookahead. Under
+implicit multithreading the adaptor also declines ROOT's transport read-ahead
+probe. ROOT retains basket data in each slot's own cache and hands the adaptor
+a destination for vector reads. This avoids repeated reads when concurrently
+active slots evict each other's baskets from the shared handoff cache.
+ROOT owns the memory for those per-slot cache buffers. The adaptor still
+uses its bounded transport scheduling for their vector requests.
 
 Set `xrdReadDiagnostics=1` for per-request and replica diagnostics on workers;
 default logs retain failures, replica attempts, slow reads and startup

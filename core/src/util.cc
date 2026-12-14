@@ -347,6 +347,9 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
             << ", simultaneous full reads per site=" << readsPerSite
             << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs
             << " ms, configured initial locate deadline=" << locateSeconds << " s)\n";
+  if (ROOT::IsImplicitMTEnabled())
+    std::cout << "[XrdAdaptor] IMT: ROOT owns each slot's basket buffers; "
+                 "transport read-ahead from ROOT's cache is disabled.\n";
 #endif
 }
 

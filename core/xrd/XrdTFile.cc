@@ -154,7 +154,10 @@ Bool_t RDFXrdFile::ReadBufferAsync(Long64_t position, Int_t length) {
   rdf::xrd::BackgroundReadScope priority(background_);
   if (!sourceManager_ || closed_ || IsZombie() || position < 0 || length < 0)
     return kTRUE;
-  if (length == 0) return kFALSE;
+  // ROOT probes (0, 0) before choosing where to keep prefetched baskets.
+  // Each IMT tree view has its own cache. Let ROOT keep the vector-read
+  // destination there so other slots cannot evict baskets before use.
+  if (length == 0) return position == 0 && ROOT::IsImplicitMTEnabled();
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position),
                                   static_cast<std::uint32_t>(length), nullptr};
   if (!readRanges({range}, true)) {

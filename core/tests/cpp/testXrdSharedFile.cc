@@ -44,3 +44,39 @@ TEST(XrdSharedFile, ClosingWarmFileKeepsActiveFileReadableAndCursorsIndependent)
   RDFXrdFile reopened(url.c_str(), "READ", "", 1, 0);
   ASSERT_NE(reopened.Get("payload"), nullptr);
 }
+
+TEST(XrdSharedFile, ImplicitMTUsesRootOwnedBasketStorage) {
+  char path[] = "/tmp/rdf-xrd-slot-cache-XXXXXX";
+  const int fd = mkstemp(path);
+  ASSERT_GE(fd, 0);
+  close(fd);
+  auto cleanup = std::shared_ptr<const char>(path, [](const char *p) { unlink(p); });
+  {
+    TFile file(path, "RECREATE");
+    TObjString("slot cache payload").Write("payload");
+  }
+
+  const auto url = "file://" + std::string(path);
+  rdf::xrd::configureXrdAdaptor(0, 1024 * 1024, 20, 0, 1, 5);
+  {
+    RDFXrdFile serial(url.c_str(), "READ", "", 1, 0);
+    ASSERT_TRUE(serial.IsOpen());
+    EXPECT_FALSE(serial.ReadBufferAsync(0, 0));
+  }
+
+  ROOT::EnableImplicitMT(2);
+  struct DisableIMT {
+    ~DisableIMT() { ROOT::DisableImplicitMT(); }
+  } disableIMT;
+  RDFXrdFile slot(url.c_str(), "READ_WITHOUT_GLOBALREGISTRATION", "", 1, 0);
+  ASSERT_TRUE(slot.IsOpen());
+  EXPECT_TRUE(slot.ReadBufferAsync(0, 0));
+  Long64_t positions[] = {0, 16};
+  Int_t lengths[] = {4, 8};
+  char actual[12], expected[12];
+  ASSERT_FALSE(slot.ReadBuffers(actual, positions, lengths, 2));
+  ASSERT_FALSE(slot.ReadBuffer(expected, 0, 4));
+  ASSERT_FALSE(slot.ReadBuffer(expected + 4, 16, 8));
+  EXPECT_EQ(std::string(actual, 12), std::string(expected, 12));
+  ASSERT_NE(slot.Get("payload"), nullptr);
+}
