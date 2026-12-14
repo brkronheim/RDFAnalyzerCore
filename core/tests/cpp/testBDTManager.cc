@@ -1,4 +1,5 @@
 #include <BDTManager.h>
+#include <limits>
 #include <analyzer.h>
 #include <NDHistogramManager.h>
 #include <RootOutputSink.h>
@@ -398,11 +399,14 @@ TEST_F(BDTManagerTest, FlatRowsCollectionInferencePreservesOrderGatesAndVariatio
   systematics.registerVariationColumn("gate", "gateShift", "shift_gate");
   ManagerContext context{config, data, systematics, *logger, *skimSink, *metaSink};
   manager.setContext(context);
-  manager.applyAllBDTs();
+  manager.applyBDTWithMargin("rows", "rows_margin");
   node = data.getDataFrame();
   auto nominal = node.Take<ROOT::VecOps::RVec<float>>("rows");
   auto shifted = node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("rows", "objectShift"));
   auto gated = node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("rows", "gateShift"));
+  auto margins = node.Take<ROOT::VecOps::RVec<float>>("rows_margin");
+  auto shiftedMargins = node.Take<ROOT::VecOps::RVec<float>>(
+      systematics.getVariationColumnName("rows_margin", "objectShift"));
   const auto model = manager.getBDT("rows");
   const float first[]{0,2,3}, second[]{1,2,3};
   const auto sigmoid = [&](const float* values) {return 1./(1.+std::exp(-(*model)(values)));};
@@ -414,6 +418,11 @@ TEST_F(BDTManagerTest, FlatRowsCollectionInferencePreservesOrderGatesAndVariatio
   EXPECT_TRUE(nominal->at(2).empty());
   EXPECT_NEAR(shifted->at(0)[0], sigmoid(second), 1e-7);
   EXPECT_NEAR(gated->at(1)[0], sigmoid(first), 1e-7);
+  EXPECT_EQ(margins->at(0)[0], (*model)(first));
+  EXPECT_EQ(margins->at(0)[1], (*model)(second));
+  EXPECT_EQ(margins->at(1)[0], -std::numeric_limits<float>::infinity());
+  EXPECT_TRUE(margins->at(2).empty());
+  EXPECT_EQ(shiftedMargins->at(0)[0], (*model)(second));
   std::filesystem::remove_all(directory);
 }
 

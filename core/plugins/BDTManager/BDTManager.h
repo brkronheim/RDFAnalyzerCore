@@ -54,6 +54,11 @@ public:
    */
   void applyBDT(const std::string &bdtName);
 
+  /// Book raw FastForest scores alongside the existing probability output.
+  /// Disabled scores have margin -infinity. Rank enabled candidates by their
+  /// first maximum in canonical row order.
+  void applyBDTWithMargin(const std::string &bdtName, const std::string &marginColumn);
+
   /**
    * @brief Apply all BDTs to the dataframe provider
    */
@@ -104,6 +109,7 @@ public:
   void reportMetadata() override;
 
 private:
+  void applyBDTImpl(const std::string &bdtName, const std::string &marginColumn);
   /**
    * @brief Register BDTs from the configuration
    * @param configProvider Reference to the configuration provider
@@ -117,4 +123,4 @@ private:
 
 
 
-#endif // BDTMANAGER_H_INCLUDED 
+#endif // BDTMANAGER_H_INCLUDED

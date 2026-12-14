@@ -8,10 +8,12 @@
 #include <boost/iostreams/device/array.hpp>
 #include <boost/iostreams/stream.hpp>
 #include <openssl/sha.h>
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <map>
 #include <sstream>
 
@@ -41,9 +43,14 @@ std::shared_ptr<const LoadedBDT> loadModel(const std::string &file, std::vector<
 
 // The three booking modes use the same transform and gate sentinel.
 constexpr int disabledScore = -1;
+constexpr float disabledMargin = -std::numeric_limits<float>::infinity();
+
+float probability(float margin) {
+  return 1. / (1. + std::exp(-margin));
+}
 
 float sigmoidMargin(const fastforest::FastForest &model, const float *features) {
-  return 1. / (1. + std::exp(-model(features)));
+  return probability(model(features));
 }
 
 Attributes modelAttributes(const LoadedBDT &model, const std::string &prefix,
@@ -76,8 +83,25 @@ BDTManager::BDTManager(IConfigurationProvider const& configProvider) {
  * @param bdtName Name of the BDT
  */
 void BDTManager::applyBDT(const std::string &bdtName) {
+  applyBDTImpl(bdtName, {});
+}
+
+void BDTManager::applyBDTWithMargin(const std::string &bdtName,
+                                    const std::string &marginColumn) {
+  if (marginColumn.empty() || marginColumn == bdtName || marginColumn == "input_" + bdtName)
+    throw std::invalid_argument("BDT margin requires a distinct nonempty output column");
+  applyBDTImpl(bdtName, marginColumn);
+}
+
+void BDTManager::applyBDTImpl(const std::string &bdtName,
+                              const std::string &marginColumn) {
   if (!dataManager_m || !systematicManager_m) {
     throw std::runtime_error("BDTManager: DataManager or SystematicManager not set");
+  }
+  if (!marginColumn.empty()) {
+    auto frame = dataManager_m->getDataFrame();
+    if (frame.HasColumn(marginColumn) || frame.HasColumn(bdtName))
+      throw std::invalid_argument("BDT probability and margin outputs must be new columns");
   }
   
   const auto &inputFeatures = getBDTFeatures(bdtName);
@@ -106,6 +130,28 @@ void BDTManager::applyBDT(const std::string &bdtName) {
       throw std::runtime_error("BDT flatRows requires nonempty features and a predefined " + input);
     auto model = objects_m.at(bdtName);
     const auto width = inputFeatures.size();
+    if (!marginColumn.empty()) {
+      auto attrs = modelAttributes(*model, "model.", inputFeatures, "flat_rows", 1);
+      attrs["model.output"] = "raw_margin";
+      attrs["model.gate_false"] = "-inf";
+      rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, marginColumn,
+          [model, width](const ROOT::VecOps::RVec<float> &values, bool run) {
+            if (values.size() % width)
+              throw std::runtime_error("BDT flatRows input length is not divisible by model feature count");
+            ROOT::VecOps::RVec<float> margins(values.size() / width, disabledMargin);
+            if (run)
+              for (size_t row = 0; row < margins.size(); ++row)
+                margins[row] = (*model)(values.data() + row * width);
+            return margins;
+          }, {input, runVar}, "BDTManager", std::move(attrs));
+      rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, bdtName,
+          [](const ROOT::VecOps::RVec<float> &margins, bool run) {
+            ROOT::VecOps::RVec<float> scores(margins.size(), disabledScore);
+            if (run) std::transform(margins.begin(), margins.end(), scores.begin(), probability);
+            return scores;
+          }, {marginColumn, runVar}, "BDTManager", {{"model.output", "sigmoid(raw_margin)"}});
+      return;
+    }
     rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, bdtName, [model, width](const ROOT::VecOps::RVec<float> &values, bool run) {
       if (values.size() % width)
         throw std::runtime_error("BDT flatRows input length is not divisible by model feature count");
@@ -118,6 +164,19 @@ void BDTManager::applyBDT(const std::string &bdtName) {
   }
   dataManager_m->DefineVector("input_" + bdtName, inputFeatures, "Float_t", *systematicManager_m);
   auto bdt = this->objects_m.at(bdtName);
+  if (!marginColumn.empty()) {
+    auto attrs = modelAttributes(*bdt, "model.", inputFeatures, "pack", 1);
+    attrs["model.output"] = "raw_margin";
+    attrs["model.gate_false"] = "-inf";
+    rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, marginColumn,
+        [bdt](const ROOT::VecOps::RVec<float> &input, bool run) {
+          return run ? (*bdt)(input.data()) : disabledMargin;
+        }, {"input_" + bdtName, runVar}, "BDTManager", std::move(attrs));
+    rdf::detail::defineResourceProducer(*dataManager_m, *systematicManager_m, bdtName,
+        [](float margin, bool run) { return run ? probability(margin) : disabledScore; },
+        {marginColumn, runVar}, "BDTManager", {{"model.output", "sigmoid(raw_margin)"}});
+    return;
+  }
   auto bdtLambda = [bdt](ROOT::VecOps::RVec<Float_t> &inputVector,
                          bool runVar) -> Float_t {
     return runVar ? sigmoidMargin(*bdt, inputVector.data()) : disabledScore;
