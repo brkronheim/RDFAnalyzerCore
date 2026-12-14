@@ -27,7 +27,8 @@ bool isInputFailure(std::string_view location, std::string_view message) {
 #ifdef RDF_HAS_XRD_ADAPTOR
   if (rdf::xrd::isBackgroundRead()) return false;
 #endif
-  return ((location == "TBranch::GetBasket" ||
+  return location == "RDFXrdFile::ReadForeground" ||
+         ((location == "TBranch::GetBasket" ||
            location == "TBranchElement::GetBasket") &&
           message.find("badread=") != std::string_view::npos) ||
          (location == "TTreeProcessorMT::Process" &&
@@ -44,13 +45,15 @@ void recordRootError(int level, Bool_t abort, const char *location, const char *
         isInputFailure(location, message)) {
       if (!firstFailure[0])
         std::snprintf(firstFailure.data(), firstFailure.size(), "%s: %s", location, message);
-      rejectOnThisThread = localGuards != 0 && !abort;
+      // The adaptor emits this location only for demand reads on the
+      // file-opening thread. An RDF slot can own that stack under IMT.
+      rejectOnThisThread = !abort &&
+          (localGuards != 0 || std::string_view(location) == "RDFXrdFile::ReadForeground");
     }
   }
   (forward ? forward : DefaultErrorHandler)(level, abort, location, message);
-  // In a synchronous run ROOT may use a failed basket before the coverage
-  // check can run. Only unwind the thread that owns an Analyzer run guard.
-  // Foreign ROOT workers still record the error for the coverage check.
+  // Unwind a synchronous reader before ROOT can decode the failed basket.
+  // Other ROOT workers record the error for the run's coverage check.
   if (rejectOnThisThread)
     throw std::runtime_error(std::string("Input coverage is incomplete: ") + location + ": " + message);
 }

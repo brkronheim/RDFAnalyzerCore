@@ -17,6 +17,12 @@
 #include <tuple>
 #include <unistd.h>
 
+#if RDF_TEST_HAS_XRD_ADAPTOR
+#include "../../src/InputReadGuard.h"
+#include <XrdTFile.h>
+#include <future>
+#endif
+
 #ifdef RDF_INPUT_CACHE_CLOCK_TEST
 #include <atomic>
 #include <TLeaf.h>
@@ -177,6 +183,42 @@ public:
 private:
   ManagerContext *context_ = nullptr;
 };
+
+#if RDF_TEST_HAS_XRD_ADAPTOR
+TEST(InputReadGuardTest, AdaptorThrowsOnForeignForegroundReaderBeforeReturningBadData) {
+  char path[] = "/tmp/rdf-xrd-read-guard-XXXXXX";
+  const int fd = mkstemp(path);
+  ASSERT_GE(fd, 0);
+  close(fd);
+  auto cleanup = std::shared_ptr<const char>(path, [](const char *name) { unlink(name); });
+  {
+    TFile file(path, "RECREATE");
+    TTree tree("Events", "Events");
+    int value = 1;
+    tree.Branch("value", &value);
+    tree.Fill();
+    tree.Write();
+  }
+  ROOT::EnableThreadSafety();
+  rdf::xrd::configureXrdAdaptor(0, 1024 * 1024, 20, 0, 1, 2);
+  const rdf::detail::InputReadGuard guard;
+  auto reader = std::async(std::launch::async, [&] {
+    const auto url = "file://" + std::string(path);
+    RDFXrdFile remote(url.c_str(), "READ_WITHOUT_GLOBALREGISTRATION", "", 1, 0);
+    EXPECT_TRUE(remote.IsOpen());
+    char invalid[16];
+    remote.ReadBuffer(invalid, remote.GetSize() + 16, sizeof(invalid));
+  });
+  try {
+    reader.get();
+    ADD_FAILURE() << "failed read returned to the ROOT reader";
+  } catch (const std::runtime_error &error) {
+    EXPECT_NE(std::string(error.what()).find("Input coverage is incomplete: RDFXrdFile::ReadForeground"),
+              std::string::npos);
+  }
+  EXPECT_THROW(guard.verify(), std::runtime_error);
+}
+#endif
 
 TEST_F(InputCacheTest, CorruptBasketAbortsSynchronousReadBeforeUsingDefaults) {
   config("treeCacheEnabled=0\ntreeCacheSizeMB=0\n");

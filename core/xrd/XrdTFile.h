@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <thread>
 
 class RDFXrdFile final : public TFile {
 public:
@@ -37,6 +38,7 @@ private:
   void emitReadTelemetry(const char *status) const noexcept;
   std::unique_ptr<ReadTelemetry> readTelemetry_; //!
   std::shared_ptr<rdf::xrd::XrdSourceManager> sourceManager_; //!
+  const std::thread::id openingThread_; //!
   Long64_t position_ = 0; //!
   bool closed_ = false; //!
   bool background_ = false; //!

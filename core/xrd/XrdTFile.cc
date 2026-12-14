@@ -36,7 +36,8 @@ struct RDFXrdFile::ReadTelemetry {
 
 RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
                        Int_t compress, Int_t /*netopt*/)
-    : TFile(path, "NET", title, compress), background_(rdf::xrd::isBackgroundRead()) {
+    : TFile(path, "NET", title, compress), openingThread_(std::this_thread::get_id()),
+      background_(rdf::xrd::isBackgroundRead()) {
   if (!path || !*path) {
     MakeZombie();
     gDirectory = gROOT;
@@ -89,18 +90,27 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
 RDFXrdFile::~RDFXrdFile() { Close(); }
 
 bool RDFXrdFile::readRanges(const std::vector<rdf::xrd::ReadRange> &ranges, bool prefetch) {
-  if (!readTelemetry_) return sourceManager_->readv(ranges, prefetch);
-  auto &reads = prefetch ? readTelemetry_->prefetch : readTelemetry_->demand;
-  unsigned long long bytes = 0;
-  for (const auto &range : ranges) bytes += range.length;
-  ++reads.calls;
-  reads.ranges += ranges.size();
-  reads.bytes += bytes;
-  const auto started = ReadTelemetry::Clock::now();
+  auto *reads = readTelemetry_ ? &(prefetch ? readTelemetry_->prefetch : readTelemetry_->demand)
+                               : nullptr;
+  const auto started = reads ? ReadTelemetry::Clock::now() : ReadTelemetry::Clock::time_point{};
   const bool ok = sourceManager_->readv(ranges, prefetch);
-  reads.elapsedNs += ReadTelemetry::elapsedNs(started);
-  if (ok) reads.successfulBytes += bytes;
-  else ++reads.failures;
+  if (reads) {
+    unsigned long long bytes = 0;
+    for (const auto &range : ranges) bytes += range.length;
+    ++reads->calls;
+    reads->ranges += ranges.size();
+    reads->bytes += bytes;
+    reads->elapsedNs += ReadTelemetry::elapsedNs(started);
+    if (ok) reads->successfulBytes += bytes;
+    else ++reads->failures;
+  }
+  if (!ok && !prefetch && !background_ && openingThread_ == std::this_thread::get_id()) {
+    // ROOT's reread/error path can still try to decode an unread basket.
+    // Identify this synchronous reader stack to the Analyzer's error guard.
+    // Prefetch helpers and XrdCl callbacks must not unwind this way.
+    Error("ReadForeground", "XrdCl demand failed on transport %llu for %zu ranges",
+          static_cast<unsigned long long>(sourceManager_->instanceId()), ranges.size());
+  }
   return ok;
 }
 

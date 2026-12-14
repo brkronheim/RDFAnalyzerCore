@@ -404,6 +404,13 @@ active slots evict each other's baskets from the shared handoff cache.
 ROOT owns the memory for those per-slot cache buffers. The adaptor still
 uses its bounded transport scheduling for their vector requests.
 
+An exhausted foreground read on the file-opening thread reports an input
+coverage error at the adaptor boundary when an Analyzer run is active. This
+also applies to ROOT slot threads. ROOT can propagate the exception out of
+the analysis before decoding the failed basket. Prefetch helpers keep
+ROOT's ordinary failure return path and XrdCl callbacks do not throw an
+Analyzer coverage error.
+
 Set `xrdReadDiagnostics=1` for per-request and replica diagnostics on workers;
 default logs retain failures, replica attempts, slow reads and startup
 configuration. Scheduling diagnostics include memory-budget and per-site
