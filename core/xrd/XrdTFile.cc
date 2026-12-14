@@ -18,6 +18,18 @@
 
 ClassImp(RDFXrdFile);
 
+namespace {
+
+constexpr const char *ReadWithoutGlobalRegistration = "READ_WITHOUT_GLOBALREGISTRATION";
+
+const char *netOpenMode(const char *mode) {
+  return mode && TString(mode).EqualTo(ReadWithoutGlobalRegistration, TString::kIgnoreCase)
+             ? "NET_WITHOUT_GLOBALREGISTRATION"
+             : "NET";
+}
+
+} // namespace
+
 struct RDFXrdFile::ReadTelemetry {
   using Clock = std::chrono::steady_clock;
   struct Reads {
@@ -36,7 +48,8 @@ struct RDFXrdFile::ReadTelemetry {
 
 RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
                        Int_t compress, Int_t /*netopt*/)
-    : TFile(path, "NET", title, compress), openingThread_(std::this_thread::get_id()),
+    : TFile(path, netOpenMode(option), title, compress),
+      openingThread_(std::this_thread::get_id()),
       background_(rdf::xrd::isBackgroundRead()) {
   if (!path || !*path) {
     MakeZombie();
@@ -45,10 +58,7 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
   }
   TString mode(option ? option : "READ");
   mode.ToUpper();
-  const bool readWithoutGlobalRegistration =
-      mode == "READ_WITHOUT_GLOBALREGISTRATION";
-  if (mode != "READ" && mode != "READWRAP" &&
-      !readWithoutGlobalRegistration) {
+  if (mode != "READ" && mode != "READWRAP" && mode != ReadWithoutGlobalRegistration) {
     MakeZombie();
     gDirectory = gROOT;
     throw std::runtime_error("RDFXrdFile is read-only; requested mode '" +
@@ -68,9 +78,7 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
       readTelemetry_->started = ReadTelemetry::Clock::now();
     }
     fRealName = path;
-    // Keep ROOT's internal suffix through Init(): it removes the suffix and
-    // disables global TFile registration for this open.
-    fOption = readWithoutGlobalRegistration ? mode : "READ";
+    fOption = "READ";
     fWritable = kFALSE;
     fD = 0; // XrdCl owns the transport; ROOT only needs an open-file marker.
     Init(kFALSE);
@@ -81,6 +89,11 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
       phase = ReadTelemetry::elapsedNs(readTelemetry_->started);
       emitReadTelemetry("open_failed");
     }
+    // ROOT can register the file before fetching its streamer information.
+    // Finish the close while the adaptor still owns the transport and this
+    // file is eligible for removal from ROOT's list of open files.
+    if (fD != -1) TFile::Close();
+    fD = -1;
     MakeZombie();
     gDirectory = gROOT;
     throw;
@@ -226,6 +239,7 @@ Bool_t RDFXrdFile::IsOpen() const {
 void RDFXrdFile::Close(Option_t *option) {
   if (closed_) return;
   TFile::Close(option);
+  fD = -1;
   emitReadTelemetry(IsZombie() ? "zombie_closed" : "closed");
   closed_ = true;
   // A warmed file and the active TChain reader can share this transport.

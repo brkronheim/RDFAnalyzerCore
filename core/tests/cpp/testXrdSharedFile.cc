@@ -61,6 +61,7 @@ TEST(XrdSharedFile, ImplicitMTUsesRootOwnedBasketStorage) {
   {
     RDFXrdFile serial(url.c_str(), "READ", "", 1, 0);
     ASSERT_TRUE(serial.IsOpen());
+    EXPECT_EQ(gROOT->GetListOfFiles()->FindObject(&serial), &serial);
     EXPECT_FALSE(serial.ReadBufferAsync(0, 0));
   }
 
@@ -70,6 +71,7 @@ TEST(XrdSharedFile, ImplicitMTUsesRootOwnedBasketStorage) {
   } disableIMT;
   RDFXrdFile slot(url.c_str(), "READ_WITHOUT_GLOBALREGISTRATION", "", 1, 0);
   ASSERT_TRUE(slot.IsOpen());
+  EXPECT_EQ(gROOT->GetListOfFiles()->FindObject(&slot), nullptr);
   EXPECT_TRUE(slot.ReadBufferAsync(0, 0));
   Long64_t positions[] = {0, 16};
   Int_t lengths[] = {4, 8};
