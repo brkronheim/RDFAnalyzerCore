@@ -6,12 +6,18 @@ It adds no Analyzer method, compiler ABI or mandatory plugin/provider interface.
 The independently installable `RDFNativeAuthoring` and Python components remain
 available.
 
-The first validated SDK configuration is a Linux CPU, core-only build with the
-standalone XRootD adaptor disabled. CUDA, extension factories, custom dictionaries
-and XRootD-enabled SDK packaging reject clearly at configuration; their existing
-framework build paths remain available. CMS SDK delivery is separate work.
+The SDK supports core-only CPU builds on Linux. CUDA, extension factories and
+custom dictionaries retain their checkout build paths. CMS SDK delivery is
+separate work.
 `RDF_BUILD_ANALYZER_SDK` selects optional installation packaging, not a performance
 knob. The SDK bundles the selected CPU ONNX runtime; it requires no GPU provider.
+
+Set `RDF_ENABLE_XRD_ADAPTOR=ON` when configuring to include the adaptor library,
+ROOT dictionary and headers in the SDK. The downstream `RDFAnalyzer::Core`
+target links the installed library and the installed Python component uses
+the same payload. The matching XrdCl runtime remains an external dependency
+owned by the ROOT/XRootD environment. The installed library keeps the resolved
+external dependency search paths recorded at build time.
 
 Use a private build and prefix with the repository's matching compiler/runtime
 environment and an existing ONNX installation to avoid a producer download:
