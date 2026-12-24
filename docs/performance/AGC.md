@@ -22,8 +22,8 @@ full run a coverage and production check. The local comparisons below
 control the inputs and CPU placement for direct timing comparisons.
 
 The fit scaled the simulated top-quark-pair yield by 0.94510 (0.86595–1.02598), where the
-parentheses give the profile-likelihood interval. Its endpoints agreed with
-the reference fit within 3e-10. The reference templates used
+parentheses give the profile-likelihood interval. Its endpoints differed from the reference fit by less than `4e-10`.
+The reference templates used
 the same file manifest, physics settings, and model folds at Core development
 commit `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`.
 
