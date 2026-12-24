@@ -170,3 +170,19 @@ of result JSON and 285,986 bytes of ROOT metadata.
 The pinned Core-only candidate passes the exact regressions, independent SDK installations, and requested AGC full-inventory comparisons. Standard ROOT remains the default. The optional adaptor passes the exercised private cleanup, supported IMT and serial full-inventory acceptance gates. CMake identifies the qualified provisional package as `1.1.1`. The coordinated CMS pin `00409759f0f7f901f5a4dd18734c2ddcfdd80b69` is absent locally, and the read-only HTTPS lookup failed with `could not read Username for 'https://gitlab.cern.ch': terminal prompts disabled`. The available local extension `3f4712aea1bb43844d0c7131337a6eeae563594d` and its older qualification do not establish the locked build.
 
 The local evidence root is `.v120-results/final-08117ac48a.ZsMYVdKK/`. It contains both build and CTest inventories, dependency and toolchain provenance, installed prefixes, standalone consumer results, reconstructed raw-ranking validation and active campaign controller logs. Prior stage-three WAN, model and IMT observations remain in `.v120-results/v1.2-stage3.md` and the adjacent experiment directories. The full stage-two native and historical Python products remain under `.v112-stage2/` and `analyses/AGC/build-performance-v111/python-full/`.
+
+## Exact CMS pair regression
+
+The refreshed local CMS checkout provided the locked companion
+`00409759f0f7f901f5a4dd18734c2ddcfdd80b69`. It built against Core
+`03ff59218234562562dd5d5022ba316410eea196` with ROOT 6.40.04, GCC 11.5,
+Python 3.12.11 and the standard ROOT transport. The CMS source lock and API
+level are the same as in Core v1.1.0.
+
+The CMS-enabled build passed 152 of 153 CTest entries on its initial run,
+including all CMS-specific entries. The submission worker test passed on a
+targeted CTest rerun with the test virtual environment on `PATH`, which
+supplies PyYAML to the worker subprocess. The first run's subprocess selected
+a Python installation without PyYAML. This check covers the local paired
+build and regression fixtures. Analyst HTTPS installation and a new CMS
+production campaign are separate verification steps.

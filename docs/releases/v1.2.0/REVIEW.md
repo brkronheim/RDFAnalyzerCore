@@ -27,6 +27,6 @@ The base already shipped typed C++ and Python Analyzer authoring, variation prop
 | Build and installation behavior | CI targets the intended release branch. SDK package lookup exposes the existing build revision, dirty status and timestamp. Gitlinks, native targets, provider link policy and adaptor packaging retain the qualified behavior. There is no separate Core wheel/distribution manifest. |
 | Runtime-affecting | Native Python import exposes build metadata. The doctor records it and checks llvmlite when requested. No event processing path uses the new fields. |
 | Physics-affecting | The final release edits leave event kernels, variation scheduling, corrections, input transport and output moments unchanged from `08117ac48a`. Existing full-inventory physics evidence remains applicable to those implementations. |
-| Extension compatibility | The API declaration and CMS lock are identical to public v1.1.0 and the qualified development runtime. Exact CMS qualification remains a separate source-access boundary. |
+| Extension compatibility | The API declaration and CMS lock are identical to public v1.1.0 and the qualified development runtime. The [exact CMS source pair](QUALIFICATION.md#exact-cms-pair-regression) subsequently built and passed its CPU regression inventory. |
 
 Use targeted installed and regression tests on the release build. Keep the development benchmarks labelled with their actual runtime hashes.

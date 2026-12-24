@@ -23,10 +23,22 @@ The most controlled framework comparison used the same checksum-verified local c
 
 The broader 28-file, 22.16-million-entry comparison reported 245.68 s bare RDF and 251.68 s Core accepted executable CPU with a matched allocator and four-slot cap. The reduced 1,252 slices agreed exactly. Stock Coffea took 2,619.25 s of Runner CPU across the same files, with a different execute placement and timing boundary. One legacy native-to-Coffea bin migration was explained by rounding at an edge. The subsequent independent report at `b24b8aca8c92c8854d77a8e97ad712109e921ac0` includes a stratified 268-file, 130.46-million-entry cohort spanning every sample key. Stock and optimized Coffea agreed within tolerance on all files; two legacy native JES slice differences were traced to individual bin-edge migrations and resolved in common binary64 replays. The measured stock and mixed optimized Runner CPU totals were 11,706.8 and 5,742.6 seconds on that cohort. These comparisons measure the effect of each implementation's graph organization, selection and systematic reuse as well as its runtime.
 
-A matched 113-file HTCondor native control exercised 1, 4, 8 and 16 single-CPU workers on Gold 5420+ nodes with an identical reduced histogram hash. The active-time speedups were 3.31×, 5.78× and 11.93×. Queueing, retries and startup changed the submit-to-terminal ordering. Separate packed Coffea and distributed Dask results use the corresponding recorded allocation, chunking and timing boundaries. The complete public inventory has no full stock or optimized Coffea counterpart in these receipts.
+A matched 113-file HTCondor native control exercised 1, 4, 8 and 16 single-CPU workers on Gold 5420+ nodes with an identical reduced histogram hash. The active-time speedups were 3.31×, 5.78× and 11.93×. Queueing, retries and startup changed the submit-to-terminal ordering. Separate packed Coffea and distributed Dask results use the corresponding recorded allocation, chunking and timing boundaries. The full packed Coffea comparison is documented below.
+
+## Full grouped Core and packed Coffea comparison
+
+The later campaigns used the analysis sealed at `18f35c9` and the qualified Core development SDK `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Both verified 6,830,355,418 TTree entries across 13,521 files and agreed on 1,252 weighted histogram slices, including flows and sumw2, under the shared binary64 mass calculation. Per-source generator sums and selection counts also agreed. The packed Coffea lane used the optimized implementation.
+
+| Full TTree campaign | Grouped Core | Packed Coffea |
+| --- | ---: | ---: |
+| Condor source CPU, including failed attempts | 11.68 h | 42.87 h |
+| Allocated source slot-hours | 46.37 h | 129.39 h |
+| Submission through verified merge | 2 h 04 m | 3 h 19 m |
+
+The host mix and allocations varied across campaigns. Use the matched one-million-entry comparison above to compare analysis CPU on the same host. The matched RNTuple comparison covers 638.8 million entries, with parity verified for the compared outputs.
 
 ## Reproduction and evidence
 
 Build the historical [stage-two SDK](INTEGRATION_CHALLENGE_SDK.md) for that campaign. Retain analysis, SDK and upstream sample identities with the CPU accounting, histogram validation and source coverage. For a new install use the [v1.2.0 release instructions](../releases/v1.2.0/INSTALLATION.md).
 
-The independent implementation currently has no configured public remote in the inspected checkout. Its `docs/results.md`, `docs/second-stage.md`, `docs/physics.md`, `docs/reproduce.md`, `batch/` and `evidence/` contain the benchmark, physics, HTCondor and reproduction records. Add immutable links to those files when the project is published. This summary distinguishes the already public upstream source from the independent implementation.
+The companion repository planned for GitHub is `brkronheim/RDFAnalyzerCMSIntegrationChallenge`, prepared at analysis commit `ab21498bccad28062c3d60900d18446fc7d25481`. Its `docs/third-stage.md`, `docs/reproduce.md` and `evidence/stage3-full-coffea.json` document the full matched TTree outputs, accounting and reproduction. The earlier native-only run keeps its own analysis and SDK pins.
