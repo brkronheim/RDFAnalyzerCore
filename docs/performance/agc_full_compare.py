@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check full AGC coverage, template moments and generator sums against v1.1.1."""
+"""Check full AGC coverage, template moments and generator sums against a reference campaign."""
 
 import argparse
 import json

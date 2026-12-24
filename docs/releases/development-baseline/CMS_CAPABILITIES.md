@@ -1,8 +1,8 @@
-# CMS capability inventory for Core v1.1.1
+# CMS capability inventory for Core development baseline
 
 This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
 
-Core v1.1.1 pairs with RDFAnalyzerCMS 1.1.0 at Core extension API level 1.
+Core development baseline pairs with RDFAnalyzerCMS 1.1.0 at Core extension API level 1.
 The coordinated [extension lock](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/extensions/cms.lock.json)
 carries forward the v1.1.0 pin. The campaign rows follow `CmsYearRegistry::load`
 and `loadEgammaTau` at the locally inspected CMS revision `3f4712aea1bb`.
@@ -44,5 +44,5 @@ available through their respective authorized services. The Core repository
 ships this inventory and generic public tooling.
 
 See [v1.1.0 physics qualification](../v1.1.0/QUALIFICATION.md#cms-corrections-and-met),
-[v1.1.1 qualification](QUALIFICATION.md), and
+[development baseline qualification](QUALIFICATION.md), and
 [CMS installation and access](../../CMS_EXTENSION.md).

@@ -43,5 +43,5 @@ installed Python binding in its install prefix with the adjacent `lib/`
 directory. When staging the binding alone, make the matching ONNX Runtime
 libraries available on the worker's loader path.
 
-See [qualification](releases/v1.1.1/QUALIFICATION.md) for the tested container
+See [qualification](releases/development-baseline/QUALIFICATION.md) for the tested container
 steps. Docker and Podman have separate runtime and mount requirements.

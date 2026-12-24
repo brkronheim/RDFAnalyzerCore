@@ -2,7 +2,7 @@
 
 This report records the actual runtime used for the development and full-inventory runs. See the [source review](REVIEW.md) for evidence applicability and the [compatibility matrix](COMPATIBILITY.md) for the release scope.
 
-The frozen v1.1.1 checkout is `423daba36b6ac02c39800c140e787e36ffc2845a`. The development checkout and exact detached runtime started at `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Its last runtime change closes interrupted ROOT opens before releasing adaptor ownership. Qualification changes after that commit belong to the harness and documentation. The AGC checkout is independent at `5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1`. The independent CMS Integration Challenge checkout was observed at `6c3285156e563977bd391815f7bc5a45bd99d3a4` with active Condor work. Each retains its own working tree, deployment and campaign records.
+The frozen development baseline checkout is `423daba36b6ac02c39800c140e787e36ffc2845a`. The development checkout and exact detached runtime started at `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. Its last runtime change closes interrupted ROOT opens before releasing adaptor ownership. Qualification changes after that commit belong to the harness and documentation. The AGC checkout is independent at `5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1`. The independent CMS Integration Challenge checkout was observed at `6c3285156e563977bd391815f7bc5a45bd99d3a4` with active Condor work. Each retains its own working tree, deployment and campaign records.
 
 ## Recovered campaign state
 
@@ -33,7 +33,7 @@ The previous detached configure failed on missing correctionlib, GoogleTest, pyb
 
 The four additional configured tests are `XrdOpenRetryTest`, `XrdSiteRankingTest`, `XrdReadMemoryTest` and `XrdSharedFileTest`. An earlier 141/137 report used `3190ea02aeb7a907eb08041574658cc2ced49091`. The latest inventory includes strict and legacy graph behavior, histogram selection and moments, BDT and ONNX, Python lifecycle, native input failure, and production partition, merge and retry contracts. The initial matrix runs each exposed a child interpreter without PyYAML in a staged-worker fixture. Activating the qualification virtualenv resolved that environment issue. The first broad pytest sweep placed the prepared-input store on NFS, which its test correctly rejected. A full sweep on local scratch passed.
 
-The broad pytest skips include ten optional Rabbit/Combine runtime checks, three CMS-dependent checks, two installed Snakemake checks, and one execute-visible private-mount fixture. The two Snakemake skips passed in the separate installed run. The historical v1.1.1 Python matrix and the 158-test CMS-enabled matrix cover different configurations. GPU inference, Combine, Rabbit native-fit runtime and the pinned CMS extension remain separately qualified.
+The broad pytest skips include ten optional Rabbit/Combine runtime checks, three CMS-dependent checks, two installed Snakemake checks, and one execute-visible private-mount fixture. The two Snakemake skips passed in the separate installed run. The historical development baseline Python matrix and the 158-test CMS-enabled matrix cover different configurations. GPU inference, Combine, Rabbit native-fit runtime and the pinned CMS extension remain separately qualified.
 
 ## Remote cleanup
 
@@ -55,7 +55,7 @@ The raw-ranked Core outputs are from `ca6b793010b00c2d502aed96470d5232542939c1`.
 
 ## Production qualification
 
-The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 102 whole-file shards, and 1,342 merged slices. The completed historical native campaign at `ca6b793010` matched all slices and the v1.1.1 profile-likelihood interval within `1.1e-9`. Its timing is historical evidence. The existing v1.1.1 persistent Python full result passed physics validation for the same inventory. Its accounting recovered work from 31 jobs in interrupted batches, so it cannot supply the uninterrupted CPU baseline.
+The official manifest is pinned to 787 files, 940,160,174 events, nine samples, 102 whole-file shards, and 1,342 merged slices. The completed historical native campaign at `ca6b793010` matched all slices and the development baseline profile-likelihood interval within `1.1e-9`. Its timing is historical evidence. The existing persistent Python run passed physics validation for the same inventory. Its summary had SHA-256 `e574a1c15cf8f7c57a168512135c47e1e6a01ccf5b3a49530793b0350d3e745a`. Its accounting recovered work from 31 jobs in interrupted batches, so it cannot supply the uninterrupted CPU baseline.
 
 | Current comparison | Scope and acceptance |
 | --- | --- |
@@ -96,7 +96,7 @@ shard-level slices, including reconstruction fill counts. It also verified
 the candidate Python outputs against the exact native candidate. The two
 native reductions passed all 1,342 merged slices including flows and sumw2.
 
-| Native metric | Frozen v1.1.1 | Candidate |
+| Native metric | Frozen development baseline | Candidate |
 | --- | ---: | ---: |
 | Reaped worker CPU (s) | 10,591.61 | 9,342.79 |
 | Whole-attempt CPU including inspection and staging (s) | 11,154.78 | 9,919.17 |
@@ -167,9 +167,9 @@ of result JSON and 285,986 bytes of ROOT metadata.
 
 ## Release boundaries
 
-The pinned Core-only candidate passes the exact regressions, independent SDK installations, and requested AGC full-inventory comparisons. Standard ROOT remains the default. The optional adaptor passes the exercised private cleanup, supported IMT and serial full-inventory acceptance gates. CMake identifies the qualified provisional package as `1.1.1`. The coordinated CMS pin `00409759f0f7f901f5a4dd18734c2ddcfdd80b69` is absent locally, and the read-only HTTPS lookup failed with `could not read Username for 'https://gitlab.cern.ch': terminal prompts disabled`. The available local extension `3f4712aea1bb43844d0c7131337a6eeae563594d` and its older qualification do not establish the locked build.
+The pinned Core-only candidate passes the exact regressions, independent SDK installations, and requested AGC full-inventory comparisons. Standard ROOT remains the default. The optional adaptor passes the exercised private cleanup, supported IMT and serial full-inventory acceptance gates. The historical CMS tests used `3f4712aea1bb43844d0c7131337a6eeae563594d`. The exact locked extension was qualified later, as recorded below.
 
-The local evidence root is `.v120-results/final-08117ac48a.ZsMYVdKK/`. It contains both build and CTest inventories, dependency and toolchain provenance, installed prefixes, standalone consumer results, reconstructed raw-ranking validation and active campaign controller logs. Prior stage-three WAN, model and IMT observations remain in `.v120-results/v1.2-stage3.md` and the adjacent experiment directories. The full stage-two native and historical Python products remain under `.v112-stage2/` and `analyses/AGC/build-performance-v111/python-full/`.
+The archived evidence includes the build and test inventories, source and toolchain pins, installed SDK checks, and per-shard histogram and coverage records. The source pins and artifact checksums identify the measured configurations.
 
 ## Exact CMS pair regression
 
@@ -186,3 +186,12 @@ supplies PyYAML to the worker subprocess. The first run's subprocess selected
 a Python installation without PyYAML. This check covers the local paired
 build and regression fixtures. Analyst HTTPS installation and a new CMS
 production campaign are separate verification steps.
+
+## Versioned AGC replay
+
+The installed Core 1.2.0 SDK at `03ff59218234562562dd5d5022ba316410eea196` processed
+all 940,160,174 events in the pinned 787-file inventory. The comparison
+verified 23,760 shard-level histogram slices
+and 1,342 merged slices, including flows and sumw2, alongside source
+coverage, selection counts, and signed generator sums. The common fit
+reproduced the profile interval. [Run conditions and results](../../performance/AGC.md)

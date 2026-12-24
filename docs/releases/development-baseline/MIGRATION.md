@@ -2,7 +2,7 @@
 
 This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
 
-1. Rebuild your workers, extensions, and Python bindings against Core v1.1.1.
+1. Rebuild your workers, extensions, and Python bindings against Core development baseline.
    The strict graph hooks extend the systematic manager's C++ virtual interface.
    Rebuild an injected manager even when the analysis uses legacy behavior.
    The four added virtual hooks have default implementations. Managers using

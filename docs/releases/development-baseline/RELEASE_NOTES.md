@@ -1,8 +1,8 @@
-# RDFAnalyzerCore v1.1.1
+# Systematic graph and SDK development notes
 
 This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
 
-v1.1.1 focuses on systematic graph safety and independent onboarding.
+This development snapshot introduced stricter systematic graph checks and expanded the standalone SDK examples.
 
 - Set `strictSystematics: true` in native settings or `strict_systematics=True`
   in Python to catch duplicate producers, missing shifted inputs, and late

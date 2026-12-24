@@ -1,6 +1,6 @@
 # Cumulative source review for v1.2.0
 
-The published GitHub release `v1.1.0` resolves to `90177d4192855ae57dff8a548f2456e5914e5cd8`. Its tag matches the public Git ref. There is no public v1.1.1 release in the verified release history. The published companion lock and the intended v1.2.0 lock both name `00409759f0f7f901f5a4dd18734c2ddcfdd80b69`, while earlier local CMS test receipts use `3f4712aea1bb43844d0c7131337a6eeae563594d`. The release branch descends from public v1.1.0, includes the subsequent Main merge, the frozen internal candidate `423daba36b6ac02c39800c140e787e36ffc2845a`, the exact physics runtime `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`, and the full qualification branch tip `1824a04c41`.
+The published GitHub release `v1.1.0` resolves to `90177d4192855ae57dff8a548f2456e5914e5cd8`. Its tag matches the public Git ref. The published companion lock and the intended v1.2.0 lock both name `00409759f0f7f901f5a4dd18734c2ddcfdd80b69`, while earlier local CMS test receipts use `3f4712aea1bb43844d0c7131337a6eeae563594d`. The release branch descends from public v1.1.0, includes the subsequent Main merge, the frozen internal candidate `423daba36b6ac02c39800c140e787e36ffc2845a`, the exact physics runtime `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`, and the full qualification branch tip `1824a04c41`.
 
 ## Public v1.1.0 to v1.2.0
 

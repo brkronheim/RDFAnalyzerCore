@@ -1,7 +1,7 @@
 # Optional CMS extension
 
 For the first corrected signal plot, use [Apply CMS object corrections](tutorials/CMS_OBJECTS.md).
-Review the [v1.2.0 compatibility matrix](releases/v1.2.0/COMPATIBILITY.md#cms-source-and-api) for the exact pin and pending qualification, and the [historical CMS capability inventory](releases/v1.1.1/CMS_CAPABILITIES.md) for campaign coverage.
+Review the [v1.2.0 compatibility matrix](releases/v1.2.0/COMPATIBILITY.md#cms-source-and-api) for the exact pin and paired regression scope, and the [historical CMS capability inventory](releases/development-baseline/CMS_CAPABILITIES.md) for campaign coverage.
 
 CMS support lives in the independently versioned `extensions/cms` checkout
 (RDFAnalyzerCMS). RDFAnalyzerCore configures and builds without that checkout.

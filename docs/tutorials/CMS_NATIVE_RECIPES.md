@@ -7,7 +7,7 @@ For new Core v1.2.0 analyses, keep `strictSystematics: true` in the
 [native settings](NATIVE_CPP.md) and apply the CMS recipes before booking
 the dependent selections, weights, model inputs and histograms. Start with
 one file from each campaign and inspect the nominal and varied templates.
-See the [CMS qualification gate](../releases/v1.1.1/QUALIFICATION.md#cms-release-gate)
+See the [CMS qualification gate](../releases/development-baseline/QUALIFICATION.md#cms-release-gate)
 for the exact extension revision and tested scope.
 
 The historically tested CMS 1.1.0 preparation source needs `strictSystematics: false`

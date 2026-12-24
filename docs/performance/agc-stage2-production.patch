@@ -29,9 +29,7 @@
      previous = args.output / "config.json"
 --- a/integrated/compare.py
 +++ b/integrated/compare.py
-@@ -103,6 +103,8 @@
-     parser.add_argument('--cpu',default=str(min(os.sched_getaffinity(0))))
-     parser.add_argument('--strict',action='store_true',help='use the Core v1.1.1 checked graph APIs')
+@@ -105,4 +105,6 @@
      parser.add_argument('--native-booking',choices=('manual','helper'),default='manual')
 +    parser.add_argument('--native-setting', action='append', default=[],
 +                        help='candidate-specific native worker setting as KEY=VALUE')

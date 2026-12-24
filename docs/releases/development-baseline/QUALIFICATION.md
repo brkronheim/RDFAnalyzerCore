@@ -1,4 +1,4 @@
-# RDFAnalyzerCore v1.1.1 qualification
+# Strict graph and SDK development qualification
 
 This record describes an unpublished development candidate. See the [cumulative v1.2.0 release notes](../v1.2.0/RELEASE_NOTES.md).
 
@@ -10,7 +10,7 @@ matched at the start of release preparation.
 
 | Concern | Finding and release resolution |
 | --- | --- |
-| Stale systematics | Confirmed. The existing checked Define validated one expansion. C++ legacy definitions could reuse earlier producers, vector packs lowered separately, and a changed mapping left existing consumers bound to the old column. v1.1.1 adds opt-in strict booking, dependency and axis checks while retaining legacy authoring. |
+| Stale systematics | Confirmed. The existing checked Define validated one expansion. C++ legacy definitions could reuse earlier producers, vector packs lowered separately, and a changed mapping left existing consumers bound to the old column. development baseline adds opt-in strict booking, dependency and axis checks while retaining legacy authoring. |
 | Region and inference support | Already present. v1.1.0 propagated input and region shifts and supported eligible event-local inference reuse. This release checks missing bindings and collisions along the strict paths, and verifies weighted, migrated TH1 and ND outputs. |
 | Independent authoring | Already present. The native SDK, CMake projects, Python authoring, plotter and guided fit existed. The native example now uses one typed variation-aware histogram booking call per region. The inference example runs typed overlap removal and checks all populated score bins independently. The Python production tutorial uses the same strict graph as its direct run. |
 | First use and CMS visibility | The earlier public route already included `doctor` and a local sample. This release documents the evaluated Apptainer route and puts the experiment-specific capability inventory before the private checkout step. |
@@ -37,12 +37,12 @@ matched at the start of release preparation.
 
 | Configuration or workflow | Command and result |
 | --- | --- |
-| Core-only with standalone Analyzer SDK | `cmake -S . -B build-v111-core -DRDF_BUILD_EXTENSIONS=OFF -DRDF_ENABLE_XRD_ADAPTOR=OFF -DRDF_BUILD_ANALYZER_SDK=ON -DRDF_ANALYSES=ExampleAnalysis -DBUILD_TESTS=ON`, build, then `ctest --test-dir build-v111-core -j6 --output-on-failure`. **137/137 passed**. The XrdAdaptor-off warmup test now checks the expected configuration error, which was reproduced on the v1.1.0 tag. |
-| CMS enabled | `cmake -S . -B build-v111-cms -DRDF_REQUIRED_EXTENSIONS=cms -DRDF_ENABLE_CMS=ON -DRDF_ANALYSES=ExampleAnalysis -DBUILD_TESTS=ON`, build, then `ctest --test-dir build-v111-cms -j6 --output-on-failure`. **158/158 passed** against the local CMS revision. The extension's infrastructure, object, MET and native authoring tests ran. |
+| Core-only with standalone Analyzer SDK | `cmake -S . -B build-development-core -DRDF_BUILD_EXTENSIONS=OFF -DRDF_ENABLE_XRD_ADAPTOR=OFF -DRDF_BUILD_ANALYZER_SDK=ON -DRDF_ANALYSES=ExampleAnalysis -DBUILD_TESTS=ON`, build, then `ctest --test-dir build-development-core -j6 --output-on-failure`. **137/137 passed**. The XrdAdaptor-off warmup test now checks the expected configuration error, which was reproduced on the v1.1.0 tag. |
+| CMS enabled | `cmake -S . -B build-development-cms -DRDF_REQUIRED_EXTENSIONS=cms -DRDF_ENABLE_CMS=ON -DRDF_ANALYSES=ExampleAnalysis -DBUILD_TESTS=ON`, build, then `ctest --test-dir build-development-cms -j6 --output-on-failure`. **158/158 passed** against the local CMS revision. The extension's infrastructure, object, MET and native authoring tests ran. |
 | Python | `python -m pytest -q -rs --basetemp "$TMPDIR/tests" core/tests/python` with the candidate binding on `PYTHONPATH`. **1,872 passed, 320 subtests passed, 13 skipped**. See the skips below. |
 | Standalone native | Installed the `AnalyzerSDK` component, copied `examples/native-signal` to a separate project, configured with the install prefix and `-DNATIVE_SIGNAL_INFERENCE=ON`, built and ran both executables. The ONNX oracle checked **32 populated bins** including signed contents and sumw2. Native CTest also ran that workflow at one and two threads. |
 | Clean Apptainer first use | Apptainer 1.5.5 with `--cleanenv --containall`, the public CVMFS EL9 image identified in [the container procedure](../../CONTAINER.md), Core-only, XrdAdaptor off, tests off. Built `rdfanalyzer` and `rdf-plot` using cached ONNX Runtime 1.24.1, installed the Python component, ran `python -m rdfanalysis doctor`, then made valid PNG and PDF files for **168 events**. The venv contained PyYAML and NumPy plus the matching CVMFS PyROOT. |
-| v1.1.0 physics comparison | Built the v1.1.0 Python binding from the tag archive and ran the tagged signal tutorial on the same files used for v1.1.1. **17 slices per sample** matched exactly in bin contents and sumw2, including flows. The changed ONNX teaching fixture is checked against its own independent oracle. |
+| v1.1.0 physics comparison | Built the v1.1.0 Python binding from the tag archive and ran the tagged signal tutorial on the same files used for development baseline. **17 slices per sample** matched exactly in bin contents and sumw2, including flows. The changed ONNX teaching fixture is checked against its own independent oracle. |
 | Local production and statistical model | `python production.py --prepare`, the Snakemake tutorial with `--cores 2`, and `python -m rdfproduction verify --output-index … --merge-receipt … --storage` completed. Four tasks covered two files per sample. Merged and direct outputs matched within `1e-12` in all 34 slices, including flows. The largest absolute differences were `1.07e-14` in contents and `2.14e-14` in sumw2. `prepare_fit.py` validated both SR and CR from each source. Both one-channel Rabbit CPU Asimov fits returned `r = 1.000000` and profiled error `0.483800`, with successful minimization and matching expected bins. Rabbit revision `a0e8323a1f6489abc5d25b6c1c90933ccee55deb`, release 0.2.5, TensorFlow 2.20.0. |
 
 The CMake builds selected the qualification virtualenv with
@@ -77,8 +77,8 @@ were bit-for-bit identical in every run.
 | Configuration | Booking median and range, ms | Warm loop median and range, ms |
 | --- | ---: | ---: |
 | v1.1.0 | 1.851 (1.804–3.009) | 106.656 (102.933–147.982) |
-| v1.1.1 legacy | 1.916 (1.894–2.425) | 107.932 (102.611–120.837) |
-| v1.1.1 strict | 2.126 (2.083–3.555) | 107.331 (103.058–151.894) |
+| development baseline legacy | 1.916 (1.894–2.425) | 107.932 (102.611–120.837) |
+| development baseline strict | 2.126 (2.083–3.555) | 107.331 (103.058–151.894) |
 
 Strict booking added a paired median of **0.201 ms** relative to the candidate's
 legacy mode in this graph. The paired median warm-loop difference was 0.876 ms
@@ -178,7 +178,7 @@ The private CMS source and lock were unchanged.
 
 ### Python collection reconciliation
 
-Collected the published v1.1.0 archive and the v1.1.1 candidate with
+Collected the published v1.1.0 archive and the development baseline candidate with
 `python -m pytest --collect-only -q -p no:cacheprovider core/tests/python`
 in the same Python 3.12 environment, with each revision's own binding and
 Python source. All **1,885 Core IDs** agreed in order. The hash of the
@@ -189,7 +189,7 @@ The earlier v1.1.0 temporary test directory contains CMS pytest fixtures.
 The local CMS suite adds **45** IDs from `test_authoring.py`,
 `test_preflight.py` and `test_rucio_discovery.py`. Its separate replay
 passed **45 tests and nine subtests**. The v1.1.0 combined total was
-1,930 collected outcomes (1,912 passed and 18 skipped). The prior v1.1.1
+1,930 collected outcomes (1,912 passed and 18 skipped). The prior development baseline
 Core-only total was 1,885 (1,872 passed and 13 skipped). Adding the CMS
 collection accounts for the 45-ID difference and the nine subtests. The
 historical per-test skip record is unavailable, so the five differences in
@@ -205,7 +205,7 @@ environment. Builds used new directories and local-disk test scratch.
 | --- | --- |
 | `3358ea2374`, Core-only release build with the Analyzer SDK | CMake used `RDF_BUILD_EXTENSIONS=OFF`, `RDF_ENABLE_XRD_ADAPTOR=OFF`, `RDF_BUILD_ANALYZER_SDK=ON` and `BUILD_TESTS=ON`. Eight CTest entries passed, covering the systematic manager and propagation, correction manager, BDT, ONNX, ND histogram manager and native inference with one and two threads. The Python authoring CTest hit its 120-second limit on the shared filesystem. `python core/tests/cpp/test_python_authoring.py` from local scratch against the same binding passed all 30 cases. |
 | `3358ea2374`, local CMS 3f4712 | Configured `RDF_REQUIRED_EXTENSIONS=cms`, `RDF_ENABLE_CMS=ON` and `BUILD_TESTS=ON` and rebuilt the binding and fixture executables. The infrastructure, electron, and MET binaries passed **66**, **17**, and **16** checks respectively from local scratch. Jet energy scale, corrected object collections and native authoring passed under CTest. Native object authoring hit the shared-filesystem timeout and passed from local scratch in legacy mode. The strict variant of native authoring passed the non-unity JEC/JER, MET and acceptance checks. The real Summer22 tutorial ran in strict mode with **168 events**, signed generator weights, efficiency shifts and region-specific JES/JER histograms. |
-| Installed SDK and initial setup | `cmake --install ... --component AnalyzerSDK` and `--component Python` supplied the C++ and Python runtimes for the AGC replay. The standalone AGC target configured with `-DAGC_CORE_VERSION=1.1.1 -DCMAKE_PREFIX_PATH=<SDK>` and built against that prefix. A clean Core configure downloaded CPU ONNX Runtime 1.24.1 with `ONNXRUNTIME_ROOT_DIR` unset. The Apptainer result above still requires CVMFS and records its cached dependencies. |
+| Installed SDK and initial setup | `cmake --install ... --component AnalyzerSDK` and `--component Python` supplied the C++ and Python runtimes for the AGC replay. The standalone AGC target configured with `-DCMAKE_PREFIX_PATH=<SDK>` and the historical SDK’s package version and built against that prefix. A clean Core configure downloaded CPU ONNX Runtime 1.24.1 with `ONNXRUNTIME_ROOT_DIR` unset. The Apptainer result above still requires CVMFS and records its cached dependencies. |
 | `8e19962594`, recommended Python authoring | Ran `examples/python-authoring/analysis.py --mode run`, `examples/systematics-inference/analysis.py --mode run` and `examples/native-signal/author.py` against the clean follow-up module after generating their fixture inputs. All completed with strict mode enabled, including the BDT example's event counts and weighted histogram assertions. |
 | `25207cd605`, final Core runtime | Rebuilt `rdfanalyzer`, `testCorrectionManager` and `testSystematicPropagation` in the Core-only configuration. The two suites passed **72** and **30** checks respectively, including strict scalar batch reuse, nominal-only calibrated bindings, late registration and TH1/ND parity with signed weights and migration. |
 | `25207cd605`, standalone installed SDK | Installed the `AnalyzerSDK`, `Python` and `PythonController` components into a fresh local prefix, built the installed `analyzer-sdk` CMake example and ran native C++ and Python/Numba from that installation. Both strict graphs processed **168** events in one event loop each, matched the signed sum of **120** and agreed in histogram contents, flows and sumw2 to floating-point precision. |
@@ -225,8 +225,8 @@ AGC v2.0.0 release link resolves. Private CMS links remain access-restricted.
 
 The separate local AGC checkout contains working-tree changes and unpublished
 qualification outputs. Its initial recorded Core candidate is `35a9ed598f`.
-The independent CMake project explicitly pins its SDK version. The v1.1.1
-rebuild selects `-DAGC_CORE_VERSION=1.1.1` and recompiles against the installed
+The independent CMake project explicitly pins its SDK version. The development baseline
+rebuild selects the historical SDK’s package version through `-DAGC_CORE_VERSION` and recompiles against the installed
 SDK. The older exact-version rejection is expected CMake behavior.
 
 The small CMS checkpoint uses one SHA-256-verified public file with 36,651

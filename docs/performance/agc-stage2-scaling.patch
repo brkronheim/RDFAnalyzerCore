@@ -1,7 +1,6 @@
 --- a/integrated/analysis.cc
 +++ b/integrated/analysis.cc
-@@ -55,6 +55,14 @@
-     if(helper) throw std::runtime_error("native histogram helper requires Core v1.1.1");
+@@ -56,5 +56,13 @@
  #endif
      if(helper && !systematic) throw std::runtime_error("native histogram helper requires the normalized contract");
 +    const auto stressVariations = settings.count("agcStressVariations")

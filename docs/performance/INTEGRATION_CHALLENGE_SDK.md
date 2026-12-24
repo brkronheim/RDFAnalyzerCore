@@ -15,7 +15,7 @@ only with ROOT-owned per-slot basket buffers. Master-chain and next-file
 lookahead are serial. The exact [qualification record](../releases/v1.2.0/QUALIFICATION.md)
 contains the private 2-, 4- and 8-thread evidence.
 
-The stage-two SDK reports package version `1.1.1`, and was qualified with standard ROOT for threaded input. The later development runtime `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1` covers adaptor cleanup and IMT fixture evidence. Keep those historical binaries identified by their actual pins.
+The pinned SDK was qualified with standard ROOT for threaded input. The later development runtime `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1` covers adaptor cleanup and IMT fixture evidence. Keep those historical binaries identified by their actual pins.
 
 ## Build a pinned SDK
 
@@ -40,7 +40,7 @@ cmake --install build --component Python --prefix /path/to/pinned/core-sdk
 ```
 
 The external analysis can use
-`find_package(RDFAnalyzerCore 1.1.1 EXACT CONFIG REQUIRED)` and link
+`find_package(RDFAnalyzerCore CONFIG REQUIRED)` and link
 `RDFAnalyzer::Core`. Point `CMAKE_PREFIX_PATH` at the selected prefix.
 Use that prefix's `python` directory for the Python worker and run
 `python -m rdfanalysis doctor` in the deployment environment. Record the

@@ -1,37 +1,80 @@
-# Analysis Grand Challenge
+# Analysis Grand Challenge on Core 1.2
 
-The workload reconstructs a top-quark pair from CMS Open Data, evaluates BDT candidates, books systematic histograms and builds a statistical workspace. The independent implementation used analysis base `5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1` with qualification overlays. [Official AGC implementation](https://github.com/iris-hep/analysis-grand-challenge) · [IRIS-HEP AGC project](https://iris-hep.org/analysis-grand-challenge.html)
+The CMS Analysis Grand Challenge reconstructs top-quark pairs from public
+NanoAOD files. It ranks candidate jet assignments with a BDT, fills nominal
+and systematic histograms, and fits a shared statistical model. The
+implementation uses the selections and model folds from IRIS-HEP AGC v2.0.0
+at `c37bf595519089fb1f20272721c705a20cd34d24`.
+[Official task](https://github.com/iris-hep/analysis-grand-challenge/tree/v2.0.0)
 
-## Matched full inventory
+## Full CMS analysis
 
-Each lane processed 787 files, 940,160,174 entries and 102 partitions. The frozen control was the unpublished v1.1.1 development candidate `423daba36b6ac02c39800c140e787e36ffc2845a`. The candidate was `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`. The lanes shared eight physical CPU slots, GCC 11.5, ROOT 6.40.04 and partition boundaries. Native workers used matched mimalloc. The host and WAN were shared. CPU is reaped worker CPU. Elapsed time stops at verified worker coverage, before the separate reduction and fit.
+The native Core 1.2 worker processed 940,160,174 events from 787 files in
+102 shards. Each source file was accepted once. All shard outputs matched
+the previously validated templates, including event counts, signed generator
+sums, flows, and sumw2. The merge reproduced all 1,342 weighted histogram
+slices across nine sample groups.
 
-| Lane | Worker CPU (s) | Elapsed (s) |
-| --- | ---: | ---: |
-| Frozen native, standard ROOT | 10,591.61 | 2,219.63 |
-| Candidate native, standard ROOT | 9,342.79 | 2,079.32 |
-| Candidate native, serial XrdAdaptor lookahead | 9,337.33 | 1,945.85 |
-| Frozen persistent Python, standard ROOT | 11,718.88 | 2,252.51 |
-| Candidate persistent Python, standard ROOT | 11,415.11 | 2,176.30 |
+The accepted workers used 2.98 CPU-hours. The first 13 shards ran
+on the submit host. The remaining 89 ran on 10 Condor hosts with
+at most one AGC reader per host. The mixed allocation and retries make the
+full run a coverage and production check. The local comparisons below
+control the inputs and CPU placement for direct timing comparisons.
 
-Native CPU fell 11.79% and elapsed 6.32% relative to the frozen development control. The comparison uses the candidate's histogram bank and packed and folded probability scoring, with analysis adaptation. Persistent Python CPU fell 2.59% on the matched route. Serial adaptor elapsed fell 6.42% against the same-runtime native standard-ROOT lane. The highest sampled single-worker RSS rose from 777 to 889 MiB in that transport pair.
+The fit scaled the simulated top-quark-pair yield by 0.94510 (0.86595–1.02598), where the
+parentheses give the profile-likelihood interval. Its endpoints agreed with
+the reference fit within 3e-10. The reference templates used
+the same file manifest, physics settings, and model folds at Core development
+commit `08117ac48ab63f5b2ae21485c8a06dc1f330a3f1`.
 
-Independent validation checked source coverage, shard-level reconstruction fills, weighted distributions, flow bins and variances. All 1,342 merged slices passed. Fresh workspace and profile-likelihood comparisons passed the specified tolerance. The private fixture also qualified interrupted-open cleanup and controlled failure under serial and IMT execution. Full-scale adaptor IMT performance, clean interrupted-open sanitizer results, and independent full-inventory Combine and Rabbit qualification remain open. [Full runtime, physics and accounting report](../releases/v1.2.0/QUALIFICATION.md)
+## Matched local BDT and systematics
 
-## Focused comparisons
+Native Core and Coffea ran three fresh workers each, alternating execution
+order on the same CPU and the same 1,371,079 local events. The workers
+reconstructed top-quark candidates, ranked them with the BDT, and used
+the same sample normalization and variation weights. All six runs agreed
+on event counts and 242 weighted histogram slices, including flows and sumw2.
 
-| Comparison | Workload and boundary | Result and scope |
-| --- | --- | --- |
-| Native/Python versus modern Coffea | Six files and 6.43M entries, one CPU, three fresh runs on a shared host, integrated reconstruction and ML, with setup/JIT included. Historical AGC development experiment using ROOT 6.40.04, Coffea 2026.9.0 and XGBoost 3.0.5. | With two pT shapes and eight weights, effective throughput was 80.77 kHz native, 63.93 Python/Numba, and 44.80 Coffea. The row audit checked all three shape states and migration. The public source snapshot lacks an immutable pin for those particular timing runs, so this is historical context. |
-| Bank versus interleaved booking | Stage-two `ca6b793010` development, same 36,651-event graph and local CPU accounting, 64 added states and 5,330 actions. | 12.694 to 8.400 CPU seconds, 33.8% lower median. Signed weights and output moments matched. The official medium graph showed no repeatable bank-only worker gain. |
-| Core versus direct RDF | Matched allocator, 36,651 events, simulated `RLoopManager::Run` instruction counts and output checks. | 4.025 billion for the bank versus 3.960 billion for the archived bare RDF control. These are Callgrind event-loop counts. |
-| Packed plus folded FastForest | Stage-two local AGC, 1.33M entries, same bank and graph, one native worker, whole-worker CPU. | 29.48 to 23.13 seconds, 21.5% lower at the exercised model configuration. The reduction includes saved row projection and temporary outputs. |
-| Raw ranking | Fresh XGBoost 3.0.5 across all 27 affected shards at historical `ca6b793010`; scoring code retained in the exact production runtime. | Physics outputs agreed within tolerance. Identical feature tensors across 795,046,788 audited candidate rows gave zero winner differences with the same first-maximum tie rule. Independent feature-builder row parity uses bounded fixtures. |
+| Worker | Median wall time | Median worker CPU | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| Core 1.2 C++ | 18.08 s | 17.58 s | 621 MiB |
+| Coffea 2026.9 | 34.08 s | 32.07 s | 892 MiB |
 
-[Stage-two implementation, timing and graph fixtures](v1.1.2-stage2.md) · [Earlier controlled comparisons](v1.1.2-results.md) · [Full physics and raw-ranking receipts](../releases/v1.2.0/QUALIFICATION.md#raw-margin-ranking)
+Core used grouped histogram booking and packed, folded model scoring.
+Coffea used its matched iterative worker. The measurements include worker
+setup, execution, and output, on checksum-verified local copies.
 
-## Reproduction and evidence
+## Matched local reconstruction
 
-Use the runtime pins above, [source provisioning](../releases/v1.2.0/INSTALLATION.md) and the recorded full-inventory identity in [the source pins](../releases/v1.2.0/SOURCE-PINS.json). The Core tree retains the [full-output comparison](agc_full_compare.py), [booking comparison](agc_booking_ab.py) and [raw-margin audit](agc_margin_audit.py). Execute ordinary reads for the official inventory. Controlled transport faults use authorized private fixtures.
+Core 1.2 C++, Core 1.2 Python/Numba, and Coffea 2026.9 processed the same
+1,371,079 events from two checksum-verified local files. Each worker ran
+three times as a fresh process on one logical CPU. The trial order was
+reversed in the second pass. All runs matched event counts and 20 weighted
+histogram slices, including underflow, overflow, and sumw2.
 
-The companion repository planned for GitHub is `brkronheim/RDFAnalyzerAGC`, prepared at analysis commit `1fff86677cafe70d17c2f19bbbf8661175f819ae`. Its integrated Coffea worker exposes raw-margin ranking as an opt-in comparison while retaining probability scores for row audits. Its `docs/PERFORMANCE_CAMPAIGN.md`, `docs/REPRODUCING.md` and evidence files give the analysis-side details. The archived patch and exact Core runtime above identify the measured qualification.
+| Worker | Median wall time | Median worker CPU | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| Core 1.2 C++ | 3.46 s | 3.02 s | 612 MiB |
+| Coffea 2026.9 | 5.56 s | 4.98 s | 411 MiB |
+| Core 1.2 Python/Numba | 10.32 s | 9.22 s | 961 MiB |
+
+The timers include setup, execution, and output. In this short reconstruction
+run, Python/Numba had faster event processing than Coffea and took longer
+end to end because of cold setup. The workers used the Core 1.2.0 SDK built
+from `03ff59218234562562dd5d5022ba316410eea196` and the ROOT 6.40.04 ABI.
+
+## Candidate ranking
+
+The integrated Coffea worker defaults to XGBoost probabilities. An opt-in
+mode ranks candidates by raw margin, retaining the first maximum when rows
+tie. On a 36,651-event checkpoint, FastForest and XGBoost chose the same
+winner for every candidate group when both evaluated the same 143,316
+feature rows. The check isolates the evaluators because both see the same
+features. It is separate from tests of the feature builders.
+
+## Code and reproduction
+
+The companion repository is `brkronheim/RDFAnalyzerAGC`. It contains the
+worker implementations, input manifests, pinned models' export procedure,
+trial receipts, and checked commands. Use the
+[Core 1.2 SDK installation](../releases/v1.2.0/INSTALLATION.md) for a new build.

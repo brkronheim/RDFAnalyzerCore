@@ -1,6 +1,5 @@
 {
   "schema": "rdfanalyzer-release-source-pins-v1",
-  "version": "v1.1.1",
   "core_baseline": "90177d4192855ae57dff8a548f2456e5914e5cd8",
   "core_main_at_start": "0e1e668f4c3251e4228889abd8a7bc89cdb03f9e",
   "core_qualified_runtime": "25207cd605a59b087b5712db85047b0bb1291c7f",
@@ -31,5 +30,6 @@
     "python": "3.12.11",
     "xrootd_client": "5.7.2",
     "onnx_runtime": "1.24.1"
-  }
+  },
+  "record": "development-baseline"
 }
