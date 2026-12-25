@@ -925,7 +925,7 @@ static bool HasSystematicColumns(
  * syst list cannot be extended after the fact.
  */
 void NDHistogramManager::ensureSystematicsAutoRegistered() {
-  if (!systematicManager_m || !dataManager_m) {
+  if (!systematicManager_m || !dataManager_m || systematicManager_m->strictDefinitions()) {
     return;
   }
   // If makeSystList() has already been called the syst list is cached; adding
@@ -1056,6 +1056,17 @@ void NDHistogramManager::BookSingleHistogramWithSystList(
     cache.Added("zero__");
   }
 
+
+  if (systematicManager_m->strictDefinitions() && systList.size() > 1) {
+    const std::vector<std::string> axes{info.variable(), info.weight(),
+        channelInfo.variable(), controlRegionInfo.variable(), sampleCategoryInfo.variable()};
+    const std::string consumer = "histogram '" + fillInfo.name + "'";
+    for (const auto &axis : axes)
+      for (const auto &label : systList)
+        rdf::detail::requireVariationColumn(df, axis,
+            systematicManager_m->getVariationColumnName(axis, label), label, consumer);
+    systematicManager_m->recordVariationInputs(axes, consumer);
+  }
 
   // determine if the variables are scalars or vectors
   const std::string channelType = cache.GetType(channelInfo.variable());

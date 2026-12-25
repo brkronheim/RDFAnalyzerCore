@@ -146,7 +146,9 @@ analysis.Define("clean_jets",
 ```
 
 Use `clean_jets` as the dependency of the candidate when applying
-this selection. Use `index(i)` or `getValue(branch)` to recover an
+this selection. The [runnable inference example](NATIVE_INFERENCE.md) applies
+the same pattern to selected muons and checks the resulting acceptance.
+Use `index(i)` or `getValue(branch)` to recover an
 aligned tagger score or flavor. See the [physics object inventory](../OBJECT_CATALOG.md)
 for photons, taus and generator-level collections.
 
@@ -168,12 +170,21 @@ analysis.getSystematicManager().registerVariationColumns(
 
 The CMS stack registers its own variations. Use the appropriate
 corrected pT and mass as inputs to your jet definition. The candidate
-and region columns then inherit the enabled shifts. Book each
-variation using its own region predicate, weight and observable
-columns on an inclusive node. This keeps a jet crossing 100 GeV
-eligible in the varied selection. For a large list of observables
-and regions, use the [ND histogram manager and region binding](../REGION_BINDING.md)
-to book the systematic axis together.
+and region columns then inherit the enabled shifts. Book the region on
+the inclusive node so a jet crossing 100 GeV can enter the varied selection.
+
+```cpp
+auto srTemplates = rdf::BookHistogramVariations(analysis,
+    {"fit_pt_sr", "Leading jet p_{T}", 3, 100., 250.},
+    "leading_pt", "event_weight", "sr");
+```
+
+Include `HistogramVariations.h`. The function books lazy typed TH1D slices
+with the appropriate weight, region predicate and cumulative filter mask.
+Keep the results until after `analysis.run()` and write them as in the example.
+For many observables and regions, use the [ND histogram manager and region binding](../REGION_BINDING.md)
+to book the systematic axis together. Use the [strict graph settings](../SYSTEMATIC_AUTHORING.md#enable-strict-graph-construction)
+when developing a new analysis.
 
 Rebuild when C++ changes. For Python steering, use
 [`CppAnalysisSpec`](../COMPILED_CPP_WORKFLOWS.md) with the executable,

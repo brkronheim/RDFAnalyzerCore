@@ -305,6 +305,9 @@ components:
 - path: core/interface/SystematicBundle.h
   kind: component
   skill: rdfanalyzer-systematics
+- path: core/interface/HistogramVariations.h
+  kind: component
+  skill: rdfanalyzer-histograms
 - path: core/src/SystematicManager.cc
   kind: component
   skill: rdfanalyzer-systematics

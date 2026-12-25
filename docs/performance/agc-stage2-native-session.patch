@@ -1,0 +1,53 @@
+--- a/integrated/analysis.cc
++++ b/integrated/analysis.cc
+@@ -39,12 +39,11 @@
+ }
+ #endif
+ 
+-int main(int argc,char** argv) {
++int runJob(const char *config, const char *result) {
+   try {
+-    if(argc!=3) throw std::runtime_error("usage: rdf-agc-integrated config result.json");
+     using Clock=std::chrono::steady_clock;
+     const auto start=Clock::now();
+-    Analyzer a(argv[1]);
++    Analyzer a(config);
+     const auto& cfg=a.getConfigurationProvider();
+     const auto& settings=cfg.getConfigMap();
+     const bool systematic=settings.count("agcMlSystematics") && cfg.get("agcMlSystematics")=="true";
+@@ -285,7 +284,7 @@
+     const auto executed=Clock::now();
+     for(auto& item:histograms) item.second.GetValue();
+     const auto finished=Clock::now();
+-    std::ofstream out(argv[2]);out<<std::setprecision(17)<<"{\"backend\":\"core\",\"counts\":{\"input\":"<<input.GetValue()<<",\"selected\":"<<(selected ? selected->GetValue() : 0)<<",\"permutation_rows\":"<<(rows ? rows->GetValue() : 0);
++    std::ofstream out(result);out<<std::setprecision(17)<<"{\"backend\":\"core\",\"counts\":{\"input\":"<<input.GetValue()<<",\"selected\":"<<(selected ? selected->GetValue() : 0)<<",\"permutation_rows\":"<<(rows ? rows->GetValue() : 0);
+     if(systematic) for(auto& item:selectionCounts)out<<",\"selected/"<<item.first<<"\":"<<item.second.GetValue();
+     for(auto& item:shapeRows) out<<",\"permutation_rows/"<<item.first<<"\":"<<item.second.GetValue();
+     out<<"},\"histograms\":{";
+@@ -321,5 +320,26 @@
+        <<",\"read_calls\":"<<TFile::GetFileReadCalls()<<"}"
+        <<",\"peak_rss_mib\":"<<u.ru_maxrss/1024.<<"}\n";
+     if(!out)throw std::runtime_error("cannot write result");
++    return 0;
+   }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+ }
++
++int main(int argc, char **argv) {
++  if (argc != 3) {
++    std::cerr << "usage: rdf-agc-integrated config result.json | --jobs manifest.tsv\n";
++    return 2;
++  }
++  if (std::string_view(argv[1]) != "--jobs") return runJob(argv[1], argv[2]);
++  std::ifstream manifest(argv[2]);
++  if (!manifest) return 2;
++  std::string line;
++  while (std::getline(manifest, line)) {
++    const auto tab = line.find('\t');
++    if (tab == std::string::npos || tab == 0 || tab + 1 == line.size()) return 2;
++    const auto config = line.substr(0, tab);
++    const auto result = line.substr(tab + 1);
++    const auto status = runJob(config.c_str(), result.c_str());
++    if (status) return status;
++  }
++  return manifest.eof() ? 0 : 2;
++}

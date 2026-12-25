@@ -23,6 +23,51 @@ TEST_F(SystematicManagerTest, ConstructorCreatesEmptyManager) {
   EXPECT_TRUE(manager.getSystematics().empty());
 }
 
+TEST_F(SystematicManagerTest, StrictAxisRejectsReorderingExistingLabels) {
+  auto &manager = *systematicManager;
+  manager.setStrictDefinitions(true);
+  manager.registerVariationColumn("jets", "scaleUp", "up");
+  manager.registerVariationColumn("jets", "scaleDown", "down");
+  DataManager data(1);
+  const auto labels = manager.makeSystList("axis", data);
+  EXPECT_THROW(manager.registerVariationColumns("jets", "scale", "up", "down"), std::invalid_argument);
+  EXPECT_THROW(manager.registerSystematic("scale", {"jets"}), std::invalid_argument);
+  EXPECT_EQ(manager.getVariationLabels(), labels);
+  EXPECT_NO_THROW(manager.registerVariationColumn("jets", "scaleUp", "up"));
+}
+
+namespace {
+// A nominal-only injected manager using just the v1.1.0 pure virtual API.
+class LegacyNominalManager final : public ISystematicManager {
+public:
+  void registerSystematic(const std::string &, const std::set<std::string> &) override {}
+  void registerVariationColumns(const std::string &, const std::string &,
+                                const std::string &, const std::string &) override {}
+  void registerVariationColumn(const std::string &, const std::string &, const std::string &) override {}
+  const std::set<std::string> &getSystematics() const override { return empty; }
+  std::set<std::string> getVariablesForSystematic(const std::string &) const override { return {}; }
+  std::set<std::string> getSystematicsForVariable(const std::string &) const override { return {}; }
+  void registerExistingSystematics(const std::vector<std::string> &, const std::vector<std::string> &) override {}
+  SystematicValidationResult autoRegisterSystematics(const std::vector<std::string> &) override { return {}; }
+  std::vector<std::string> makeSystList(const std::string &, IDataFrameProvider &) override { return {"Nominal"}; }
+  bool isBranchNameMaterialized(const std::string &) const override { return false; }
+private:
+  const std::set<std::string> empty;
+};
+} // namespace
+
+TEST_F(SystematicManagerTest, LegacyInjectedManagerUsesDefaultStrictHooks) {
+  LegacyNominalManager manager;
+  EXPECT_NO_THROW(manager.setStrictDefinitions(false));
+  EXPECT_THROW(manager.setStrictDefinitions(true), std::invalid_argument);
+  EXPECT_FALSE(manager.strictDefinitions());
+  DataManager data(1);
+  data.Define("input", [] { return 2.f; }, {}, manager);
+  data.Define("output", [](float input) { return input * 3; }, {"input"}, manager);
+  auto output = data.getDataFrame().Take<float>("output");
+  EXPECT_FLOAT_EQ(output->front(), 6.f);
+}
+
 TEST_F(SystematicManagerTest, SharedPairedAndExplicitLabelsHaveOneSlotAndContiguousCounters) {
   auto &sm=*systematicManager;
   sm.registerVariationColumns("jet", "HEJER", "jet_up", "jet_down");

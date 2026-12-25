@@ -3,6 +3,7 @@ treeList: Events
 dtype: mc
 enableSkim: false
 enableSystematics: true
+strictSystematics: true
 enableCounters: true
 counterWeightBranch: genWeight
 name: signal

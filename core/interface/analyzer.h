@@ -110,6 +110,9 @@ public:
   template <typename F>
   Analyzer *DefineNominal(std::string name, F f,
                          const std::vector<std::string> &columns = {}) {
+    if (systematicManager_m->strictDefinitions() && HasColumn(name))
+      throw std::invalid_argument("DefineNominal '" + name +
+          "': physical column already exists (variation 'Nominal')");
     dataFrameProvider_m->DefineNominal(std::move(name), std::move(f), columns);
     return this;
   }
@@ -125,6 +128,9 @@ public:
   template <typename F>
   Analyzer *Redefine(std::string name, F f,
                     const std::vector<std::string> &columns = {}) {
+    if (systematicManager_m->strictDefinitions())
+      throw std::invalid_argument("Redefine '" + name +
+          "': strictSystematics requires a new physical column; existing consumers retain their original binding");
     dataFrameProvider_m->Redefine(name, f, columns);
     return this;
   }
@@ -154,48 +160,50 @@ public:
     // File-backed analyses often register branch systematics lazily when
     // histogramming starts. Discover conventional input pairs here as well,
     // before defining the filter predicate, so migrated events are not lost.
-    auto inputDataFrame = dataFrameProvider_m->getDataFrame();
-    const auto inputColumnNames = inputDataFrame.GetColumnNames();
-    systematics.autoRegisterSystematics(
-        std::vector<std::string>(inputColumnNames.begin(), inputColumnNames.end()));
+    if (!systematics.strictDefinitions()) {
+      auto inputDataFrame = dataFrameProvider_m->getDataFrame();
+      systematics.autoRegisterSystematics(inputDataFrame.GetColumnNames());
+    }
 
     name = "pass_" + name;
+    const bool reusePredicate = !systematics.strictDefinitions() && HasColumn(name);
     Define(name, f, columns);
 
-    // IDataFrameProvider::Define propagates paired systematics. Explicit
-    // labels (for example PDF replicas) use separate column registrations,
-    // so define those predicate columns here too.
-    auto df = dataFrameProvider_m->getDataFrame();
-    bool definedExplicitVariation = false;
-    for (const auto &label : systematics.getExplicitVariationLabels()) {
-      std::vector<std::string> variedColumns;
-      variedColumns.reserve(columns.size());
-      bool affected = false;
-      for (const auto &column : columns) {
-        const auto varied = systematics.getVariationColumnName(column, label);
-        affected = affected || varied != column;
-        variedColumns.push_back(varied);
-      }
-      if (!affected) {
-        continue;
-      }
+    // Legacy Filter allows an existing nominal predicate and still fills
+    // independently shifted explicit predicates from the supplied callable.
+    if (reusePredicate) {
+      auto df = dataFrameProvider_m->getDataFrame();
+      bool definedExplicitVariation = false;
+      for (const auto &label : systematics.getExplicitVariationLabels()) {
+        std::vector<std::string> variedColumns;
+        variedColumns.reserve(columns.size());
+        bool affected = false;
+        for (const auto &column : columns) {
+          const auto varied = systematics.getVariationColumnName(column, label);
+          affected = affected || varied != column;
+          variedColumns.push_back(varied);
+        }
+        if (!affected) {
+          continue;
+        }
 
-      auto availableColumns = df.GetColumnNames();
-      const auto mappedName = systematics.getVariationColumnName(name, label);
-      const std::string variedName = mappedName == name
-                                         ? name + "_" + label
-                                         : mappedName;
-      if (std::find(availableColumns.begin(), availableColumns.end(),
-                    variedName) == availableColumns.end()) {
-        df = df.Define(variedName, f, variedColumns);
-        rdf::detail::observeBooking(*dataFrameProvider_m, "define", variedName, variedColumns,
-                                    name, label);
+        auto availableColumns = df.GetColumnNames();
+        const auto mappedName = systematics.getVariationColumnName(name, label);
+        const std::string variedName = mappedName == name
+                                           ? name + "_" + label
+                                           : mappedName;
+        if (std::find(availableColumns.begin(), availableColumns.end(),
+                      variedName) == availableColumns.end()) {
+          df = df.Define(variedName, f, variedColumns);
+          rdf::detail::observeBooking(*dataFrameProvider_m, "define", variedName, variedColumns,
+                                      name, label);
+        }
+        systematics.registerVariationColumn(name, label, variedName);
+        definedExplicitVariation = true;
       }
-      systematics.registerVariationColumn(name, label, variedName);
-      definedExplicitVariation = true;
-    }
-    if (definedExplicitVariation) {
-      rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
+      if (definedExplicitVariation) {
+        rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
+      }
     }
 
     auto variationLabels = systematics.getVariationLabels();
@@ -210,7 +218,7 @@ public:
       previousMasks.push_back(systematics.getSelectionMaskColumn(label));
     }
 
-    df = dataFrameProvider_m->getDataFrame();
+    auto df = dataFrameProvider_m->getDataFrame();
     const auto availableColumns = df.GetColumnNames();
     std::vector<std::string> cumulativeMasks;
     cumulativeMasks.reserve(variationLabels.size());
@@ -220,7 +228,9 @@ public:
       std::string passColumn = label == "Nominal"
                                    ? name
                                    : systematics.getVariationColumnName(name, label);
-      if (std::find(availableColumns.begin(), availableColumns.end(), passColumn) ==
+      if (systematics.strictDefinitions())
+        rdf::detail::requireVariationColumn(df, name, passColumn, label, "Filter '" + filterLabel + "'");
+      else if (std::find(availableColumns.begin(), availableColumns.end(), passColumn) ==
           availableColumns.end()) {
         passColumn = name;
       }
@@ -250,7 +260,6 @@ public:
         maskByInputs.emplace(key, cumulative);
       }
       cumulativeMasks.push_back(cumulative);
-      systematics.registerSelectionMaskColumn(label, cumulative);
       if (rdf::observationPlanEnabled(*dataFrameProvider_m)) {
         std::vector<std::string> maskInputs;
         if (!previous.empty()) maskInputs.push_back(previous);
@@ -259,11 +268,6 @@ public:
         // actual Define is a producer; later labels refer to that booking.
         rdf::detail::observeBooking(*dataFrameProvider_m, sharedMask ? "mask_mapping" : "mask",
                                     cumulative, maskInputs, filterLabel, label);
-      }
-      if (systematics.getSelectionMaskColumn(label) != cumulative) {
-        throw std::logic_error(
-            "Analyzer::Filter requires the systematic manager to store "
-            "per-variation selection mask columns");
       }
     }
 
@@ -278,9 +282,18 @@ public:
       uniqueMasks.push_back(mask);
     }
     df = rdf::detail::filterAnyMask(df, uniqueMasks, filterLabel);
+    for (std::size_t index = 0; index < variationLabels.size(); ++index) {
+      const auto &label = variationLabels[index];
+      const auto &mask = cumulativeMasks[index];
+      systematics.registerSelectionMaskColumn(label, mask);
+      if (systematics.getSelectionMaskColumn(label) != mask)
+        throw std::logic_error("Analyzer::Filter requires the systematic manager to store per-variation selection mask columns");
+    }
     rdf::detail::observeBooking(*dataFrameProvider_m, "filter", filterLabel, uniqueMasks,
                                 filterLabel, {}, {}, "any cumulative mask");
     rdf::detail::commitObservedFrame(*dataFrameProvider_m, df);
+    if (systematics.strictDefinitions())
+      systematics.recordVariationInputs({name}, "filter '" + filterLabel + "'");
     ++filterCount_m;
     return this;
   } catch (...) {

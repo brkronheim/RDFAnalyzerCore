@@ -38,6 +38,10 @@ class ConfigurationTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'older than this Python frontend'):
                     Analysis(AnalysisConfig(files=['nonexistent.root'],output='unused.root',
                         entry_range=(2**32,2**32+3),range_mode='source'))
+        with patch.dict(sys.modules, {'rdfanalyzer': SimpleNamespace(python_authoring_api_version=4)}):
+            with self.assertRaisesRegex(RuntimeError, 'Strict systematics requires'):
+                Analysis(AnalysisConfig(files=['nonexistent.root'], output='unused.root',
+                                        strict_systematics=True))
 
     def test_invalid_settings_fail_before_native_import(self):
         for change in ({"files": "input.root"}, {"threads": True}, {"threads": 0},
@@ -62,6 +66,24 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class AuthoringTests(unittest.TestCase):
+    def test_strict_first_expression_discovers_input_pairs(self):
+        import ROOT
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source = directory / 'input.root'
+            (ROOT.RDataFrame(1).Define('energy', '1.f')
+                .Define('energy_scaleUp', '2.f').Define('energy_scaleDown', '0.5f')
+                .Snapshot('Events', str(source)))
+            analysis = Analysis(AnalysisConfig(files=[str(source)], output=str(directory / 'out.root'),
+                                               skim=False, strict_systematics=True))
+            analysis.define('scaled', 'energy * 2.', ['energy'])
+            self.assertEqual(analysis.variation_labels, ['Nominal', 'scaleUp', 'scaleDown'])
+            with self.assertRaisesRegex(ValueError, 'energy.*scaleUp.*scaled'):
+                analysis.register_variation('energy', 'scaleUp', 'energy_scaleDown')
+            analysis.sum('up', 'scaled_scaleUp')
+            analysis.run()
+            self.assertEqual(analysis.sums['up'], 4.)
+
     def test_native_yaml_path_preserves_relative_assets(self):
         import ROOT
         import rdfanalyzer
@@ -575,15 +597,20 @@ class AuthoringTests(unittest.TestCase):
                 'gen':[-1,0,2,3],'sf':[0,2,.5,1],'sf_shift':[0,2,.6,1.1],
                 'sf_up':[1,3,1,2],'sf_down':[-1,1,0,.5]}.items()}
             with uproot.recreate(source) as output:output.mktree('Events',arrays)
-            config=AnalysisConfig(files=[str(source)],output=str(directory/'out.root'),skim=False,persist_histograms=True)
+            config=AnalysisConfig(files=[str(source)],output=str(directory/'out.root'),skim=False,
+                                  persist_histograms=True,strict_systematics=True)
             analysis=Analysis(config)
             analysis.register_variation('pt','jetShape','pt_shift')
             analysis.register_variation('sf','jetShape','sf_shift')
             weights=analysis.weights({'generator':'gen','lepton':'sf'},normalizations={'lumi':2.},
                 variations={'leptonSF':('lepton','sf_up','sf_down')})
             self.assertEqual(set(weights),{'Nominal','jetShape','leptonSFUp','leptonSFDown'})
+            with self.assertRaisesRegex(ValueError, "sf.*jetShape.*sf_shift.*sf_up.*weight"):
+                analysis.register_variation('sf','jetShape','sf_up')
             # All region booleans precede the native manager's base capture.
             analysis.define('pass_base','pt > 20.').define('pass_signal','pt > 30.')
+            with self.assertRaisesRegex(ValueError, "pt.*jetShape.*pt_shift.*pt.*pass_base"):
+                analysis.register_variation('pt','jetShape','pt')
             analysis.region('base','pass_base').region('signal','pass_signal',parent='base')
             for label in ('Nominal','jetShape','leptonSFUp','leptonSFDown'):
                 analysis.histogram(label,'pt',5,0,50,weight=weights['Nominal'],region='base',variation=label)
@@ -710,6 +737,7 @@ class AuthoringTests(unittest.TestCase):
                 self.assertEqual([r.sums["total"] for r in results],[6.,60.,600.])
                 self.assertEqual([r.counts["input"] for r in results],[2,2,2])
                 self.assertEqual([r.event_loops for r in results],[1,1,1])
+                self.assertTrue(all(r.timing["process_cpu_s"] > 0 for r in results))
                 snapshots = [r.to_run_result() for r in results]
                 for original, snapshot in zip(results, snapshots):
                     self.assertEqual(snapshot.as_dict()['histograms'], original.histograms)
@@ -730,12 +758,30 @@ class AuthoringTests(unittest.TestCase):
 
     def test_session_validates_budget_and_output_isolation(self):
         from rdfanalysis import AnalysisSession
-        for kwargs in ({"max_jobs":0},{"max_jobs":True},{"max_numba_signatures":-1}):
+        for kwargs in ({"max_jobs":0},{"max_jobs":True},{"max_numba_signatures":-1},
+                       {"max_lifetime_s":float("inf")},{"max_rss_mib":True},{"max_rss_mib":0}):
             with self.assertRaises(ValueError):AnalysisSession(**kwargs)
         session=AnalysisSession()
         config=AnalysisConfig(files=["unused.root"],output="job.root",options={"metaFile":"job.root"})
         with self.assertRaisesRegex(ValueError,"distinct"):session.run(config,lambda a:None)
         session.close()
+
+    def test_session_recycles_before_claiming_outputs(self):
+        from unittest.mock import patch
+        from rdfanalysis import AnalysisSession, WorkerRecycleRequired
+
+        config = AnalysisConfig(files=["unused.root"], output="job.root")
+        builder = lambda _: self.fail("job started after its budget was exhausted")
+        with patch("rdfanalysis.time.monotonic", side_effect=[100., 110.]):
+            session = AnalysisSession(max_lifetime_s=10.)
+            with self.assertRaisesRegex(WorkerRecycleRequired, "lifetime budget"):
+                session.run(config, builder)
+        self.assertEqual(session.cache_info["jobs_started"], 0)
+        with patch.object(AnalysisSession, "_resident_mib", return_value=128.):
+            session = AnalysisSession(max_rss_mib=128.)
+            with self.assertRaisesRegex(WorkerRecycleRequired, "RSS budget"):
+                session.run(config, builder)
+        self.assertEqual(session.cache_info["jobs_started"], 0)
 
     @unittest.skipUnless(importlib.util.find_spec("numba"), "optional Numba is not installed")
     def test_session_compilation_budget_allows_cached_kernel_only(self):

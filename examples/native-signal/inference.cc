@@ -26,7 +26,22 @@ int main(int argc, char **argv) {
     }, {"Jet_pt"});
     systematics.registerVariationColumns("Jet_pt", "jetPt", "jet_pt_up", "jet_pt_down");
 
-    analysis.Define("jets", tutorial::selectJets, {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_mass"});
+    analysis.Define("selected_jets", tutorial::selectJets,
+                    {"Jet_pt", "Jet_eta", "Jet_phi", "Jet_mass"});
+    analysis.Define("muons", [](const tutorial::Floats &pt, const tutorial::Floats &eta,
+                                const tutorial::Floats &phi, const tutorial::Floats &mass,
+                                float minPt, float maxEta) {
+      ROOT::RVec<bool> accepted;
+      accepted.reserve(pt.size());
+      if (eta.size() != pt.size()) throw std::invalid_argument("Muon_pt and Muon_eta have different lengths");
+      for (std::size_t i = 0; i < pt.size(); ++i)
+        accepted.push_back(pt[i] >= minPt && std::abs(eta[i]) <= maxEta);
+      return PhysicsObjectCollection(pt, eta, phi, mass, accepted);
+    }, {"Muon_pt", "Muon_eta", "Muon_phi", "Muon_mass", "tutorialMuonPtMin", "tutorialMuonAbsEtaMax"});
+    analysis.Define("jets", [](const PhysicsObjectCollection &jets,
+                               const PhysicsObjectCollection &muons, float radius) {
+      return jets.removeOverlap(muons, radius);
+    }, {"selected_jets", "muons", "tutorialJetMuonDR"});
     analysis.Define("dijet", tutorial::bestDijet, {"jets"});
     analysis.Define("two_jets", [](const PhysicsObjectCollection &jets) {
       return jets.size() >= 2;

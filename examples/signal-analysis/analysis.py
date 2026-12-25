@@ -45,8 +45,8 @@ def book_histograms(analysis, stage, weight_mode, normalization, columns, *,
     if stage == "fit":
         # Teaching-only shifts. Keep the input row when its varied jets cross a cut.
         if not corrected:
-            analysis.define("Jet_pt_scale_up", "Jet_pt * 1.05f", ["Jet_pt"])
-            analysis.define("Jet_pt_scale_down", "Jet_pt * 0.95f", ["Jet_pt"])
+            analysis.define_nominal("Jet_pt_scale_up", "Jet_pt * 1.05f", ["Jet_pt"])
+            analysis.define_nominal("Jet_pt_scale_down", "Jet_pt * 0.95f", ["Jet_pt"])
             analysis.register_variation_pair("Jet_pt", "jetScale", "Jet_pt_scale_up", "Jet_pt_scale_down")
         analysis.define("efficiency", "1.")
         analysis.define("efficiency_up", "1.03")
@@ -160,6 +160,7 @@ def main():
     analysis = Analysis(AnalysisConfig(
         files=args.inputs, tree=args.tree, output=str(output / "events.root"),
         skim=False, persist_histograms=True, systematics=args.stage == "fit" or bool(args.cms_era),
+        strict_systematics=True,
     ))
     if args.inspect:
         for name in sorted(analysis.columns):

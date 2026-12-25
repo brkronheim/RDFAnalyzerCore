@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -16,9 +18,39 @@
 
 ClassImp(RDFXrdFile);
 
+namespace {
+
+constexpr const char *ReadWithoutGlobalRegistration = "READ_WITHOUT_GLOBALREGISTRATION";
+
+const char *netOpenMode(const char *mode) {
+  return mode && TString(mode).EqualTo(ReadWithoutGlobalRegistration, TString::kIgnoreCase)
+             ? "NET_WITHOUT_GLOBALREGISTRATION"
+             : "NET";
+}
+
+} // namespace
+
+struct RDFXrdFile::ReadTelemetry {
+  using Clock = std::chrono::steady_clock;
+  struct Reads {
+    unsigned long long calls = 0, ranges = 0, bytes = 0;
+    unsigned long long successfulBytes = 0, failures = 0, elapsedNs = 0;
+  };
+  Reads demand, prefetch;
+  Clock::time_point started = Clock::now();
+  unsigned long long acquireNs = 0, initNs = 0;
+  bool transportAcquired = false;
+
+  static unsigned long long elapsedNs(Clock::time_point since) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - since).count();
+  }
+};
+
 RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
                        Int_t compress, Int_t /*netopt*/)
-    : TFile(path, "NET", title, compress), background_(rdf::xrd::isBackgroundRead()) {
+    : TFile(path, netOpenMode(option), title, compress),
+      openingThread_(std::this_thread::get_id()),
+      background_(rdf::xrd::isBackgroundRead()) {
   if (!path || !*path) {
     MakeZombie();
     gDirectory = gROOT;
@@ -26,10 +58,7 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
   }
   TString mode(option ? option : "READ");
   mode.ToUpper();
-  const bool readWithoutGlobalRegistration =
-      mode == "READ_WITHOUT_GLOBALREGISTRATION";
-  if (mode != "READ" && mode != "READWRAP" &&
-      !readWithoutGlobalRegistration) {
+  if (mode != "READ" && mode != "READWRAP" && mode != ReadWithoutGlobalRegistration) {
     MakeZombie();
     gDirectory = gROOT;
     throw std::runtime_error("RDFXrdFile is read-only; requested mode '" +
@@ -37,15 +66,34 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
   }
 
   try {
+    static const bool trace = [] {
+      const char *value = std::getenv("RDF_XRD_FILE_TELEMETRY");
+      return value && std::strcmp(value, "1") == 0;
+    }();
+    if (trace) readTelemetry_ = std::make_unique<ReadTelemetry>();
     sourceManager_ = rdf::xrd::acquireXrdSourceManager(path);
+    if (readTelemetry_) {
+      readTelemetry_->acquireNs = ReadTelemetry::elapsedNs(readTelemetry_->started);
+      readTelemetry_->transportAcquired = true;
+      readTelemetry_->started = ReadTelemetry::Clock::now();
+    }
     fRealName = path;
-    // Keep ROOT's internal suffix through Init(): it removes the suffix and
-    // disables global TFile registration for this open.
-    fOption = readWithoutGlobalRegistration ? mode : "READ";
+    fOption = "READ";
     fWritable = kFALSE;
     fD = 0; // XrdCl owns the transport; ROOT only needs an open-file marker.
     Init(kFALSE);
+    if (readTelemetry_) readTelemetry_->initNs = ReadTelemetry::elapsedNs(readTelemetry_->started);
   } catch (...) {
+    if (readTelemetry_) {
+      auto &phase = readTelemetry_->transportAcquired ? readTelemetry_->initNs : readTelemetry_->acquireNs;
+      phase = ReadTelemetry::elapsedNs(readTelemetry_->started);
+      emitReadTelemetry("open_failed");
+    }
+    // ROOT can register the file before fetching its streamer information.
+    // Finish the close while the adaptor still owns the transport and this
+    // file is eligible for removal from ROOT's list of open files.
+    if (fD != -1) TFile::Close();
+    fD = -1;
     MakeZombie();
     gDirectory = gROOT;
     throw;
@@ -53,6 +101,50 @@ RDFXrdFile::RDFXrdFile(const char *path, Option_t *option, const char *title,
 }
 
 RDFXrdFile::~RDFXrdFile() { Close(); }
+
+bool RDFXrdFile::readRanges(const std::vector<rdf::xrd::ReadRange> &ranges, bool prefetch) {
+  auto *reads = readTelemetry_ ? &(prefetch ? readTelemetry_->prefetch : readTelemetry_->demand)
+                               : nullptr;
+  const auto started = reads ? ReadTelemetry::Clock::now() : ReadTelemetry::Clock::time_point{};
+  const bool ok = sourceManager_->readv(ranges, prefetch);
+  if (reads) {
+    unsigned long long bytes = 0;
+    for (const auto &range : ranges) bytes += range.length;
+    ++reads->calls;
+    reads->ranges += ranges.size();
+    reads->bytes += bytes;
+    reads->elapsedNs += ReadTelemetry::elapsedNs(started);
+    if (ok) reads->successfulBytes += bytes;
+    else ++reads->failures;
+  }
+  if (!ok && !prefetch && !background_ && openingThread_ == std::this_thread::get_id()) {
+    // ROOT's reread/error path can still try to decode an unread basket.
+    // Identify this synchronous reader stack to the Analyzer's error guard.
+    // Prefetch helpers and XrdCl callbacks must not unwind this way.
+    Error("ReadForeground", "XrdCl demand failed on transport %llu for %zu ranges",
+          static_cast<unsigned long long>(sourceManager_->instanceId()), ranges.size());
+  }
+  return ok;
+}
+
+void RDFXrdFile::emitReadTelemetry(const char *status) const noexcept {
+  if (!readTelemetry_) return;
+  const auto &t = *readTelemetry_;
+  const auto transport = sourceManager_ ?
+      static_cast<unsigned long long>(sourceManager_->instanceId()) : 0;
+  std::fprintf(stderr,
+      "[RDFTelemetry] {\"schema\":\"rdf.xrd_file.v1\",\"transport_id\":%llu,"
+      "\"lifetime\":\"root_file_handle\",\"status\":\"%s\",\"background\":%s,"
+      "\"transport_acquire_ns\":%llu,\"root_init_ns\":%llu,"
+      "\"demand\":{\"calls\":%llu,\"ranges\":%llu,\"requested_bytes\":%llu,"
+      "\"delivered_bytes\":%llu,\"failed_calls\":%llu,\"elapsed_ns\":%llu},"
+      "\"prefetch\":{\"calls\":%llu,\"ranges\":%llu,\"requested_bytes\":%llu,"
+      "\"successful_request_bytes\":%llu,\"failed_calls\":%llu,\"elapsed_ns\":%llu}}\n",
+      transport, status, background_ ? "true" : "false", t.acquireNs, t.initNs,
+      t.demand.calls, t.demand.ranges, t.demand.bytes, t.demand.successfulBytes,
+      t.demand.failures, t.demand.elapsedNs, t.prefetch.calls, t.prefetch.ranges,
+      t.prefetch.bytes, t.prefetch.successfulBytes, t.prefetch.failures, t.prefetch.elapsedNs);
+}
 
 Bool_t RDFXrdFile::ReadBuffer(char *buffer, Int_t length) {
   return ReadBuffer(buffer, position_, length);
@@ -69,7 +161,7 @@ Bool_t RDFXrdFile::ReadBuffer(char *buffer, Long64_t position, Int_t length) {
   if (length == 0) return kFALSE;
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position),
                                   static_cast<std::uint32_t>(length), buffer};
-  if (!sourceManager_->readv({range}, false)) {
+  if (!readRanges({range}, false)) {
     Error("ReadBuffer", "XrdCl read failed at offset %lld for %d bytes",
           position, length);
     return kTRUE;
@@ -85,10 +177,13 @@ Bool_t RDFXrdFile::ReadBufferAsync(Long64_t position, Int_t length) {
   rdf::xrd::BackgroundReadScope priority(background_);
   if (!sourceManager_ || closed_ || IsZombie() || position < 0 || length < 0)
     return kTRUE;
-  if (length == 0) return kFALSE;
+  // ROOT probes (0, 0) before choosing where to keep prefetched baskets.
+  // Each IMT tree view has its own cache. Let ROOT keep the vector-read
+  // destination there so other slots cannot evict baskets before use.
+  if (length == 0) return position == 0 && ROOT::IsImplicitMTEnabled();
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position),
                                   static_cast<std::uint32_t>(length), nullptr};
-  if (!sourceManager_->readv({range}, true)) {
+  if (!readRanges({range}, true)) {
     Error("ReadBufferAsync", "XrdCl prefetch failed at offset %lld for %d bytes",
           position, length);
     return kTRUE;
@@ -120,7 +215,7 @@ Bool_t RDFXrdFile::ReadBuffers(char *buffer, Long64_t *positions,
     total += lengths[i];
   }
   const bool prefetch = buffer == nullptr;
-  if (!sourceManager_->readv(ranges, prefetch)) {
+  if (!readRanges(ranges, prefetch)) {
     Error("ReadBuffers", "XrdCl %s failed for %d ranges",
           prefetch ? "prefetch" : "vector read", count);
     return kTRUE;
@@ -144,6 +239,8 @@ Bool_t RDFXrdFile::IsOpen() const {
 void RDFXrdFile::Close(Option_t *option) {
   if (closed_) return;
   TFile::Close(option);
+  fD = -1;
+  emitReadTelemetry(IsZombie() ? "zombie_closed" : "closed");
   closed_ = true;
   // A warmed file and the active TChain reader can share this transport.
   // Closing one file must not stop its peer; the last owner stops the manager.
@@ -160,7 +257,7 @@ Int_t RDFXrdFile::SysRead(Int_t, void *buffer, Int_t length) {
   const rdf::xrd::ReadRange range{static_cast<std::uint64_t>(position_),
                                   static_cast<std::uint32_t>(length),
                                   static_cast<char *>(buffer)};
-  if (!sourceManager_->readv({range}, false)) return -1;
+  if (!readRanges({range}, false)) return -1;
   position_ += length;
   fOffset = position_;
   fBytesRead += length;

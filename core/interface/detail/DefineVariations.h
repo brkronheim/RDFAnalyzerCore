@@ -41,6 +41,23 @@ inline std::string checkedDefinitionContext(const std::string &name, const std::
   return "DefineChecked '" + name + "'" + (role.empty() ? "" : " (role '" + role + "')");
 }
 
+inline void requireVariationColumn(ROOT::RDF::RNode &node, const std::string &logical,
+                                   const std::string &physical, const std::string &label,
+                                   const std::string &consumer) {
+  if (!node.HasColumn(physical))
+    throw std::invalid_argument(consumer + ": input '" + logical + "' variation '" + label +
+        "' resolves to unavailable physical column '" + physical + "'");
+}
+
+inline void requireVariationOutputMapping(const ISystematicManager &systematics,
+                                          const std::string &logical, const std::string &physical,
+                                          const std::string &label, const std::string &producer) {
+  const auto mapped = systematics.getVariationColumnName(logical, label);
+  if (mapped != physical && (mapped != logical || systematics.isVariableAffectedBySystematic(logical, label)))
+    throw std::invalid_argument(producer + ": variation '" + label + "' cannot book physical column '" +
+        physical + "' with existing mapping '" + mapped + "'");
+}
+
 // Called immediately after a successful physical booking. A measured builder
 // returns its counter with the booked node so its observation can own both.
 inline ROOT::RDF::RNode finishDefinition(ROOT::RDF::RNode node, const IDataFrameProvider *observer,
@@ -61,14 +78,22 @@ ROOT::RDF::RNode defineWithVariations(
     return finishDefinition(defineColumn(node, output, inputs), observer, output, inputs, name, label);
   };
   constexpr bool checked = std::is_same_v<Prepare, CheckedVariationDefinition>;
+  const bool strict = systematics.strictDefinitions();
+  const auto context = [&]() {
+    if constexpr (checked) return checkedDefinitionContext(name, prepare.role);
+    else return "Define '" + name + "'";
+  };
   if (df.HasColumn(name)) {
-    if constexpr (checked)
-      throw std::invalid_argument(checkedDefinitionContext(name, prepare.role) +
+    if (checked || strict)
+      throw std::invalid_argument(context() +
           ": nominal column '" + name + "' already exists; requested inputs [" +
           describeVariationInputs(columns) + "]");
     if (observer) observeBooking(*observer, "reuse", name, columns, name, "Nominal", {}, "existing column; producer ownership unknown");
     return df;
   }
+  if (strict)
+    for (const auto &column : columns)
+      requireVariationColumn(df, column, column, "Nominal", context());
   if constexpr (std::is_same_v<Prepare, NoVariationPreparation> || checked) {
     if (columns.empty()) return attach(df, name, columns, "Nominal");
   }
@@ -95,8 +120,8 @@ ROOT::RDF::RNode defineWithVariations(
                          const std::vector<std::string> &inputs,
                          const std::string &label) {
     if (df.HasColumn(output)) {
-      if constexpr (checked)
-        throw std::invalid_argument(checkedDefinitionContext(name, prepare.role) +
+      if (checked || strict)
+        throw std::invalid_argument(context() +
             ": physical column '" + output + "' already exists; variation '" +
             label + "' requested inputs [" + describeVariationInputs(inputs) + "]");
       return;
@@ -104,33 +129,37 @@ ROOT::RDF::RNode defineWithVariations(
     const auto result = requests.emplace(output, VariationRequest{inputs, label});
     if (result.second) return;
     const auto &previous = result.first->second;
-    if constexpr (!checked) {
-      if (previous.inputs == inputs) return;
-    }
-    const auto context = [&]() {
-      if constexpr (checked) return checkedDefinitionContext(name, prepare.role);
-      else return "Define '" + name + "'";
-    };
+    if (previous.inputs == inputs && (!checked || previous.label == label)) return;
     throw std::invalid_argument(
         context() + ": variation output '" + output +
         "' has conflicting requests: '" + previous.label + "' inputs [" +
         describeVariationInputs(previous.inputs) + "] and '" + label + "' inputs [" +
         describeVariationInputs(inputs) + "]; use distinct physical variation columns");
   };
+  const auto checkOutput = [&](const std::string &output,
+                               const std::vector<std::string> &inputs,
+                               const std::string &label) {
+    if (strict) {
+      requireVariationOutputMapping(systematics, name, output, label, context());
+      for (std::size_t i = 0; i < columns.size(); ++i)
+        requireVariationColumn(df, columns[i], inputs[i], label, context());
+    }
+    check(output, inputs, label);
+  };
   for (const auto &family : paired) {
     const auto up = resolve(family + "Up");
     const auto down = resolve(family + "Down");
     if (up == columns && down == columns) continue;
-    check(name + "_" + family + "Up", up, family + "Up");
-    check(name + "_" + family + "Down", down, family + "Down");
+    checkOutput(name + "_" + family + "Up", up, family + "Up");
+    checkOutput(name + "_" + family + "Down", down, family + "Down");
     affectedFamilies.push_back(family);
   }
   for (const auto &label : explicitLabels) {
     const auto inputs = resolve(label);
     if (inputs == columns) continue;
     const auto mapped = systematics.getVariationColumnName(name, label);
-    const auto output = mapped == name ? name + "_" + label : mapped;
-    check(output, inputs, label);
+    const auto output = mapped == name || strict ? name + "_" + label : mapped;
+    checkOutput(output, inputs, label);
     explicitOutputs.emplace_back(label, output);
   }
   if constexpr (!std::is_same_v<Prepare, NoVariationPreparation> && !checked)
@@ -146,13 +175,16 @@ ROOT::RDF::RNode defineWithVariations(
   for (const auto &family : affectedFamilies) {
     book(name + "_" + family + "Up");
     book(name + "_" + family + "Down");
-    systematics.registerSystematic(family, {name});
   }
+  for (const auto &[label, output] : explicitOutputs) book(output);
+  df = attach(df, name, columns, "Nominal");
+  for (const auto &family : affectedFamilies)
+    systematics.registerSystematic(family, {name});
   for (const auto &[label, output] : explicitOutputs) {
-    book(output);
     systematics.registerVariationColumn(name, label, output);
   }
-  return attach(df, name, columns, "Nominal");
+  if (strict) systematics.recordVariationInputs(columns, context());
+  return df;
 }
 
 } // namespace rdf::detail

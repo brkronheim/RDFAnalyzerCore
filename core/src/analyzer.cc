@@ -123,6 +123,10 @@ static void configureSystematics(const IConfigurationProvider &config,
                              ? true
                              : rdf_config_detail::parseBooleanConfig("enableSystematics", it->second, true);
     systematics.setEnabled(enabled);
+    const auto strict = configMap.find("strictSystematics");
+    if (strict != configMap.end())
+        systematics.setStrictDefinitions(
+            rdf_config_detail::parseBooleanConfig("strictSystematics", strict->second, false));
 }
 
 // Dependency-injected constructor (shared_ptr plugin map)
@@ -173,6 +177,10 @@ void Analyzer::initialize() {
     configureSystematics(*configProvider_m, *systematicManager_m);
     if (auto* dataManager = dynamic_cast<DataManager*>(dataFrameProvider_m.get())) {
         dataManager->finalizeSetup(*configProvider_m);
+    }
+    if (systematicManager_m->strictDefinitions() && systematicManager_m->isEnabled()) {
+        auto node = dataFrameProvider_m->getDataFrame();
+        systematicManager_m->autoRegisterSystematics(node.GetColumnNames());
     }
     initializeServices(managerContext_m);
     if (observation) services_m.emplace_back(std::move(observation));

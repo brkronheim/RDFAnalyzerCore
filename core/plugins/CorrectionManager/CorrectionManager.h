@@ -343,6 +343,25 @@ private:
   std::unordered_map<std::string, std::string> calibrationBindings_m;
   std::unordered_set<std::string> strictCategories_m;
 
+  struct VectorBinding {
+    const IDataFrameProvider *provider;
+    std::string correction;
+    std::vector<std::string> arguments;
+    std::vector<std::string> inputs;
+    std::string packedInput;
+    bool propagate;
+    bool strictCategories;
+    bool strictFailures;
+
+    bool operator==(const VectorBinding &other) const {
+      return provider == other.provider && correction == other.correction && arguments == other.arguments &&
+             inputs == other.inputs && packedInput == other.packedInput &&
+             propagate == other.propagate && strictCategories == other.strictCategories &&
+             strictFailures == other.strictFailures;
+    }
+  };
+  std::unordered_map<std::string, VectorBinding> vectorBindings_m;
+
   std::size_t batchInputIndex_m = 0;
   bool initialized_m = false;
 };

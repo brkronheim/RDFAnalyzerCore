@@ -8,6 +8,14 @@
 #include <unistd.h>
 
 namespace rdf::xrd {
+namespace {
+std::shared_ptr<ReadBuffer> filledReadBuffer(std::size_t size, char value) {
+  auto buffer = std::make_shared<ReadBuffer>(size);
+  std::fill_n(buffer->data(), size, value);
+  return buffer;
+}
+} // namespace
+
 TEST(XrdReadMemory, AdaptiveRescueUsesSiteLatencyWindowSizeAndDeadline) {
   const detail::SiteRank cold{}, warm{40., true, true, false}, prior{100., false, false, true};
   using namespace std::chrono_literals;
@@ -154,7 +162,7 @@ TEST(XrdReadMemory, PipelineOverlapsWindowsAndDrainsOnFailure) {
   std::atomic<unsigned> active{0}, peak{0}, completed{0};
   std::promise<void> overlapped;
   auto gate = overlapped.get_future().share();
-  const auto read = [&](int window, std::size_t) {
+  const auto read = [&](int, std::size_t) {
     const auto n = ++active;
     auto old = peak.load();
     while (old < n && !peak.compare_exchange_weak(old, n)) {}
@@ -162,12 +170,24 @@ TEST(XrdReadMemory, PipelineOverlapsWindowsAndDrainsOnFailure) {
     EXPECT_EQ(gate.wait_for(std::chrono::seconds(2)), std::future_status::ready);
     --active;
     ++completed;
-    return window != 0;
+    return false;
   };
   EXPECT_FALSE(detail::runReadWindows(windows, 2, read));
   EXPECT_EQ(peak, 2U);
   EXPECT_EQ(active, 0U);
   EXPECT_EQ(completed, 2U);
+}
+
+TEST(XrdReadMemory, PipelineRefillsCompletedSlotsBehindASlowWindow) {
+  std::vector<int> windows{0, 1, 2, 3};
+  std::promise<void> refilled;
+  auto gate = refilled.get_future();
+  EXPECT_TRUE(detail::runReadWindows(windows, 2, [&](int window, std::size_t index) {
+    EXPECT_EQ(static_cast<std::size_t>(window), index);
+    if (window == 0) return gate.wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+    if (window == 2) refilled.set_value();
+    return true;
+  }));
 }
 
 TEST(XrdReadMemory, PipelineDrainsOtherWritersBeforeRethrowing) {
@@ -180,6 +200,33 @@ TEST(XrdReadMemory, PipelineDrainsOtherWritersBeforeRethrowing) {
     return true;
   }), std::runtime_error);
   EXPECT_TRUE(written);
+}
+
+TEST(XrdReadMemory, ShutdownWaitObservesReservationLifetime) {
+  detail::ReadMemoryBudget budget;
+  using Clock = std::chrono::steady_clock;
+  auto reservation = budget.tryReserve(detail::ReadMemoryBudget::kWindow);
+  ASSERT_NE(reservation, nullptr);
+  EXPECT_EQ(budget.reservedBytes(), detail::ReadMemoryBudget::kWindow);
+  EXPECT_FALSE(budget.waitUntilIdle(Clock::now()));
+  auto waiter = std::async(std::launch::async, [&budget] {
+    return budget.waitUntilIdle(Clock::now() + std::chrono::seconds(2));
+  });
+  reservation.reset();
+  EXPECT_TRUE(waiter.get());
+  EXPECT_EQ(budget.reservedBytes(), 0U);
+}
+
+TEST(XrdReadMemory, ExpandedSiteConcurrencyRemainsBounded) {
+  configureXrdReadSiteConcurrency(4);
+  struct Restore { ~Restore() { configureXrdReadSiteConcurrency(2); } } restore;
+  auto &monitor = SiteQualityMonitor::instance();
+  const std::string site = "expanded-site-test";
+  EXPECT_TRUE(monitor.beginFullRead(site, true));
+  for (unsigned i = 0; i < 3; ++i) EXPECT_TRUE(monitor.beginFullRead(site, false));
+  EXPECT_FALSE(monitor.beginFullRead(site, false));
+  for (unsigned i = 0; i < 3; ++i) monitor.endFullRead(site);
+  monitor.endFullRead(site);
 }
 
 TEST(XrdReadMemory, BackgroundReadsLeaveDemandCapacityAndSiteSlot) {
@@ -210,11 +257,11 @@ TEST(XrdReadMemory, BackgroundReadsLeaveDemandCapacityAndSiteSlot) {
 TEST(XrdReadMemory, OutOfOrderWindowsPreserveEarliestHandoffData) {
   XrdSourceManager::PrefetchCache cache(8);
   const auto stamp = cache.reserveUses(4);
-  cache.insert(0, std::make_shared<std::vector<char>>(4, 'a'), stamp);
-  cache.insert(4, std::make_shared<std::vector<char>>(4, 'b'), stamp-1);
-  cache.insert(8, std::make_shared<std::vector<char>>(4, 'c'), stamp-2);
+  cache.insert(0, filledReadBuffer(4, 'a'), stamp);
+  cache.insert(4, filledReadBuffer(4, 'b'), stamp-1);
+  cache.insert(8, filledReadBuffer(4, 'c'), stamp-2);
   char bytes[8];
-  ASSERT_TRUE(cache.copy(0, 8, bytes));
+  ASSERT_EQ(cache.copyPrefix(0, 8, bytes), 8u);
   EXPECT_EQ(std::string(bytes, 8), "aaaabbbb");
   EXPECT_EQ(cache.usedBytes, 8U);
 }
@@ -320,35 +367,57 @@ TEST(XrdReadMemory, PoorFileHistorySaturatesWithoutForgettingBlacklist) {
 
 TEST(XrdReadMemory, CacheSharesWinnerAndEvictsWithinLimit) {
   XrdSourceManager::PrefetchCache cache(8);
-  auto first = std::make_shared<std::vector<char>>(4, 'a');
-  std::weak_ptr<std::vector<char>> lifetime = first;
+  auto first = filledReadBuffer(4, 'a');
+  std::weak_ptr<ReadBuffer> lifetime = first;
   cache.insert(0, first);
   first.reset();
   EXPECT_FALSE(lifetime.expired());
-  cache.insert(4, std::make_shared<std::vector<char>>(4, 'b'));
+  cache.insert(4, filledReadBuffer(4, 'b'));
   char data[8] = {};
-  ASSERT_TRUE(cache.copy(0, 8, data));
+  ASSERT_EQ(cache.copyPrefix(0, 8, data), 8u);
   EXPECT_EQ(std::string(data, 8), "aaaabbbb");
-  cache.insert(8, std::make_shared<std::vector<char>>(4, 'c'));
+  cache.insert(8, filledReadBuffer(4, 'c'));
   EXPECT_TRUE(lifetime.expired());
   EXPECT_LE(cache.usedBytes, cache.limit);
-  EXPECT_FALSE(cache.copy(0, 8, data));
+  EXPECT_EQ(cache.copyPrefix(0, 8, data), 0u);
   EXPECT_EQ(std::string(data, 8), "aaaabbbb");
-  cache.insert(4, std::make_shared<std::vector<char>>(4, 'd'));
-  ASSERT_TRUE(cache.copy(4, 8, data));
+  cache.insert(4, filledReadBuffer(4, 'd'));
+  ASSERT_EQ(cache.copyPrefix(4, 8, data), 8u);
   EXPECT_EQ(std::string(data, 8), "ddddcccc");
 }
 
 TEST(XrdReadMemory, TinyReadsDoNotAccumulateUnboundedCacheMetadata) {
   XrdSourceManager::PrefetchCache cache(1024 * 1024);
   for (std::uint64_t i = 0; i < 5000; ++i)
-    cache.insert(i, std::make_shared<std::vector<char>>(1, 'x'));
+    cache.insert(i, filledReadBuffer(1, 'x'));
   EXPECT_EQ(cache.entries.size(), kMaxPrefetchEntries);
   EXPECT_EQ(cache.usedBytes, kMaxPrefetchEntries);
   char byte = 0;
-  EXPECT_FALSE(cache.copy(0, 1, &byte));
-  EXPECT_TRUE(cache.copy(4999, 1, &byte));
+  EXPECT_EQ(cache.copyPrefix(0, 1, &byte), 0u);
+  EXPECT_EQ(cache.copyPrefix(4999, 1, &byte), 1u);
   EXPECT_EQ(byte, 'x');
+}
+
+TEST(XrdReadMemory, OverlappingDemandOnlyTransportsTheUncachedSuffix) {
+  char path[] = "/tmp/rdf-xrd-prefix-test-XXXXXX";
+  const int fd = mkstemp(path);
+  ASSERT_GE(fd, 0);
+  close(fd);
+  auto cleanup = std::shared_ptr<const char>(path, [](const char *name) { unlink(name); });
+  const std::string data = "0123456789abcdefghijklmnopqrstuvwxyz";
+  { std::ofstream output(path, std::ios::binary); output << data; }
+  configureXrdAdaptor(0, 1024, 20, 0, 1, 5);
+  auto manager = acquireXrdSourceManager("file://" + std::string(path));
+  ASSERT_TRUE(manager->readv({{0, 8, nullptr}, {8, 8, nullptr}}, true));
+  const auto requested = readTraffic().requestedFullBytes.load();
+  const auto copied = readTraffic().transportToCallerBytes.load();
+  const auto hits = readTraffic().handoffBytes.load();
+  char bytes[24] = {};
+  ASSERT_TRUE(manager->readv({{4, sizeof(bytes), bytes}}, false));
+  EXPECT_EQ(std::string(bytes, sizeof(bytes)), data.substr(4, sizeof(bytes)));
+  EXPECT_EQ(readTraffic().requestedFullBytes.load() - requested, 12u);
+  EXPECT_EQ(readTraffic().transportToCallerBytes.load() - copied, 12u);
+  EXPECT_EQ(readTraffic().handoffBytes.load() - hits, 12u);
 }
 
 // Exercise real XrdCl callbacks without a server or grid credentials.
@@ -376,9 +445,9 @@ TEST(XrdReadMemory, LocalTransportWindowedDemandAndPrefetch) {
   // Warmup demand reads, as well as explicit prefetches, retain their first
   // window when the total request is larger than the handoff cache.
   auto cache = acquireCache(url, 16 * 1024 * 1024);
-  ASSERT_TRUE(cache->copy(173, 8 * 1024 * 1024, bytes.data()));
+  ASSERT_EQ(cache->copyPrefix(173, 8 * 1024 * 1024, bytes.data()), 8u * 1024 * 1024);
   ASSERT_TRUE(reader->readv({{17, static_cast<std::uint32_t>(length), nullptr}}, true));
-  ASSERT_TRUE(cache->copy(17, 8 * 1024 * 1024, bytes.data()));
+  ASSERT_EQ(cache->copyPrefix(17, 8 * 1024 * 1024, bytes.data()), 8u * 1024 * 1024);
   auto handoff = makeXrdSourceManager(url);
   std::fill(bytes.begin(), bytes.end(), 0);
   ASSERT_TRUE(handoff->readv({{17, static_cast<std::uint32_t>(length), bytes.data()}}, false));

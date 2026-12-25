@@ -21,6 +21,7 @@
 #include <cctype>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
@@ -39,7 +40,11 @@ void defineSlotCorrection(IDataFrameProvider &provider, ISystematicManager &syst
                           const std::string &name, Evaluate evaluate,
                           const std::vector<std::string> &columns, bool propagate) {
   auto df = provider.getDataFrame();
-  if (df.HasColumn(name)) return;
+  if (df.HasColumn(name)) {
+    if (systematics.strictDefinitions())
+      throw std::invalid_argument("Correction '" + name + "': nominal physical column already exists");
+    return;
+  }
   // ROOT supplies the slot directly to the callable, including in varied Defines.
   const auto book = [&](ROOT::RDF::RNode node, const std::string &output,
                         const std::vector<std::string> &inputs) {
@@ -64,11 +69,16 @@ void defineCorrectionInputPacks(
     IDataFrameProvider &provider, const std::string &name,
     const std::vector<std::string> &inputs, ISystematicManager &systematics,
     bool propagate) {
+  const auto book = [](ROOT::RDF::RNode node, const auto &out, const auto &args) {
+    return rdfcolumnpacker::defineFlattenedNumericInputs(node, out, args, "CorrectionManager");
+  };
+  if (propagate && systematics.strictDefinitions()) {
+    provider.DefineWithVariationsFromInputs(name, inputs, systematics, book);
+    return;
+  }
   const auto pack = [&](const std::string &output, const std::vector<std::string> &columns) {
     if (provider.getDataFrame().HasColumn(output)) return;
-    provider.DefineFromInputs(output, columns, [](ROOT::RDF::RNode node, const auto &out, const auto &args) {
-      return rdfcolumnpacker::defineFlattenedNumericInputs(node, out, args, "CorrectionManager");
-    });
+    provider.DefineFromInputs(output, columns, book);
   };
   pack(name, inputs);
   if (!propagate) return;
@@ -845,6 +855,15 @@ void CorrectionManager::applyCorrectionBatch(
   for (const auto &args : arguments)
     validateCorrectionInputs(name, kinds, resolved.size(), args.size());
   auto df = dataManager_m->getDataFrame();
+  const bool strict = systematicManager_m->strictDefinitions();
+  if (strict) {
+    std::unordered_set<std::string> requested;
+    for (const auto &branch : branches) {
+      if (df.HasColumn(branch) || !requested.insert(branch).second)
+        throw std::invalid_argument("Correction '" + name + "': batch output '" + branch +
+            "' already exists or was requested twice");
+    }
+  }
   if (std::all_of(branches.begin(), branches.end(),
                   [&df](const std::string &branch) { return df.HasColumn(branch); })) return;
   // Never cache readers between calls: Redefine can change an input without
@@ -870,6 +889,26 @@ void CorrectionManager::applyCorrectionBatch(
   do {
     packed = "__rdf_correction_input_" + std::to_string(batchInputIndex_m++);
   } while (conflictsWithPack(packed));
+  if (strict && vector) {
+    const bool hasVector = std::any_of(resolved.begin(), resolved.end(), [&](const auto &column) {
+      return rdfcolumnpacker::isRVecColumnType(df.GetColumnType(column));
+    });
+    if (!hasVector)
+      throw std::invalid_argument("Correction '" + name + "': a vector batch needs at least one RVec input");
+  }
+  if (strict) {
+    const bool expand = propagateSystematics.empty() ||
+        std::any_of(propagateSystematics.begin(), propagateSystematics.end(), [](bool value) { return value; });
+    if (vector) {
+      rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+        defineCorrectionInputPacks(*dataManager_m, packed, resolved, *systematicManager_m, expand);
+      });
+    } else if (expand) {
+      dataManager_m->DefineVector(packed, resolved, "double", *systematicManager_m);
+    } else {
+      dataManager_m->DefineVectorNominal(packed, resolved, "double", *systematicManager_m);
+    }
+  }
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const bool expand = propagateSystematics.empty() || propagateSystematics[i];
     if (vector) applyCorrectionVecImpl(name, arguments[i], inputs, branches[i], packed, expand);
@@ -931,12 +970,14 @@ void CorrectionManager::applyCorrectionImpl(
     throw std::runtime_error("CorrectionManager: unknown correction '" + correctionName + "'");
   }
 
-  std::cout << "Defining input features for correction " << correctionName << std::endl;
-  if (propagateSystematics) {
-    // A later output in the batch may be the first to request input variations.
-    dataManager_m->DefineVector(inputColName, resolvedInputs, "double", *systematicManager_m);
-  } else {
-    dataManager_m->DefineVectorNominal(inputColName, resolvedInputs, "double", *systematicManager_m);
+  if (packedInput.empty() || !systematicManager_m->strictDefinitions()) {
+    std::cout << "Defining input features for correction " << correctionName << std::endl;
+    if (propagateSystematics) {
+      // A later legacy batch output can be the first to request input variations.
+      dataManager_m->DefineVector(inputColName, resolvedInputs, "double", *systematicManager_m);
+    } else {
+      dataManager_m->DefineVectorNominal(inputColName, resolvedInputs, "double", *systematicManager_m);
+    }
   }
   const auto book = [&](const auto &correction, auto outputTag) {
     using Output = decltype(outputTag);
@@ -1029,7 +1070,22 @@ void CorrectionManager::applyCorrectionVecImpl(
   const std::vector<std::string> &resolvedInputs =
       inputColumns.empty() ? getCorrectionFeatures(correctionName) : inputColumns;
 
-  if (!dataManager_m->getDataFrame().HasColumn(branchName))
+  const bool strictGraph = systematicManager_m->strictDefinitions();
+  const bool branchExists = dataManager_m->getDataFrame().HasColumn(branchName);
+  std::optional<VectorBinding> binding;
+  if (strictGraph) {
+    binding.emplace(VectorBinding{dataManager_m, correctionName, stringArguments, resolvedInputs, packedInput,
+        propagateSystematics, strictCategories_m.count(correctionName) != 0,
+        rdf::detail::strictCalibrationFailures(*configManager_m)});
+    if (branchExists) {
+      const auto existing = vectorBindings_m.find(branchName);
+      if (existing != vectorBindings_m.end() && existing->second == *binding) return;
+      throw std::invalid_argument("Correction '" + correctionName + "': output '" + branchName +
+          "' already has a different or unverified producer; use a distinct output column");
+    }
+  }
+
+  if (!branchExists)
     recordBinding(correctionName, branchName, stringArguments, resolvedInputs,
                   propagateSystematics);
 
@@ -1076,7 +1132,8 @@ void CorrectionManager::applyCorrectionVecImpl(
   const std::string inputVecName = packedInput.empty() ? "input_vec_" + branchName : packedInput;
   {
     auto dfNode = dataManager_m->getDataFrame();
-    if (!dfNode.HasColumn(inputVecName)) {
+    const bool needsPack = !dfNode.HasColumn(inputVecName);
+    if (needsPack) {
       bool hasVectorInput = false;
       for (const auto &f : resolvedInputs) {
         const std::string columnType = dfNode.GetColumnType(f);
@@ -1097,10 +1154,12 @@ void CorrectionManager::applyCorrectionVecImpl(
     // resolved inputs are booked before their future variation columns exist.
     // Explicit batch calls own expansion; a later output can be the first to
     // request it after an earlier nominal-only output reused this same pack.
-    rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
-      defineCorrectionInputPacks(*dataManager_m, inputVecName, resolvedInputs, *systematicManager_m,
-                                 !packedInput.empty() && propagateSystematics);
-    });
+    if (needsPack || !strictGraph) {
+      rdf::detail::bookColumnsTogether(*dataManager_m, [&] {
+        defineCorrectionInputPacks(*dataManager_m, inputVecName, resolvedInputs, *systematicManager_m,
+                                   !packedInput.empty() && propagateSystematics);
+      });
+    }
   }
 
   const auto book = [&](const auto &correction) {
@@ -1113,6 +1172,7 @@ void CorrectionManager::applyCorrectionVecImpl(
     };
     defineSlotCorrection(*dataManager_m, *systematicManager_m, branchName, evaluate,
                          {inputVecName}, propagateSystematics);
+    if (binding) vectorBindings_m.insert_or_assign(branchName, std::move(*binding));
   };
   if (const auto it = objects_m.find(correctionName); it != objects_m.end())
     return book(it->second);

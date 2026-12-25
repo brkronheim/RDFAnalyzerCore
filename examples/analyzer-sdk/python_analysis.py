@@ -18,7 +18,7 @@ def run(manifest,output):
     physics=importlib.util.module_from_spec(spec);sys.modules[spec.name]=physics;spec.loader.exec_module(physics)
     started=time.perf_counter()
     analysis=Analysis(AnalysisConfig(files=[row['url']for row in rows],output=str(output.parent/'unused.root'),
-        threads=1,skim=False,systematics=False,options={'enableCounters':'true','batch':'true',
+        threads=1,skim=False,systematics=False,strict_systematics=True,options={'enableCounters':'true','batch':'true',
         'metaFile':str(output.parent/'metadata.root')}))
     analysis.count('input')
     analysis.define_numba('sdk_weight',physics.weight,['genWeight'],return_type='double',nominal=True,require_native=True)

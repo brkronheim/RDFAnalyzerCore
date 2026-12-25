@@ -53,6 +53,7 @@ xrdMaxReadSources: 2
 xrdReadTimeoutSeconds: 120
 xrdOpenTimeoutSeconds: 30
 xrdReadPipelineDepth: 2
+xrdReadSiteConcurrency: 2
 xrdReadPolicy: adaptive
 xrdReadHedgeDelayMs: 50
 xrdReadDiagnostics: 0
@@ -97,7 +98,11 @@ Located candidates also seed ordinary replica discovery after the initial open.
 
 Library-level environment controls work with existing analysis executables:
 
-* `RDF_XRD_LOCATE_TIMEOUT_SECONDS=3`: discovery deadline, capped at 10 seconds;
+* `xrdInitialLocateSeconds` sets the initial discovery deadline in a worker
+  configuration. It defaults to three seconds and accepts zero through ten.
+  Zero starts with a direct XrdCl open and leaves retry and read-time discovery
+  available. The existing `RDF_XRD_LOCATE_TIMEOUT_SECONDS` environment variable
+  overrides the configuration when present.
   `0` disables ranked initial discovery and restores ordinary global opens.
 * `RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS=8`: ranked connection deadline, capped
   at 30 seconds and bounded by the configured open timeout (minimum one second).
@@ -337,10 +342,14 @@ ranges remain newest. The 64 MiB private-payload budget is unchanged.
 
 Future-file warmup has background priority, including reads issued by ROOT's
 prefetch helper for the warm file. Active-file asynchronous prefetch keeps
-demand priority. Background and backup requests cannot allocate the last
-16 MiB of the shared budget or occupy the second per-site full-read slot.
-These are non-preemptive limits: requests already submitted must drain safely.
-This reserves capacity for active reads without increasing the payload budget.
+demand priority. `xrdReadSiteConcurrency` permits 2 through 8 simultaneous
+full reads per scored site per process (default 2). This limit is shared by
+concurrent readers and is independent of the per-logical-read pipeline depth.
+A background request can start only while the site has no full read in
+flight. Background and backup requests leave the last 16 MiB of the shared
+budget for foreground demand. Requests already submitted drain safely under
+these non-preemptive limits. The policy leaves the process payload budget
+unchanged.
 
 #### Read policy
 
@@ -387,11 +396,25 @@ to the sequential XrdAdaptor path with `treeCachePrefetchNextFile` enabled.
 It does not construct extra ROOT trees or prefetch additional file payloads:
 data warmup still targets only the immediately following file. Outstanding and
 retained lookahead opens are capped by this setting. Files reached before an
-open completes join the existing pooled open. IMT disables this lookahead.
+open completes join the existing pooled open. IMT disables this lookahead. Under
+implicit multithreading the adaptor also declines ROOT's transport read-ahead
+probe. ROOT retains basket data in each slot's own cache and hands the adaptor
+a destination for vector reads. This avoids repeated reads when concurrently
+active slots evict each other's baskets from the shared handoff cache.
+ROOT owns the memory for those per-slot cache buffers. The adaptor still
+uses its bounded transport scheduling for their vector requests.
+
+An exhausted foreground read on the file-opening thread reports an input
+coverage error at the adaptor boundary when an Analyzer run is active. This
+also applies to ROOT slot threads. ROOT can propagate the exception out of
+the analysis before decoding the failed basket. Prefetch helpers keep
+ROOT's ordinary failure return path and XrdCl callbacks do not throw an
+Analyzer coverage error.
 
 Set `xrdReadDiagnostics=1` for per-request and replica diagnostics on workers;
-normally worker logs suppress successful low-level adaptor messages. Scheduling
-diagnostics include memory-budget and per-site slot deferral counts. Collect
+default logs retain failures, replica attempts, slow reads and startup
+configuration. Scheduling diagnostics include memory-budget and per-site
+slot deferral counts. Collect
 these selectively when measuring contention and duplicate traffic.
 
 `xrdPrefetchCacheMB` caps the temporary warmup ROOT cache and each URL-keyed
@@ -438,6 +461,14 @@ on multiple sites even when each window has one healthy payload source.
 Per-request diagnostics include the handle, endpoint, request size, role and
 rescue deadline. Initial open attempts and catalog lookups are recorded
 separately in open diagnostics.
+
+The final traffic summary reports outstanding full reads and live private
+payload reservations separately. For a bounded audit of late hedge callbacks,
+set `RDF_XRD_READ_AUDIT_DRAIN_SECONDS` to a nonzero exit budget (capped at
+60 seconds). The final summary waits up to that single deadline for both
+callbacks and payload release, then reports the time spent draining and any
+remaining requests or buffers. The default exit budget is zero. Include the
+drain interval when comparing end-to-end worker lifetimes.
 
 A site canary should run both policies on identical files and entry ranges,
 including single and chained input, with a warm primary, an unknown primary,
@@ -561,3 +592,18 @@ file manager retains the separately ranked Locate catalogue for standby
 discovery. Exhausting the initial shortlist or removing a failed primary no
 longer discards its untried endpoints. Existing endpoint cooldown,
 site-level race limits, and global fallback still govern their use.
+
+## RDFXrdFile telemetry
+
+`RDF_XRD_FILE_TELEMETRY=1` emits one `[RDFTelemetry]` JSON record per
+`RDFXrdFile` handle when it closes or its adaptor open fails. The record
+contains the process-local transport ID, transport acquisition and ROOT
+initialization time in nanoseconds, and separate demand and prefetch read
+counts, range counts, payload bytes and time in the adaptor call. Handles
+can share a transport ID. A request's elapsed time includes cache lookup,
+copies and XrdCl completion waits. ROOT initialization time can include
+reads and overlaps those read counters. Successful prefetch bytes measure
+request payload accepted by the adaptor. Demand delivered bytes measure
+successful calls at the ROOT file boundary. Correlate with transport-level
+read audit measurements using the transport ID. The record omits URLs,
+paths and endpoints.

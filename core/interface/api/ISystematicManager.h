@@ -2,6 +2,7 @@
 #define ISYSTEMATICMANAGER_H_INCLUDED
 
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,19 @@ public:
 
     /** @brief Return whether systematic propagation is enabled. */
     virtual bool isEnabled() const { return true; }
+
+    /// Strict graph construction is opt-in. Injected managers must explicitly
+    /// implement it before an analysis can enable it.
+    virtual void setStrictDefinitions(bool enabled) {
+        if (enabled)
+            throw std::invalid_argument("strictSystematics requires a systematic manager with strict graph support");
+    }
+    virtual bool strictDefinitions() const { return false; }
+
+    /// Record logical inputs whose variation bindings have been consumed.
+    virtual void recordVariationInputs(const std::vector<std::string> &,
+                                       const std::string &) {}
+    virtual void recordVariationAxis(const std::string &) {}
 
     /**
      * @brief Canonical branch name used for systematic counter columns.

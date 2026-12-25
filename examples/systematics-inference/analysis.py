@@ -60,7 +60,7 @@ def contract():
 
 def config(input_path, output_path, models=None):
     return AnalysisConfig(files=[str(input_path)], output=str(output_path), skim=False,
-        systematics=True, persist_histograms=True,
+        systematics=True, strict_systematics=True, persist_histograms=True,
         options={} if models is None else {'bdtConfig': str(models)})
 
 

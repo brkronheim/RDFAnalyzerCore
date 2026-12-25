@@ -23,6 +23,26 @@ for merge and extraction. Keep flow bins when merging. Choose explicit
 inference or plot flow treatment where available. A zero bin content can
 have a positive variance for signed samples.
 
+
+## Book a native bank on a completed frame
+
+Define all observables, weights and optional Boolean selection columns before
+calling `rdf::BookHistogramVariationBank<Value, Weight>` from
+`<HistogramVariations.h>`. Supply requests in histogram order and read the
+label axis from the returned bank. For example:
+
+```cpp
+const auto bank = rdf::BookHistogramVariationBank<float, double>(
+    analyzer, {{{"mass", "", 25, 50., 550.}, "mass", "weight", "selected"},
+               {{"pt", "", 40, 0., 200.}, "pt", "weight", "selected"}});
+```
+
+`bank.histograms[request][slot]` is lazy and uses `bank.labels[slot]`.
+The nominal name is the model's name and shifted names append the label.
+The helper resolves each request's physical columns and records its strict
+dependencies. Equivalent predicates share selection nodes on that frame.
+Use a separate call at a later selection stage or after defining new columns.
+
 ## Configuration File Format
 
 Use a YAML sequence of mappings, as in `analyses/ExampleAnalysis/histograms.yaml`. To convert an existing text recipe, use the [record-list converter](YAML_CONFIG_SUPPORT.md).

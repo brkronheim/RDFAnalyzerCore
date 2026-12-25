@@ -322,10 +322,15 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
       probeSeconds, static_cast<std::size_t>(cacheMB) * 1024 * 1024,
       preferredSiteBand, explorationShare, maxReadSources,
       readTimeoutSeconds, openTimeoutSeconds);
+  const auto readsPerSite = integer("xrdReadSiteConcurrency", 2, 8);
+  if (readsPerSite < 2) throw std::runtime_error("xrdReadSiteConcurrency must be 2 to 8");
+  rdf::xrd::configureXrdReadSiteConcurrency(readsPerSite);
   const auto depth = integer("xrdReadPipelineDepth", 2, 4);
   if (!depth) throw std::runtime_error("xrdReadPipelineDepth must be 1 to 4");
   const auto hedgeMs = integer("xrdReadHedgeDelayMs", 50, 1000);
   const auto diagnostics = integer("xrdReadDiagnostics", 0, 1);
+  const auto locateSeconds = integer("xrdInitialLocateSeconds", 3, 10);
+  rdf::xrd::configureXrdInitialLocate(locateSeconds);
   rdf::xrd::configureXrdReadScheduling(depth, hedgeMs, diagnostics != 0,
       adaptive ? rdf::xrd::XrdReadPolicy::Adaptive : rdf::xrd::XrdReadPolicy::Legacy);
   rdf::xrd::registerXrdAdaptor();
@@ -339,7 +344,12 @@ static void setupROOTInputBackend(const IConfigurationProvider &configProvider) 
             << readTimeoutSeconds << " s, initial-open timeout="
             << openTimeoutSeconds << " s, exploration site enabled="
             << (explorationShare > 0 ? "yes" : "no")
-            << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs << " ms)\n";
+            << ", simultaneous full reads per site=" << readsPerSite
+            << ", pipeline depth=" << depth << ", hedge delay=" << hedgeMs
+            << " ms, configured initial locate deadline=" << locateSeconds << " s)\n";
+  if (ROOT::IsImplicitMTEnabled())
+    std::cout << "[XrdAdaptor] IMT: ROOT owns each slot's basket buffers; "
+                 "transport read-ahead from ROOT's cache is disabled.\n";
 #endif
 }
 

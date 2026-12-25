@@ -7,9 +7,10 @@ for plots, production and statistical fits.
 ## Getting started
 
 - [Install and verify RDFAnalyzerCore](GETTING_STARTED.md)
+- [Evaluate in an EL9 container](CONTAINER.md)
 - [Make your first signal plot and create a project](tutorials/SIGNAL_PLOTS.md)
 - [Create a native C++ project](tutorials/NATIVE_CPP.md) or [author in Python](tutorials/AUTHORING.md)
-- [Find physics objects and operations](OBJECT_CATALOG.md) and [choose a correction](CORRECTION_CATALOG.md)
+- [Find physics objects and operations](OBJECT_CATALOG.md) and [check CMS compatibility](releases/v1.2.0/COMPATIBILITY.md#cms-source-and-api)
 
 ## Beginner tutorials
 
@@ -54,10 +55,12 @@ analysis. Start with a branch, build a jet selection, add CMS corrections, and
 - [Run bundles](RUN_BUNDLES.md), [stitching](STITCHING.md) and [portable statistical models](PORTABLE_STATISTICAL_MODELS.md)
 - [Analyzer SDK](ANALYZER_SDK.md), [authoring compatibility](AUTHORING_COMPATIBILITY.md), and [native bindings](PYTHON_BINDINGS.md)
 - [ONNX Runtime](ONNX_IMPLEMENTATION.md), [SOFIE](SOFIE_IMPLEMENTATION.md) and [tag and probe](TAG_AND_PROBE.md)
-- [v1.1.0 release notes and migration](releases/v1.1.0/RELEASE_NOTES.md)
+- [v1.2.0 release notes](releases/v1.2.0/RELEASE_NOTES.md) and [migration](releases/v1.2.0/MIGRATION.md)
+- [Benchmark and validation reports](performance/README.md)
+- [Reference analyses and comparisons](REFERENCE_ANALYSES.md)
 
 ## Framework development
 
 Use [Architecture](ARCHITECTURE.md), [Plugin Development](PLUGIN_DEVELOPMENT.md)
-and [Performance Tuning](PERFORMANCE_TUNING.md). Find further references in the
+and [Compatibility](COMPATIBILITY.md). Find further references in the
 [documentation index](INDEX.md) or [search](SEARCH.md).

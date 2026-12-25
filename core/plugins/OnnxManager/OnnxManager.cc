@@ -302,6 +302,7 @@ struct OnnxScratchBuffers {
   std::vector<Ort::Value> inputTensors;
   std::vector<float> outputs;
   std::vector<std::vector<float>> outputVectors;
+  rdf::detail::InferenceBatchRows rows;
 };
 
 const std::vector<float> &runBundledModelOutputs(
@@ -336,8 +337,8 @@ const std::vector<float> &runBundledModelOutputs(
         " elements, expected " + std::to_string(expectedInputSize) + ".");
   }
 
-  const auto rows = rdf::detail::inferenceBatchRows(
-      inputVector, perVariationInputElements, activeMask, reuseRows);
+  auto &rows = scratch.rows;
+  rows.assign(inputVector, perVariationInputElements, activeMask, reuseRows);
   const auto &activeIndices = rows.representatives;
   if (activeIndices.empty()) return scratch.outputs;
 
@@ -348,19 +349,15 @@ const std::vector<float> &runBundledModelOutputs(
   scratch.inputTensors.clear();
   scratch.inputTensors.reserve(inputShapes.size());
 
-  std::vector<int64_t> perInputOffsets(inputRowElementCounts.size(), 0);
-  int64_t runningOffset = 0;
-  for (size_t i = 0; i < inputRowElementCounts.size(); ++i) {
-    perInputOffsets[i] = runningOffset;
-    runningOffset += inputRowElementCounts[i];
-  }
-
   const int64_t activeBatchSize = static_cast<int64_t>(activeIndices.size());
+  int64_t inputOffset = 0;
   for (size_t i = 0; i < inputShapes.size(); ++i) {
     const auto runtimeShape = resolveRuntimeInputShape(
         inputShapes[i], activeBatchSize, paddingSize, modelName, i);
     const int64_t expectedElements = elementCount(runtimeShape, modelName, i);
     const int64_t rowElements = inputRowElementCounts[i];
+    const int64_t rowOffset = inputOffset;
+    inputOffset += rowElements;
 
     if (inputShapes.size() == 1 && activeIndices.size() == nVariations &&
         runtimeShape[0] == activeBatchSize) {
@@ -378,7 +375,7 @@ const std::vector<float> &runBundledModelOutputs(
       const size_t variationIndex = activeIndices[row];
       const int64_t sourceOffset =
           static_cast<int64_t>(variationIndex) * perVariationInputElements +
-          perInputOffsets[i];
+          rowOffset;
       const int64_t destinationOffset =
           static_cast<int64_t>(row) * rowElements;
       std::copy_n(inputVector.begin() + sourceOffset, rowElements,

@@ -26,7 +26,8 @@ def prepare(native_exe):
     if native_exe:
         native_exe = native_exe.resolve(strict=True)
         runtime = {"exe": str(native_exe)}
-        settings = {"era": "22pre", "enableSystematics": True, "enableCounters": True,
+        settings = {"era": "22pre", "enableSystematics": True, "strictSystematics": True,
+                    "enableCounters": True,
                     "counterWeightBranch": "genWeight", "treeList": "Events",
                     "tutorialPileup": True, "tutorialLuminosityPb": 1000.}
     else:
@@ -63,7 +64,7 @@ def run_job(path):
         calibration_options["calibrationFailurePolicy"] = config["calibrationFailurePolicy"]
     analysis = Analysis(AnalysisConfig(
         files=sources, tree="Events", output=config["saveFile"], skim=False,
-        persist_histograms=True, systematics=True,
+        persist_histograms=True, systematics=True, strict_systematics=True,
         options={"metaFile": config["metaFile"], "name": config["name"],
                  "enableCounters": "true", "counterWeightBranch": "genWeight", **calibration_options},
     ))

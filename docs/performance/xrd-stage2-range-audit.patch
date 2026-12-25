@@ -1,0 +1,32 @@
+--- a/core/xrd/XrdSourceManager.cc
++++ b/core/xrd/XrdSourceManager.cc
+@@ -2159,6 +2159,14 @@
+   // One timing per synchronous logical call, spanning all pipelined windows.
+   // Parallel callers overlap; this sum cannot be subtracted from worker wall.
+   const bool foreground = !prefetch && !background;
++  {
++    std::ostringstream line;
++    line << "RDF_RANGE " << url_ << " "
++         << (foreground ? "demand" : "speculative");
++    for (const auto &range : ranges)
++      if (range.length) line << " " << range.offset << ":" << range.length;
++    logLine(line.str());
++  }
+   const auto started = foreground ? std::chrono::steady_clock::now()
+                                   : std::chrono::steady_clock::time_point{};
+   const bool success = detail::runReadWindows(windows, pipelineDepth.load(),
+@@ -2405,6 +2413,14 @@
+     nextBackupAt = attempt->started + delay;
+     fullAttempts.push_back(attempt);
+ 
++    {
++      std::ostringstream line;
++      line << "RDF_RANGE " << url_ << " "
++           << ((prefetch || background) ? "transport-speculative" : "transport-demand");
++      for (const auto &piece : pieces)
++        line << " " << piece.range.offset << ":" << piece.range.length;
++      logLine(line.str());
++    }
+     if (readDiagnostics || attempt->hedgeAttempt || attempt->sourceIndex > 0) {
+       std::ostringstream queued;
+       queued << "[XrdAdaptor] full read queued handle=" << instanceId_
