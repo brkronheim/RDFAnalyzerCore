@@ -3,6 +3,7 @@
 
 #include <api/IConfigurationProvider.h>
 #include <api/IDataFrameProvider.h>
+#include <detail/SelectionFilters.h>
 #include <ROOT/RDataFrame.hxx>
 #include <SystematicManager.h>
 #include <TChain.h>
@@ -54,6 +55,7 @@ protected:
   void installDataFrame(const ROOT::RDF::RNode &node) override {
     df_m = node;
     pristineInputScope_ = false;
+    histogramSelections_.clear();
   }
 public:
   void markInputDependenciesIncomplete(const std::string &reason) override;
@@ -113,11 +115,10 @@ public:
    */
   template<typename T>
   void defineConstant(const std::string& name, const T& value) {
-      df_m = df_m.DefinePerSample(
+      installDataFrame(df_m.DefinePerSample(
       name, [value](unsigned int, const ROOT::RDF::RSampleInfo) -> T {
         return value;
-      });
-      pristineInputScope_ = false;
+      }));
       rdf::detail::observeBooking(*this, "per_sample", name, {}, name, {}, {}, "configuration constant");
   }
 
@@ -160,6 +161,9 @@ public:
   virtual ~DataManager();
 
 private:
+  friend ROOT::RDF::RNode rdf::detail::selectHistogramRows(
+      IDataFrameProvider &, const ROOT::RDF::RNode &, const std::string &,
+      const std::string &, rdf::detail::SelectionNodes &);
   void attachSourceFriend(const FriendTreeSpec &spec);
   void defineVectorImpl(std::string name,
                         const std::vector<std::string> &columns,
@@ -175,6 +179,8 @@ private:
   std::vector<std::unique_ptr<TChain>> chain_vec_m;
   ROOT::RDF::RNode df_m;
   bool pristineInputScope_ = true;
+  rdf::detail::SelectionNodes histogramSelections_;
+  unsigned int histogramSelectionRun_ = 0;
 };
 
 #endif // DATAMANAGER_H_INCLUDED

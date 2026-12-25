@@ -1,0 +1,21 @@
+--- a/integrated/analysis.cc
++++ b/integrated/analysis.cc
+@@ -96,7 +96,8 @@
+         const auto scale = 0.965 + 0.001 * variation;
+         // Four distinct kinematic states per sixteen states. The rest are
+         // independent rate modifiers and do not trigger feature rebuilding.
+-        if (variation % 4 == 0) {
++        if (std::string_view(std::getenv("AGC_STRESS_ALL_KINEMATIC") ?
++                             std::getenv("AGC_STRESS_ALL_KINEMATIC") : "") == "1" || variation % 4 == 0) {
+           a.DefineNominal(shifted, [scale](const agcml::Doubles &nominal) {
+             agcml::Doubles values;
+             values.reserve(nominal.size());
+@@ -251,7 +252,7 @@
+     rows=nominal.Define("agc_nrows",countRows,{rowsColumn}).Sum<double>("agc_nrows");
+     if(stage!="integrated" || settings.count("agcStage")) {
+       for(const auto& label:labels) {
+-        if(label!="pt_scale_up" && label!="pt_res_up") continue;
++        if (label != "pt_scale_up" && label != "pt_res_up" && label.rfind("stress_", 0) != 0) continue;
+         auto varied=node.Filter([](bool pass){return pass;},{sys.getSelectionMaskColumn(label)});
+         shapeRows.emplace_back(label,varied.Define("agc_nrows",countRows,
+           {sys.getVariationColumnName(rowsColumn,label)}).Sum<double>("agc_nrows"));

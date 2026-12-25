@@ -1,9 +1,11 @@
 #include <BDTManager.h>
+#include <limits>
 #include <analyzer.h>
 #include <NDHistogramManager.h>
 #include <RootOutputSink.h>
 #include <yaml-cpp/yaml.h>
 #include <atomic>
+#include <cstring>
 #include <test_util.h>
 #include <ConfigurationManager.h>
 #include <DataManager.h>
@@ -68,6 +70,23 @@ TEST_F(BDTManagerTest, ConstructorCreatesValidManager) {
     auto config = ManagerFactory::createConfigurationManager("cfg/test_data_config.yaml");
     auto manager = std::make_unique<BDTManager>(*config);
   });
+}
+
+TEST_F(BDTManagerTest, PackedNodesPreserveBinaryMarginBits) {
+  std::vector<std::string> names{"feature1", "feature2", "feature3"};
+  auto original = fastforest::load_txt("aux/test_bdt.txt", names);
+  const LoadedBDT packed{original, "aux/test_bdt.txt", "", 0, true};
+  ASSERT_TRUE(packed.usesPackedNodes());
+  constexpr auto inf = std::numeric_limits<float>::infinity();
+  const auto nan = std::numeric_limits<float>::quiet_NaN();
+  for (const float first : {-inf, -1.f, -0.f, +0.f, 1.f, 2.f, inf, nan}) {
+    for (const float second : {-inf, 0.f, 2.f, 3.f, inf, nan}) {
+      const float input[]{first, second, 3.f};
+      const float expected = original(input);
+      const float actual = packed.margin(input);
+      EXPECT_EQ(std::memcmp(&expected, &actual, sizeof(float)), 0);
+    }
+  }
 }
 
 TEST_F(BDTManagerTest, LifecycleReusesLoadedModelAfterSourceIsRemoved) {
@@ -398,11 +417,14 @@ TEST_F(BDTManagerTest, FlatRowsCollectionInferencePreservesOrderGatesAndVariatio
   systematics.registerVariationColumn("gate", "gateShift", "shift_gate");
   ManagerContext context{config, data, systematics, *logger, *skimSink, *metaSink};
   manager.setContext(context);
-  manager.applyAllBDTs();
+  manager.applyBDTWithMargin("rows", "rows_margin");
   node = data.getDataFrame();
   auto nominal = node.Take<ROOT::VecOps::RVec<float>>("rows");
   auto shifted = node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("rows", "objectShift"));
   auto gated = node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("rows", "gateShift"));
+  auto margins = node.Take<ROOT::VecOps::RVec<float>>("rows_margin");
+  auto shiftedMargins = node.Take<ROOT::VecOps::RVec<float>>(
+      systematics.getVariationColumnName("rows_margin", "objectShift"));
   const auto model = manager.getBDT("rows");
   const float first[]{0,2,3}, second[]{1,2,3};
   const auto sigmoid = [&](const float* values) {return 1./(1.+std::exp(-(*model)(values)));};
@@ -414,6 +436,11 @@ TEST_F(BDTManagerTest, FlatRowsCollectionInferencePreservesOrderGatesAndVariatio
   EXPECT_TRUE(nominal->at(2).empty());
   EXPECT_NEAR(shifted->at(0)[0], sigmoid(second), 1e-7);
   EXPECT_NEAR(gated->at(1)[0], sigmoid(first), 1e-7);
+  EXPECT_EQ(margins->at(0)[0], (*model)(first));
+  EXPECT_EQ(margins->at(0)[1], (*model)(second));
+  EXPECT_EQ(margins->at(1)[0], -std::numeric_limits<float>::infinity());
+  EXPECT_TRUE(margins->at(2).empty());
+  EXPECT_EQ(shiftedMargins->at(0)[0], (*model)(second));
   std::filesystem::remove_all(directory);
 }
 
@@ -454,22 +481,34 @@ TEST_F(BDTManagerTest, SharedFlatRowsUseOneInputAndPropagateFeaturesWithIndepend
   {std::ofstream out(configuration);out<<"bdtConfig="<<models.string()<<"\nbdtInputLayout=flatRows\nbdtFlatRowsInputColumn=shared_rows\n";}
   ConfigurationManager config(configuration.string());BDTManager manager(config);
   DataManager data(4);SystematicManager systematics;
+  systematics.setStrictDefinitions(true);
   auto calls=std::make_shared<std::atomic<unsigned>>(0);
   auto node=data.getDataFrame()
     .Define("shared_rows",[calls]{calls->fetch_add(1);return ROOT::VecOps::RVec<float>{0,2,3,1,2,3};})
     .Define("shifted_rows",[]{return ROOT::VecOps::RVec<float>{1,2,3,0,2,3};})
-    .Define("gate_a",[](ULong64_t i){return i%2==0;},{"rdfentry_"})
-    .Define("gate_b",[](ULong64_t i){return i%2!=0;},{"rdfentry_"});
+    .Define("gate_a",[](ULong64_t i){return i==0 || i==2;},{"rdfentry_"})
+    .Define("gate_b",[](ULong64_t i){return i==1;},{"rdfentry_"});
   data.setDataFrame(node);systematics.registerVariationColumn("shared_rows","shape","shifted_rows");
   ManagerContext context{config,data,systematics,*logger,*skimSink,*metaSink};manager.setContext(context);
-  manager.applyAllBDTs();node=data.getDataFrame();
+  manager.applyAllBDTs();
+  manager.applyFoldedBDT("folded", "shared_rows", "a", "b");
+  node=data.getDataFrame();
+  EXPECT_THROW(systematics.registerVariationColumn("shared_rows", "shape", "shared_rows"),
+               std::invalid_argument);
   EXPECT_FALSE(node.HasColumn("input_a"));EXPECT_FALSE(node.HasColumn("input_b"));
   auto a=node.Take<ROOT::VecOps::RVec<float>>("a");auto b=node.Take<ROOT::VecOps::RVec<float>>("b");
   auto up=node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("a","shape"));
+  auto folded=node.Take<ROOT::VecOps::RVec<float>>("folded");
+  auto shiftedFold=node.Take<ROOT::VecOps::RVec<float>>(systematics.getVariationColumnName("folded","shape"));
   EXPECT_EQ(a->at(1)[0],-1.f);EXPECT_EQ(b->at(0)[0],-1.f);
   EXPECT_FLOAT_EQ(a->at(0)[0],b->at(1)[0]);
   EXPECT_FLOAT_EQ(up->at(0)[0],a->at(0)[1]);
   EXPECT_FLOAT_EQ(up->at(0)[1],a->at(0)[0]);
+  const auto asVector = [](const auto &row) { return std::vector<float>(row.begin(), row.end()); };
+  EXPECT_EQ(asVector(folded->at(0)), asVector(a->at(0)));
+  EXPECT_EQ(asVector(folded->at(1)), asVector(b->at(1)));
+  EXPECT_EQ(asVector(folded->at(3)), (std::vector<float>{-1.f, -1.f}));
+  EXPECT_EQ(asVector(shiftedFold->at(0)), asVector(up->at(0)));
   EXPECT_EQ(calls->load(),4u);
   std::filesystem::remove_all(directory);
 }

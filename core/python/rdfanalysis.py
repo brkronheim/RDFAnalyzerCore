@@ -12,6 +12,7 @@ import time
 import copy
 import math
 import hashlib
+import os
 import types
 import sys
 import warnings
@@ -135,6 +136,7 @@ class AnalysisConfig:
     range_mode: str = 'filter'
     input_settings: InputSettings = field(default_factory=InputSettings)
     skim_settings: SkimSettings = field(default_factory=SkimSettings)
+    strict_systematics: bool = False
 
     def __post_init__(self):
         object.__setattr__(self,'input_settings',InputSettings.from_mapping(self.input_settings))
@@ -150,7 +152,7 @@ class AnalysisConfig:
             raise ValueError("tree must be a nonempty name")
         if type(self.threads) is not int or self.threads == 0 or self.threads < -1:
             raise ValueError("threads must be -1 or a positive integer")
-        for key in ("systematics", "skim", "persist_histograms"):
+        for key in ("systematics", "skim", "persist_histograms", "strict_systematics"):
             if type(getattr(self, key)) is not bool:
                 raise ValueError(f"{key} must be a boolean")
         if self.save_columns is not None:
@@ -161,7 +163,7 @@ class AnalysisConfig:
                 raise ValueError("save_columns must contain nonempty column names")
             object.__setattr__(self, "save_columns", tuple(self.save_columns))
         reserved = {"fileList", "saveFile", "saveTree", "treeList", "threads",
-                    "enableSystematics", "enableSkim", "saveConfig", "persistPythonHistograms"}
+                    "enableSystematics", "strictSystematics", "enableSkim", "saveConfig", "persistPythonHistograms"}
         if self.range_mode not in ('filter','source'):
             raise ValueError('range_mode must be filter or source')
         if self.entry_range is None:
@@ -221,7 +223,8 @@ class AnalysisConfig:
         metadata = str(Path(self.output).with_suffix(".metadata.root"))
         ranges={} if self.entry_range is None else {'firstEntry':str(self.entry_range[0]),
             'lastEntry':str(self.entry_range[1]),'entryRangeMode':self.range_mode}
-        return {"metaFile": metadata, **self.options, **ranges, "fileList": ",".join(self.files),
+        strict = {"strictSystematics": "true"} if self.strict_systematics else {}
+        return {"metaFile": metadata, **self.options, **ranges, **strict, "fileList": ",".join(self.files),
                 "saveFile": self.output, "treeList": self.tree,
                 "saveTree": self.tree, "threads": str(self.threads),
                 "enableSystematics": "true" if self.systematics else "false",
@@ -305,6 +308,8 @@ class Analysis:
         import rdfanalyzer
         if getattr(rdfanalyzer,'python_authoring_api_version',0)<_NATIVE_API_VERSION:
             raise RuntimeError('Native rdfanalyzer is older than this Python frontend; rebuild/install both from the same build')
+        if config.strict_systematics and getattr(rdfanalyzer, 'python_authoring_api_version', 0) < 5:
+            raise RuntimeError('Strict systematics requires native strict-graph support; rebuild/install both modules from the same build')
         self.config = config
         self._native_functions = []
         self._numba_bridges = []
@@ -1021,10 +1026,17 @@ class AnalysisSession:
     recycling instead of pretending to evict that native memory. This shares
     the existing process-local Numba registrations, not event results or files.
     """
-    def __init__(self, *, max_jobs=16, max_numba_signatures=64):
+    def __init__(self, *, max_jobs=16, max_numba_signatures=64,
+                 max_lifetime_s=None, max_rss_mib=None):
         if any(type(v) is not int or v < 1 for v in (max_jobs, max_numba_signatures)):
             raise ValueError("session budgets must be positive integers")
+        for value in (max_lifetime_s, max_rss_mib):
+            if value is not None and (type(value) not in (int, float) or value <= 0
+                                      or (type(value) is float and not math.isfinite(value))):
+                raise ValueError("session lifetime and RSS limits must be finite positive numbers")
         self.max_jobs, self.max_numba_signatures = max_jobs, max_numba_signatures
+        self.max_lifetime_s, self.max_rss_mib = max_lifetime_s, max_rss_mib
+        self._created_at = time.monotonic()
         self._jobs = 0
         self._running = False
         self._closed = False
@@ -1041,11 +1053,21 @@ class AnalysisSession:
         if _numba_compilation_attempts >= self.max_numba_signatures:
             raise WorkerRecycleRequired("Numba compilation budget reached; recycle this worker process")
 
+    @staticmethod
+    def _resident_mib():
+        with Path("/proc/self/statm").open() as statm:
+            resident_pages = int(statm.read().split()[1])
+        return resident_pages * os.sysconf("SC_PAGE_SIZE") / (1024 * 1024)
+
     def run(self, config, builder, *args, **kwargs):
         if self._closed or self._running:
             raise RuntimeError("session is closed or already running a job")
         if self._jobs >= self.max_jobs:
             raise WorkerRecycleRequired("Job budget reached; recycle this worker process")
+        if self.max_lifetime_s is not None and time.monotonic() - self._created_at >= self.max_lifetime_s:
+            raise WorkerRecycleRequired("Session lifetime budget reached; recycle this worker process")
+        if self.max_rss_mib is not None and self._resident_mib() >= self.max_rss_mib:
+            raise WorkerRecycleRequired("Worker RSS budget reached; recycle this worker process")
         if not isinstance(config, AnalysisConfig) or not callable(builder):
             raise TypeError("run requires an AnalysisConfig and graph-builder callable")
         settings = config.native_config()
@@ -1057,6 +1079,7 @@ class AnalysisSession:
         self._jobs += 1
         self._running = True
         started = time.perf_counter()
+        cpu_started = time.process_time()
         try:
             analysis = Analysis(config)
             analysis._session = self
@@ -1064,9 +1087,11 @@ class AnalysisSession:
             ready = time.perf_counter()
             analysis.run()
             finished = time.perf_counter()
+            process_cpu_s = time.process_time() - cpu_started
             return AnalysisResult(counts=dict(analysis.counts), histograms=dict(analysis.histograms),
                 sums=dict(analysis.sums), compilation=analysis.compilation_stats,
-                timing={"setup_s": ready-started, "execute_s": finished-ready, "total_s": finished-started},
+                timing={"setup_s": ready-started, "execute_s": finished-ready,
+                        "total_s": finished-started, "process_cpu_s": process_cpu_s},
                 event_loops=analysis.native.event_loops, output=config.output if config.skim else None,
                 metadata=settings["metaFile"], nd_histograms=copy.deepcopy(analysis._nd_groups))
         finally:
@@ -1128,6 +1153,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
         source_entry_ranges = 64000 <= root_version < 64100 or root_version == 64199
     if 'rdfanalyzer' in modules:
         native=modules['rdfanalyzer']
+        report['native_build'] = getattr(native, 'build_info', None)
         def native_api():
             if getattr(native,'python_authoring_api_version',0)<_NATIVE_API_VERSION:
                 raise RuntimeError('Native authoring API version is older than this frontend; rebuild/install rdfanalyzer and rdfanalysis together')
@@ -1154,8 +1180,8 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
                 return load('rdfanalyzer_cms')
             check('CMS authoring',cms_api)
     if numba:
-        for name in ('numba','cffi'):check(name,lambda name=name:load(name))
-        if {'ROOT','numba','cffi'}<=modules.keys():
+        for name in ('numba','llvmlite','cffi'):check(name,lambda name=name:load(name))
+        if {'ROOT','numba','llvmlite','cffi'}<=modules.keys():
             def jit_probe():
                 root=modules['ROOT']
                 def square(value):return value*value
@@ -1166,7 +1192,7 @@ def diagnose_runtime(*, numba=False, cms=False, require_capabilities=()):
                 return {'sum':value,'events':3,'owner_alive':owner is not None}
             check('ROOT/Numba execution bridge',jit_probe)
     if not report['passed']:
-        report['remedy']='Source the ROOT/build environment, use its matching Python ABI, install optional authoring dependencies, rebuild rdfanalyzer, and set the installed or build Python module path.'
+        report['remedy']='Source the ROOT/build environment, use its matching Python ABI, install optional authoring dependencies, rebuild rdfanalyzer, and set the installed or build Python module path. On Linux, run ldd on the trusted native executable or module in the worker environment to identify unresolved shared libraries.'
     return report
 
 

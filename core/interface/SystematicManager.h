@@ -25,6 +25,11 @@ public:
    */
   void setEnabled(bool enabled) override;
   bool isEnabled() const override;
+  void setStrictDefinitions(bool enabled) override;
+  bool strictDefinitions() const override;
+  void recordVariationInputs(const std::vector<std::string> &inputs,
+                             const std::string &consumer) override;
+  void recordVariationAxis(const std::string &consumer) override;
 
   /**
    * @brief Register a systematic and its affected variables
@@ -112,7 +117,15 @@ public:
                                      const std::string &syst) const override;
 
 private:
+  void addFamily(const std::string &family, const std::set<std::string> &variables);
+  void checkRegistration(const std::string &variable, const std::string &label,
+                         const std::string &column) const;
+  void checkAxisLabel(const std::string &label) const;
+  void checkAxisFamily(const std::string &family) const;
   bool enabled_m = true;
+  bool strictDefinitions_m = false;
+  std::unordered_map<std::string, std::string> variationConsumers_m;
+  std::string axisConsumer_m;
   std::set<std::string> systematics_m;
   std::unordered_map<std::string, std::set<std::string>>
       systematicToVariableMap_m;

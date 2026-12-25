@@ -14,3 +14,26 @@ For scalar features, BDTManager passes one ordered vector to FastForest's named-
 For `bdtCombineModels=true`, the grouped score producer carries the resources indexed by actual position in its model array. Each individual projection records the same index used by `scores.at(i)`. The shared feature pack and the two gates remain separate operands. Tracing a single projected output identifies its slot. An aggregate built from both fold outputs can report both resources and both gates.
 
 In the next-major C++ API, `getBDT` returns a shared pointer to a const forest. Helpers consuming a model for evaluation should accept `std::shared_ptr<const fastforest::FastForest>` or a const reference. Mutating a loaded forest would invalidate the claim that it came from the recorded bytes. Legacy native inference routines using other engines or custom lambdas remain opaque unless their own loader and call boundaries provide evidence. This schema currently covers FastForest. ONNX external weights, preprocessing assets and registered SOFIE sessions require separate backend-specific identity handling.
+
+## Raw margin output
+
+`BDTManager::applyBDTWithMargin(modelName, marginColumn)` books an
+additional float32 FastForest margin column. It supports scalar inputs and
+event-local flat rows and keeps the named probability column available.
+One forest evaluation supplies both outputs. A false gate produces
+negative infinity for the margin and the existing `-1` for the
+probability. Use the first maximum among enabled candidates in canonical
+row order to break exact margin ties. Existing `applyBDT` and
+`applyAllBDTs` call sites keep their probability outputs.
+
+
+## Score a pair of exclusive folds
+
+`BDTManager::applyFoldedBDT(output, input, firstModel, secondModel)` takes a
+shared row-major float feature column and the names of two configured models
+with identical ordered features. Each model's configured `runVar` must be a
+Boolean column, and at most one gate can accept each event and systematic
+state. A double acceptance is an execution error. With both gates false,
+one `-1` sentinel is returned per input row. The output contains the selected
+model's probabilities in input order. This API books a single output and
+records both models and both gates in the observed graph.

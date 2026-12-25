@@ -54,7 +54,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         config = AnalysisConfig(files=[str(args.input)], output=str(args.output),
-            skim=False, systematics=False, persist_histograms=True,
+            skim=False, systematics=False, strict_systematics=True, persist_histograms=True,
             input_settings=InputSettings(cache_enabled=False))
         if args.mode == 'schema':
             document = config.schema()

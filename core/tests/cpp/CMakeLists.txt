@@ -125,6 +125,7 @@ add_test(NAME DataManagerTest COMMAND testDataManager)
 
 add_executable(testInputCache testInputCache.cc)
 target_link_libraries(testInputCache coreAll gtest gtest_main)
+target_compile_definitions(testInputCache PRIVATE RDF_TEST_HAS_XRD_ADAPTOR=$<BOOL:${RDF_ENABLE_XRD_ADAPTOR}>)
 add_test(NAME InputCacheTest COMMAND testInputCache)
 
 # Deterministic framework clock-call instrumentation uses a GNU libstdc++
@@ -132,7 +133,8 @@ add_test(NAME InputCacheTest COMMAND testInputCache)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_executable(testInputCacheClock testInputCache.cc)
     target_link_libraries(testInputCacheClock PRIVATE coreAll gtest gtest_main)
-    target_compile_definitions(testInputCacheClock PRIVATE RDF_INPUT_CACHE_CLOCK_TEST=1)
+    target_compile_definitions(testInputCacheClock PRIVATE RDF_INPUT_CACHE_CLOCK_TEST=1
+        RDF_TEST_HAS_XRD_ADAPTOR=$<BOOL:${RDF_ENABLE_XRD_ADAPTOR}>)
     target_link_options(testInputCacheClock PRIVATE
         "-Wl,--wrap=_ZNSt6chrono3_V212steady_clock3nowEv")
     add_test(NAME InputCacheClockTest COMMAND testInputCacheClock)

@@ -3,7 +3,8 @@
 
 namespace rdf::detail {
 
-// Record deserialization errors ROOT can report while the event loop continues.
+// Reject synchronous input failures immediately. Errors from foreign ROOT
+// threads are retained for the run's coverage check.
 class InputReadGuard {
 public:
   InputReadGuard();

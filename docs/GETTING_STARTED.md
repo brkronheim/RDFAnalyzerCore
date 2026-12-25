@@ -3,18 +3,17 @@
 Use a fresh Bash shell on x86-64 EL9 with `/cvmfs/sft.cern.ch`, Git, CMake
 (3.19 or later) and outbound access for the initial dependency downloads.
 This covers CERN lxplus and matching CVMFS-backed sites or containers. The
-v1.1.0 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
+v1.2.0 stack is ROOT 6.40.04, GCC 11.5, C++17, Python 3.12.11,
 XrdCl 5.7.2 and ONNX Runtime 1.24.1.
-[Release installation and exact pins](releases/v1.1.0/INSTALLATION.md).
+[Release qualification](releases/v1.2.0/COMPATIBILITY.md).
 
 ## Quick start
 
-Use the published v1.1.0 tag after the coordinated release is available.
-If you received a local candidate checkout, start there and follow the same
-build commands against its matching CMS checkout when needed.
+Use the v1.2.0 source tag after publication. For a local release candidate,
+start at its checkout and use the same build commands.
 
 ```bash
-git clone --branch v1.1.0 https://github.com/brkronheim/RDFAnalyzerCore.git
+git clone --branch v1.2.0 https://github.com/brkronheim/RDFAnalyzerCore.git
 cd RDFAnalyzerCore
 ```
 
@@ -50,7 +49,7 @@ source .venv/bin/activate
 python -m pip install PyYAML numpy
 
 cmake -S . -B build -DBUILD_TESTS=OFF -DRDF_BUILD_EXTENSIONS=OFF \
-  -DRDF_ANALYSES=ExampleAnalysis -DPython_EXECUTABLE="$(command -v python)"
+  -DRDF_ENABLE_XRD_ADAPTOR=OFF -DRDF_ANALYSES=ExampleAnalysis -DPython_EXECUTABLE="$(command -v python)"
 cmake --build build --target rdfanalyzer rdf-plot --parallel 4
 cmake --install build --prefix "$RDF_CORE/build/install" --component Python
 ```
@@ -63,8 +62,8 @@ you need them.
 
 ### CMS-enabled build
 
-For CMS analysts with access to the private RDFAnalyzerCMS repository, enable
-CMS in the same build. Before running the CMake configure command above, run
+Exact Core v1.2.0/CMS pairing is pending qualification. For CMS analysts
+with authorized access to the companion repository, configure a separate build. Before running the CMake configure command above, run
 `python scripts/fetch_cms.py` from the Core checkout. Replace
 `-DRDF_BUILD_EXTENSIONS=OFF` with
 `-DRDF_BUILD_EXTENSIONS=ON -DRDF_REQUIRED_EXTENSIONS=cms`. The helper uses the
@@ -123,6 +122,11 @@ from an older build to a new ROOT environment.
   build, add your analysis to `analyses/` and configure `RDF_ANALYSES` to select
   it. For an independent core-only CMake project, use the
   [Analyzer SDK](ANALYZER_SDK.md). The current SDK has a narrower build matrix.
+- **Apptainer** provides a clean EL9 shell with the same toolchain and ROOT
+  setup. Follow the [container procedure](CONTAINER.md) on a CVMFS host.
+- **Minimal targets** Build `rdfanalyzer` and `rdf-plot` for Python onboarding,
+  `analyzerSDKArtifacts` for the complete Core-only C++ SDK, or install the
+  [header-only native authoring helpers](COMPILED_CPP_WORKFLOWS.md) independently.
 - **Standalone ROOT installation** requires an existing ROOT with development
   headers plus ABI-matched compiler and Python. Activate its `thisroot.sh`
   in a fresh shell and use the CMake commands above. ROOT's CMake package

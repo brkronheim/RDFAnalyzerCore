@@ -34,6 +34,8 @@ bool isBackgroundRead();
 enum class XrdReadPolicy { Adaptive, Legacy };
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics, XrdReadPolicy policy);
+void configureXrdInitialLocate(unsigned timeoutSeconds);
+void configureXrdReadSiteConcurrency(unsigned maximum);
 void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
                                 bool diagnostics = false);
 // Empty file/origin use RDF_XRD_SITE_RANKING_FILE / RDF_XRD_SITE_ORIGIN.
@@ -41,6 +43,8 @@ void configureXrdReadScheduling(unsigned pipelineDepth, unsigned hedgeDelayMs,
 void configureXrdSiteRanking(const std::string &file = {},
                              const std::string &origin = {},
                              unsigned maxAgeDays = 30);
+
+class ReadBuffer;
 
 struct ReadRange {
   std::uint64_t offset = 0;
@@ -67,6 +71,7 @@ public:
 
   bool readv(const std::vector<ReadRange> &ranges, bool prefetch);
   std::uint64_t size() const { return fileSize_; }
+  std::uint64_t instanceId() const { return instanceId_; }
   void startDiscovery();
   void stop();
   bool isStopped() const { return stopped_.load(); }
@@ -91,10 +96,8 @@ private:
   void scheduleExplorationProbe(const std::shared_ptr<Source> &source,
                                 const std::string &peerSite,
                                 const std::vector<ReadRange> &ranges);
-  bool copyPrefetched(std::uint64_t offset, std::uint32_t length,
-                      char *destination);
   void savePrefetched(std::uint64_t offset,
-                      std::shared_ptr<std::vector<char>> bytes, std::uint64_t use = 0);
+                      std::shared_ptr<ReadBuffer> bytes, std::uint64_t use = 0);
   std::vector<std::shared_ptr<Source>>
   sources(bool includeBlacklistedFallbacks = false) const;
 
@@ -105,6 +108,7 @@ private:
   unsigned readTimeoutSeconds_ = 120;
   unsigned openTimeoutSeconds_ = 30;
   std::chrono::steady_clock::time_point nextProbeAt_;
+  std::chrono::steady_clock::time_point standbyProbeAt_;
   std::shared_ptr<PrefetchCache> cache_;
   mutable std::mutex mutex_;
   std::condition_variable condition_;

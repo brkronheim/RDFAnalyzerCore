@@ -18,6 +18,11 @@ Start with [python_bindings.cpp](../../../core/python/bindings/python_bindings.c
 
 Trace argument conversion, C++ ownership/return-value policy, object lifetime, exception translation, and GIL release around long native work. Do not pass a Python callback to a C++ template merely because the C++ API has that template. Identify the supported expression/wrapper API or add a binding that preserves lifetime and threading semantics.
 
+`AnalysisSession` retains process-local compilations across serial jobs.
+`max_lifetime_s` and `max_rss_mib` request recycling before accepting a new
+job. Detached timings include combined setup and execution process CPU.
+See [Python authoring](../../../docs/PYTHON_AUTHORING.md).
+
 [cpp_wrapper.py](../../../core/python/cpp_wrapper.py) runs executables and stages shared libraries; it is separate from the pybind extension. [histogram_io.py](../../../core/python/histogram_io.py) and [extract_nd_histograms.py](../../../core/python/extract_nd_histograms.py) read histogram artifacts; use [histograms](../rdfanalyzer-histograms/SKILL.md) for their schema. For PlotSession/request objects use [plotting](../rdfanalyzer-plotting/SKILL.md).
 
 Use [env.sh](../../../env.sh) and inspect the active Python, ROOT installation, extension suffix, and `PYTHONPATH`. When PyROOT is needed, ensure the matching ROOT Python libraries are discoverable; a `.venv` alone does not establish that. Read [PYTHON_BINDINGS](../../../docs/PYTHON_BINDINGS.md) alongside source when examples disagree.

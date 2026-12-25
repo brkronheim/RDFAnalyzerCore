@@ -41,6 +41,9 @@ additional trees or payload warmups; 0 disables early transport opens. This
 requires the sequential next-file warmup path and is disabled under IMT.
 Use `xrdReadDiagnostics=1` to expose successful request and scheduling diagnostics
 on workers, where they are normally suppressed.
+`RDF_XRD_FILE_TELEMETRY=1` logs per-ROOT-handle payload and time with a
+process-local transport ID. Demand bytes, prefetch request bytes and completed
+XrdCl payload measure different boundaries. See the adaptor guide for units.
 Initial file opens use bounded asynchronous metadata location queries, then
 origin/live-ranked connection attempts (two concurrent, four distinct sites).
 Metadata queries use NoWait throughout the recursive walk: cold federation
@@ -48,8 +51,10 @@ metadata can request a five-second wait that exceeds the three-second budget.
 Results are always best-effort/partial; Open/Stat still validates candidates.
 Partial location results suffice; losing attempts retain their own transports.
 The defaults are a three-second locate deadline and an eight-second candidate
-open/stat deadline. `RDF_XRD_LOCATE_TIMEOUT_SECONDS=0` restores ordinary global
-opens. Retained located candidates seed later discovery before global fallback.
+open/stat deadline. Set `xrdInitialLocateSeconds=0` for direct initial opens
+with later discovery available. The environment variable
+`RDF_XRD_LOCATE_TIMEOUT_SECONDS` overrides that setting.
+Retained located candidates seed later discovery before global fallback.
 See [initial connection controls](../../../docs/xrd-adaptor.md#ranked-initial-connections).
 Endpoints beaten in initial open/stat and full-read races enter a process-local
 60-second cooldown immediately on the winner, before late callbacks finish.

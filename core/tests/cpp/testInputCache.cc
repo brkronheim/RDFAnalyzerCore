@@ -17,6 +17,12 @@
 #include <tuple>
 #include <unistd.h>
 
+#if RDF_TEST_HAS_XRD_ADAPTOR
+#include "../../src/InputReadGuard.h"
+#include <XrdTFile.h>
+#include <future>
+#endif
+
 #ifdef RDF_INPUT_CACHE_CLOCK_TEST
 #include <atomic>
 #include <TLeaf.h>
@@ -132,7 +138,14 @@ TEST_F(InputCacheTest, LocalCacheRetainsPhysicalDependenciesAcrossFileTransition
 }
 
 TEST_F(InputCacheTest, NextFileWarmupSkipsPlainRootFiles) {
-  for (const auto &lookahead : {"", "treeCachePrefetchNextFile=1\n"}) {
+  std::vector<std::string> settings{""};
+  if (RDF_TEST_HAS_XRD_ADAPTOR) {
+    settings.emplace_back("treeCachePrefetchNextFile=1\n");
+  } else {
+    auto cfg = config("treeCachePrefetchNextFile=1\n");
+    EXPECT_THROW(DataManager{cfg}, std::runtime_error);
+  }
+  for (const auto &lookahead : settings) {
     auto cfg = config(std::string("treeCacheAsyncPrefetch=0\n") + lookahead);
     testing::internal::CaptureStdout();
     {
@@ -171,7 +184,43 @@ private:
   ManagerContext *context_ = nullptr;
 };
 
-TEST_F(InputCacheTest, DefaultedCorruptBasketCannotQualifyCoverage) {
+#if RDF_TEST_HAS_XRD_ADAPTOR
+TEST(InputReadGuardTest, AdaptorThrowsOnForeignForegroundReaderBeforeReturningBadData) {
+  char path[] = "/tmp/rdf-xrd-read-guard-XXXXXX";
+  const int fd = mkstemp(path);
+  ASSERT_GE(fd, 0);
+  close(fd);
+  auto cleanup = std::shared_ptr<const char>(path, [](const char *name) { unlink(name); });
+  {
+    TFile file(path, "RECREATE");
+    TTree tree("Events", "Events");
+    int value = 1;
+    tree.Branch("value", &value);
+    tree.Fill();
+    tree.Write();
+  }
+  ROOT::EnableThreadSafety();
+  rdf::xrd::configureXrdAdaptor(0, 1024 * 1024, 20, 0, 1, 2);
+  const rdf::detail::InputReadGuard guard;
+  auto reader = std::async(std::launch::async, [&] {
+    const auto url = "file://" + std::string(path);
+    RDFXrdFile remote(url.c_str(), "READ_WITHOUT_GLOBALREGISTRATION", "", 1, 0);
+    EXPECT_TRUE(remote.IsOpen());
+    char invalid[16];
+    remote.ReadBuffer(invalid, remote.GetSize() + 16, sizeof(invalid));
+  });
+  try {
+    reader.get();
+    ADD_FAILURE() << "failed read returned to the ROOT reader";
+  } catch (const std::runtime_error &error) {
+    EXPECT_NE(std::string(error.what()).find("Input coverage is incomplete: RDFXrdFile::ReadForeground"),
+              std::string::npos);
+  }
+  EXPECT_THROW(guard.verify(), std::runtime_error);
+}
+#endif
+
+TEST_F(InputCacheTest, CorruptBasketAbortsSynchronousReadBeforeUsingDefaults) {
   config("treeCacheEnabled=0\ntreeCacheSizeMB=0\n");
   const auto path = dir / "1.root";
   Long64_t offset = 0;
@@ -203,9 +252,8 @@ TEST_F(InputCacheTest, DefaultedCorruptBasketCannotQualifyCoverage) {
     EXPECT_NE(std::string(error.what()).find("Input coverage is incomplete: TBranch::GetBasket"),
               std::string::npos);
   }
-  // ROOT returned a sum with defaults even though its file-load status stayed
-  // healthy. Analyzer::run must still reject the incomplete attempt.
-  EXPECT_EQ(reader->total, 170);
+  // Do not publish a sum computed using an incomplete basket.
+  EXPECT_EQ(reader->total, 0);
   const auto &data = dynamic_cast<const DataManager &>(analyzer.getDataFrameProvider());
   EXPECT_NO_THROW(data.verifyInputCoverage());
 }

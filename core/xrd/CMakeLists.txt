@@ -77,3 +77,11 @@ install(FILES ${_xrd_runtime_headers}
     "${CMAKE_CURRENT_BINARY_DIR}/libRDFXrdAdaptor.rootmap"
     "${CMAKE_CURRENT_BINARY_DIR}/RDFXrdOpenPolicy.h"
     DESTINATION lib COMPONENT Python OPTIONAL)
+
+if(RDF_BUILD_ANALYZER_SDK)
+    install(TARGETS RDFXrdAdaptor LIBRARY DESTINATION lib COMPONENT AnalyzerSDK)
+    install(FILES ${_xrd_runtime_headers}
+        "${CMAKE_CURRENT_BINARY_DIR}/libRDFXrdAdaptor_rdict.pcm"
+        "${CMAKE_CURRENT_BINARY_DIR}/libRDFXrdAdaptor.rootmap"
+        DESTINATION lib COMPONENT AnalyzerSDK)
+endif()

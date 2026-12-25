@@ -41,9 +41,9 @@ Expect `score.root` with mergeable histograms and metadata, and
 `sr-score.png` and `sr-score.pdf` with a nominal signal-region prediction.
 `readSystematics: true` reads the two `jetPt` directions for the uncertainty
 band. The input contains 168 events with signed generator-weight sum 120.
-Every event has two accepted jets for all three directions. Both directions
-move events around the 100 GeV boundary, so the SR yield changes and SR+CR
-retains the same total. Set `channel: [cr]` to inspect the other region.
+The geometric overlap removal drops the second jet in 16 events, leaving
+a signed sum of 110 in SR+CR. Both directions move events around the 100 GeV
+boundary. Set `channel: [cr]` to inspect the other region.
 Modify the plot filenames before rendering multiple versions.
 
 The numerical check calculates the dijet and linear model independently
@@ -51,17 +51,19 @@ and compares the weighted bin contents and sumw2. Expected signed yields:
 
 | Direction | SR | CR |
 | --- | ---: | ---: |
-| Nominal | 70 | 50 |
-| jetPtUp | 80 | 40 |
-| jetPtDown | 60 | 60 |
+| Nominal | 64 | 46 |
+| jetPtUp | 73 | 37 |
+| jetPtDown | 53 | 57 |
 
 ![Signal-region ONNX score with statistical and systematic bands](assets/native-inference-sr.png)
 
 ## Follow the data through the graph
 
-Read [inference.cc](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/examples/native-signal/inference.cc)
+Read [inference.cc](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/native-signal/inference.cc)
 in your checkout. `Analyzer::Define` takes a typed callable and the actual
 column dependencies. `selectJets` selects and sorts the assigned kinematics.
+The selected muon and jet collections feed `removeOverlap`. The geometric
+thresholds in `object-selection.yaml` become typed per-sample columns.
 `bestDijet` returns one structured result so the selected pair and observables
 can be reused. The float features are leading jet pT divided by 100 GeV,
 candidate mass divided by 100 GeV, and the pair's dimensionless ΔR, in that

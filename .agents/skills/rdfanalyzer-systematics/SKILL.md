@@ -12,16 +12,18 @@ adding explicit calibration uncertainties, changing dependency propagation or
 moving expensive work behind selections. It gives checked C++/Python patterns
 and the distinction between framework safeguards and legacy caller obligations.
 
-Legacy C++ `DefineNominal` keeps an existing column silently. Use distinct
-physical names for explicit calibrated shifts, check for duplicates, and install
-their mappings before downstream definitions. Registration does not rewrite
-existing descendants. Do not fix a collision by weakening output comparisons.
+Enable `strictSystematics` (Python `strict_systematics`) for new graphs. Core
+discovers conventional input pairs at setup. Use distinct physical names for
+explicit calibrated shifts and install their mappings before downstream
+definitions. Strict graph booking rejects collisions, missing mapped inputs and
+mapping changes after a supported consumer. Legacy C++ `DefineNominal` retains
+an existing column. Registration never rewrites earlier descendants.
 
 The shared `DefineVariations` preflight rejects conflicting new output requests
-inside one expansion, before lowering. It deliberately does not certify existing
-producers or cross-call remapping. `DataManager::DefineVector` is a separate
-lowering and does not inherit this check. Never describe this as global strict
-definition ownership or an installed/deployed guarantee without build evidence.
+inside one expansion, before lowering. In strict mode it also checks existing
+columns and is used by `DataManager::DefineVector`. Raw RDF operations and
+direct terminal physical definitions remain caller-owned. Check the documented
+strict scope and build before relying on it in a deployed analysis.
 
 Keep numerical inputs separate from selection context. Early rejection must
 retain the relevant variation union and the populations of independently booked
@@ -55,6 +57,12 @@ The internal [selection union](../../../core/interface/detail/SelectionFilters.h
 uses compiled bool callables for one through four unique masks and an expression
 for larger inventories. This avoids Cling startup for simple native graphs,
 without changing acceptance or the public Filter signature.
+
+Native `BookHistogramVariations` reuses ordered physical selection filters
+on the current DataManager frame. Booking after the shared definitions gives
+multiple actions access to the same filters. Frame assignment and a new RDF
+event-loop generation invalidate the cache. Strict histogram inputs and axis
+dependencies are checked for every booking.
 
 For compact transport, inspect [SystematicBundle](../../../core/interface/SystematicBundle.h), [SystematicBundle.cc](../../../core/src/SystematicBundle.cc), [RDFColumnPacker](../../../core/src/RDFColumnPacker.cc), and [ColumnProjection](../../../core/interface/ColumnProjection.h). Preserve the common ordering of values, weights, labels, and selection masks. Configuration switches at the framework, histogram-manager, per-histogram `nominalOnly`, and skim-output levels have different scopes; trace each consumer.
 

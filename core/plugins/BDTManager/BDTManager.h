@@ -17,11 +17,25 @@ class Analyzer;
 // Model and observed source identity share an immutable lifetime. ROOT slot
 // callables hold this object even if the source is moved after loading.
 struct LoadedBDT final : fastforest::FastForest {
-  LoadedBDT(fastforest::FastForest model, std::string path, std::string sha256, size_t byteCount)
-      : FastForest(std::move(model)), path(std::move(path)), sha256(std::move(sha256)), byteCount(byteCount) {}
+  LoadedBDT(fastforest::FastForest model, std::string path, std::string sha256, size_t byteCount);
+  LoadedBDT(fastforest::FastForest model, std::string path, std::string sha256, size_t byteCount,
+            bool packNodes);
+
+  float margin(const float *features) const;
+  bool usesPackedNodes() const { return !nodes_.empty(); }
+
   std::string path;
   std::string sha256;
   size_t byteCount;
+
+private:
+  struct Node {
+    fastforest::FeatureType cut;
+    fastforest::CutIndexType feature;
+    int left;
+    int right;
+  };
+  std::vector<Node> nodes_;
 };
 
 /**
@@ -53,6 +67,17 @@ public:
    * @param bdtName Name of the BDT
    */
   void applyBDT(const std::string &bdtName);
+
+  /// Book raw FastForest scores alongside the existing probability output.
+  /// Disabled scores have margin -infinity. Rank enabled candidates by their
+  /// first maximum in canonical row order.
+  void applyBDTWithMargin(const std::string &bdtName, const std::string &marginColumn);
+
+  /// Score a shared flat row matrix with the enabled member of a fold pair.
+  /// The configured run columns must be mutually exclusive for each event
+  /// and variation. If neither is enabled, every score is -1.
+  void applyFoldedBDT(const std::string &output, const std::string &input,
+                      const std::string &first, const std::string &second);
 
   /**
    * @brief Apply all BDTs to the dataframe provider
@@ -104,6 +129,7 @@ public:
   void reportMetadata() override;
 
 private:
+  void applyBDTImpl(const std::string &bdtName, const std::string &marginColumn);
   /**
    * @brief Register BDTs from the configuration
    * @param configProvider Reference to the configuration provider
@@ -117,4 +143,4 @@ private:
 
 
 
-#endif // BDTMANAGER_H_INCLUDED 
+#endif // BDTMANAGER_H_INCLUDED

@@ -31,7 +31,7 @@ from rdfanalysis import Analysis, AnalysisConfig, CollectionRef
 
 analysis = Analysis(AnalysisConfig(
     files=["inputs/signal.root"], output="my-jets.root",
-    skim=False, persist_histograms=True,
+    skim=False, persist_histograms=True, strict_systematics=True,
 ))
 jets = CollectionRef("jets", {"pt": "Jet_pt", "eta": "Jet_eta"})
 analysis.define("selected_pt", "Jet_pt[Jet_pt > 30.f && abs(Jet_eta) < 2.4f]",
@@ -51,6 +51,8 @@ Run with `python my_analysis.py`. Read
 request format](../PLOTTING.md). Define all predicates before declaring
 the first region. Pass all column dependencies explicitly so the
 framework can propagate shifts into the candidate, region and weight.
+See [strict graph construction](../SYSTEMATIC_AUTHORING.md#enable-strict-graph-construction)
+for registration order and how to reuse a booked column.
 
 Use existing `RVec` operations and correction/weight helpers when they
 already express the calculation. For genuinely custom numeric work,

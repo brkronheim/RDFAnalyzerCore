@@ -54,8 +54,11 @@ use ROOT's open path.
 
 The policy applies to the primary input chain, regardless of local or remote
 protocol. It does not enable IMT or parallel decompression. If IMT is already
-active, the policy reports a fallback and leaves ROOT's existing behavior in
-place. Friends keep their existing cache behavior, including indexed access.
+active, the master-chain optimization and next-file lookahead are skipped.
+For XrdAdaptor input ROOT retains basket buffers per slot and passes
+destination buffers to adaptor vector reads. The transport payload budget
+and ROOT slot-cache memory are separate. Friends keep their existing cache
+behavior, including indexed access. See [adaptor transport](xrd-adaptor.md).
 Disabling `treeCacheEnabled` restores the ordinary ROOT cache policy and preserves
 the existing independent cache controls; it does **not** mean disabling ROOT's
 own cache. To benchmark entirely uncached reads, also set `treeCacheSizeMB=0`.

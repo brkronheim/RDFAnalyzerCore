@@ -81,7 +81,7 @@ each listed era. Its `output_directory` is the full destination for that era.
 Eras without a destination override use the shared prefix with their era
 name appended. You can configure every child and select a subset for a run.
 Set `options.root_setup` for the ABI selected at build time.
-See the [batch-stage guide](../../docs/BATCH_SUBMISSION.md#standalone-batch-stage-pilot)
+See the [batch-stage guide](../../docs/BATCH_SUBMISSION.md#standalone-production-stages)
 for runtime and validation controls.
 
 A Python analysis uses `production.python` with an `entrypoint` that accepts

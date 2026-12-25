@@ -4,6 +4,10 @@
 
 For the model bytes, gate and physically ordered feature sources, follow [the FastForest inspection guide](../../../../docs/BDT_PROVENANCE.md).
 
+Use `applyBDTWithMargin` to book margins and probabilities from one forest
+evaluation. Stable ranking uses the first maximum among enabled candidates
+in canonical input row order.
+
 Loaded named BDTs are reused during lifecycle setup; setup does not reload an
 already registered name. FastForest text dumps store a raw base margin. For
 XGBoost `binary:logistic`, convert the probability prior to its logit rather

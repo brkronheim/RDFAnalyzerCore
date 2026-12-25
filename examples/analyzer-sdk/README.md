@@ -24,6 +24,7 @@ fileList: [/absolute/path/input.root]
 treeList: Events
 enableSkim: false
 enableSystematics: false
+strictSystematics: true
 enableCounters: true
 batch: true
 metaFile: /tmp/example-metadata.root

@@ -1,0 +1,47 @@
+{
+  "designated_version": "v1.2.0",
+  "status": "candidate",
+  "cmake_package_version": "1.2.0",
+  "core_runtime": "08117ac48ab63f5b2ae21485c8a06dc1f330a3f1",
+  "frozen_core_reference": "423daba36b6ac02c39800c140e787e36ffc2845a",
+  "prior_combined_ctest_pin": "3190ea02aeb7a907eb08041574658cc2ced49091",
+  "historical_full_native_and_raw_core_pin": "ca6b793010b00c2d502aed96470d5232542939c1",
+  "agc_base_commit": "5b62b8e9c21265d3c18c307b67b53d9f1c1c62b1",
+  "agc_inventory_sha256": "78e9dedeb58f129e72f4d4d9af9e1b2f06cd9b7438f4c1b4a4f3d2ee44fe0078",
+  "cms_lock": "00409759f0f7f901f5a4dd18734c2ddcfdd80b69",
+  "cms_available_checkout": "3f4712aea1bb43844d0c7131337a6eeae563594d",
+  "submodules": {
+    "core/extern/XGBoost-FastForest": "557e523f71bc632599877af37bcaccc8f66cfb27",
+    "core/extern/correctionlib": "456b487a1e157726d7a552fbb4911e5f1152bab2",
+    "core/extern/correctionlib/cpp-peglib": "b85d8c89cef68c80faf6d7ba3ffc048e58aa6f5b",
+    "core/extern/correctionlib/pcg-cpp": "428802d1a5634f96bcd0705fab379ff0113bcf13",
+    "core/extern/correctionlib/pybind11": "a2e59f0e7065404b44dfe92a28aca47ba1378dc4",
+    "core/extern/correctionlib/rapidjson": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f",
+    "core/extern/correctionlib/rapidjson/thirdparty/gtest": "ba96d0b1161f540656efdaed035b3c062b60e006",
+    "core/extern/correctionlib/xxhash": "35b0373c697b5f160d3db26b1cbb45a0d5ba788c",
+    "core/extern/gtest": "77f6bd3e75a2e7d3c67a024893417de42f58c418",
+    "core/extern/pybind11": "3ae5a173c54ab64339ad4a6c57557896b8bad6f9",
+    "core/extern/yaml-cpp": "495cde635d50e303bc5f7463a3327cdbaf821f7f"
+  },
+  "public_predecessor": {
+    "tag": "v1.1.0",
+    "core": "90177d4192855ae57dff8a548f2456e5914e5cd8",
+    "cms_lock": "00409759f0f7f901f5a4dd18734c2ddcfdd80b69"
+  },
+  "qualification_documentation_commit": "1824a04c41",
+  "cms_exact_pair_status": "paired-cpu-regression-passed",
+  "cms_integration_challenge": {
+    "full_analysis": "6c3285156e563977bd391815f7bc5a45bd99d3a4",
+    "full_core_runtime": "2b07b1e942dead256ab1f746b3f4e66ab203cee1",
+    "followup_analysis": "b24b8aca8c92c8854d77a8e97ad712109e921ac0",
+    "publication_commit": "f050dbd155a364cf11d5498ac88b6287d191add9"
+  },
+  "agc_core_1_2_replay": {
+    "core_sdk": "03ff59218234562562dd5d5022ba316410eea196",
+    "analysis_publication_commit": "670bd8a3ae0dec5630f71fcd10cf0e2eb6d613db",
+    "worker_sha256": "642d5b49989433593e9a1107e507218e0d491624e1da20ecf382d15f20761660",
+    "agc_reference": "c37bf595519089fb1f20272721c705a20cd34d24",
+    "inventory_sha256": "78e9dedeb58f129e72f4d4d9af9e1b2f06cd9b7438f4c1b4a4f3d2ee44fe0078",
+    "fit_workspace_sha256": "270bcfeb0cf741f4e39c9d02ccb3f7d66d18c76415ff191e6ff19ed5f2c3e5a4"
+  }
+}

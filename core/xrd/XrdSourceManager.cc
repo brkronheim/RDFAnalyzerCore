@@ -45,7 +45,8 @@ constexpr std::size_t kMaxSourcesPerFile = 8;
 constexpr std::size_t kMaxPrefetchEntries = 4096;
 constexpr std::uint64_t kMaxExplorationBytesPerRead = 2ULL * 1024 * 1024;
 // Permit one active-file and one lookahead-file full read to share a site.
-constexpr unsigned kMaxFullReadsPerSite = 2;
+constexpr unsigned kDefaultFullReadsPerSite = 2;
+std::atomic<unsigned> fullReadsPerSite{kDefaultFullReadsPerSite};
 // Small concurrent windows can consume few payload bytes but still multiply
 // transport work across many files. Reserve this limit only for stall rescues.
 constexpr unsigned kMaxAdaptiveHedgesPerProcess = 2;
@@ -61,6 +62,7 @@ std::atomic<std::uint64_t> nextManagerId{1};
 thread_local bool backgroundRead = false;
 std::atomic<unsigned> pipelineDepth{2};
 std::atomic<unsigned> hedgeDelayMs{50};
+std::atomic<unsigned> initialLocateSeconds{3};
 std::atomic<bool> readDiagnostics{false};
 std::atomic<XrdReadPolicy> readPolicy{XrdReadPolicy::Adaptive};
 
@@ -79,6 +81,17 @@ std::chrono::milliseconds backupDelay(XrdReadPolicy policy, unsigned floorMs,
       std::clamp(estimate, static_cast<double>(std::min(minimum, maximum)), maximum)));
 }
 
+unsigned readAuditDrainSeconds() {
+  static const unsigned seconds = [] {
+    const char *setting = std::getenv("RDF_XRD_READ_AUDIT_DRAIN_SECONDS");
+    if (!setting || !*setting || *setting == '-') return 0U;
+    char *end = nullptr;
+    const auto value = std::strtoul(setting, &end, 10);
+    return *end == '\0' ? static_cast<unsigned>(std::min(value, 60UL)) : 0U;
+  }();
+  return seconds;
+}
+
 struct ReadTraffic {
   std::atomic<std::uint64_t> primaryOpens{0}, replicaOpens{0};
   std::atomic<std::uint64_t> fullRequests{0}, hedgeRequests{0}, replacements{0};
@@ -88,6 +101,7 @@ struct ReadTraffic {
   std::atomic<std::uint64_t> foregroundCalls{0}, foregroundMicroseconds{0};
   std::atomic<std::uint64_t> winningBytes{0}, losingBytes{0};
   std::atomic<std::uint64_t> sampleBytes{0}, errorBytes{0}, handoffBytes{0};
+  std::atomic<std::uint64_t> transportToCallerBytes{0};
 
   void beginFull(std::uint64_t bytes, bool hedge) {
     requestedFullBytes += bytes;
@@ -102,8 +116,20 @@ struct ReadTraffic {
     if (!success) errorBytes += bytes;
     else if (won) winningBytes += bytes;
     else losingBytes += bytes;
-    --outstanding;
+    if (--outstanding == 0 && readAuditDrainSeconds()) {
+      const std::lock_guard<std::mutex> lock(drainMutex_);
+      drained_.notify_all();
+    }
   }
+
+  bool waitUntilIdle(std::chrono::steady_clock::time_point deadline) const {
+    std::unique_lock<std::mutex> lock(drainMutex_);
+    return drained_.wait_until(lock, deadline, [this] { return outstanding.load() == 0; });
+  }
+
+private:
+  mutable std::mutex drainMutex_;
+  mutable std::condition_variable drained_;
 };
 
 ReadTraffic &readTraffic() {
@@ -644,7 +670,7 @@ public:
   bool beginFullRead(const std::string &site, bool background = false) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto &inFlight = fullReadsInFlight_[site];
-    if (inFlight >= (background ? 1U : kMaxFullReadsPerSite)) return false;
+    if (inFlight >= (background ? 1U : fullReadsPerSite.load())) return false;
     ++inFlight;
     return true;
   }
@@ -731,6 +757,14 @@ public:
       bool blacklisted = false;
     };
     const auto &traffic = readTraffic();
+    const auto begun = std::chrono::steady_clock::now();
+    const auto waitSeconds = readAuditDrainSeconds();
+    if (waitSeconds) {
+      const auto deadline = begun + std::chrono::seconds(waitSeconds);
+      if (traffic.waitUntilIdle(deadline)) readMemoryBudget().waitUntilIdle(deadline);
+    }
+    const auto drainTime = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - begun).count();
     const auto won = traffic.winningBytes.load(), lost = traffic.losingBytes.load();
     const auto failed = traffic.errorBytes.load();
     std::ostringstream metrics;
@@ -739,13 +773,16 @@ public:
             << " stall_hedges=" << traffic.hedgeRequests << " hedge_wins=" << traffic.hedgeWins
             << " replacements=" << traffic.replacements << " replacement_wins=" << traffic.replacementWins
             << " full_outstanding=" << traffic.outstanding << " peak_full_outstanding=" << traffic.peakOutstanding
+            << " reserved_transport_bytes=" << readMemoryBudget().reservedBytes()
+            << " drain_budget_s=" << waitSeconds << " drain_wait_us=" << drainTime
             << " full_requested_bytes=" << traffic.requestedFullBytes
             << " hedge_requested_bytes=" << traffic.requestedHedgeBytes
             << " full_completed_bytes=" << (won + lost + failed) << " winning_bytes=" << won
             << " losing_bytes=" << lost << " failed_response_bytes=" << failed
             << " foreground_read_calls=" << traffic.foregroundCalls
             << " foreground_read_us=" << traffic.foregroundMicroseconds
-            << " exploration_bytes=" << traffic.sampleBytes << " handoff_hit_bytes=" << traffic.handoffBytes;
+            << " exploration_bytes=" << traffic.sampleBytes << " handoff_hit_bytes=" << traffic.handoffBytes
+            << " transport_to_caller_copy_bytes=" << traffic.transportToCallerBytes;
     logLine(metrics.str(), LogLevel::Always);
     if (auto *audit = ReadAudit::enabled()) audit->print();
     std::vector<Row> rows;
@@ -1169,11 +1206,24 @@ private:
 };
 } // namespace
 
+// XrdCl overwrites the payload. Only complete successful requests publish
+// their bytes to ROOT or the handoff cache.
+class ReadBuffer {
+public:
+  explicit ReadBuffer(std::size_t size) : bytes_(new char[size]), size_(size) {}
+  std::size_t size() const { return size_; }
+  char *data() { return bytes_.get(); }
+
+private:
+  std::unique_ptr<char[]> bytes_;
+  std::size_t size_;
+};
+
 struct XrdSourceManager::PendingRead {
   std::shared_ptr<Source> source;
   std::vector<std::unique_ptr<detail::VectorReadWaiter>> waiters;
   std::unique_ptr<detail::ReadMemoryBudget::Reservation> memory;
-  std::vector<std::shared_ptr<std::vector<char>>> ownedBuffers;
+  std::vector<std::shared_ptr<ReadBuffer>> ownedBuffers;
   std::shared_ptr<detail::ReadRaceState> race;
   std::chrono::steady_clock::time_point started;
   std::size_t sourceIndex = 0;
@@ -1224,7 +1274,6 @@ struct XrdSourceManager::PendingRead {
     auto& traffic = readTraffic();
     if (won && hedgeAttempt) ++traffic.hedgeWins;
     else if (won && sourceIndex > 0) ++traffic.replacementWins;
-    traffic.finishFull(finalSuccess, won, totalBytes);
     if (auto *audit = ReadAudit::enabled())
       audit->completed(fileKey, managerId, windowId, source->site, source->server, expectedBytes,
                        totalBytes, elapsedSeconds, started, finalSuccess, won, hedgeAttempt,
@@ -1235,18 +1284,21 @@ struct XrdSourceManager::PendingRead {
       ownedBuffers.clear();
       memory.reset();
     }
-    std::ostringstream result;
-    result << std::fixed << std::setprecision(3)
-           << "[XrdAdaptor] full read result handle=" << managerId
-           << " window=" << windowId << " role=" << role << " site=" << source->site << " server="
-           << (source->server.empty() ? "<unknown>" : source->server)
-           << " status=" << (finalSuccess ? "ok" : "failed")
-           << " winner=" << (won ? "yes" : "no")
-           << " bytes=" << totalBytes << " elapsed_s=" << elapsedSeconds
-           << " quality_ms=" << health.qualityMs << " data_used="
-           << (won ? "yes" : "no");
-    logLine(result.str(), finalSuccess ? LogLevel::Info : LogLevel::Error);
+    if (readDiagnostics || !finalSuccess || hedgeAttempt || sourceIndex > 0) {
+      std::ostringstream result;
+      result << std::fixed << std::setprecision(3)
+             << "[XrdAdaptor] full read result handle=" << managerId
+             << " window=" << windowId << " role=" << role << " site=" << source->site << " server="
+             << (source->server.empty() ? "<unknown>" : source->server)
+             << " status=" << (finalSuccess ? "ok" : "failed")
+             << " winner=" << (won ? "yes" : "no")
+             << " bytes=" << totalBytes << " elapsed_s=" << elapsedSeconds
+             << " quality_ms=" << health.qualityMs << " data_used="
+             << (won ? "yes" : "no");
+      logLine(result.str(), finalSuccess ? LogLevel::Info : LogLevel::Error);
+    }
     slot.reset();
+    traffic.finishFull(finalSuccess, won, totalBytes);
   }
 
   std::string fileKey;
@@ -1263,7 +1315,7 @@ public:
                          std::string url, std::string peerSite,
                          std::uint64_t managerId, std::uint64_t expectedBytes,
                          std::chrono::steady_clock::time_point started,
-                         std::vector<std::shared_ptr<std::vector<char>>> buffers,
+                         std::vector<std::shared_ptr<ReadBuffer>> buffers,
                          std::unique_ptr<detail::ReadMemoryBudget::Reservation> memory)
       : source_(std::move(source)), file_(std::move(file)), url_(std::move(url)),
         peerSite_(std::move(peerSite)), managerId_(managerId),
@@ -1333,7 +1385,7 @@ private:
   std::uint64_t expectedBytes_ = 0;
   std::chrono::steady_clock::time_point started_;
   std::unique_ptr<detail::ReadMemoryBudget::Reservation> memory_;
-  std::vector<std::shared_ptr<std::vector<char>>> buffers_;
+  std::vector<std::shared_ptr<ReadBuffer>> buffers_;
 };
 
 class XrdSourceManager::ProbeHandler final : public XrdCl::ResponseHandler {
@@ -1377,40 +1429,35 @@ private:
 
 struct XrdSourceManager::PrefetchCache {
   struct CacheEntry {
-    std::shared_ptr<std::vector<char>> data;
+    std::shared_ptr<ReadBuffer> data;
     std::uint64_t use = 0;
   };
 
   explicit PrefetchCache(std::size_t maxBytes) : limit(maxBytes) {}
 
-  bool copy(std::uint64_t offset, std::uint32_t length, char *destination) {
+  // A ROOT basket request can straddle the end of an already cached
+  // cluster. Consume the continuous prefix and leave the remainder for
+  // transport without introducing additional requests for sparse interiors.
+  std::uint32_t copyPrefix(std::uint64_t offset, std::uint32_t length,
+                           char *destination) {
     std::lock_guard<std::mutex> lock(mutex);
     std::uint64_t cursor = offset;
     const std::uint64_t end = offset + length;
     auto it = entries.upper_bound(cursor);
-    std::vector<std::pair<decltype(entries.begin()), std::uint64_t>> spans;
     while (cursor < end) {
-      if (it == entries.begin()) return false;
-      auto candidate = std::prev(it);
-      const auto start = candidate->first;
-      const auto spanEnd = start + candidate->second.data->size();
-      if (cursor < start || cursor >= spanEnd) return false;
-      spans.emplace_back(candidate, cursor - start);
-      cursor = std::min(end, spanEnd);
-      it = entries.upper_bound(cursor);
-    }
-    cursor = offset;
-    for (const auto &span : spans) {
-      auto entry = span.first;
-      const auto beginInEntry = span.second;
+      if (it == entries.begin()) break;
+      auto entry = std::prev(it);
+      const auto beginInEntry = cursor - entry->first;
+      if (beginInEntry >= entry->second.data->size()) break;
       const auto count = std::min<std::uint64_t>(end - cursor,
                                                  entry->second.data->size() - beginInEntry);
       std::memcpy(destination + (cursor - offset), entry->second.data->data() + beginInEntry,
                   static_cast<std::size_t>(count));
       entry->second.use = ++clock;
       cursor += count;
+      it = entries.upper_bound(cursor);
     }
-    return cursor == end;
+    return static_cast<std::uint32_t>(cursor - offset);
   }
 
   std::uint64_t reserveUses(std::size_t count) {
@@ -1419,9 +1466,9 @@ struct XrdSourceManager::PrefetchCache {
     return clock;
   }
 
-  void insert(std::uint64_t offset, std::shared_ptr<std::vector<char>> data,
+  void insert(std::uint64_t offset, std::shared_ptr<ReadBuffer> data,
               std::uint64_t use = 0) {
-    if (!data || data->empty() || data->size() > limit) return;
+    if (!data || data->size() == 0 || data->size() > limit) return;
     std::lock_guard<std::mutex> lock(mutex);
     if (!use) use = ++clock;
     auto found = entries.find(offset);
@@ -1483,6 +1530,14 @@ void configureXrdReadScheduling(unsigned depth, unsigned delay, bool diagnostics
   readDiagnostics = diagnostics;
 }
 
+void configureXrdReadSiteConcurrency(unsigned maximum) {
+  fullReadsPerSite = std::clamp(maximum, 2U, 8U);
+}
+
+void configureXrdInitialLocate(unsigned timeoutSeconds) {
+  initialLocateSeconds = std::min(timeoutSeconds, 10U);
+}
+
 XrdSourceManager::XrdSourceManager(std::string url, unsigned probeIntervalSeconds,
                                    std::size_t prefetchCacheBytes,
                                    unsigned readTimeoutSeconds)
@@ -1513,7 +1568,7 @@ XrdSourceManager::XrdSourceManager(std::string url,
     const auto parsed = std::strtoul(value, &end, 10);
     return end && !*end && *value != '-' ? static_cast<unsigned>(std::min<unsigned long>(parsed, cap)) : fallback;
   };
-  const unsigned locateSeconds = envSeconds("RDF_XRD_LOCATE_TIMEOUT_SECONDS", 3, 10);
+  const unsigned locateSeconds = envSeconds("RDF_XRD_LOCATE_TIMEOUT_SECONDS", initialLocateSeconds, 10);
   const unsigned candidateSeconds = std::max(1U, std::min(openTimeoutSeconds_,
       envSeconds("RDF_XRD_INITIAL_OPEN_TIMEOUT_SECONDS", 8, 30)));
   const XrdCl::URL initialUrl(url_);
@@ -1651,9 +1706,12 @@ void XrdSourceManager::startDiscovery() {
         continue;
       healthySites.insert(source->site);
     }
+    const auto now = std::chrono::steady_clock::now();
     if (stopped_ || probeInFlight_ || healthySites.size() >= desiredSites ||
         sources_.size() >= kMaxSourcesPerFile ||
-        std::chrono::steady_clock::now() < nextProbeAt_ || triedHosts_.empty())
+        now < nextProbeAt_ || triedHosts_.empty())
+      return;
+    if (!healthySites.empty() && locatedReplicas_.empty() && now < standbyProbeAt_)
       return;
     // Standby opens share the metadata budget with initial lookup/open.
     // Leave capacity for demand when several files open at the same time.
@@ -1726,8 +1784,9 @@ void XrdSourceManager::startDiscovery() {
     {
       std::lock_guard<std::mutex> lock(mutex_);
       probeInFlight_ = false;
-      nextProbeAt_ = std::chrono::steady_clock::now() +
-                     std::chrono::seconds(probeIntervalSeconds_);
+      const auto now = std::chrono::steady_clock::now();
+      nextProbeAt_ = now + std::chrono::seconds(probeIntervalSeconds_);
+      standbyProbeAt_ = now + std::chrono::seconds(30);
     }
     condition_.notify_all();
   }
@@ -1919,12 +1978,9 @@ bool XrdSourceManager::completeProbe(
         alreadyActive = true;
         blacklistedFallbackAvailable = globallyBlacklisted;
       }
-      // Redirectors can occasionally return a host that is already in the
-      // tried list. Avoid reopening the same endpoint every probe interval.
-      if (repeatedHost) {
-        nextProbeAt_ = std::max(nextProbeAt_, probedAt +
-                                                   std::chrono::seconds(30));
-      } else if (added) {
+      // A redirector returning the same host provides no new standby.
+      // Keep this backoff separate from recovery's probe interval.
+      if (added && !repeatedHost) {
         const auto explorationShare = explorationSharePercent();
         const auto desiredSites = std::min(
             3U, maxReadSources() + (explorationShare > 0 ? 1U : 0U));
@@ -1940,6 +1996,8 @@ bool XrdSourceManager::completeProbe(
         if (healthySites.size() < desiredSites) nextProbeAt_ = probedAt;
       }
     }
+    if (!added || repeatedHost)
+      standbyProbeAt_ = probedAt + std::chrono::seconds(30);
   }
   if (auto *audit = ReadAudit::enabled()) {
     if (!status || !status->IsOK()) audit->probe(instanceId_, true);
@@ -1966,7 +2024,8 @@ bool XrdSourceManager::completeProbe(
                              : (added ? "added"
                                       : (alreadyActive ? "already-active"
                                                        : "discarded"))));
-  if (repeatedHost) resultLog << " repeated_host=1 retry_backoff_s=30";
+  if (repeatedHost) resultLog << " repeated_host=1";
+  if (!added || repeatedHost) resultLog << " standby_backoff_s=30";
   if (sourceLimitReached) resultLog << " source_limit=" << kMaxSourcesPerFile;
   if (stopped) resultLog << " manager=stopped";
   logLine(resultLog.str(),
@@ -1975,15 +2034,8 @@ bool XrdSourceManager::completeProbe(
   return added;
 }
 
-bool XrdSourceManager::copyPrefetched(std::uint64_t offset,
-                                      std::uint32_t length,
-                                      char *destination) {
-  const auto cache = std::atomic_load(&cache_);
-  return cache && cache->copy(offset, length, destination);
-}
-
 void XrdSourceManager::savePrefetched(
-    std::uint64_t offset, std::shared_ptr<std::vector<char>> bytes, std::uint64_t use) {
+    std::uint64_t offset, std::shared_ptr<ReadBuffer> bytes, std::uint64_t use) {
   if (const auto cache = std::atomic_load(&cache_))
     cache->insert(offset, std::move(bytes), use);
 }
@@ -2063,11 +2115,11 @@ void XrdSourceManager::scheduleExplorationProbe(
     return;
   }
   XrdCl::ChunkList chunks;
-  std::vector<std::shared_ptr<std::vector<char>>> buffers;
+  std::vector<std::shared_ptr<ReadBuffer>> buffers;
   buffers.reserve(ranges.size());
   std::uint64_t expectedBytes = 0;
   for (const auto &range : ranges) {
-    auto buffer = std::make_shared<std::vector<char>>(range.length);
+    auto buffer = std::make_shared<ReadBuffer>(range.length);
     chunks.emplace_back(range.offset, range.length, buffer->data());
     expectedBytes += range.length;
     buffers.push_back(std::move(buffer));
@@ -2166,7 +2218,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
       prefetch ? 0 : demandReadSequence_.fetch_add(1) + 1;
   struct Piece {
     ReadRange range;
-    std::shared_ptr<std::vector<char>> owned;
+    std::shared_ptr<ReadBuffer> owned;
   };
 
   std::unique_ptr<detail::ReadMemoryBudget::Reservation> retryMemory;
@@ -2177,14 +2229,12 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
   for (const auto &range : ranges) {
     if (range.length == 0) continue;
     requestedBytes += range.length;
+    std::uint32_t consumed = 0;
     if (!prefetch) {
       if (!range.buffer) return false;
-      if (copyPrefetched(range.offset, range.length, range.buffer)) {
-        handoffBytes += range.length;
-        continue;
-      }
+      consumed = cache->copyPrefix(range.offset, range.length, range.buffer);
+      handoffBytes += consumed;
     }
-    std::uint32_t consumed = 0;
     while (consumed < range.length) {
       const auto part = std::min(kReadChunkBytes, range.length - consumed);
       Piece piece;
@@ -2206,10 +2256,10 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     const double elapsedMs = std::chrono::duration<double, std::milli>(
                                  std::chrono::steady_clock::now() - readStarted)
                                  .count();
-    // Report every async-prefetch request, plus the first demand read, handoff
-    // hits, and slow demand reads. This keeps routine fast reads quiet while
-    // exposing the requests most likely to contribute to reader stalls.
-    if (!prefetch && demandSequence != 1 && handoffBytes == 0 && elapsedMs < 100.)
+    // Keep startup, stalls and failures visible without formatting hot-path
+    // diagnostics. Detailed tracing includes every prefetch and handoff.
+    if (!readDiagnostics && demandSequence != 1 && elapsedMs < 100. &&
+        (std::strcmp(status, "ok") == 0 || std::strcmp(status, "handoff") == 0))
       return;
     std::ostringstream timingLog;
     timingLog << std::fixed << std::setprecision(3)
@@ -2240,7 +2290,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
 
   readTraffic().handoffBytes += handoffBytes;
   if (pieces.empty()) {
-    if (handoffBytes > 0) {
+    if (readDiagnostics && handoffBytes > 0) {
       std::ostringstream cacheLog;
       cacheLog << "[XrdAdaptor] handoff cache satisfied request handle="
                << instanceId_ << " file=" << url_ << " bytes="
@@ -2335,7 +2385,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
                 std::to_string(instanceId_) + " site=" + source->site +
                 " server=" + source->server +
                 " reason=site-full-read-limit cap=" +
-                std::to_string(kMaxFullReadsPerSite));
+                std::to_string(fullReadsPerSite.load()));
       return false;
     }
 
@@ -2373,7 +2423,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     attempt->ownedBuffers.reserve(pieces.size());
     for (const auto &piece : pieces)
       attempt->ownedBuffers.push_back(
-          std::make_shared<std::vector<char>>(piece.range.length));
+          std::make_shared<ReadBuffer>(piece.range.length));
     attemptedSites.insert(key);
     readSources.push_back(source);
     auto &traffic = readTraffic();
@@ -2388,14 +2438,16 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     nextBackupAt = attempt->started + delay;
     fullAttempts.push_back(attempt);
 
-    std::ostringstream queued;
-    queued << "[XrdAdaptor] full read queued handle=" << instanceId_
-           << " window=" << requestSequence << " role=" << attempt->role << " site=" << source->site
-           << " server=" << source->server << " bytes=" << networkBytes
-           << " policy=" << (policy == XrdReadPolicy::Adaptive ? "adaptive" : "legacy")
-           << " hedge=" << hedge << " backup_delay_ms=" << delay.count()
-           << " async=1 data_buffer=private";
-    logLine(queued.str());
+    if (readDiagnostics || attempt->hedgeAttempt || attempt->sourceIndex > 0) {
+      std::ostringstream queued;
+      queued << "[XrdAdaptor] full read queued handle=" << instanceId_
+             << " window=" << requestSequence << " role=" << attempt->role << " site=" << source->site
+             << " server=" << source->server << " bytes=" << networkBytes
+             << " policy=" << (policy == XrdReadPolicy::Adaptive ? "adaptive" : "legacy")
+             << " hedge=" << hedge << " backup_delay_ms=" << delay.count()
+             << " async=1 data_buffer=private";
+      logLine(queued.str());
+    }
 
     for (std::size_t first = 0; first < pieces.size();
          first += kMaxChunksPerRequest) {
@@ -2573,7 +2625,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
       std::vector<ReadRange> retryRanges;
       retryRanges.reserve(pieces.size());
       for (auto &piece : pieces) {
-        piece.owned = std::make_shared<std::vector<char>>(piece.range.length);
+        piece.owned = std::make_shared<ReadBuffer>(piece.range.length);
         retryRanges.push_back({piece.range.offset, piece.range.length, piece.owned->data()});
       }
       logLine("[XrdAdaptor] full read retry handle=" +
@@ -2631,6 +2683,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
     }
   }
 
+  if (!prefetch) readTraffic().transportToCallerBytes += networkBytes;
   if (prefetch) {
     // ROOT's sequential reader consumes cache requests in their submission
     // order. Mark earlier requests as newer in the bounded LRU so a warmup
@@ -2655,7 +2708,7 @@ bool XrdSourceManager::readvWindow(const std::vector<ReadRange> &ranges,
       handoffStoredBytes += piece->range.length;
     }
   }
-  if (slotDeferrals || budgetDeferrals || hedgeDeferrals) {
+  if (readDiagnostics && (slotDeferrals || budgetDeferrals || hedgeDeferrals)) {
     std::ostringstream contention;
     contention << "[XrdAdaptor] read scheduling handle=" << instanceId_
                << " background=" << background << " slot_deferrals=" << slotDeferrals

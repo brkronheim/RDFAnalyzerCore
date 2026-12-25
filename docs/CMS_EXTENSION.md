@@ -1,6 +1,7 @@
 # Optional CMS extension
 
 For the first corrected signal plot, use [Apply CMS object corrections](tutorials/CMS_OBJECTS.md).
+Review the [v1.2.0 compatibility matrix](releases/v1.2.0/COMPATIBILITY.md#cms-source-and-api) for the exact pin and paired regression scope, and the [historical CMS capability inventory](releases/development-baseline/CMS_CAPABILITIES.md) for campaign coverage.
 
 CMS support lives in the independently versioned `extensions/cms` checkout
 (RDFAnalyzerCMS). RDFAnalyzerCore configures and builds without that checkout.
@@ -11,8 +12,7 @@ RDFAnalyzerCMS owns the CMS payload registry, the CMS correction and
 event-cleaning implementations, and their usage and physics documentation.
 Core owns the generic extension interface, correctionlib evaluator,
 systematic propagation, weight composition and tagging-efficiency tools.
-Use the [paired CMS documentation](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/tree/rdfanalyzer-v1.1.0/docs)
-for the experiment-specific recipes.
+Use the documentation shipped with the selected CMS checkout for experiment-specific recipes.
 
 ## Download and build
 
@@ -24,11 +24,12 @@ From the core checkout on a supported CVMFS-backed machine:
 
 ```bash
 python3 scripts/fetch_cms.py
+export RDF_CVMFS_ROOT_RELEASE=6.40.04
 source env.sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
-source build.sh -DRDF_REQUIRED_EXTENSIONS=cms -DPython3_EXECUTABLE="$VIRTUAL_ENV/bin/python"
+source build.sh -DRDF_REQUIRED_EXTENSIONS=cms -DPython_EXECUTABLE="$VIRTUAL_ENV/bin/python"
 ```
 
 Re-running the helper verifies the existing checkout. To test a different

@@ -29,7 +29,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 # mysteriously not found.
 message(STATUS "CMAKE_MODULE_PATH = ${CMAKE_MODULE_PATH}")
 
-project(RDFAnalyzer VERSION 1.1.0)
+project(RDFAnalyzer VERSION 1.2.0)
 include("${PROJECT_SOURCE_DIR}/cmake/InstallNativeAuthoring.cmake")
 rdf_install_native_authoring(COMPONENT NativeAuthoring)
 include("${PROJECT_SOURCE_DIR}/cmake/SetupSofieBLAS.cmake")

@@ -1,0 +1,35 @@
+{
+  "schema": "rdfanalyzer-release-source-pins-v1",
+  "core_baseline": "90177d4192855ae57dff8a548f2456e5914e5cd8",
+  "core_main_at_start": "0e1e668f4c3251e4228889abd8a7bc89cdb03f9e",
+  "core_qualified_runtime": "25207cd605a59b087b5712db85047b0bb1291c7f",
+  "qualified_sources": {
+    "cms": "3f4712aea1bb43844d0c7131337a6eeae563594d"
+  },
+  "release_sources": {
+    "cms": "00409759f0f7f901f5a4dd18734c2ddcfdd80b69"
+  },
+  "core_submodules": {
+    "core/extern/XGBoost-FastForest": "557e523f71bc632599877af37bcaccc8f66cfb27",
+    "core/extern/correctionlib": "456b487a1e157726d7a552fbb4911e5f1152bab2",
+    "core/extern/correctionlib/cpp-peglib": "b85d8c89cef68c80faf6d7ba3ffc048e58aa6f5b",
+    "core/extern/correctionlib/pcg-cpp": "428802d1a5634f96bcd0705fab379ff0113bcf13",
+    "core/extern/correctionlib/pybind11": "a2e59f0e7065404b44dfe92a28aca47ba1378dc4",
+    "core/extern/correctionlib/rapidjson": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f",
+    "core/extern/correctionlib/rapidjson/thirdparty/gtest": "ba96d0b1161f540656efdaed035b3c062b60e006",
+    "core/extern/correctionlib/xxhash": "35b0373c697b5f160d3db26b1cbb45a0d5ba788c",
+    "core/extern/gtest": "77f6bd3e75a2e7d3c67a024893417de42f58c418",
+    "core/extern/pybind11": "3ae5a173c54ab64339ad4a6c57557896b8bad6f9",
+    "core/extern/yaml-cpp": "495cde635d50e303bc5f7463a3327cdbaf821f7f"
+  },
+  "native_runtime": {
+    "platform": "EL9 x86-64",
+    "root": "6.40.04",
+    "compiler": "GCC 11.5",
+    "cxx_standard": 17,
+    "python": "3.12.11",
+    "xrootd_client": "5.7.2",
+    "onnx_runtime": "1.24.1"
+  },
+  "record": "development-baseline"
+}

@@ -1,0 +1,36 @@
+--- a/benchmarks/performance_python.py
++++ b/benchmarks/performance_python.py
+@@ -63,6 +63,7 @@
+                "corrections_sha256":digest(args.reference/"analyses/cms-open-data-ttbar/corrections.json"),
+                "cpus":args.cpus,"mode":args.mode,"files_per_sample":args.files_per_sample,
+                "files_per_job":args.files_per_job,"max_jobs":args.max_jobs,"cache":args.cache,"prefetch":args.prefetch}
++    signature["analysis_git"] = [args.analysis_git_hash, args.analysis_git_dirty]
+     config=args.output/"run-config.json"
+     if config.is_file() and json.loads(config.read_text())!=signature:
+         raise ValueError("the requested Python benchmark differs from the previously recorded configuration")
+@@ -139,6 +140,9 @@
+                   "agcBookGenWeights":"true","batch":"true","rootInputBackend":"root","treeCacheEnabled":args.cache,
+                   "treeCacheSizeMB":"32","treeCacheAsyncPrefetch":args.prefetch,"treeCacheStats":"0",
+               }}
++        if args.analysis_git_hash is not None:
++            data["options"].update(metadataAnalysisGitHash=args.analysis_git_hash,
++                                   metadataAnalysisGitDirty=args.analysis_git_dirty)
+         result.append({"key":f"{process}/{variation}","id":location.name,"files":files,"labels":labels,"config":data})
+     return result
+ 
+@@ -217,7 +221,15 @@
+     parser.add_argument("--prefetch",choices=("0","1"),default="0")
+     parser.add_argument("--attempts",type=int,default=2)
+     parser.add_argument("--mode",choices=("fresh","persistent","both"),default="both")
++    parser.add_argument("--analysis-git-hash")
++    parser.add_argument("--analysis-git-dirty", choices=("true", "false"))
+     args=parser.parse_args()
++    if (args.analysis_git_hash is None) != (args.analysis_git_dirty is None):
++        parser.error("provide both analysis Git snapshot fields")
++    if args.analysis_git_hash is not None:
++        import re
++        if not re.fullmatch(r"[0-9a-f]{40}", args.analysis_git_hash):
++            parser.error("provide a full 40-character analysis commit hash")
+     if args.worker:
+         if not args.worker_output:parser.error("--worker-output is required")
+         return execute_session(args.worker,args.worker_output)
