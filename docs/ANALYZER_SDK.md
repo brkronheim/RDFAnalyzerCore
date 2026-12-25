@@ -66,7 +66,7 @@ header directly when using its types. Supply friends through `friendConfig` or
 
 ## Run the installed example
 
-Build the consumer under `share/rdfanalyzer/examples/analyzer-sdk` in a separate build directory. Its [instructions](../examples/analyzer-sdk/README.md) cover direct C++, Python steering and Python-authored event processing. The CPU SDK bundles ONNX Runtime. Supply the matching ROOT, Boost and compiler runtime when relocating the prefix. [Acceptance checks](AUTHORING_ACCEPTANCE.md).
+Build the consumer under `share/rdfanalyzer/examples/analyzer-sdk` in a separate build directory. Its [instructions](https://github.com/brkronheim/RDFAnalyzerCore/blob/main/examples/analyzer-sdk/README.md) cover direct C++, Python steering and Python-authored event processing. The CPU SDK bundles ONNX Runtime. Supply the matching ROOT, Boost and compiler runtime when relocating the prefix. [Acceptance checks](AUTHORING_ACCEPTANCE.md).
 
 ## Deployment preflight
 

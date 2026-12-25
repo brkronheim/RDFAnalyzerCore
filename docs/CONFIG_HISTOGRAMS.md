@@ -31,11 +31,13 @@ calling `rdf::BookHistogramVariationBank<Value, Weight>` from
 `<HistogramVariations.h>`. Supply requests in histogram order and read the
 label axis from the returned bank. For example:
 
+{% raw %}
 ```cpp
 const auto bank = rdf::BookHistogramVariationBank<float, double>(
     analyzer, {{{"mass", "", 25, 50., 550.}, "mass", "weight", "selected"},
                {{"pt", "", 40, 0., 200.}, "pt", "weight", "selected"}});
 ```
+{% endraw %}
 
 `bank.histograms[request][slot]` is lazy and uses `bank.labels[slot]`.
 The nominal name is the model's name and shifted names append the label.

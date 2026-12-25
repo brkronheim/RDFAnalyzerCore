@@ -1,0 +1,32 @@
+---
+---
+
+@import "{{ site.theme }}";
+
+.docs-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.docs-search input {
+  flex: 1 1 12rem;
+  max-width: 28rem;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  border: 1px solid #82939e;
+  border-radius: 0.3rem;
+}
+
+.docs-search button {
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  color: #fff;
+  background: #155799;
+  border: 1px solid #155799;
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
