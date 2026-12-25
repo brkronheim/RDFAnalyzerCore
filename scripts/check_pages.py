@@ -11,15 +11,32 @@ class Page(HTMLParser):
         super().__init__()
         self.links = []
         self.anchors = set()
+        self.search_actions = []
+        self.search_action = None
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        if tag == "form":
+            method = (attrs.get("method") or "get").lower()
+            if attrs.get("role") == "search" and method == "get":
+                self.search_action = attrs.get("action")
+        if (
+            tag == "input"
+            and attrs.get("type") == "search"
+            and attrs.get("name") == "q"
+            and self.search_action
+        ):
+            self.search_actions.append(self.search_action)
         for key in ("id", "name"):
             if attrs.get(key):
                 self.anchors.add(attrs[key])
         key = {"a": "href", "img": "src", "script": "src", "link": "href", "form": "action"}.get(tag)
         if key and attrs.get(key):
             self.links.append(attrs[key])
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.search_action = None
 
 
 def main():
@@ -37,6 +54,10 @@ def main():
         pages[path] = page
 
     errors = []
+    base = args.base_path.rstrip("/")
+    home = pages.get(root / "index.html")
+    if home is None or home.search_actions != [base + "/SEARCH.html"]:
+        errors.append("index.html: expected one search form submitting q to SEARCH.html")
     urls = [entry["url"] for entry in json.loads((root / "search.json").read_text())]
     if len(urls) != len(set(urls)):
         errors.append("Duplicate URL in search.json")
@@ -48,7 +69,6 @@ def main():
                 continue
             name = unquote(url.path)
             if name.startswith("/"):
-                base = args.base_path.rstrip("/")
                 if name != base and not name.startswith(base + "/"):
                     errors.append(f"{path.relative_to(root)}: outside project site: {link}")
                     continue

@@ -8,12 +8,8 @@ layout: default
   {% endfor %}
 </nav>
 
-{% unless page.url == '/SEARCH.html' %}
-<form class="docs-search" role="search" method="get" action="{{ '/SEARCH.html' | relative_url }}">
-  <label for="docs-search-query">Search documentation</label>
-  <input id="docs-search-query" type="search" name="q" required>
-  <button type="submit">Search</button>
-</form>
+{% unless page.url == '/SEARCH.html' or page.search_in_content %}
+  {% include documentation-search.html %}
 {% endunless %}
 
 {{ content }}
