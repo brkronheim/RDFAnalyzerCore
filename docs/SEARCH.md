@@ -4,11 +4,9 @@ title: Search
 
 # Search Documentation
 
-Use the search box below to find matching pages in the RDFAnalyzerCore documentation.
-
 <div class="search-box">
   <input id="searchQuery" type="search" placeholder="Search docs..." autocomplete="off" aria-label="Search documentation">
-  <p id="searchStatus" class="search-status">Type keywords to search all documentation pages.</p>
+  <p id="searchStatus" class="search-status" role="status">Type keywords to search all documentation pages.</p>
 </div>
 
 <div id="searchResults" class="search-results"></div>

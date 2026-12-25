@@ -3,6 +3,7 @@ const statusEl = document.getElementById("searchStatus");
 const resultsEl = document.getElementById("searchResults");
 const queryInput = document.getElementById("searchQuery");
 let indexData = [];
+queryInput.value = new URLSearchParams(window.location.search).get("q") || "";
 
 function normalize(text) {
   return text ? text.toLowerCase() : "";
@@ -33,7 +34,7 @@ function scoreItem(item, terms) {
 }
 
 function renderResults(items, query) {
-  resultsEl.innerHTML = "";
+  resultsEl.replaceChildren();
   if (!query) {
     statusEl.textContent = "Type keywords to search all documentation pages.";
     return;
@@ -52,7 +53,10 @@ function renderResults(items, query) {
 
     const title = document.createElement("p");
     title.className = "search-result-title";
-    title.innerHTML = `<a href="${item.url}">${item.title}</a>`;
+    const link = document.createElement("a");
+    link.href = item.url;
+    link.textContent = item.title;
+    title.appendChild(link);
     resultDiv.appendChild(title);
 
     const url = document.createElement("div");
@@ -72,6 +76,7 @@ function renderResults(items, query) {
 }
 
 function runSearch(query) {
+  query = query.trim();
   const normalizedQuery = normalize(query);
   if (!normalizedQuery) {
     renderResults([], query);
@@ -98,8 +103,8 @@ fetch(indexUrl)
   })
   .then(data => {
     indexData = data;
-    statusEl.textContent = "Search index loaded. Enter keywords above to search.";
     queryInput.disabled = false;
+    runSearch(queryInput.value);
   })
   .catch(() => {
     statusEl.textContent = "Unable to load the search index. Please try again later.";

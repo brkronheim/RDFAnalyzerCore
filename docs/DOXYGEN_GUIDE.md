@@ -127,3 +127,21 @@ grep -o "std::make_unique<[A-Z].*Manager>" core/src/analyzer.cc | sort -u
 
 ---
 **Enforcement**: All new code must follow these standards
+
+## Check GitHub Pages locally
+
+The normal CTest suite runs `PagesSourceTest` to catch Liquid syntax in
+fenced examples. The full check builds Doxygen and the search index, renders
+the site with the GitHub Pages image, and checks the rendered links.
+It requires Doxygen and Docker, Apptainer, or Podman.
+
+Enable the full check in a configured Core build and run the documentation
+tests before pushing.
+
+```bash
+cmake -S . -B build -DBUILD_TESTS=ON -DRDF_TEST_PAGES=ON
+ctest --test-dir build -L pages --output-on-failure
+```
+
+For a documentation-only checkout, run `python3 scripts/test_pages.py`
+for the full build or add `--source-only` for the fast check.

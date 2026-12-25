@@ -17,7 +17,7 @@ class Page(HTMLParser):
         for key in ("id", "name"):
             if attrs.get(key):
                 self.anchors.add(attrs[key])
-        key = {"a": "href", "img": "src", "script": "src", "link": "href"}.get(tag)
+        key = {"a": "href", "img": "src", "script": "src", "link": "href", "form": "action"}.get(tag)
         if key and attrs.get(key):
             self.links.append(attrs[key])
 

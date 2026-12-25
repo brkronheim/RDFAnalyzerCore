@@ -44,6 +44,16 @@ if(NOT EXISTS "${_PYTHON_EXECUTABLE}")
     return()
 endif()
 
+add_test(NAME PagesSourceTest
+    COMMAND "${_PYTHON_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/test_pages.py" --source-only)
+set_tests_properties(PagesSourceTest PROPERTIES LABELS pages)
+
+if(RDF_TEST_PAGES)
+    add_test(NAME PagesBuildTest
+        COMMAND "${_PYTHON_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/test_pages.py")
+    set_tests_properties(PagesBuildTest PROPERTIES LABELS pages TIMEOUT 600)
+endif()
+
 set(_CORE_PY  "${CMAKE_SOURCE_DIR}/core/python")
 set(_TEST_DIR "${CMAKE_SOURCE_DIR}/core/tests")
 

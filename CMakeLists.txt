@@ -84,6 +84,7 @@ message(STATUS "Framework build compiler: ${RDFANALYZER_COMPILER}")
 
 # Build options
 option(BUILD_TESTS "Build analysis tests" ON)
+option(RDF_TEST_PAGES "Include the full GitHub Pages render in CTest" OFF)
 option(BUILD_COMBINE "Build CMS Combine package for statistical analysis" OFF)
 option(BUILD_COMBINE_HARVESTER "Build CombineHarvester tools (requires BUILD_COMBINE)" OFF)
 option(USE_CUDA "Enable CUDA GPU support for kinematic fits" OFF)
