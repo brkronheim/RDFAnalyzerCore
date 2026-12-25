@@ -86,7 +86,7 @@ done
 
 ## CERN GitLab CMS tests
 
-The CMS `release/v1.1.0` branch and `rdfanalyzer-v1.1.0` tag select the paired
+The CMS `release/v1.1.0` branch and `v1.1.0` tag select the paired
 Core `release/v1.1.0` branch and ROOT 6.40.04 in CERN GitLab. Other CMS refs
 default to Core `dev`. Set `RDF_CORE_REF` to test a different Core branch or tag.
 The job installs

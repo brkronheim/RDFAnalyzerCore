@@ -1,7 +1,7 @@
 # v1.1.0 qualification receipt
 
 The checked Core and CMS release branches are `release/v1.1.0`. The
-release tags are Core `v1.1.0` and CMS `rdfanalyzer-v1.1.0`. The qualification
+release tags are Core `v1.1.0` and CMS `v1.1.0`. The qualification
 used CMS `3f4712aea1bb43844d0c7131337a6eeae563594d` at integration API
 level 1. The build used ROOT 6.40.04 and ONNX Runtime 1.24.1 on EL9.
 The [source pins](SOURCE-PINS.json) record the rest of the paired environment.
@@ -127,7 +127,7 @@ Analysis selection masks can migrate under a variation and serve a
 different purpose. The analysis must choose jet, object and unclustered
 contributions so a given momentum shift is counted once. With raw
 reconstruction disabled, the stored-MET delta workflows retain their
-existing behavior. The [CMS correction catalog](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/CORRECTION_CATALOG.md)
+existing behavior. The [CMS correction catalog](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/v1.1.0/docs/CORRECTION_CATALOG.md)
 contains the campaign and prescription details and requires CERN GitLab
 read access.
 

@@ -4,7 +4,7 @@ These notes cover the changes since Core `v1.0.0`. Core v1.1.0 pairs with
 RDFAnalyzerCMS 1.1.0 at the exact commit recorded in
 [the extension lock](https://github.com/brkronheim/RDFAnalyzerCore/blob/v1.1.0/extensions/cms.lock.json). See
 [installation](INSTALLATION.md), [migration](MIGRATION.md) and the
-[CMS changes since its v1.0.0 tag](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/RELEASE_NOTES_v1.1.0.md).
+[CMS changes since its v1.0.0 tag](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/v1.1.0/docs/RELEASE_NOTES_v1.1.0.md).
 
 The v1.0.0 baseline already provided Snakemake, sealed run bundles, split
 and retry coverage checks, and optional CMS discovery. v1.1.0 adds
@@ -135,7 +135,7 @@ propagation into the opt-in raw Type-1 PUPPI MET reconstruction, stricter
 tagging and trigger setup, and corrected selected-jet or muon inputs to
 covered weights. The campaign matrix, payload and working-point limits,
 and remaining analysis choices live in the CMS repository. See the
-[CMS release notes](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/RELEASE_NOTES_v1.1.0.md)
+[CMS release notes](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/v1.1.0/docs/RELEASE_NOTES_v1.1.0.md)
 and [CMS physics scope](PHYSICS_REVIEW.md).
 
 The integration API remains at level 1. Rebuild native analyses and
