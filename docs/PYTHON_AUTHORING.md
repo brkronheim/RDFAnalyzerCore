@@ -247,7 +247,7 @@ PYTHONPATH=core/python .venv/bin/python -m rdfanalysis validate analysis.yaml
 The [Python installation guide](PYTHON_INSTALLATION.md) covers a local installed
 prefix and the real ROOT/Numba execution probe. Native authoring API versions
 are checked before opening inputs, catching a newer frontend paired with an old
-native module. [CMS authoring](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/rdfanalyzer-v1.1.0/docs/PYTHON_AUTHORING.md) wraps
+native module. [CMS authoring](https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS/-/blob/v1.1.0/docs/PYTHON_AUTHORING.md) wraps
 the existing CMS correction recipes with typed settings.
 Low-level pointer APIs retain their lifetime/type requirements in
 [Python bindings](PYTHON_BINDINGS.md). NumPy pointer-vector definitions describe

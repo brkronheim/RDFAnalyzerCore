@@ -1,8 +1,15 @@
+---
+layout: documentation
+search_in_content: true
+---
+
 # RDFAnalyzerCore documentation
 
 Analyze ROOT event trees with RDataFrame in Python or C++. Use one event
 processing graph to produce weighted histograms and systematic variations
 for plots, production and statistical fits.
+
+{% include documentation-search.html %}
 
 ## Getting started
 

@@ -15,7 +15,7 @@ core_commit="${APPROVED_CORE:?set the full approved Core hash from the receipt}"
 cms_commit="${APPROVED_CMS:?set the full approved CMS hash from the receipt}"
 release=refs/heads/release/v1.1.0
 core_tag=v1.1.0
-cms_tag=rdfanalyzer-v1.1.0
+cms_tag=v1.1.0
 core_url=https://github.com/brkronheim/RDFAnalyzerCore.git
 cms_url=https://gitlab.cern.ch/bkronhei/RDFAnalyzerCMS.git
 test "$(git -C "$core" remote get-url --push origin)" = git@github.com:brkronheim/RDFAnalyzerCore.git
@@ -32,10 +32,12 @@ git -C "$core" diff --stat v1.0.0 "$core_commit"
 git -C "$cms" diff --stat rdfanalyzer-v1.0.0 "$cms_commit"
 
 verify_release() {
-  local repo=$1 remote=$2 tag=$3 commit=$4 refs
-  refs=$(git -C "$repo" ls-remote "$remote" "$release" "refs/tags/$tag" "refs/tags/$tag^{}")
-  test "$(awk -v r="$release" '$2==r {print $1}' <<< "$refs")" = "$commit"
-  test "$(awk -v r="refs/tags/$tag^{}" '$2==r {print $1}' <<< "$refs")" = "$commit"
+  local repo=$1 remote=$2 tag=$3 commit=$4 refs tag_ref peeled_ref
+  refs=$(git -C "$repo" ls-remote "$remote" "$release" "refs/tags/$tag" "refs/tags/$tag^{}") || return
+  test "$(awk -v r="$release" '$2==r {print $1}' <<< "$refs")" = "$commit" || return
+  tag_ref=$(awk -v r="refs/tags/$tag" '$2==r {print $1}' <<< "$refs")
+  peeled_ref=$(awk -v r="refs/tags/$tag^{}" '$2==r {print $1}' <<< "$refs")
+  test "${peeled_ref:-$tag_ref}" = "$commit"
 }
 
 publish_release_refs() {
@@ -45,13 +47,12 @@ publish_release_refs() {
   tag_ref=$(awk -v r="refs/tags/$tag" '$2==r {print $1}' <<< "$refs")
   peeled_ref=$(awk -v r="refs/tags/$tag^{}" '$2==r {print $1}' <<< "$refs")
   if [[ -n $branch_ref && $branch_ref != "$commit" ]] ||
-     [[ -n $tag_ref && $peeled_ref != "$commit" ]]; then
+     [[ -n $tag_ref && ${peeled_ref:-$tag_ref} != "$commit" ]]; then
     printf 'Existing remote refs do not match the approved release in %s\n' "$repo" >&2
     return 1
   fi
   if git -C "$repo" show-ref --verify --quiet "refs/tags/$tag"; then
-    [[ $(git -C "$repo" cat-file -t "refs/tags/$tag") == tag &&
-       $(git -C "$repo" rev-parse "refs/tags/$tag^{}") == "$commit" ]] || return 1
+    [[ $(git -C "$repo" rev-parse "refs/tags/$tag^{commit}") == "$commit" ]] || return 1
     if [[ -n $tag_ref && $(git -C "$repo" rev-parse "refs/tags/$tag") != "$tag_ref" ]]; then
       printf 'Local and remote annotated tag objects differ in %s\n' "$repo" >&2
       return 1

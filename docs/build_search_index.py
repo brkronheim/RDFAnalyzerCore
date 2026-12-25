@@ -31,6 +31,7 @@ def extract_title(text: str, default: str) -> str:
 
 def plain_text(text: str) -> str:
     text = re.sub(r"^---.*?---\s*", "", text, flags=re.S)
+    text = re.sub(r"^[ \t]*\{%[ \t]+include[ \t]+[^\n]*?%\}[ \t]*$", "", text, flags=re.M)
     text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
     text = re.sub(r"!\[[^\]]*\]\([^\)]+\)", "", text)
     # Preserve identifiers and terms such as b-tagging and c-tagging.
